@@ -163,11 +163,10 @@ describe("the VM place's settings input", () => {
     };
 
     expect(vmPlace.setupHint(input)).toBeUndefined();
-    expect(vmPlace.editor?.(input)).toEqual({
+    expect(vmEndpoint(input, sandboxHostKeys())).toMatchObject({
       host: "given-vm",
       user: "ops",
       port: 2200,
-      keyFile: "/keys/id",
     });
   });
 

@@ -120,8 +120,6 @@ export function createModelCatalog(config: ModelConfig, registry: CatalogModels)
       switch (role) {
         case "bot_default":
           return usable(set) ?? firstChat();
-        case "code_default":
-          return usable(set) ?? catalog.forRole("bot_default");
         case "memory_capture":
         case "chat_title":
           return usable(set) ?? usable(options.bot) ?? catalog.forRole("bot_default");

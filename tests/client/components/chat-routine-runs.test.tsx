@@ -56,7 +56,6 @@ const BOT = {
   autonomy: "prepare",
   yoloByDefault: false,
   browserProfile: "shared",
-  projectId: null,
   pinnedAt: null,
   guestIds: [],
   chatStartedAt: new Date().toISOString(),

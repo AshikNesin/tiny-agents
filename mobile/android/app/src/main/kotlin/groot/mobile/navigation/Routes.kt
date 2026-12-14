@@ -32,11 +32,6 @@ object Routes {
     const val ARTIFACTS = "artifacts"
     const val ARTIFACT = "artifacts/{botId}/{artifactId}?v={v}"
 
-    const val CODE_THREAD = "code/thread/{threadId}"
-    const val CODE_CHANGES = "code/thread/{threadId}/changes"
-    const val CODE_PR = "code/thread/{threadId}/pr"
-    const val REVIEW = "reviews/{reviewId}"
-
     fun botEdit(botId: String) = "bot/${Uri.encode(botId)}/edit"
     fun liveBot(surface: String, botId: String) = "live/$surface/bot/${Uri.encode(botId)}"
     fun livePage(surface: String) = "live/$surface"
@@ -46,10 +41,6 @@ object Routes {
         return if (query.isEmpty()) TASKS else "$TASKS?${query.joinToString("&")}"
     }
     fun task(taskId: String) = "tasks/${Uri.encode(taskId)}"
-    fun codeThread(threadId: String) = "code/thread/${Uri.encode(threadId)}"
-    fun codeChanges(threadId: String) = "code/thread/${Uri.encode(threadId)}/changes"
-    fun codePr(threadId: String) = "code/thread/${Uri.encode(threadId)}/pr"
-    fun review(reviewId: String) = "reviews/${Uri.encode(reviewId)}"
     fun vaultNew(kind: String) = "vault/new/${Uri.encode(kind)}"
     fun vaultItem(handle: String) = "vault/items/${Uri.encode(handle)}"
     fun artifact(botId: String, artifactId: String, seq: Int?) =

@@ -43,12 +43,6 @@ const VaultPage = page(() => import("./pages/vault/Vault"), "VaultPage");
 const TerminalPage = page(() => import("./pages/terminal"), "TerminalPage");
 const ComputerPage = page(() => import("./pages/computer"), "ComputerPage");
 const BrowserPage = page(() => import("./pages/browser"), "BrowserPage");
-const OpenProjectChat = page(() => import("./pages/code"), "OpenProjectChat");
-const OpenReviewLink = page(() => import("./pages/tasks/OpenReviewLink"), "OpenReviewLink");
-const ReviewRedirect = page(() => import("./pages/tasks/OpenReviewLink"), "ReviewRedirect");
-const CodeThreadPage = page(() => import("./pages/tasks/CodeThreadPage"), "CodeThreadPage");
-const ReviewTask = page(() => import("./pages/tasks/ReviewTask"), "ReviewTask");
-
 const SHELL_CONFIG: ShellConfig = {
   brand: { label: "tiny-agents", icon: BrandMark, to: "/" },
   openNav: openSidebar,
@@ -142,19 +136,6 @@ export const appRoutes: RouteObject[] = [
                   { path: "/terminal", element: <TerminalPage /> },
                   { path: "/computer", element: <ComputerPage /> },
                   { path: "/browser", element: <BrowserPage /> },
-                  { path: "/code", element: <Navigate to="/tasks" replace /> },
-                  { path: "/code/new", element: <Navigate to="/tasks" replace /> },
-                  { path: "/code/t/:threadId", element: <CodeThreadPage /> },
-                  { path: "/code/p/:projectId", element: <OpenProjectChat /> },
-                  { path: "/code/reviews/:reviewId", element: <ReviewRedirect /> },
-                  { path: "/reviews/:reviewId", element: <ReviewTask /> },
-                  { path: "/code/review", element: <OpenReviewLink /> },
-                  { path: "/code/review/:owner/:repo/:number", element: <OpenReviewLink /> },
-                  { path: "/code/review/:owner/:repo/pull/:number/*", element: <OpenReviewLink /> },
-                  {
-                    path: "/code/settings/projects",
-                    element: <Navigate to="/settings/projects" replace />,
-                  },
                   { path: "/artifacts", element: <ArtifactsPage /> },
                   {
                     path: "/routines",

@@ -5,9 +5,9 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Baseline preconditions
 
 - A run started with `ta-verify up` (default `http://localhost:3100`), seeded with only the demo user `demo@example.com` / `demo@example.com`.
-- Faux model on (`TINY_AGENTS_FAUX=1`): bots reply `Echo: <message>`, the model picker offers `Test Model (faux)`. Scripted triggers: `/ask` (question cards), `/browse N` (browser tool rounds; `/browse N shots` takes screenshots instead), `/code [project=NAME] task` (coding hand-off), `/improve` and `/improve long` (instruction-change approval), `/newbot NAME` (bot-creation approval), `/artifact html|markdown` and `/artifact markdown v1` (create, then rewrite, an artifact), `/recall KEYWORDS` (search past chats).
+- Faux model on (`TINY_AGENTS_FAUX=1`): bots reply `Echo: <message>`, the model picker offers `Test Model (faux)`. Scripted triggers: `/ask` (question cards), `/browse N` (browser tool rounds; `/browse N shots` takes screenshots instead), `/improve` and `/improve long` (instruction-change approval), `/newbot NAME` (bot-creation approval), `/artifact html|markdown` and `/artifact markdown v1` (create, then rewrite, an artifact), `/recall KEYWORDS` (search past chats).
 - A random per-run `SECRETS_KEY` and `ADMIN_AUTH_KEY`; no AI provider keys, no Pushover (doctor fails unless push is `not_configured`), nothing from the shell or `.env`.
-- No sandbox (and so no Native coding agent) unless `--sandbox`, demo user present unless `--empty`.
+- No sandbox unless `--sandbox`, demo user present unless `--empty`.
 - `ta-verify doctor --run <id>` exits 0 before the first drive and after any failed drive.
 - Never drive an instance this run did not start.
 
@@ -78,13 +78,12 @@ Work
 - [Jobs](./jobs.md): list, filters, detail, cancel/resume, re-run, delete.
 - [Jobs admin](./jobs-admin.md): retry, bulk re-run, schedule/edit/cancel a job, purge by state.
 
-Sandbox and code
+Sandbox
 
 - [Terminal](./terminal.md) [`--sandbox`]: tabs, typing, re-attach, keys panel, full screen, close.
 - [Dictation](./dictation.md) [`TA_VERIFY_SPEECH_WAV`]: voice input in the composer, live words, stop.
 - [Computer](./computer.md) [`--sandbox`]: desktop, VNC live view, control, Apps menu, reset.
 - [Browser](./browser.md) [`--sandbox`]: `/browser` page and the chat panel from `/browse N`, desktop and phone.
-- [Code](./code.md) [`--demo-agent --fake-github --local-sandbox`]: a coding thread's own page (a streamed turn, steer, queue, stop, the Changes and Pull request views) and a pull request's review page (findings, Approve and Request changes).
 - [A bot's own browser and computer](./bot-profiles.md) [`--sandbox`]: own profile, start, stream, reset, release on delete.
 
 ## A full pass
@@ -93,9 +92,8 @@ Run `../scripts/full-pass.sh` (it refuses to start if a journey is missing from 
 
 1. Plain runs on spaced ports, each driving a share of the non-sandbox journeys.
 2. One `up --sandbox` run for terminal, computer, browser and the bot journeys that use the sandbox.
-3. One `up --demo-agent --fake-github --local-sandbox` run for the code journeys (not with `--aria`).
-4. One run for the journeys that need env values (Cloudflare keys, a speech recording); each reports UNREACHABLE without them.
-5. One `up --empty` run for setup.
+3. One run for the journeys that need env values (Cloudflare keys, a speech recording); each reports UNREACHABLE without them.
+4. One `up --empty` run for setup.
 
 Every journey is expected to pass; a failure is a regression or a new bug. The script exits non-zero when any boot, doctor or journey fails. On a laptop, add `--serial`: it runs one group at a time, because the parallel pass holds every group's server, Chromium and the prod build in memory at once.
 

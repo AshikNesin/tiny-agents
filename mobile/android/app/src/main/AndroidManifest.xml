@@ -41,9 +41,6 @@
                 <data android:path="/routines" />
                 <data android:path="/tasks" />
                 <data android:pathPrefix="/tasks/" />
-                <data android:pathPrefix="/reviews/" />
-                <data android:pathPrefix="/code/t/" />
-                <data android:pathPrefix="/code/reviews/" />
             </intent-filter>
             <!-- The bots data/ShareTargets.kt publishes as Direct Share targets. -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />

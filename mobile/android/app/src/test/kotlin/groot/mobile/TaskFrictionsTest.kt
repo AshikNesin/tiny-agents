@@ -21,6 +21,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.kit.theme.GrootTheme
+import groot.mobile.data.api.CodeHandoff
+import groot.mobile.data.api.HandoffPullRequest
+import groot.mobile.data.api.HandoffThread
 import groot.mobile.data.api.RoutineRun
 import groot.mobile.data.api.SessionUser
 import groot.mobile.data.api.TaskMessage
@@ -85,10 +88,8 @@ class TaskFrictionsTest {
                 TaskMenuSheet(
                     task = handed,
                     canMove = false,
-                    engine = null,
                     isWatch = false,
                     onMove = {},
-                    onEngine = {},
                     onHook = {},
                     onDelete = { deleted++ },
                     onDismiss = {},
@@ -97,7 +98,7 @@ class TaskFrictionsTest {
         }
         compose.onNodeWithText("Delete task").performClick()
         assertEquals(0, deleted)
-        compose.onNodeWithText("The task and its thread are deleted. Code it started is kept.").assertIsDisplayed()
+        compose.onNodeWithText("The task and its thread are deleted. Work it handed to T3 Code is kept.").assertIsDisplayed()
         compose.onNodeWithText("Delete").performClick()
         assertEquals(1, deleted)
     }
@@ -185,12 +186,51 @@ class TaskFrictionsTest {
                             ),
                         ),
                     ),
-                    TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenCode = {}, onRetry = {}, onBack = {}),
+                    TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
                 )
             }
         }
         compose.onNodeWithText("Used ask_owner").assertIsDisplayed()
         compose.onNode(SemanticsMatcher("shows blank text") { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.isBlank() } }).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a task shows what it handed to T3 Code, and its pull request opens in the browser`() {
+        val handoff = CodeHandoff(
+            id = "h1",
+            title = "Rework billing",
+            repo = "acme/web",
+            status = "needs_user",
+            summary = "The invoice page is split in two.",
+            question = "Keep the old export?",
+            threads = listOf(HandoffThread("t3://thread/42", "42")),
+            pullRequests = listOf(HandoffPullRequest("https://github.com/acme/web/pull/7", "open")),
+            botId = "b1",
+            botName = "Travel",
+            conversationId = null,
+            inTask = true,
+            createdAt = FIXED_NOW,
+            updatedAt = FIXED_NOW,
+        )
+        val opened = mutableListOf<String>()
+        compose.setContent {
+            GrootTheme {
+                TaskScreen(
+                    Loadable.Ready(TaskPage(handed.copy(code = listOf(handoff)), TaskThread(emptyList(), emptyList(), busy = false))),
+                    TaskPageActions(
+                        onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {},
+                        onOpenLink = { opened.add(it) }, onRetry = {}, onBack = {},
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithText("Rework billing").assertIsDisplayed()
+        compose.onNodeWithText("Needs you · acme/web").assertIsDisplayed()
+        compose.onNodeWithText("Keep the old export?").assertIsDisplayed()
+        compose.onNodeWithText("The invoice page is split in two.").assertIsDisplayed()
+        compose.onNodeWithText("t3://thread/42").assertIsDisplayed()
+        compose.onNodeWithText("https://github.com/acme/web/pull/7").performClick()
+        assertEquals(listOf("https://github.com/acme/web/pull/7"), opened)
     }
 
     @Test

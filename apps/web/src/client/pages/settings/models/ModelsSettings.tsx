@@ -8,7 +8,7 @@ import { AccountCard } from "./AccountCard";
 import { AddModelsDialog } from "./AddModelsDialog";
 import { DefaultModels } from "./DefaultModels";
 import { EditConnectionDialog } from "./EditConnectionDialog";
-import { SETTINGS_ROWS } from "../../code/SettingsRows";
+import { SETTINGS_ROWS } from "../../../components/SettingsRows";
 
 function ModelsSettingsBody() {
   const settings = useModelSettings();

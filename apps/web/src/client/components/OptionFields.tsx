@@ -29,15 +29,6 @@ export function OptionFields({ feature, onSaved }: { feature: OptionCard; onSave
   );
 }
 
-export function KeyedOptionFields({ keys }: { keys: readonly string[] }) {
-  return (
-    <OptionList
-      pick={(options) => options.filter((o) => keys.includes(o.key))}
-      expected={keys.length}
-    />
-  );
-}
-
 export function PlaceOptionFields({ socket, place }: { socket: PlaceSocket; place: string }) {
   return (
     <OptionList
@@ -51,11 +42,9 @@ export function PlaceOptionFields({ socket, place }: { socket: PlaceSocket; plac
 function OptionList({
   pick,
   onSaved,
-  expected = 1,
 }: {
   pick: (options: OptionView[]) => OptionView[];
   onSaved?: () => void;
-  expected?: number;
 }) {
   const options = useOptions();
   if (options.status === "failed") {
@@ -64,13 +53,11 @@ function OptionList({
   if (options.status === "loading") {
     return (
       <div role="status" aria-label="Loading settings" className="space-y-4">
-        {Array.from({ length: expected }, (_, i) => (
-          <div key={`option-skeleton-${i}`} className="space-y-1.5">
-            <Skeleton className="h-3.5 w-20" />
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-4 w-48 max-w-full" />
-          </div>
-        ))}
+        <div className="space-y-1.5">
+          <Skeleton className="h-3.5 w-20" />
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-4 w-48 max-w-full" />
+        </div>
       </div>
     );
   }

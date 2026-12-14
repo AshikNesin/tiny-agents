@@ -7,7 +7,6 @@ import {
   type SandboxConnection,
   type SandboxTarget,
 } from "@tiny-agents/sandbox";
-import type { EditorSshTarget } from "../../../shared/api/code";
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { featureOn } from "../options/features";
@@ -53,12 +52,6 @@ export function sandboxHostKeys(): HostKeyStore {
 export function sandboxPublicKey(env: AppEnv = appEnv()): string | null {
   const place = chosenPlace(env);
   return (place && place.publicKey?.(placeSettings(place, env))) ?? null;
-}
-
-export function sandboxEditorTarget(env: AppEnv = appEnv()): EditorSshTarget | null {
-  if (!featureOn("sandbox")) return null;
-  const place = chosenPlace(env);
-  return (place && place.editor?.(placeSettings(place, env))) ?? null;
 }
 
 export function prepareSandboxPlaces(

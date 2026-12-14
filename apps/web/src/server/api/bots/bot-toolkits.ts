@@ -15,8 +15,6 @@ const CORE_BOT_TOOLKITS = [
   "attachments",
 ] as const;
 
-const CORE_PROJECT_BOT_TOOLKITS = ["today", "questions", "attachments"] as const;
-
 export const VISION_TOOLKIT = "vision";
 
 export const TOOLS_TOOLKIT = "tools";
@@ -106,7 +104,6 @@ export interface BotConnectionTools extends ConnectionToolColumns {
 export function botToolkits(
   bot: {
     modelId: string | null;
-    projectId?: string | null;
     connections?: readonly BotConnectionTools[];
   },
   catalog: Pick<ModelCatalog, "get" | "forRole">,
@@ -114,9 +111,8 @@ export function botToolkits(
 ): string[] {
   const connections = bot.connections ?? [];
   return [
-    ...(bot.projectId
-      ? [...pluginDefaultToolsets("projectBots", list), ...CORE_PROJECT_BOT_TOOLKITS]
-      : [...pluginDefaultToolsets("bots", list), ...CORE_BOT_TOOLKITS]),
+    ...pluginDefaultToolsets("bots", list),
+    ...CORE_BOT_TOOLKITS,
     ...(modelSeesImages(catalog, bot.modelId) ? [] : [VISION_TOOLKIT]),
     ...connections.map((connection) => connectionCapabilityId(connection.slug)),
     TOOLS_TOOLKIT,
@@ -130,9 +126,7 @@ export function missingToolkits(
   const have = new Set(installed);
   const selected = new Set([
     ...pluginDefaultToolsets("bots", list),
-    ...pluginDefaultToolsets("projectBots", list),
     ...CORE_BOT_TOOLKITS,
-    ...CORE_PROJECT_BOT_TOOLKITS,
     VISION_TOOLKIT,
     TOOLS_TOOLKIT,
   ]);

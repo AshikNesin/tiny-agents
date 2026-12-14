@@ -130,19 +130,6 @@ describe("feature switches", () => {
     expect(JSON.stringify(res.body)).toContain("Settings → Features");
   });
 
-  it("answer adding a project with 409, not a server error, while the sandbox is off", async () => {
-    await turn("sandbox", false);
-    const res = await api(app, "/api/v1/code/projects", {
-      method: "POST",
-      token,
-      json: { repo: "acme/web" },
-    });
-    expect(res.status).toBe(409);
-    expect(JSON.stringify(res.body)).toContain(
-      "Code projects need a sandbox. Turn on Sandbox in Settings → Features.",
-    );
-  });
-
   it("answer 404 for a name that is not a feature", async () => {
     expect((await turn("nope", true)).status).toBe(404);
   });

@@ -1,7 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useUiStore } from "../../store/ui";
-import { useCodeStore } from "../../store/code";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { settingsNavFor } from "../../pages/settings/sections";
 import { NavRow, SIDEBAR_ROW, SidebarFrame, SidebarLabel } from "./SidebarFrame";
@@ -9,10 +8,9 @@ import { NavRow, SIDEBAR_ROW, SidebarFrame, SidebarLabel } from "./SidebarFrame"
 export function SettingsSidebar() {
   const { pathname } = useLocation();
   const restricted = viewerRole(useViewer()) !== "owner";
-  const code = useCodeStore((s) => s.harnesses === null || s.harnesses.length > 0);
   const setMobileOpen = useUiStore((s) => s.setMobileOpen);
   const closeDrawer = () => setMobileOpen(false);
-  const groups = settingsNavFor(restricted, code);
+  const groups = settingsNavFor(restricted);
   return (
     <SidebarFrame label="Settings">
       <div className="flex h-12 shrink-0 items-center px-2">

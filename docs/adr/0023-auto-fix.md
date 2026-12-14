@@ -1,6 +1,6 @@
 # 0023 — Auto-fix: a pure decision, claimed passes, explicit trust and limits
 
-- Status: accepted
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted
 - Date: 2026-11-16
 - Design: issue #297 (revision 3), phase 5, open questions 5 and 7
 

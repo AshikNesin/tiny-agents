@@ -51,10 +51,6 @@ fun parseAppLink(url: String, serverUrl: String?): AppLink? {
         segments == listOf("artifacts") -> AppLink.Screen(Routes.ARTIFACTS)
         segments.size == 3 && segments[0] == "artifacts" ->
             AppLink.Screen(Routes.artifact(segments[1], segments[2], query["v"]?.toIntOrNull()))
-        segments == listOf("code") || segments == listOf("code", "new") || segments == listOf("code", "reviews") -> AppLink.Screen(Routes.TASKS)
-        segments.size == 2 && segments[0] == "reviews" -> AppLink.Screen(Routes.review(segments[1]))
-        segments.size == 3 && segments[0] == "code" && segments[1] == "reviews" -> AppLink.Screen(Routes.review(segments[2]))
-        segments.size == 3 && segments[0] == "code" && segments[1] == "t" -> AppLink.Screen(Routes.codeThread(segments[2]))
         else -> null
     }
 }

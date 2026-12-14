@@ -68,7 +68,6 @@ const HOST: Bot = {
   autonomy: "prepare",
   yoloByDefault: false,
   browserProfile: "shared",
-  projectId: null,
   pinnedAt: null,
   guestIds: [],
   chatStartedAt: NOW,

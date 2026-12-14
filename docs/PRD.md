@@ -65,7 +65,7 @@ Explicitly out of scope (see §15 Roadmap):
   (`POST /api/v1/auth/users` with `X-Admin-Auth-Key: $ADMIN_AUTH_KEY`). No seeding from env.
 - Additional users can be created the same way, but **bots and conversations are not user-scoped** — every
   logged-in user sees everything (same as groot's `Todo`). Since shipped: **guests** (issue #145), added in
-  Settings → People, see only the bots shared with them (in the same chat as the owner) and Code.
+  Settings → People, see only the bots shared with them (in the same chat as the owner).
 - Every `/api/v1` route (including SSE streams) except groot's public auth/passkey routes and `/health`
   requires a valid JWT.
 
@@ -359,8 +359,8 @@ Uses groot's existing Vitest (server: supertest; client: jsdom) and Playwright s
   (Talorys: "✓ Adding task …"). _(shipped: toolkits, the Tool gate and approvals; see
   [ADR 0004](adr/0004-every-bot-has-every-toolkit.md), [ADR 0014](adr/0014-tool-gate-and-engine-seam.md))_
 - Message edit / regenerate and conversation **fork**; multiple threads per bot (then a per-bot history list
-  with "Search history", as in Talorys' conversation column). _(shipped in the Code page's threads, which
-  fork; bot chats still have one thread plus past chats)_
+  with "Search history", as in Talorys' conversation column). _(not shipped: a bot chat has one thread plus past
+  chats)_
 - Custom gateway models (Grok, Gemini via `/compat` or Cloudflare REST API). _(shipped: gateway custom
   providers, issue #216)_
 - **Memory** page (Talorys "Memories"): what bots know about you, grouped by category (Preferences, Facts,

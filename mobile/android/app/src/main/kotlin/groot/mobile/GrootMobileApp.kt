@@ -19,7 +19,6 @@ import groot.mobile.data.ShareTargets
 import groot.mobile.data.FingerprintPassword
 import groot.mobile.data.StepUp
 import groot.mobile.data.api.ApiClient
-import groot.mobile.data.api.CodeApi
 import groot.mobile.data.api.TinyAgentsApi
 import groot.mobile.data.chat.ChatStore
 import groot.mobile.data.shareTargetBots
@@ -66,7 +65,6 @@ class AppContainer(context: Context) {
 
     val api = TinyAgentsApi(client)
 
-    val code = CodeApi(client)
 
     val bots = BotsStore(api, scope, notices)
 

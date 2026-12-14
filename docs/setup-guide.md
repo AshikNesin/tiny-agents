@@ -63,8 +63,7 @@ test switches, each with a comment in [`.env.example`](../.env.example),
 validated in `apps/web/src/server/env.ts`. All are optional in development.
 
 Optional features are off on a new install, so a small server runs only chat.
-Turn them on in **Settings → Features**, with no restart (only the Code page
-follows the Sandbox switch after a restart): Sandbox (with its host, user and
+Turn them on in **Settings → Features**, with no restart: Sandbox (with its host, user and
 port, and the public half of the SSH key the app makes, to add to the VM), Browser, Computer (needs Sandbox), Web search and Voice input. Each
 switch shows its own keys and limits: the TinyFish key, the browser's private
 hosts, language and time zone, the sandbox outbound allowlist, the desktop
@@ -85,8 +84,8 @@ folder of `DATABASE_URL`, else `DATA_DIR`, else `./data` in development). `apply
 Models are not env: add provider accounts and their keys in **Settings →
 Models** after first sign-in, with no restart. Keys are kept in the vault.
 
-Coding agents (optional): the Sandbox switch with a host adds the Native harness to
-the Code page. Without a sandbox, the Code page and the bots' `code_*` tools stay off. See [Code](./features/code.md).
+Coding (optional): bots hand coding work to T3 Code once it is set up in
+**Settings → T3 Code**. See [Code](./features/code.md).
 
 Generate secrets with `openssl rand -base64 48 | tr -d '/+=' | cut -c1-48`.
 

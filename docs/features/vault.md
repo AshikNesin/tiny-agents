@@ -265,8 +265,7 @@ Without either token there is no 1Password card.
 
 **Where new items go.** With `OP_SERVICE_ACCOUNT_ADMIN_TOKEN` set, every new
 item from the Vault page goes to the 1Password vault (the pinned one), and so
-does a new key the app uses itself (a model provider's key, the GitHub App's
-private key and webhook secret). MCP connection secrets stay local. A refused
+does a new key the app uses itself (a model provider's key). MCP connection secrets stay local. A refused
 write names the step and 1Password's own message.
 
 **Moving local items.** The 1Password card shows **Move N local items here**
@@ -282,8 +281,7 @@ the app keeps working.
 **The app's keys in 1Password.** Bots still can't use them: the vault refuses an
 `app` item to every bot whatever backend holds it. The server keeps each value
 it read for 5 minutes. When 1Password fails, it serves the last value it read;
-with none yet it retries for about 8 seconds, inside GitHub's 10-second
-webhook timeout, before the call fails.
+with none yet it retries for about 8 seconds before the call fails.
 
 **Scoping guard.** The backend lists the token's vaults before its first use
 and at least every 6 hours after (the Vault page re-checks when it loads).

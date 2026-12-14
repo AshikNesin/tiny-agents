@@ -1,6 +1,6 @@
 # ADR 0057: Code drops Shelley; Native and Claude Code are the harnesses
 
-- Status: **accepted** (supersedes [0009](0009-shelley-is-the-coding-agent.md); amends [0011](0011-code-harness-adapters.md)); Claude Code as a harness superseded by
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (supersedes [0009](0009-shelley-is-the-coding-agent.md); amends [0011](0011-code-harness-adapters.md)); Claude Code as a harness superseded by
   [0102](0102-remove-claude-and-amp.md)
 - Date: 2026-11-30
 

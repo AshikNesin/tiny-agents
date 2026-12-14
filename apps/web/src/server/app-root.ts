@@ -11,13 +11,9 @@ import type { TurnBudget } from "./api/bots/bots.messaging";
 import type { BotChatEvent } from "./api/bots/bots.events";
 import type { SseStream } from "./api/bots/bots.sse";
 import type { SideCaller } from "./api/bots/side-call";
-import type { AppAuth } from "@tiny-agents/github";
-import type { CodeGitHub } from "./api/code/code.github";
-import type { CodeHub } from "./api/code/code.hub";
-import type { HarnessInstance } from "@tiny-agents/code/server";
-import type { WorktreeLender } from "./api/code/code.worktrees";
-import type { WorkerSignInAttempt } from "./api/code/worker-sign-in";
-import type { CodeReviewRow } from "./db";
+import type { T3Code } from "@tiny-agents/t3code";
+import type { T3CodeHealth } from "./api/t3code/t3code.client";
+import type { SignInAttempt } from "./api/t3code/t3code.sign-in";
 import type { ConnectionManager } from "./api/connections/connections.manager";
 import type { HeldLiveAccess } from "./api/people/live-access";
 import type { VaultAlertSink } from "./api/vault/vault.alerts";
@@ -43,24 +39,20 @@ export interface App {
   browserSessions?: BrowserSessions;
   computerSessions?: ComputerSessions | null;
   connectionManager?: ConnectionManager;
-  codeHub?: CodeHub;
-  codeHarnesses?: HarnessInstance[];
-  codePublisher?: (threadId: string) => Promise<{ url: string; draft: boolean } | undefined>;
-  codePullRecorder?: (threadId: string, url: string) => Promise<boolean>;
-  codeGitHub?: CodeGitHub;
-  codeGitHubApp?: { key: string; auth: AppAuth };
   sideCaller?: SideCaller;
   pushSend?: PinnedFetch;
   mcpPrivateNetwork: boolean;
-  codeSuggestions: Map<string, string | null>;
-  reviewCheckouts: Map<string, Promise<CodeReviewRow>>;
-  worktreeLenders: Set<WorktreeLender>;
-  pullChangeListeners: Set<(pullId: string) => Promise<unknown>>;
   routinesHost?: RoutinesHost;
   tasksHost?: TasksHost;
   taskListeners: Set<() => void>;
-  workerSignIns: Map<string, WorkerSignInAttempt>;
-  workerViews: Map<string, Promise<string>>;
+  t3code: {
+    client?: T3Code;
+    fetch?: typeof fetch;
+    health?: T3CodeHealth;
+    signIns: Map<string, SignInAttempt>;
+    renewing?: Promise<boolean>;
+    warnedExpiry?: number;
+  };
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
   oidcSigningKey?: Promise<{ kid: string; privateJwk: JWK; publicJwk: JWK }>;
@@ -113,13 +105,8 @@ function emptyApp(): App {
     runtime: undefined,
     runtimeReady: false,
     mcpPrivateNetwork: env.NODE_ENV !== "production",
-    codeSuggestions: new Map(),
-    reviewCheckouts: new Map(),
-    worktreeLenders: new Set(),
-    pullChangeListeners: new Set(),
     taskListeners: new Set(),
-    workerSignIns: new Map(),
-    workerViews: new Map(),
+    t3code: { signIns: new Map() },
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),
     botMessagingStores: new WeakMap(),

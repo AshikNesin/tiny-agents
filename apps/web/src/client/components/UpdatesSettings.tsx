@@ -9,12 +9,7 @@ import type {
   UpdateRelease,
   UpdateStatus,
 } from "../../shared/local-updates";
-import {
-  SETTINGS_ROW,
-  SETTINGS_ROWS,
-  SettingsGroup,
-  SettingsRow,
-} from "../pages/code/SettingsRows";
+import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup, SettingsRow } from "./SettingsRows";
 import { useUpdates } from "../store/use-updates";
 
 const PHASE_BADGE: Record<UpdatePhase, { variant: string; label: string }> = {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.0
+
+### Minor Changes
+
+- Code is written in T3 Code only: the code thread, pull request and review screens are gone, and a task lists the work it handed to T3 Code with its status and pull request links
+
 ## 0.32.4
 
 ### Patch Changes

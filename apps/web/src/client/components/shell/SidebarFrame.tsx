@@ -8,7 +8,7 @@ import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 export const SIDEBAR_ROW =
   "group/nav flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-sidebar-foreground/85 outline-none select-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-foreground";
 
-export const SIDEBAR_ICON = "text-muted-foreground size-4 shrink-0";
+const SIDEBAR_ICON = "text-muted-foreground size-4 shrink-0";
 
 export const SIDEBAR_ICON_BUTTON =
   "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-sidebar-ring flex size-7 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-1";

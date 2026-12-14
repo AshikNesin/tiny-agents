@@ -7,7 +7,7 @@ export type StatusTone =
   | "danger"
   | "accent";
 
-export interface StatusLabel {
+interface StatusLabel {
   label: string;
   tone: StatusTone;
 }

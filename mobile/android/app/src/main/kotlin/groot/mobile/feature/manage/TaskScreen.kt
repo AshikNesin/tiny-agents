@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,14 +53,15 @@ import groot.mobile.data.api.TaskThread
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.api.WatchHookStatus
 import groot.mobile.data.api.WatchPrompt
-import groot.mobile.data.tasks.CODE_ENGINES
-import groot.mobile.data.tasks.codeEngineLabel
+import groot.mobile.data.api.CodeHandoff
 import groot.mobile.data.tasks.deleteTaskText
+import groot.mobile.data.tasks.handoffStatusLabel
 import groot.mobile.data.tasks.originLine
 import groot.mobile.data.tasks.replyHint
 import groot.mobile.data.tasks.taskLine
 import groot.mobile.feature.chat.OwnerApprovalCard
 import groot.mobile.feature.chat.OwnerQuestionsCard
+import groot.mobile.feature.chat.openLink
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.ConfirmDialog
@@ -88,13 +90,13 @@ data class TaskPageActions(
     val onAnswer: (Int, List<OwnerAnswer>?) -> Unit,
     val onDone: (Boolean) -> Unit,
     val onMenu: () -> Unit,
-    val onOpenCode: (String) -> Unit,
+    val onOpenLink: (String) -> Unit,
     val onRetry: () -> Unit,
     val onBack: () -> Unit,
 )
 
 @Composable
-fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> Unit, onBack: () -> Unit) {
+fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
     val resource = rememberResource("task-$taskId") {
         val task = container.api.tasks().firstOrNull { it.id == taskId }
         val thread = if (task?.botId == null) null else runCatching { container.api.taskThread(taskId) }.getOrNull()
@@ -105,7 +107,6 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
     LaunchedEffect(bots.tasksVersion) { resource.refresh() }
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
-    var choosingEngine by remember { mutableStateOf(false) }
     var hook by remember { mutableStateOf<WatchHookStatus?>(null) }
     var hookUrl by remember { mutableStateOf<String?>(null) }
     var makingHook by remember { mutableStateOf(false) }
@@ -134,7 +135,7 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
                 }
             },
             onMenu = { menu = true },
-            onOpenCode = onOpenCode,
+            onOpenLink = { openLink(context, container.session.serverUrl, it) },
             onRetry = resource::refresh,
             onBack = onBack,
         ),
@@ -144,7 +145,6 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
         TaskMenuSheet(
             task = task,
             canMove = bots.bots.any { it.id != task.botId },
-            engine = task.codeEngine.takeIf { task.botId != null },
             isWatch = task.origin == "watch",
             onHook = {
                 menu = false
@@ -154,10 +154,6 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
             onMove = {
                 menu = false
                 moving = true
-            },
-            onEngine = {
-                menu = false
-                choosingEngine = true
             },
             onDelete = {
                 menu = false
@@ -193,16 +189,6 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
             },
         )
     }
-    if (choosingEngine && task != null) {
-        EngineSheet(
-            current = task.codeEngine,
-            onPick = { engine ->
-                choosingEngine = false
-                resource.act("Could not change where code runs.") { container.api.updateTask(taskId, codeEngine = engine) }
-            },
-            onDismiss = { choosingEngine = false },
-        )
-    }
     if (moving && task != null) {
         MoveSheet(
             bots = bots.bots.filter { it.id != task.botId },
@@ -222,10 +208,8 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
 internal fun TaskMenuSheet(
     task: OwnerTask,
     canMove: Boolean,
-    engine: String?,
     isWatch: Boolean,
     onMove: () -> Unit,
-    onEngine: () -> Unit,
     onHook: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -237,7 +221,6 @@ internal fun TaskMenuSheet(
     }
     Sheet(onDismiss = onDismiss, title = "Task") {
         if (canMove) MenuRow(AppIcons.Share, "Move to another bot", onClick = onMove, summary = "It starts over, knowing what was done")
-        if (engine != null) MenuRow(AppIcons.Code, "Where code runs", onClick = onEngine, summary = codeEngineLabel(engine))
         if (isWatch) MenuRow(AppIcons.Share, "Webhook URL", onClick = onHook, summary = "Make it look at once when something happens")
         MenuRow(AppIcons.Trash, "Delete task", onClick = { confirmDelete = true }, destructive = true)
     }
@@ -301,20 +284,6 @@ internal fun ConfirmDeleteTask(task: OwnerTask, onConfirm: () -> Unit, onDismiss
 }
 
 @Composable
-private fun EngineSheet(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    Sheet(onDismiss = onDismiss, title = "Where code runs") {
-        for (engine in CODE_ENGINES) {
-            MenuRow(
-                if (engine.key == current) AppIcons.Check else AppIcons.Code,
-                engine.label,
-                onClick = { onPick(engine.key) },
-                summary = engine.hint,
-            )
-        }
-    }
-}
-
-@Composable
 private fun MoveSheet(bots: List<BotListEntry>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     BotPickerSheet(title = "Move to", bots = bots, auto = null, onPick = { id -> if (id != null) onPick(id) }, onDismiss = onDismiss)
 }
@@ -357,15 +326,8 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
         ) {
             item(key = "state") { StateLine(task, thread.busy) }
             if (task.code.isNotEmpty()) {
-                item(key = "code-label") { SectionLabel("Code") }
-                items(task.code, key = { "code-${it.threadId}" }) { run ->
-                    MenuRow(
-                        AppIcons.Code,
-                        run.title,
-                        onClick = { actions.onOpenCode(run.threadId) },
-                        summary = run.attention ?: if (run.running) "Running" else "Finished",
-                    )
-                }
+                item(key = "code-label") { SectionLabel("T3 Code") }
+                items(task.code, key = { "code-${it.id}" }) { handoff -> HandoffRow(handoff, actions.onOpenLink) }
             }
             items(thread.messages, key = { "message-${it.id}" }) { message -> MessageRow(message) }
             items(thread.waits, key = { "wait-${it.taskId}" }) { wait ->
@@ -384,6 +346,32 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
                 reply = ""
             },
         )
+    }
+}
+
+@Composable
+private fun HandoffRow(handoff: CodeHandoff, onOpenLink: (String) -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.xs)) {
+        Text(handoff.title, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            listOfNotNull(handoffStatusLabel(handoff.status), handoff.repo).joinToString(" · "),
+            style = MaterialTheme.typography.labelMedium,
+            color = muted,
+        )
+        if (handoff.status == "needs_user" && handoff.question != null) Text(handoff.question, style = MaterialTheme.typography.bodyMedium)
+        if (handoff.summary != null) Text(handoff.summary, style = MaterialTheme.typography.bodySmall, color = muted)
+        for (thread in handoff.threads) {
+            SelectionContainer { Text(thread.link, style = MaterialTheme.typography.bodySmall, color = muted) }
+        }
+        for (pull in handoff.pullRequests) {
+            Text(
+                pull.url,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open the pull request") { onOpenLink(pull.url) },
+            )
+        }
     }
 }
 

@@ -79,28 +79,18 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     defaultEnabled: false,
   },
   {
-    event: "shelley.update",
+    event: "code.update",
     label: "Code updates",
-    description:
-      "A coding agent's conversation you follow (Native, T3 Code) finished, failed or asked for you while you were away.",
+    description: "Coding work handed to T3 Code finished or failed.",
     category: "notify",
     defaultEnabled: false,
   },
   {
-    event: "code.autofix",
-    label: "Auto-fix needs you",
-    description:
-      "A pull request's Auto-fix stopped for your input, switched itself off at a limit, or a check stalled.",
+    event: "code.needs_you",
+    label: "T3 Code needs you",
+    description: "Coding work is waiting for your answer, or T3 Code needs a new sign-in.",
     category: "needs_input",
     defaultEnabled: true,
-  },
-  {
-    event: "code.pr",
-    label: "Pull request updates",
-    description:
-      "A Code pull request's checks went green or failed (with Auto-fix off), or it merged.",
-    category: "notify",
-    defaultEnabled: false,
   },
   {
     event: "vault.alert",
@@ -373,58 +363,41 @@ export function botMessage(bot: BotRef, replyAt: number, sent: readonly string[]
   };
 }
 
-export type CodeUpdateKind = "finished" | "failed" | "message";
+export type CodeUpdateKind = "done" | "failed" | "needs_user";
 
 export function codeUpdate(
-  thread: { id: string; title: string; harness: string },
+  handoff: { id: string; title: string; path: string },
   kind: CodeUpdateKind,
   text: string | undefined,
   at: number | string,
 ): Notification {
-  const title =
-    kind === "finished"
-      ? `✅ ${thread.harness} finished ${thread.title}`
-      : kind === "failed"
-        ? `⚠️ ${thread.harness} hit an error in ${thread.title}`
-        : `💬 ${thread.harness}: ${thread.title}`;
+  const title = {
+    done: `✅ T3 Code finished ${handoff.title}`,
+    failed: `⚠️ T3 Code could not finish ${handoff.title}`,
+    needs_user: `✋ T3 Code needs you on ${handoff.title}`,
+  }[kind];
   return {
-    event: "shelley.update",
-    category: "notify",
+    event: kind === "needs_user" ? "code.needs_you" : "code.update",
+    category: kind === "needs_user" ? "needs_input" : "notify",
     title,
-    message: scrubText(text) ?? (kind === "finished" ? "The turn ended." : "Open it to see why."),
-    path: `/code/t/${encodeURIComponent(thread.id)}`,
-    urlTitle: "Open in Code",
-    priority: kind === "message" ? 0 : -1,
-    dedupeKey: `code:${thread.id}:${kind}:${at}`,
+    message: scrubText(text) ?? "Open it to see more.",
+    path: handoff.path,
+    urlTitle: "Open",
+    priority: kind === "needs_user" ? 0 : -1,
+    dedupeKey: `code:${handoff.id}:${kind}:${at}`,
   };
 }
 
-export type CodePullKind = "needs_input" | "off" | "stalled" | "green" | "merged" | "checks_failed";
-
-export function codePullUpdate(
-  pull: { threadId: string; number: number; title: string },
-  kind: CodePullKind,
-  detail?: string,
-): Notification {
-  const needsYou = kind === "needs_input" || kind === "off" || kind === "stalled";
-  const name = `#${pull.number}${pull.title ? ` ${pull.title}` : ""}`;
-  const title = {
-    needs_input: `✋ Auto-fix needs you on ${name}`,
-    off: `⏹️ Auto-fix switched off on ${name}`,
-    stalled: `⏳ A check stalled on ${name}`,
-    green: `✅ Checks green on ${name}`,
-    merged: `🎉 Merged ${name}`,
-    checks_failed: `❌ Checks failed on ${name}`,
-  }[kind];
+export function t3codeSignIn(detail: string, at: number): Notification {
   return {
-    event: needsYou ? "code.autofix" : "code.pr",
-    category: needsYou ? "needs_input" : "notify",
-    title,
-    message: scrubText(detail) ?? "Open the thread's PR tab.",
-    path: `/code/t/${encodeURIComponent(pull.threadId)}`,
-    urlTitle: "Open in Code",
-    priority: needsYou ? 0 : -1,
-    dedupeKey: `code-pr:${pull.threadId}:${pull.number}:${kind}:${detail ?? ""}`,
+    event: "code.needs_you",
+    category: "needs_input",
+    title: "✋ Sign in to T3 Code again",
+    message: detail,
+    path: "/settings/t3code",
+    urlTitle: "Open Settings",
+    priority: 0,
+    dedupeKey: `t3code:sign-in:${at}`,
   };
 }
 

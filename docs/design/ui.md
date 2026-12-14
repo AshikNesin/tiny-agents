@@ -59,7 +59,7 @@ Shadows: only floating layers (menus, dialogs, popovers) and the composer
   pushed right. Bar actions are `Button size="sm"` (`variant="ghost"` or
   `"outline"`) or `size="icon-sm"` ghost icon buttons. At most one primary
   button. Pages built on `PageLayout` get the bar for free; a full-height
-  page (chat, code thread, task, live view) renders its own bar with the
+  page (chat, task, live view) renders its own bar with the
   same classes.
 - **Body**: `PageLayout` centres content at `max-w-3xl` with `px-4 sm:px-6
   pt-6 pb-16` and `space-y-8` between sections. Pass `maxWidth="5xl"` or

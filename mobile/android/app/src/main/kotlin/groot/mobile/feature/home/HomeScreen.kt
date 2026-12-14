@@ -65,13 +65,11 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     val session by container.session.state.collectAsStateWithLifecycle()
     val bot = HomeViewModel.current(bots, selected)
-    val threads by viewModel.threads.collectAsStateWithLifecycle()
 
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
-    LaunchedEffect(drawer.isOpen) { if (drawer.isOpen) viewModel.loadThreads() }
     LifecycleStartEffect(Unit) {
         viewModel.retry()
         onStopOrDispose {}
@@ -97,7 +95,6 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
                     onNavigate(it)
                 },
                 onRetry = viewModel::retry,
-                threads = threads,
             )
         },
     ) {

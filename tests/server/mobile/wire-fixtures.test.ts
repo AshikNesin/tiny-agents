@@ -3,39 +3,21 @@ import path from "node:path";
 import { runTick } from "@groot/jobs/server/tick";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { TranscriptItem } from "@tiny-agents/code/contracts";
 import { api, createTestApp, type TestApp } from "../helpers";
-import {
-  bots,
-  codeProjects,
-  codeThreads,
-  connections,
-  db,
-  users,
-} from "../../../apps/web/src/server/db";
+import { bots, connections, db, users } from "../../../apps/web/src/server/db";
 import { artifactStore } from "../../../apps/web/src/server/api/artifacts/artifacts.store";
-import { installAppForTests } from "../../../apps/web/src/server/app-root";
-import { createWorkspace } from "../../../apps/web/src/server/api/code/code.workspace";
-import { reviewsPlugin } from "../../../apps/web/src/server/api/reviews/reviews.plugin";
-import type { PluginHost } from "../../../apps/web/src/server/plugins";
-import { bareRepo, localExec, sh } from "../code/projects/local-exec";
-import { fakeGitHub } from "../code/projects/fake-github";
-import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
-import { ensureThread } from "../../../apps/web/src/server/api/code/code.threads";
 import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.tick";
 import { NOTIFICATION_EVENTS } from "../../../apps/web/src/server/api/notifications/notifications.events";
 import {
   authToken,
   closeAppRuntime,
   startTestSettled,
-  eventually,
   openAppRuntime,
   resetAppTables,
   TEST_MODEL,
   until,
 } from "../fixtures";
 import { useFreshTestDatabase } from "../fixtures/test-db";
-import { fakeHarness, type FakeHarness } from "../code/fake-harness";
 import { createRecorder, normalize, type Recorder, type TraceStep } from "../golden/recorder";
 import { eq } from "drizzle-orm";
 import { hashPassword } from "@groot/core/utils/password.utils";
@@ -59,9 +41,6 @@ const RERUN = "Run pnpm mobile:fixtures to rewrite them, then fix the Android pa
 const app = createTestApp();
 let token = "";
 let stopSettled: () => Promise<void> = async () => {};
-let fake: FakeHarness;
-
-let stopReviews: (() => void | Promise<void>) | undefined;
 
 beforeEach(async () => {
   vi.stubEnv("SANDBOX_HOST", "sandbox.example.com");
@@ -73,13 +52,8 @@ beforeEach(async () => {
   registerRoutineJobs();
   notificationService.defineEvents(NOTIFICATION_EVENTS);
   await resetAppTables();
-  fake = fakeHarness();
-  setCodeHub(createCodeHub({ instances: [fake], listDebounceMs: 5 }))!.start();
 });
 afterEach(async () => {
-  await stopReviews?.();
-  stopReviews = undefined;
-  setCodeHub(undefined);
   await stopSettled();
   await closeAppRuntime();
   vi.unstubAllEnvs();
@@ -97,49 +71,6 @@ async function send<T>(route: string, method: string, json?: unknown): Promise<T
   return response.body.data as T;
 }
 
-const ITEMS: TranscriptItem[] = [
-  { kind: "user", id: "u1", text: "Fix the login callback", attachments: [] },
-  {
-    kind: "tool",
-    id: "k1",
-    tool: "bash",
-    name: "Bash",
-    input: { command: "pnpm test" },
-    summary: "pnpm test",
-    status: "done",
-    exitCode: 0,
-    output: "1 passed",
-    images: [],
-  },
-  { kind: "assistant", id: "a1", text: "The callback is fixed." },
-];
-
-async function seedCode(): Promise<string> {
-  const [project] = await db
-    .insert(codeProjects)
-    .values({
-      name: "web",
-      repoOwner: "acme",
-      repoName: "web",
-      baseBranch: "main",
-      checkoutPath: "/code/acme--web/checkout",
-    })
-    .returning();
-  const id = await ensureThread("fake", "t1", {
-    projectId: project!.id,
-    title: "Fix the login callback",
-    branch: "ta/fix-login",
-    worktree: "/code/acme--web/worktrees/ta_fix-login",
-  });
-  fake.threads.push({ ...(await fake.getThread("t1")).thread, title: "Fix the login callback" });
-  fake.items.set("t1", ITEMS);
-  fake.emit({ type: "threads" });
-  await eventually(async () => {
-    expect(await send<unknown[]>("/code/threads", "GET")).toHaveLength(1);
-  });
-  return id;
-}
-
 type ListedBot = { id: string; replying: boolean; lastMessagePreview: string | null };
 
 async function chat(botId: string, requestId: string, text: string): Promise<void> {
@@ -150,7 +81,7 @@ async function chat(botId: string, requestId: string, text: string): Promise<voi
   }, `the turn "${text}" settled`);
 }
 
-async function record(): Promise<{ steps: TraceStep[]; home: string }> {
+async function record(): Promise<TraceStep[]> {
   const { recorder: r, steps } = createRecorder(app, () => token);
   const bot = await send<{ id: string }>("/bots", "POST", { ...BOT, name: "Echo" });
   const pinned = await send<{ id: string }>("/bots", "POST", { ...BOT, name: "Pinned" });
@@ -201,7 +132,6 @@ async function record(): Promise<{ steps: TraceStep[]; home: string }> {
     email: "priya-wire@example.com",
     password: crypto.randomUUID(),
   });
-  const threadId = await seedCode();
 
   const base = `/api/v1/bots/${bot.id}`;
   await r.http("get-auth-me", "/api/v1/auth/me");
@@ -224,253 +154,16 @@ async function record(): Promise<{ steps: TraceStep[]; home: string }> {
   await r.http("get-skills", "/api/v1/skills");
   await r.http("get-people", "/api/v1/people");
   await r.http("get-notifications-settings", "/api/v1/notifications/settings");
-  await r.http("get-code-status", "/api/v1/code/status");
-  await r.http("get-code-projects", "/api/v1/code/projects");
-  await r.http("get-code-threads", "/api/v1/code/threads");
-  await r.http("get-code-threads-id", `/api/v1/code/threads/${threadId}`);
-  await r.http("get-code-harnesses-id-models", "/api/v1/code/harnesses/fake/models");
-  let pushed = false;
-  await r.sse("get-code-threads-id-events", `/api/v1/code/threads/${threadId}/events`, (f) => {
-    if (f.length === 1 && !pushed) {
-      pushed = true;
-      fake.push("t1", {
-        type: "items",
-        items: [{ kind: "assistant", id: "a2", text: "The tests pass now." }],
-        cursor: 4,
-      });
-      fake.push("t1", { type: "partial", text: "Checking", thinking: "" });
-      fake.push("t1", { type: "state", working: true, context: { used: 1200, max: 200000 } });
-    }
-    return f.length >= 4;
-  });
-  fake.updateSettings = async (_nativeId, change) => ({
-    model: null,
-    effort: null,
-    permissionMode: null,
-    ...change,
-  });
-  await r.http("post-code-threads-id-settings", `/api/v1/code/threads/${threadId}/settings`, {
-    method: "POST",
-    json: { model: "model-1" },
-  });
-  await r.sse("get-code-events", "/api/v1/code/events", (f) => f.length >= 2);
   await r.sse("get-events", "/api/v1/events", (f) => f.length > 0);
   await recordLive(r, bot.id);
   await recordOwnerTools(r, steps);
-  const home = await recordPulls(r);
   const [artifact] = (await r.http("get-artifacts", "/api/v1/artifacts")) as Array<{ id: string }>;
   await r.http("get-bots-id-artifacts-artifactid", `${base}/artifacts/${artifact!.id}`);
   await r.http(
     "get-bots-id-artifacts-artifactid-versions-seq",
     `${base}/artifacts/${artifact!.id}/versions/1`,
   );
-  return { steps, home };
-}
-
-const REVIEW_WORKSPACE = {
-  diffs: false,
-  findFiles: false,
-  uploads: false,
-  skills: false,
-  browse: false,
-  worktrees: false,
-  requiresCwd: true,
-};
-
-const author = (login: string) => ({
-  login,
-  type: "user" as const,
-  association: "MEMBER" as const,
-});
-
-async function recordPulls(r: Recorder): Promise<string> {
-  await db.delete(codeThreads);
-  await db.delete(codeProjects);
-  const local = localExec();
-  try {
-    const bare = await bareRepo(local);
-    const github = fakeGitHub(local, bare);
-    const ws = createWorkspace({
-      exec: local.exec,
-      credential: { kind: "token", token: async () => "ghs_test" },
-      remoteUrl: () => bare,
-    });
-    installAppForTests({
-      codeGitHub: {
-        client: async () => github,
-        workspace: async () => ws,
-        credential: async () => "token",
-        installationFor: async () => 4242,
-        appRepositories: async () => [],
-        convertManifest: async () => {
-          throw new Error("no GitHub App setup in the wire fixtures");
-        },
-      },
-    });
-    const work = fakeHarness("work", { workspace: REVIEW_WORKSPACE });
-    const hub = setCodeHub(createCodeHub({ instances: [work], listDebounceMs: 5 }))!;
-    stopReviews = reviewsPlugin.start!({} as PluginHost)?.stop;
-    hub.start();
-    const project = await send<{ id: string }>("/code/projects", "POST", {
-      repo: "acme/web",
-      defaultInstanceId: "work",
-    });
-
-    const { threadId } = await send<{ threadId: string }>("/code/threads", "POST", {
-      projectId: project.id,
-      message: "Fix the login flow",
-    });
-    const row = await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, threadId) });
-    await sh(
-      local,
-      `cd ${row!.worktree} && printf 'x\\n' > src/login.ts && git add -A && git commit --quiet -m 'Fix the login flow'`,
-    );
-    const thread = `/api/v1/code/threads/${encodeURIComponent(threadId)}`;
-    await r.http("post-code-threads-id-publish", `${thread}/publish`, { method: "POST", json: {} });
-    const pull = github.pull(1);
-    pull.checks.push({
-      name: "test",
-      state: "failure",
-      startedAt: "2026-11-06T06:00:00Z",
-      completedAt: "2026-11-06T06:10:00Z",
-      url: "https://github.com/acme/web/actions/runs/1",
-      jobId: 1,
-    });
-    pull.reviews.push({
-      id: "R_1",
-      author: author("carol"),
-      state: "CHANGES_REQUESTED",
-      body: "One thing.",
-      submittedAt: "2026-11-06T06:20:00Z",
-    });
-    pull.threads.push({
-      id: "T_1",
-      path: "src/login.ts",
-      line: 1,
-      startLine: null,
-      side: "RIGHT",
-      resolved: false,
-      outdated: false,
-      comments: [
-        {
-          id: "C_1",
-          databaseId: 11,
-          author: author("carol"),
-          body: "Why x?",
-          createdAt: "2026-11-06T06:20:00Z",
-        },
-      ],
-    });
-    await r.http("get-code-threads-id-pr", `${thread}/pr?fresh=true`);
-
-    const fork = path.join(local.home, "fork");
-    await sh(
-      local,
-      [
-        `git clone --quiet ${bare} ${fork}`,
-        `cd ${fork}`,
-        `printf 'export const a = 2;\\n' > src/a.ts`,
-        `printf 'export const retry = 3;\\n' > src/retry.ts`,
-        `git add -A && git commit --quiet -m change`,
-        `git push --quiet --force origin HEAD:refs/pull/7/head`,
-      ].join(" && "),
-    );
-    github.pulls.push({
-      number: 7,
-      author: "maria",
-      head: "maria:retry-webhooks",
-      base: "main",
-      title: "Retry webhooks with backoff",
-      body: "Retries failed webhooks.",
-      draft: false,
-      state: "open",
-      mergeable: "mergeable",
-      checks: [],
-      reviews: [],
-      threads: [
-        {
-          id: "T_7",
-          path: "src/retry.ts",
-          line: 1,
-          startLine: null,
-          side: "RIGHT",
-          resolved: false,
-          outdated: false,
-          comments: [
-            {
-              id: "C_7",
-              databaseId: 17,
-              author: author("carol"),
-              body: "Why 3?",
-              createdAt: "2026-11-06T06:20:00Z",
-            },
-          ],
-        },
-      ],
-      fromFork: true,
-      inMergeQueue: false,
-      queueRemovals: [],
-    });
-    const review = await r.http("post-code-reviews", "/api/v1/code/reviews", {
-      method: "POST",
-      json: { pr: "acme/web#7" },
-    });
-    const { id, key } = review as { id: string; key: string };
-    await send(`/code/reviews/${id}/agent-review`, "POST");
-    const reviewer = work.created.length;
-    work.items.set(`t${reviewer}`, [
-      {
-        kind: "assistant",
-        id: "a1",
-        text: `\`\`\`review-report\n${JSON.stringify({
-          brief: "Retries three times.",
-          findings: [
-            {
-              severity: "nit",
-              title: "Name it",
-              body: "Name the 3.",
-              path: "src/retry.ts",
-              line: 1,
-            },
-          ],
-        })}\n\`\`\``,
-      },
-    ]);
-    work.endTurn(`t${reviewer}`);
-    let findings: Array<{ id: string }> = [];
-    await eventually(async () => {
-      findings = (await send<{ findings: Array<{ id: string }> }>(`/code/reviews/${id}`, "GET"))
-        .findings;
-      expect(findings).toHaveLength(1);
-    });
-    await r.http("get-code-reviews", "/api/v1/code/reviews");
-    await r.http("get-code-reviews-id", `/api/v1/code/reviews/${id}`);
-    await r.http(
-      "post-code-reviews-id-findings-findingid",
-      `/api/v1/code/reviews/${id}/findings/${findings[0]!.id}`,
-      { method: "POST", json: { action: "dismiss" } },
-    );
-    await r.http("get-code-reviews-id-threads", `/api/v1/code/reviews/${id}/threads`);
-    const reviewThread = `/api/v1/code/threads/${encodeURIComponent(key)}`;
-    await r.http("get-code-threads-id-review-files", `${reviewThread}/review/files`);
-    await r.http("get-code-threads-id-review-file", `${reviewThread}/review/file?path=src%2Fa.ts`);
-    await send(`/code/threads/${encodeURIComponent(key)}/review/drafts?target=github`, "POST", {
-      path: "src/a.ts",
-      side: "new",
-      startLine: 1,
-      endLine: 1,
-      quote: "export const a = 2;",
-      body: "Why 2?",
-    });
-    await r.http(
-      "get-code-threads-id-review-drafts-github",
-      `${reviewThread}/review/drafts?target=github`,
-    );
-    return local.home;
-  } finally {
-    installAppForTests({ codeGitHub: undefined });
-    local.cleanup();
-  }
+  return steps;
 }
 
 const PASSWORD = "android-wire-step-up";
@@ -621,8 +314,6 @@ function endpointsOf(routes: TestApp["routes"]): Array<{ method: string; path: s
   return [...rows].toSorted(([a], [b]) => a.localeCompare(b)).map(([, row]) => row);
 }
 
-const EVENT_LISTS = new Set(["get-code-threads-id-events", "get-code-events"]);
-
 const SECRETS: Array<[RegExp, string]> = [
   [/ticket=[\w-]+/g, "ticket=<ticket>"],
   [/"token":"[^"]+"/g, '"token":"<token>"'],
@@ -630,15 +321,15 @@ const SECRETS: Array<[RegExp, string]> = [
   [/\([0-9a-f]{7}\)/g, "(<sha>)"],
 ];
 
-function scrub(steps: unknown, home: string): TraceStep[] {
-  let text = JSON.stringify(steps).replaceAll(home, "/home/wire");
+function scrub(steps: unknown): TraceStep[] {
+  let text = JSON.stringify(steps);
   for (const [pattern, mask] of SECRETS) text = text.replace(pattern, mask);
   return JSON.parse(text) as TraceStep[];
 }
 
-function fixturesOf({ steps, home }: { steps: TraceStep[]; home: string }): Map<string, unknown> {
+function fixturesOf(steps: TraceStep[]): Map<string, unknown> {
   const out = new Map<string, unknown>();
-  for (const step of scrub(normalize(steps), home)) {
+  for (const step of scrub(normalize(steps))) {
     if ("http" in step) {
       expect([200, 201], `${step.method} ${step.path}: ${JSON.stringify(step.body)}`).toContain(
         step.status,
@@ -646,7 +337,7 @@ function fixturesOf({ steps, home }: { steps: TraceStep[]; home: string }): Map<
       out.set(step.http, (step.body as { data: unknown }).data);
     } else if ("sse" in step) {
       expect(step.frames.length, `frames from ${step.path}`).toBeGreaterThan(0);
-      out.set(step.sse, EVENT_LISTS.has(step.sse) ? step.frames : step.frames[0]);
+      out.set(step.sse, step.frames[0]);
     }
   }
   return out;

@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bot } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { EmptyState } from "@groot/ui/empty-state";
-import { chatBots, useBotsStore } from "../../store/bots";
+import { useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { toast } from "sonner";
@@ -15,16 +15,13 @@ import { ChatPane } from "../../components/ChatPane";
 import { PastChatPane } from "../../components/PastChatPane";
 import { BotsSection } from "../../components/shell/BotsSection";
 import { NavButton } from "../../components/shell/NavButton";
-import { ProjectChat } from "../code/ProjectChat";
 
 export function ChatWorkspace() {
   const { botId, chatId } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const allBots = useBotsStore((s) => s.bots);
+  const bots = useBotsStore((s) => s.bots);
   const role = viewerRole(useViewer());
-  const owner = role === "owner";
-  const bots = useMemo(() => chatBots(allBots, owner), [allBots, owner]);
   const loading = useBotsStore((s) => s.loading);
   const models = useBotsStore((s) => s.models);
   const canAnswer = useBotsStore((s) => s.canAnswer);
@@ -41,13 +38,7 @@ export function ChatWorkspace() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, openCreateBot]);
 
-  const adopted = useBotsStore((s) => (botId ? s.fullBots[botId] : undefined));
-  const projectId =
-    owner && !chatId ? (allBots.find((b) => b.id === botId) ?? adopted)?.projectId : null;
-  const currentListBot = useMemo(
-    () => allBots.find((b) => b.id === botId && (chatId || !owner || !b.projectId)) ?? null,
-    [allBots, botId, chatId, owner],
-  );
+  const currentListBot = useMemo(() => bots.find((b) => b.id === botId) ?? null, [bots, botId]);
   const currentId = currentListBot?.id;
   const currentConversation = currentListBot?.conversationId;
 
@@ -68,19 +59,11 @@ export function ChatWorkspace() {
   }, [currentId]);
 
   useEffect(() => {
-    if (role === "loading" || !loaded || currentId || projectId) return;
+    if (role === "loading" || !loaded || currentId) return;
     if (!desktop && !botId) return;
     const target = desktop ? landingBotId(bots) : null;
     navigate(target ? `/chats/${target}` : "/chats", { replace: true });
-  }, [role, loaded, currentId, projectId, desktop, botId, bots, navigate]);
-
-  if (projectId) {
-    return (
-      <div className="h-full min-h-0">
-        <ProjectChat projectId={projectId} />
-      </div>
-    );
-  }
+  }, [role, loaded, currentId, desktop, botId, bots, navigate]);
 
   return (
     <div className="h-full min-h-0">

@@ -19,7 +19,6 @@ const TRIP = {
   id: "trip-bot",
   name: "Trip Bot",
   pinned: false,
-  projectId: null,
 } as unknown as BotListEntry;
 
 let api: ReturnType<typeof fakeApi>;

@@ -13,10 +13,6 @@ const STATUS_TONE: Record<StatusTone, { text: string; dot: string }> = {
   accent: { text: "text-primary", dot: "bg-primary" },
 };
 
-export function statusTextClass(tone: StatusTone): string {
-  return STATUS_TONE[tone].text;
-}
-
 export function MachineStatusBadge<Status extends string>({
   status,
   labels,

@@ -11,8 +11,6 @@ import {
 } from "../fixtures";
 import { useFreshTestDatabase } from "../fixtures/test-db";
 import { issueStepUp } from "../../../apps/web/src/server/api/vault/vault.stepup";
-import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
-import { fakeHarness } from "../code/fake-harness";
 import { bots, db } from "../../../apps/web/src/server/db";
 
 const SAMPLES = path.join(
@@ -20,10 +18,7 @@ const SAMPLES = path.join(
   "../../../mobile/android/app/src/test/resources/wire-requests.json",
 );
 
-const UNREACHED: Record<string, string> = {
-  "code.addGithubDraft":
-    "A GitHub draft needs an open PR review. The route parses the same draftSchema for code.addReviewDraft, which reaches it.",
-};
+const UNREACHED: Record<string, string> = {};
 
 interface Sample {
   call: string;
@@ -49,10 +44,8 @@ beforeEach(async () => {
   stopSettled = startTestSettled(await openAppRuntime());
   await resetAppTables();
   await db.insert(bots).values({ id: "id1", name: "A", modelId: null, conversationId: "9001" });
-  setCodeHub(createCodeHub({ instances: [fakeHarness()], listDebounceMs: 5 }))!.start();
 });
 afterEach(async () => {
-  setCodeHub(undefined);
   await stopSettled();
   await closeAppRuntime();
 });

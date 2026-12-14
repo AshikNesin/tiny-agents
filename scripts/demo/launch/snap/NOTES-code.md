@@ -1,9 +1,12 @@
 # Code states
 
-These snapshots were captured with the Claude Code harness, which tiny-agents
-no longer has (ADR 0102). The staging tool that made them
-(`tools/stage-code.mjs`) was removed with it, so the files under `desktop/` and
-`mobile/` are kept as they are and can no longer be re-staged.
+These snapshots show the Code page, which tiny-agents no longer has: a bot
+now hands coding work to T3 Code (`docs/features/code.md`). They were captured
+with the Claude Code harness, removed earlier (ADR 0102), and the staging tool
+that made them (`tools/stage-code.mjs`) went with it. The files under
+`desktop/` and `mobile/` are kept only so the rendered film can be rebuilt as
+it was; they can no longer be re-staged. A new cut of the film needs this beat
+replaced.
 
 ## States (both modes)
 

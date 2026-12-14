@@ -29,7 +29,6 @@
         "memoryTidiedAt": null,
         "pinnedAt": null,
         "browserProfile": "shared",
-        "projectId": null,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z",
         "skillIds": [],
@@ -72,8 +71,7 @@
           "replying": false,
           "approvals": 0,
           "questions": 0,
-          "pinnedAt": null,
-          "projectId": null
+          "pinnedAt": null
         }
       ]
     }
@@ -102,7 +100,6 @@
           "trouble": null,
           "waitingFor": null,
           "closeProposed": false,
-          "codeEngine": "auto",
           "bot": null,
           "waits": {
             "approvals": 0,

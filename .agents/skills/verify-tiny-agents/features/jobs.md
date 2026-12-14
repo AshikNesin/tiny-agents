@@ -1,6 +1,6 @@
 # Background jobs
 
-The owner watches the background queue on `/jobs`: per-state counts that filter the list, a table of jobs with a row menu, a detail page per job with its overview, payload, output, error and logs, and the lifecycle buttons the job's state allows (Cancel, Resume, Retry, Re-run, Delete). The app's own recurring jobs (`routines-tick` every minute, the nightly `memory-tidy` and `code-review-prune`) are the everyday rows.
+The owner watches the background queue on `/jobs`: per-state counts that filter the list, a table of jobs with a row menu, a detail page per job with its overview, payload, output, error and logs, and the lifecycle buttons the job's state allows (Cancel, Resume, Retry, Re-run, Delete). The app's own recurring jobs (`routines-tick` every minute, the nightly `memory-tidy` and `memory-tidy`) are the everyday rows.
 
 ## Sub-features
 
@@ -25,16 +25,16 @@ The owner watches the background queue on `/jobs`: per-state counts that filter 
 
 Preconditions:
 
-- Baseline run, doctor OK, signed in. Both job types the journey runs are real: `routines-tick` (fires routines already due, so running it early is harmless) and `code-review-prune` (a verify instance has no review checkouts to prune).
+- Baseline run, doctor OK, signed in. Both job types the journey runs are real: `routines-tick` (fires routines already due, so running it early is harmless) and `memory-tidy` (a verify instance has no model to tidy with, so it ends at once).
 
 - **Armed job.** Setup (API): `POST /api/v1/jobs` `{ jobName: "routines-tick", data: { verify: <stamp> }, options: { delaySeconds: 3600 } }`; state `created`.
 - **List and filter.** `/jobs`: heading `Jobs`, row `Job routines-tick (<short>)` with status `Created`. Stat tile button `Created …` → URL `state=created`, heading `Created jobs`, button `Purge Created`.
 - **Row link.** Link `View details for job routines-tick (<short>)` opens the detail page.
 - **Detail.** `/jobs/routines-tick/<id>`: heading `routines-tick`, the id, `Created`, `Overview`, `Retries`, the stamp in Data, `No logs available`; buttons `Cancel` and `Delete`, no `Retry`.
 - **Cancel / Resume.** `Cancel` → toast `Job has been cancelled`, buttons `Resume` + `Retry`, API state `cancelled`. `Resume` → toast `Job has been resumed`; the tick runs and the page polls to `Completed` with `Re-run`; API state `completed`.
-- **Add job.** `Add job` → dialog `Add new job`: payload editor (CodeMirror) `{"verify": "<stamp>", "via": "add-job"}`, button `Job type` → menuitem `code-review-prune`, `Add job`. Toast `Job has been added to the queue.`; the job reaches `completed`. The toast link `View job (<short>)` opens it. Its detail shows `Completed`, the payload, `Re-run` and `Delete`, no `Cancel` or `Retry`.
-- **Re-run.** On that detail page `Re-run` → toast `Job re-run created.`; a new `code-review-prune` job with the same data exists and completes; the original stays `completed`.
-- **Delete.** `/jobs?state=completed`: heading `Completed jobs`, row menu `Actions for job code-review-prune (<short>)` on the copy → `Delete` → alertdialog `Delete job code-review-prune (<short>)?` → `Delete`; toast `Job has been deleted`; API 404. Detail `Delete` on the original → confirm → back on `/jobs`; API 404.
+- **Add job.** `Add job` → dialog `Add new job`: payload editor (CodeMirror) `{"verify": "<stamp>", "via": "add-job"}`, button `Job type` → menuitem `memory-tidy`, `Add job`. Toast `Job has been added to the queue.`; the job reaches `completed`. The toast link `View job (<short>)` opens it. Its detail shows `Completed`, the payload, `Re-run` and `Delete`, no `Cancel` or `Retry`.
+- **Re-run.** On that detail page `Re-run` → toast `Job re-run created.`; a new `memory-tidy` job with the same data exists and completes; the original stays `completed`.
+- **Delete.** `/jobs?state=completed`: heading `Completed jobs`, row menu `Actions for job memory-tidy (<short>)` on the copy → `Delete` → alertdialog `Delete job memory-tidy (<short>)?` → `Delete`; toast `Job has been deleted`; API 404. Detail `Delete` on the original → confirm → back on `/jobs`; API 404.
 - **Not found.** `/jobs/routines-tick/00000000-0000-4000-8000-000000000000` → `Job not found`, `Back to Jobs`.
 - **Proof.** `ta-verify drive $S/journeys/jobs.mjs` → `jobs/list`, `jobs/filtered-created`, `jobs/detail-created`, `jobs/detail-cancelled`, `jobs/detail-resumed-completed`, `jobs/detail-completed`, `jobs/detail-rerun`, `jobs/not-found`, plus `jobs/bug-N` for each known bug.
 

@@ -2,7 +2,6 @@ import { approvalOf } from "./approvals";
 import { credentialsOf } from "./credentials";
 import { secretRedactor } from "./redact";
 import { takeoverOf } from "@tiny-agents/sandbox/computer";
-import { codingResultOf } from "./toolkits/coding";
 import { questionsOf } from "./toolkits/questions";
 import type { ChatToolCall, ChatToolStatus } from "./types";
 import { record } from "@tiny-agents/std";
@@ -44,7 +43,7 @@ export function finishedToolRow(outcome: ToolOutcome): ToolCallRow {
   const credentials = credentialsOf(details);
   const takeover = takeoverOf(approved?.result ?? details);
   const limit = limitOf(details);
-  const coding = codingResultOf(approved?.result ?? details);
+  const exitCode = exitCodeOf(approved?.result ?? details);
   const waitedMs = approved?.waitedMs;
   return {
     status: finishedStatus(outcome, diagnostics),
@@ -68,7 +67,7 @@ export function finishedToolRow(outcome: ToolOutcome): ToolCallRow {
     ...(credentials ? { credentials } : {}),
     ...(takeover ? { takeover } : {}),
     ...(limit ? { limit } : {}),
-    ...coding,
+    ...(exitCode !== undefined ? { exitCode } : {}),
   };
 }
 
@@ -141,27 +140,14 @@ function sourcesOf(details: unknown): ChatToolCall["sources"] {
 
 function codeOf(details: unknown): ChatToolCall["code"] {
   const outer = record(details);
-  const result = record(outer?.result);
-  const code = record(outer?.code ?? result?.code);
-  if (code && typeof code.threadId === "string" && typeof code.url === "string") {
-    return {
-      threadId: code.threadId,
-      harness: typeof code.harness === "string" ? code.harness : "Shelley",
-      title: typeof code.title === "string" ? code.title : null,
-      cwd: typeof code.cwd === "string" ? code.cwd : null,
-      url: code.url,
-    };
-  }
-  const legacy = record(outer?.shelley ?? result?.shelley);
-  if (!legacy || typeof legacy.conversationId !== "string" || typeof legacy.url !== "string")
-    return undefined;
-  return {
-    threadId: `shelley:${legacy.conversationId}`,
-    harness: "Shelley",
-    title: typeof legacy.slug === "string" ? legacy.slug : null,
-    cwd: typeof legacy.cwd === "string" ? legacy.cwd : null,
-    url: legacy.url,
-  };
+  const code = record(outer?.code ?? record(outer?.result)?.code);
+  if (!code || typeof code.id !== "string" || typeof code.title !== "string") return undefined;
+  return { id: code.id, title: code.title, repo: typeof code.repo === "string" ? code.repo : null };
+}
+
+function exitCodeOf(details: unknown): number | undefined {
+  const exitCode = record(details)?.exitCode;
+  return typeof exitCode === "number" ? exitCode : undefined;
 }
 
 function artifactOf(details: unknown): ChatToolCall["artifact"] {

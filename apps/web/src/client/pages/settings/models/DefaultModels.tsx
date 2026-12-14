@@ -8,7 +8,7 @@ import { useModelMutations } from "../../../queries/models";
 import { ModelPicker, type ModelPickerOption } from "../../../components/ModelPicker";
 import { ROLE_LABEL, ROLES } from "./model-labels";
 import { modelOptions } from "./model-options";
-import { SETTINGS_ROW, SettingsGroup } from "../../code/SettingsRows";
+import { SETTINGS_ROW, SettingsGroup } from "../../../components/SettingsRows";
 
 function fallbackLabel(options: ModelPickerOption[], modelId: string | null): string {
   const option = modelId ? options.find((o) => o.id === modelId) : undefined;

@@ -1,0 +1,630 @@
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import type { Notification } from "@groot/core/notification/notifier";
+import type { AgentRuntime } from "../../../packages/agent/src/index";
+import { ORCHESTRATOR_OUTPUT_SCHEMA } from "../../../packages/t3code/src/index";
+import {
+  db,
+  handoffRuns,
+  handoffs,
+  routineRuns,
+  routines,
+  tasks,
+} from "../../../apps/web/src/server/db";
+import { app as appRoot } from "../../../apps/web/src/server/app-root";
+import { coreOptionDef, saveSetting } from "../../../apps/web/src/server/api/options/options";
+import { codeStore } from "../../../apps/web/src/server/api/t3code/handoffs.service";
+import {
+  deliverHandoffReply,
+  startHandoffWatch,
+  type HandoffWatch,
+  type WatchDeps,
+} from "../../../apps/web/src/server/api/t3code/handoffs.watch";
+import { requireTask } from "../../../apps/web/src/server/api/tasks/tasks.service";
+import { viewTask } from "../../../apps/web/src/server/api/tasks/tasks.view";
+import type { CodeHandoffData } from "../../../apps/web/src/shared/api/t3code";
+import { api, createTestApp } from "../helpers";
+import {
+  authToken,
+  closeAppRuntime,
+  eventually,
+  openAppRuntime,
+  resetAppTables,
+  seedBot,
+  TEST_MODEL,
+  type SeededBot,
+} from "../fixtures";
+import { fakeT3, ORCHESTRATOR, runOf, type FakeT3 } from "./fake-t3";
+
+let runtime: AgentRuntime;
+let t3: FakeT3;
+let notes: Notification[];
+const watches: HandoffWatch[] = [];
+
+function set(key: string, value: string): void {
+  saveSetting(key, coreOptionDef(key)!, value);
+}
+
+beforeEach(async () => {
+  await resetAppTables();
+  runtime = await openAppRuntime();
+  t3 = fakeT3();
+  notes = [];
+  appRoot().t3code = { signIns: new Map(), fetch: t3.fetch };
+  set("t3codeUrl", "https://t3.example.com");
+  set("t3codeToken", "bearer-for-tests");
+  set("t3codeOrchestratorThread", ORCHESTRATOR);
+});
+
+afterEach(async () => {
+  for (const watch of watches.splice(0)) watch.stop();
+  for (const key of ["t3codeUrl", "t3codeToken", "t3codeOrchestratorThread"]) set(key, "");
+  appRoot().t3code = { signIns: new Map() };
+  await closeAppRuntime();
+  await resetAppTables();
+});
+
+const intoChat: WatchDeps["deliver"] = (owed) => deliverHandoffReply(runtime, owed);
+
+function watch(deliver: WatchDeps["deliver"] = intoChat) {
+  const started = startHandoffWatch({
+    deliver,
+    notify: (notification) => void notes.push(notification),
+    pollMs: 3_600_000,
+  });
+  watches.push(started);
+  return async () => {
+    await started.tick();
+    await started.tick();
+  };
+}
+
+async function repliesIn(where: SeededBot | number): Promise<string[]> {
+  const ref = typeof where === "number" ? where : Number(where.conversationId);
+  const state = await runtime.readChat(ref);
+  return state.messages
+    .filter((message) => message.role === "user" && message.requestId?.startsWith("code-"))
+    .map((message) => message.text);
+}
+
+const ok = <T extends object>(value: T | { error: string }): T => {
+  if ("error" in value) throw new Error(value.error);
+  return value;
+};
+
+const startFrom = (ref: SeededBot | number, idempotencyKey: string, repo?: string) =>
+  codeStore.start({
+    conversationId: typeof ref === "number" ? ref : Number(ref.conversationId),
+    idempotencyKey,
+    brief: "Goal: Fix the cart total\n\nDone when: the cart tests pass",
+    ...(repo ? { repo } : {}),
+  });
+
+const rowOf = async (id: string) =>
+  (await db.query.handoffs.findFirst({ where: eq(handoffs.id, id) }))!;
+
+const result = (requestId: string, more: Record<string, unknown> = {}) => ({
+  requestId,
+  status: "done",
+  summary: "Discounts now count in the cart total.",
+  threads: [{ link: "[Fix cart](t3://threads/a1b2)", threadId: "mcp:launch:a1b2" }],
+  pullRequests: [{ url: "https://github.com/acme/shop/pull/12", state: "merged" }],
+  ...more,
+});
+
+const conversation = () => runtime.createConversation({ modelId: TEST_MODEL, systemPrompt: "" });
+
+describe("starting a coding task", () => {
+  it("sends one request to the orchestrator thread with no project, branch or GitHub, and records who asked", async () => {
+    const bot = await seedBot({ name: "Shop bot" });
+    const started = ok(await startFrom(bot, "k1", "acme/shop"));
+
+    expect(started).toEqual({
+      task: started.task,
+      title: "Fix the cart total",
+      repo: "acme/shop",
+      state: "working",
+      summary: null,
+      question: null,
+      threads: [],
+      pullRequests: [],
+    });
+    expect(t3.calls()).toEqual([
+      {
+        name: "t3_thread_send",
+        arguments: {
+          threadId: ORCHESTRATOR,
+          mode: "queue",
+          clientRequestId: started.task,
+          outputSchema: ORCHESTRATOR_OUTPUT_SCHEMA,
+          message:
+            `[tiny-agents request ${started.task}]\n` +
+            "tiny-agents hands you this coding request. Orchestrate it as you normally do: you choose the project, branch, PR and merge, and pick or launch the threads that do the work. tiny-agents opens no pull request and touches no repository.\n" +
+            "\n" +
+            "Asked by: Shop bot (a tiny-agents bot)\n" +
+            "Repository: acme/shop\n" +
+            `Return the result through this message's structured output (t3_submit_output), with requestId "${started.task}". You may submit it in a later turn, after your delegates finish. Use status "needs_user" with a question when only the owner can decide, "failed" when the work cannot be done, and list every thread and pull request you used.\n` +
+            "\n" +
+            "Request:\n" +
+            "Goal: Fix the cart total\n\nDone when: the cart tests pass",
+        },
+      },
+    ]);
+    expect(await rowOf(started.task)).toMatchObject({
+      botId: bot.id,
+      conversationId: bot.conversationId,
+      status: "running",
+      repo: "acme/shop",
+    });
+    expect(await db.select().from(handoffRuns)).toMatchObject([
+      { handoffId: started.task, threadId: ORCHESTRATOR, runId: runOf(1), settledAt: null },
+    ]);
+  });
+
+  it("starts with no repository at all", async () => {
+    const bot = await seedBot();
+    const started = ok(await startFrom(bot, "k1"));
+    expect(started.repo).toBeNull();
+    expect(t3.queued[0]!.message).not.toContain("Repository:");
+  });
+
+  it("makes one request however often the same start is replayed", async () => {
+    const bot = await seedBot();
+    const [first, replay] = await Promise.all([startFrom(bot, "k1"), startFrom(bot, "k1")]);
+    const later = await startFrom(bot, "k1");
+    expect(ok(replay).task).toBe(ok(first).task);
+    expect(ok(later).task).toBe(ok(first).task);
+    expect(t3.queued).toHaveLength(1);
+    expect(await db.$count(handoffs)).toBe(1);
+    expect(await db.$count(handoffRuns)).toBe(1);
+  });
+
+  it("sends a start a restart cut off under the same request id, so T3 Code takes it once", async () => {
+    const bot = await seedBot();
+    const [cutOff] = await db
+      .insert(handoffs)
+      .values({
+        botId: bot.id,
+        conversationId: bot.conversationId,
+        idempotencyKey: "k1",
+        title: "Fix the cart total",
+        brief: "Fix the cart total",
+        status: "starting",
+      })
+      .returning();
+
+    const resumed = ok(await startFrom(bot, "k1"));
+    expect(resumed).toMatchObject({ task: cutOff!.id, state: "working" });
+    expect(t3.queued.map((send) => send.clientRequestId)).toEqual([cutOff!.id]);
+  });
+
+  it("fails with words the bot can relay when T3 Code has no orchestrator thread, and never calls it", async () => {
+    set("t3codeOrchestratorThread", "");
+    const bot = await seedBot();
+    const failed = await startFrom(bot, "k1");
+    expect(failed).toEqual({
+      error:
+        "T3 Code is offline or not set up, so this coding task was not started. T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings, T3 Code. Tell the owner, and try again later.",
+    });
+    expect(await startFrom(bot, "k1")).toEqual(failed);
+    expect(t3.sent).toEqual([]);
+    expect(await db.select({ status: handoffs.status }).from(handoffs)).toEqual([
+      { status: "unsent" },
+    ]);
+  });
+
+  it("fails the same way when T3 Code is not set up, cannot be reached or refuses the sign-in", async () => {
+    const bot = await seedBot();
+    set("t3codeToken", "");
+    expect(await startFrom(bot, "k1")).toEqual({
+      error:
+        "T3 Code is offline or not set up, so this coding task was not started. T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings, T3 Code. Tell the owner, and try again later.",
+    });
+
+    set("t3codeToken", "bearer-for-tests");
+    t3.state.unreachable = true;
+    expect(await startFrom(bot, "k2")).toEqual({
+      error:
+        "T3 Code is offline or not set up, so this coding task was not started. Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings, T3 Code is right. Tell the owner, and try again later.",
+    });
+
+    t3.state.unreachable = false;
+    t3.state.bearer = "another-bearer";
+    expect(await startFrom(bot, "k3")).toEqual({
+      error:
+        "T3 Code is offline or not set up, so this coding task was not started. T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine. Tell the owner, and try again later.",
+    });
+    expect(t3.queued).toEqual([]);
+  });
+
+  it("shows a task whose code never reached T3 Code as needing the owner, until a later start goes through", async () => {
+    const bot = await seedBot();
+    const thread = await conversation();
+    const [task] = await db
+      .insert(tasks)
+      .values({ title: "Fix the cart", botId: bot.id, conversationId: String(thread) })
+      .returning();
+    const state = async () => {
+      const view = await viewTask(await requireTask(task!.id), runtime);
+      return [view.state, view.code.map((handoff) => handoff.status)];
+    };
+
+    t3.state.unreachable = true;
+    await startFrom(thread, "k1");
+    expect(await state()).toEqual(["needs_you", ["unsent"]]);
+    await db.update(handoffs).set({ createdAt: new Date(Date.now() - 60_000) });
+
+    t3.state.unreachable = false;
+    ok(await startFrom(thread, "k2"));
+    expect(await state()).toEqual(["working", ["unsent", "running"]]);
+  });
+});
+
+describe("a coding task's result", () => {
+  it("comes back to the chat that asked, once, with the threads and pull requests T3 Code named", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    await turn();
+    expect(await repliesIn(bot)).toEqual([]);
+
+    t3.finish(runOf(1), result(task));
+    await turn();
+    await turn();
+
+    expect(await repliesIn(bot)).toEqual([
+      `**Reply from T3 Code:** T3 Code finished **Fix the cart total** (${task}).\n\n` +
+        "Discounts now count in the cart total.\n\n" +
+        "- Thread: [Fix cart](t3://threads/a1b2)\n" +
+        "- Pull request (merged): https://github.com/acme/shop/pull/12",
+    ]);
+    expect(await rowOf(task)).toMatchObject({
+      status: "done",
+      summary: "Discounts now count in the cart total.",
+      question: null,
+      threads: '[{"link":"[Fix cart](t3://threads/a1b2)","threadId":"mcp:launch:a1b2"}]',
+      pullRequests: '[{"url":"https://github.com/acme/shop/pull/12","state":"merged"}]',
+    });
+    expect(notes).toMatchObject([
+      {
+        event: "code.update",
+        title: "✅ T3 Code finished Fix the cart total",
+        message: "Discounts now count in the cart total.",
+        path: `/chats/${bot.id}`,
+      },
+    ]);
+    expect(ok(await codeStore.read({ conversationId: Number(bot.conversationId) }))).toEqual({
+      task,
+      title: "Fix the cart total",
+      repo: null,
+      state: "done",
+      summary: "Discounts now count in the cart total.",
+      question: null,
+      threads: ["[Fix cart](t3://threads/a1b2)"],
+      pullRequests: ["https://github.com/acme/shop/pull/12 (merged)"],
+    });
+  });
+
+  it("marks the task failed when T3 Code says so, or when its turn ends with no result", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const said = ok(await startFrom(bot, "k1"));
+    const lost = ok(await startFrom(bot, "k2"));
+    t3.finish(
+      runOf(1),
+      result(said.task, {
+        status: "failed",
+        summary: "The repository is gone.",
+        threads: [],
+        pullRequests: [],
+      }),
+    );
+    t3.end(runOf(2), "interrupted");
+    await turn();
+
+    await eventually(async () => expect(await repliesIn(bot)).toHaveLength(2));
+    expect((await repliesIn(bot)).sort()).toEqual(
+      [
+        `**Reply from T3 Code:** T3 Code could not finish **Fix the cart total** (${said.task}).\n\nThe repository is gone.`,
+        `**Reply from T3 Code:** T3 Code lost track of **Fix the cart total** (${lost.task}): T3 Code's turn for this request ended (interrupted) without returning a result. Tell the owner; code_send can ask it again.`,
+      ].sort(),
+    );
+    expect((await rowOf(said.task)).status).toBe("failed");
+    expect(await rowOf(lost.task)).toMatchObject({
+      status: "failed",
+      summary: "T3 Code's turn for this request ended (interrupted) without returning a result.",
+    });
+    expect(notes.map((note) => [note.event, note.title])).toEqual([
+      ["code.update", "⚠️ T3 Code could not finish Fix the cart total"],
+      ["code.update", "⚠️ T3 Code could not finish Fix the cart total"],
+    ]);
+  });
+
+  it("asks the owner T3 Code's question, and sends their answer back as a reply to the same request", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(
+      runOf(1),
+      result(task, {
+        status: "needs_user",
+        summary: "There are two ways to round.",
+        question: "Round the total up or down?",
+        pullRequests: [],
+      }),
+    );
+    await turn();
+
+    expect(await rowOf(task)).toMatchObject({
+      status: "needs_user",
+      question: "Round the total up or down?",
+    });
+    expect(notes).toMatchObject([
+      {
+        event: "code.needs_you",
+        category: "needs_input",
+        title: "✋ T3 Code needs you on Fix the cart total",
+        message: "Round the total up or down?",
+      },
+    ]);
+    expect((await repliesIn(bot))[0]).toBe(
+      `**Reply from T3 Code:** T3 Code needs the owner's answer on **Fix the cart total** (${task}): Round the total up or down? Ask the owner, then pass their answer on with code_send.\n\n` +
+        "There are two ways to round.\n\n" +
+        "- Thread: [Fix cart](t3://threads/a1b2)",
+    );
+
+    const answer = {
+      conversationId: Number(bot.conversationId),
+      idempotencyKey: "answer-1",
+      message: "Round down.",
+    };
+    expect(await codeStore.send(answer)).toEqual({ task });
+    expect(await codeStore.send(answer)).toEqual({ task });
+    expect(t3.queued).toHaveLength(2);
+    expect(t3.queued[1]).toEqual({
+      threadId: ORCHESTRATOR,
+      mode: "queue",
+      clientRequestId: `${task}-reply-answer-1`,
+      outputSchema: ORCHESTRATOR_OUTPUT_SCHEMA,
+      message:
+        `[tiny-agents reply ${task}]\n` +
+        `The owner answers about the tiny-agents request ${task}.\n` +
+        `Return the result through this message's structured output (t3_submit_output), with requestId "${task}". You may submit it in a later turn, after your delegates finish. Use status "needs_user" with a question when only the owner can decide, "failed" when the work cannot be done, and list every thread and pull request you used.\n` +
+        "\n" +
+        "Round down.",
+    });
+    expect(await rowOf(task)).toMatchObject({ status: "running", question: null });
+
+    t3.finish(runOf(2), result(task));
+    await turn();
+    expect((await rowOf(task)).status).toBe("done");
+    await eventually(async () => expect(await repliesIn(bot)).toHaveLength(2));
+  });
+
+  it("delivers both results when a follow-up is sent while the first run still works", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    expect(
+      await codeStore.send({
+        conversationId: Number(bot.conversationId),
+        idempotencyKey: "more-1",
+        task,
+        message: "Also fix the tax line.",
+      }),
+    ).toEqual({ task });
+
+    t3.finish(runOf(1), result(task, { summary: "Cart total fixed." }));
+    await turn();
+    expect((await rowOf(task)).status).toBe("running");
+
+    t3.finish(
+      runOf(2),
+      result(task, {
+        summary: "Tax line fixed too.",
+        threads: [{ link: "[Fix tax](t3://threads/c3d4)", threadId: "mcp:launch:c3d4" }],
+        pullRequests: [{ url: "https://github.com/acme/shop/pull/13", state: "open" }],
+      }),
+    );
+    await turn();
+
+    await eventually(async () => expect(await repliesIn(bot)).toHaveLength(2));
+    const replies = await repliesIn(bot);
+    expect(replies[0]).toContain("Cart total fixed.");
+    expect(replies[1]).toContain("Tax line fixed too.");
+    const row = await rowOf(task);
+    expect(row.status).toBe("done");
+    expect(row.threads).toBe(
+      '[{"link":"[Fix cart](t3://threads/a1b2)","threadId":"mcp:launch:a1b2"},{"link":"[Fix tax](t3://threads/c3d4)","threadId":"mcp:launch:c3d4"}]',
+    );
+    expect(row.pullRequests).toBe(
+      '[{"url":"https://github.com/acme/shop/pull/12","state":"merged"},{"url":"https://github.com/acme/shop/pull/13","state":"open"}]',
+    );
+  });
+
+  it("keeps a result it could not deliver and tries again until it lands, once", async () => {
+    const bot = await seedBot();
+    let failures = 2;
+    const turn = watch(async (owed) => {
+      if (failures-- > 0) throw new Error("the chat is unavailable");
+      await intoChat(owed);
+    });
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(runOf(1), result(task));
+    await turn();
+    expect(await repliesIn(bot)).toEqual([]);
+    expect((await rowOf(task)).status).toBe("done");
+
+    await turn();
+    await turn();
+    expect(await repliesIn(bot)).toHaveLength(1);
+    expect(notes).toHaveLength(1);
+  });
+
+  it("keeps waiting, and loses nothing, while T3 Code cannot be reached", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.state.unreachable = true;
+    await turn();
+    expect((await rowOf(task)).status).toBe("running");
+
+    t3.state.unreachable = false;
+    t3.finish(runOf(1), result(task));
+    await turn();
+    expect((await rowOf(task)).status).toBe("done");
+    expect(await repliesIn(bot)).toHaveLength(1);
+  });
+});
+
+describe("stopping a coding task", () => {
+  it("tells the orchestrator to cancel the request, and drops a result that arrives afterwards", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+
+    expect(await codeStore.stop({ conversationId: Number(bot.conversationId), task })).toEqual({
+      task,
+      stopped: true,
+    });
+    expect(t3.queued).toHaveLength(2);
+    expect(t3.queued[1]).toMatchObject({
+      threadId: ORCHESTRATOR,
+      mode: "queue",
+      message:
+        `[tiny-agents cancel ${task}]\n` +
+        `The owner stopped the tiny-agents request ${task}. Stop the work you started for it and do not open or merge anything more for it. No structured output is needed.`,
+    });
+    expect(t3.queued[1]).not.toHaveProperty("outputSchema");
+    expect((await rowOf(task)).status).toBe("stopped");
+
+    t3.finish(runOf(1), result(task));
+    await turn();
+    expect((await rowOf(task)).status).toBe("stopped");
+    expect(await repliesIn(bot)).toEqual([]);
+    expect(notes).toEqual([]);
+
+    expect(await codeStore.stop({ conversationId: Number(bot.conversationId), task })).toEqual({
+      task,
+      stopped: false,
+    });
+    expect(t3.queued).toHaveLength(2);
+  });
+});
+
+describe("a result goes back to the conversation that asked", () => {
+  it("lands in a task's own thread, not the bot's chat, and the notification opens the task", async () => {
+    const bot = await seedBot();
+    const thread = await conversation();
+    const [task] = await db
+      .insert(tasks)
+      .values({ title: "Fix the cart", botId: bot.id, conversationId: String(thread) })
+      .returning();
+    const turn = watch();
+    const started = ok(await startFrom(thread, "k1"));
+    t3.finish(runOf(1), result(started.task));
+    await turn();
+
+    expect(await repliesIn(thread)).toHaveLength(1);
+    expect((await repliesIn(thread))[0]).toContain("Discounts now count in the cart total.");
+    expect(await repliesIn(bot)).toEqual([]);
+    expect(notes.map((note) => note.path)).toEqual([`/tasks/${task!.id}`]);
+  });
+
+  it("lands in a routine run's conversation, not the bot's chat", async () => {
+    const bot = await seedBot();
+    const run = await conversation();
+    const [routine] = await db
+      .insert(routines)
+      .values({
+        botId: bot.id,
+        name: "nightly",
+        prompt: "Fix the flaky test.",
+        schedule: { kind: "interval", minutes: 60 },
+      })
+      .returning();
+    await db.insert(routineRuns).values({
+      routineId: routine!.id,
+      scheduledFor: new Date(),
+      status: "running",
+      requestId: "routine-run-1",
+      conversationId: String(run),
+    });
+    const turn = watch();
+    const started = ok(await startFrom(run, "k1"));
+    t3.finish(runOf(1), result(started.task));
+    await turn();
+
+    expect(await repliesIn(run)).toHaveLength(1);
+    expect(await repliesIn(bot)).toEqual([]);
+  });
+});
+
+describe("the hand-off routes", () => {
+  const web = createTestApp();
+  const call = async <T>(path: string, init: { method?: string; json?: unknown } = {}) =>
+    api<T>(web, `/api/v1/t3code${path}`, {
+      ...init,
+      token: await authToken("t3code-owner@example.com", 991_401),
+    });
+
+  it("list what bots handed over, send the owner's answer and stop a task", async () => {
+    const bot = await seedBot({ name: "Shop bot" });
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1", "acme/shop"));
+    t3.finish(
+      runOf(1),
+      result(task, { status: "needs_user", summary: "Two ways.", question: "Up or down?" }),
+    );
+    await turn();
+
+    const listed = await call<CodeHandoffData[]>("/handoffs");
+    expect(listed.status).toBe(200);
+    expect(listed.body.data).toMatchObject([
+      {
+        id: task,
+        title: "Fix the cart total",
+        repo: "acme/shop",
+        status: "needs_user",
+        question: "Up or down?",
+        threads: [{ link: "[Fix cart](t3://threads/a1b2)", threadId: "mcp:launch:a1b2" }],
+        pullRequests: [{ url: "https://github.com/acme/shop/pull/12", state: "merged" }],
+        bot: { id: bot.id, name: "Shop bot" },
+        inTask: false,
+      },
+    ]);
+
+    const answered = await call<CodeHandoffData>(`/handoffs/${task}/reply`, {
+      method: "POST",
+      json: { text: "Down." },
+    });
+    expect(answered.status).toBe(200);
+    expect(answered.body.data).toMatchObject({ status: "running", question: null });
+    expect(t3.queued[1]!.message).toContain(`[tiny-agents reply ${task}]`);
+    expect(t3.queued[1]!.message.endsWith("\nDown.")).toBe(true);
+
+    const stopped = await call<CodeHandoffData>(`/handoffs/${task}/stop`, { method: "POST" });
+    expect(stopped.body.data).toMatchObject({ status: "stopped" });
+    expect(t3.queued[2]!.message).toContain(`[tiny-agents cancel ${task}]`);
+
+    expect((await call("/handoffs/nope")).status).toBe(404);
+    expect(
+      (await call(`/handoffs/${task}/reply`, { method: "POST", json: { text: " " } })).status,
+    ).toBe(400);
+  });
+
+  it("answer 424 with the reason when the owner's answer cannot reach T3 Code", async () => {
+    const bot = await seedBot();
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.state.unreachable = true;
+    const answered = await call(`/handoffs/${task}/reply`, {
+      method: "POST",
+      json: { text: "Down." },
+    });
+    expect(answered.status).toBe(424);
+    expect(JSON.stringify(answered.body)).toContain(
+      "T3 Code could not be reached, so the message was not sent.",
+    );
+    expect((await rowOf(task)).status).toBe("running");
+  });
+});

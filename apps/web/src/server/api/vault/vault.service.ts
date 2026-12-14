@@ -216,11 +216,6 @@ function targetAllowed(row: VaultItemRow, kind: VaultTargetKind, target: string)
       return hostAllowed(row, target);
     case "provider":
       return row.audience === "app" && hostAllowed(row, target);
-    case "github":
-      return (
-        row.audience === "app" &&
-        (hostAllowed(row, "github.com") || hostAllowed(row, "api.github.com"))
-      );
     case "command":
       return parseList(row.hostsJson).length > 0;
     case "connection":
@@ -551,18 +546,6 @@ export async function resolveProviderSecret(
       { handle, tool: "model", targetKind: "provider", target: input.host, approved: false },
       { unattended: false },
       { botScoped: false, usedBy: input.providerName, auditUse: false },
-      ["value"],
-      async (values) => values.value!.reveal(),
-    ),
-  );
-}
-
-export async function resolveGitHubToken(handle: string): Promise<string> {
-  return appValue(handle, `${handle}\0github`, () =>
-    runUse(
-      { handle, tool: "github", targetKind: "github", target: "api.github.com", approved: false },
-      { unattended: false },
-      { botScoped: false, usedBy: "code:github", auditUse: false },
       ["value"],
       async (values) => values.value!.reveal(),
     ),

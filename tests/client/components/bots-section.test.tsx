@@ -39,7 +39,6 @@ function stored(id: string, pinnedAt: string | null): Bot {
     memoryCapturedThrough: null,
     pinnedAt,
     browserProfile: "shared",
-    projectId: null,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     toolPermissions: {},
@@ -65,7 +64,6 @@ function bot(id: string, overrides: Partial<BotListEntry> = {}): BotListEntry {
     approvals: 0,
     questions: 0,
     pinnedAt: null,
-    projectId: null,
     ...overrides,
   };
 }
@@ -116,7 +114,6 @@ function runningTask(botId: string): Task {
     trouble: null,
     waitingFor: null,
     closeProposed: false,
-    codeEngine: "auto",
     waits: { approvals: 0, questions: 0 },
     code: [],
   };

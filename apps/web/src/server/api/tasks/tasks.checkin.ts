@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { createNamespaceKv } from "@groot/core/kv";
 import { logger } from "@groot/core/logger";
 import { registerJobHandler } from "@groot/jobs/server/worker";
 import { scheduleJob } from "@groot/jobs/server/queue";
 import { app } from "../../app-root";
-import { botCheckins, bots, codeProjects, codePullRequests, codeReviews, db } from "../../db";
+import { botCheckins, bots, db } from "../../db";
 import {
   FOLLOW_UPS_PER_CHECKIN,
   FOLLOW_UP_AFTER_MS,
@@ -21,7 +21,6 @@ import {
 } from "../../../shared/checkin";
 import { startsItsWork, type Autonomy } from "../../../shared/autonomy";
 import { briefOf } from "../../../shared/brief";
-import { autofixLabels } from "../../../shared/machines/autofix";
 import { conversationRef } from "../bots/bots.conversation";
 import { notifyMorningBrief } from "../notifications/notifications.wiring";
 import { ownerTimeZone } from "../routines/routines.schedule";
@@ -55,8 +54,7 @@ const PROMPT_CHARS = 2_000;
 const SYSTEM =
   "You are a bot checking your own area for the owner, unasked. You are given your " +
   "instructions, your open tasks, what you finished lately, what the owner said to you " +
-  "lately, suggestions the owner already dismissed, and the state of your repository if " +
-  "you have one. Decide whether one piece of work is " +
+  "lately and suggestions the owner already dismissed. Decide whether one piece of work is " +
   "worth suggesting now. Suggest only work the owner asked for or clearly needs, that is not " +
   "already an open task, and that was not dismissed. A dismissed suggestion may carry the " +
   "owner's reason; do not suggest anything like it again. When nothing qualifies, reply with " +
@@ -71,7 +69,6 @@ interface CheckinBot {
   modelId: string | null;
   conversationId: string;
   autonomy: Exclude<Autonomy, "ask">;
-  projectId?: string | null;
 }
 
 interface Gathered {
@@ -79,61 +76,6 @@ interface Gathered {
   finished: string[];
   dismissed: string[];
   said: string[];
-  repository: string | null;
-  sources: string[];
-}
-
-const SOURCES_KEPT = 20;
-
-async function repositorySources(
-  projectId: string | null | undefined,
-): Promise<{ repository: string | null; sources: string[] }> {
-  if (!projectId) return { repository: null, sources: [] };
-  const project = await db.query.codeProjects.findFirst({
-    where: eq(codeProjects.id, projectId),
-    columns: { repoOwner: true, repoName: true },
-  });
-  if (!project) return { repository: null, sources: [] };
-  const pulls = await db
-    .select({
-      number: codePullRequests.number,
-      title: codePullRequests.title,
-      draft: codePullRequests.draft,
-      loopStatus: codePullRequests.loopStatus,
-      loopReason: codePullRequests.loopReason,
-    })
-    .from(codePullRequests)
-    .where(and(eq(codePullRequests.projectId, projectId), eq(codePullRequests.state, "open")))
-    .orderBy(asc(codePullRequests.number));
-  const reviews = await db
-    .select({
-      number: codeReviews.number,
-      title: codeReviews.title,
-      author: codeReviews.author,
-      headSha: codeReviews.headSha,
-      reviewedSha: codeReviews.reviewedSha,
-    })
-    .from(codeReviews)
-    .where(and(eq(codeReviews.projectId, projectId), isNull(codeReviews.archivedAt)))
-    .orderBy(asc(codeReviews.number));
-  const sources = [
-    ...pulls.map((pull) => {
-      const loop =
-        pull.loopStatus === "off"
-          ? ""
-          : `, auto-fix: ${autofixLabels[pull.loopStatus].label}${pull.loopReason ? `, ${pull.loopReason}` : ""}`;
-      return `Your pull request #${pull.number} ${pull.title} (${pull.draft ? "draft" : "ready"}${loop})`;
-    }),
-    ...reviews.map(
-      (review) =>
-        `Pull request #${review.number} ${review.title} by ${review.author} ` +
-        `(${review.reviewedSha === review.headSha ? "reviewed" : "waiting for a review"})`,
-    ),
-  ];
-  return {
-    repository: `${project.repoOwner}/${project.repoName}`,
-    sources: sources.slice(0, SOURCES_KEPT).map((line) => line.slice(0, SAID_CHARS)),
-  };
 }
 
 async function gather(host: TasksHost, bot: CheckinBot, now: Date): Promise<Gathered> {
@@ -153,7 +95,6 @@ async function gather(host: TasksHost, bot: CheckinBot, now: Date): Promise<Gath
     dismissed: (await dismissedSuggestions(bot.id, now)).map((item) =>
       item.reason ? `${item.title} (dismissed: ${item.reason})` : item.title,
     ),
-    ...(await repositorySources(bot.projectId)),
     said: chat.messages
       .filter((message) => message.role === "user" && !message.peer && message.text.trim())
       .slice(-SAID_KEPT)
@@ -181,9 +122,6 @@ function judgePrompt(bot: CheckinBot, gathered: Gathered): string {
     `Finished in the last week:\n${list(gathered.finished)}`,
     `What the owner said to you lately:\n${list(gathered.said)}`,
     `Dismissed suggestions:\n${list(gathered.dismissed)}`,
-    ...(gathered.repository
-      ? [`Your repository, ${gathered.repository}, now:\n${list(gathered.sources)}`]
-      : []),
   ].join("\n\n");
 }
 
@@ -329,7 +267,6 @@ export async function tickCheckins(
       conversationId: bots.conversationId,
       autonomy: bots.autonomy,
       home: bots.home,
-      projectId: bots.projectId,
     })
     .from(bots)
     .where(isNotNull(bots.modelId));

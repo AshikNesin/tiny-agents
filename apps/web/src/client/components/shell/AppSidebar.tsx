@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Link, matchPath, useLocation } from "react-router-dom";
 import {
   Keyboard,
@@ -21,15 +21,13 @@ import { formatShortcut, useIsMac } from "@groot/ui/hotkeys";
 import { useAuthStore } from "@groot/shell/store/auth";
 import { isTheme, THEME_OPTIONS, useTheme } from "@groot/shell/lib/theme";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
-import { chatBots, useBotsStore } from "../../store/bots";
+import { useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
-import { useCodeAvailable } from "../../store/code";
 import { PRIMARY_NAV, TOOL_NAV, featureNav, guestNav } from "./nav";
 import { useNavFeatures } from "../../queries/options";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BotsSection } from "./BotsSection";
 import { BrandMark } from "./BrandMark";
-import { ProjectsSection } from "./ProjectsSection";
 import { useTaskInbox } from "../../queries/tasks";
 import { openFeedback } from "../../lib/feedback";
 import { useKeyCommands } from "../keys";
@@ -50,9 +48,8 @@ function NeedsYou({ count }: { count: number }) {
 
 export function AppSidebar() {
   const { pathname } = useLocation();
-  const allBots = useBotsStore((s) => s.bots);
+  const bots = useBotsStore((s) => s.bots);
   const owner = viewerRole(useViewer()) === "owner";
-  const bots = useMemo(() => chatBots(allBots, owner), [allBots, owner]);
   const setMobileOpen = useUiStore((s) => s.setMobileOpen);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const toggleCommandPalette = useCommandPaletteStore((s) => s.toggle);
@@ -69,7 +66,6 @@ export function AppSidebar() {
   const { needsYou } = useTaskInbox(owner);
   const setNeedsYou = useUiStore((s) => s.setNeedsYou);
   useEffect(() => setNeedsYou(needsYou), [needsYou, setNeedsYou]);
-  const codeAvailable = useCodeAvailable();
 
   const feedbackRequested = useRef(false);
   useEffect(() => {
@@ -136,7 +132,6 @@ export function AppSidebar() {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <BotsSection bots={bots} activeId={activeBotId} onNavigate={closeDrawer} />
-        {owner && codeAvailable && <ProjectsSection bots={allBots} onNavigate={closeDrawer} />}
       </div>
 
       <div className="flex shrink-0 items-center gap-1 p-2">

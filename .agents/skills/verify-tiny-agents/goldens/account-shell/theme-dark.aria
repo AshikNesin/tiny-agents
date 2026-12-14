@@ -54,14 +54,9 @@
       - listitem:
         - link "Updates":
           - /url: /settings/updates
-    - paragraph: Code
-    - list:
       - listitem:
-        - link "Projects":
-          - /url: /settings/projects
-      - listitem:
-        - link "GitHub":
-          - /url: /settings/github
+        - link "T3 Code":
+          - /url: /settings/t3code
 - main:
   - heading "Appearance" [level=1]
   - paragraph: Theme
@@ -113,8 +108,7 @@
       - option "Configuration"
       - option "Backup"
       - option "Updates"
-      - option "Projects"
-      - option "GitHub"
+      - option "T3 Code"
       - option "Check for updates"
     - group "Theme":
       - text: Theme

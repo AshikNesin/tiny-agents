@@ -46,8 +46,7 @@
       - option "Configuration"
       - option "Backup"
       - option "Updates"
-      - option "Projects"
-      - option "GitHub"
+      - option "T3 Code"
       - option "Check for updates"
     - group "Theme":
       - text: Theme

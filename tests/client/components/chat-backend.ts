@@ -1,4 +1,4 @@
-import type { ToolChoice } from "@tiny-agents/code/contracts";
+import type { ToolChoice } from "../../../apps/web/src/shared/api/bots";
 import type {
   Bot,
   BotListEntry,

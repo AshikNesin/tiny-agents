@@ -9,20 +9,15 @@ import type {
   TaskReplyBody,
   TaskUpdateBody,
 } from "../../shared/api/tasks";
-import { tasksApi } from "../lib/tasks-api";
+import { TASKS_KEY, tasksApi } from "../lib/tasks-api";
 import { inboxSections, needsYouCount } from "../lib/task-inbox";
-import type { ThreadSummary } from "../lib/code/api";
-import { codeKeys } from "../lib/code/keys";
-import { reviewsApi } from "../lib/reviews-api";
-import type { PullReviewView } from "../../shared/api/reviews";
+import type { CodeHandoff } from "../../shared/api/t3code";
 import { onTasksChanged, useBotsStore } from "../store/bots";
-import { useCodeAvailable, useCodeStore } from "../store/code";
 import { RESOURCE_MUTATION, useResource } from "./resource";
+import { useHandoffs, useT3CodeStatus } from "./t3code";
 
-const TASKS_KEY = ["tasks", "list"] as const;
 const BUSY_POLL_MS = 3_000;
-const NO_THREADS: readonly ThreadSummary[] = [];
-const NO_REVIEWS: readonly PullReviewView[] = [];
+const NO_HANDOFFS: readonly CodeHandoff[] = [];
 
 function useTasks(enabled = true) {
   const resource = useResource(TASKS_KEY, () => tasksApi.list(), "Failed to load tasks", {
@@ -36,16 +31,13 @@ function useTasks(enabled = true) {
 export function useTaskInbox(enabled = true) {
   const resource = useTasks(enabled);
   const bots = useBotsStore((s) => s.bots);
-  const threads = useCodeStore((s) => s.threads) ?? NO_THREADS;
-  const withCode = useCodeAvailable() && enabled;
-  const reviews =
-    useResource(codeKeys.reviews(), () => reviewsApi.list(), "Could not load your reviews.", {
-      enabled: withCode,
-    }).latest ?? NO_REVIEWS;
+  const handoffs = useHandoffs(enabled).latest ?? NO_HANDOFFS;
+  const t3code = useT3CodeStatus(enabled).latest;
+  const signInAt = t3code?.problem === "sign_in" ? (t3code.checkedAt ?? "") : null;
   const tasks = resource.latest;
   const sections = useMemo(
-    () => inboxSections(tasks ?? [], bots, threads, withCode ? reviews : NO_REVIEWS),
-    [tasks, bots, threads, reviews, withCode],
+    () => inboxSections(tasks ?? [], bots, handoffs, signInAt === null ? null : { at: signInAt }),
+    [tasks, bots, handoffs, signInAt],
   );
   return { resource, sections, needsYou: needsYouCount(sections) };
 }

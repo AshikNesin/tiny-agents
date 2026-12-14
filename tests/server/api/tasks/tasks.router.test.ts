@@ -8,7 +8,7 @@ import {
 
 const BOTS: RouteCandidate[] = [
   { id: "bot-travel", name: "Travel", description: "Books trips and hotels" },
-  { id: "bot-web", name: "Website", description: "Maintains the site", repo: "acme/site" },
+  { id: "bot-web", name: "Website", description: "Maintains the site" },
 ];
 
 function caller(reply: string | undefined) {
@@ -49,7 +49,7 @@ describe("routeRequest", () => {
     });
     expect(prompts).toEqual([
       "Bots:\n1. Travel: Books trips and hotels.\n" +
-        "2. Website: Maintains the site. Works in the repository acme/site.\n\n" +
+        "2. Website: Maintains the site.\n\n" +
         "Request:\nFix the footer link",
     ]);
   });
@@ -63,7 +63,7 @@ describe("routeRequest", () => {
     expect(routed).toEqual({ botId: "bot-travel", alternativeId: "bot-web" });
     expect(prompts[0]).toBe(
       "Bots:\n1. Travel: Books trips and hotels.\n" +
-        "2. Website: Maintains the site. Works in the repository acme/site.\n\n" +
+        "2. Website: Maintains the site.\n\n" +
         "Recent tasks:\n- Book the Lisbon hotel → Travel\n\n" +
         "Request:\nPlan the offsite",
     );

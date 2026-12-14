@@ -30,17 +30,7 @@
     ],
     "vault": ["apps/web/src/server/api/vault/**", "apps/web/src/client/lib/vault-api.ts"],
     "bots": ["apps/web/src/server/api/bots/**", "apps/web/src/client/lib/bots-api.ts"],
-    "code": [
-      "apps/web/src/server/api/code/code.routes.ts",
-      "apps/web/src/server/api/code/code.webhook.ts",
-      "apps/web/src/client/lib/code/api.ts"
-    ],
-    "code projects": [
-      "apps/web/src/server/api/code/code.projects.routes.ts",
-      "apps/web/src/client/lib/code/projects.ts"
-    ],
-    "pulls": ["apps/web/src/server/api/pulls/**", "apps/web/src/client/lib/pulls-api.ts"],
-    "reviews": ["apps/web/src/server/api/reviews/**", "apps/web/src/client/lib/reviews-api.ts"]
+    "t3code": ["apps/web/src/server/api/t3code/**", "apps/web/src/client/lib/t3code-api.ts"]
   },
   "exceptions": {
     "apps/web/src/server/api/bots/bots.streams.ts": {

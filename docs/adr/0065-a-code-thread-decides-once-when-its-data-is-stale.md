@@ -1,6 +1,6 @@
 # 0065: A Code thread decides once when its data is stale
 
-- Status: **accepted**
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted
 - Date: 2026-12-06
 
 ## Context

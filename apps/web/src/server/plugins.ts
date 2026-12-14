@@ -3,7 +3,6 @@ import { logger } from "@groot/core/logger";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
 import type { AgentHooks, AgentRuntime, Capability } from "@tiny-agents/agent";
 import type { ModelProvider } from "@tiny-agents/models";
-import type { CodeWorker, HarnessHost, HarnessInstance } from "@tiny-agents/code/server";
 import {
   checkPlugins,
   hooksOf,
@@ -20,18 +19,14 @@ import type { SideCaller } from "./api/bots/side-call";
 import type { ConversationOwner } from "./api/bots/bots.owner";
 import type { AppSandboxPlace } from "./api/sandbox/sandbox-place";
 import type { AppBrowserPlace } from "./api/bots/browser-place";
-import type { PlaceOptionDef } from "./api/options/options";
 import { botChannel } from "./api/bots/bots.channel";
 import { assistantsPlugin } from "./api/assistants/assistants.plugin";
 import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
-import { codePlugin } from "./api/code/code.plugin";
 import { connectionsPlugin } from "./api/connections/connections.plugin";
 import { browserPlugin } from "./api/live/browser.plugin";
 import { computerPlugin } from "./api/live/computer.plugin";
 import { memoryPlugin } from "./api/memories/memories.plugin";
 import { pastChatsPlugin } from "./api/past-chats/past-chats.plugin";
-import { pullsPlugin } from "./api/pulls/pulls.plugin";
-import { reviewsPlugin } from "./api/reviews/reviews.plugin";
 import { routinesPlugin } from "./api/routines/routines.plugin";
 import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
 import { localSandboxPlugin } from "./api/local-sandbox/local-sandbox.plugin";
@@ -53,23 +48,6 @@ export interface PluginHost {
   channel: Channel;
 }
 
-export interface CodeHarnessInput {
-  env: AppEnv;
-  host: HarnessHost;
-}
-
-export interface WorkerSignIn {
-  tokenSetting: string;
-  server(setting: (key: string) => string | undefined): string | undefined;
-}
-
-export interface CodeWorkerOffer {
-  id: string;
-  options?: Readonly<Record<string, PlaceOptionDef>>;
-  signIn?: WorkerSignIn;
-  create(input: { setting(key: string): string | undefined }): CodeWorker;
-}
-
 export interface McpToolOffer {
   name: string;
   description: string;
@@ -83,8 +61,6 @@ export interface McpToolOffer {
 
 type PluginSurface = Omit<Feature, "name" | "routes"> & {
   routes?: NonNullable<Feature["routes"]> | readonly NonNullable<Feature["routes"]>[];
-  codeHarness?: (input: CodeHarnessInput) => HarnessInstance | undefined;
-  codeWorker?: CodeWorkerOffer;
   attach?: (server: Server) => { close(): void };
   ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
   sandboxPlace?: AppSandboxPlace;
@@ -121,11 +97,8 @@ function builtInPlugins(): readonly AppPlugin[] {
     cdpBrowserPlugin,
     sandboxBrowserPlugin,
     browserPlugin,
-    codePlugin,
     t3codePlugin,
     computerPlugin,
-    pullsPlugin,
-    reviewsPlugin,
     connectionsPlugin,
     assistantsPlugin,
   ];
@@ -222,17 +195,6 @@ export async function pluginMcpTools(
     }
   }
   return offered;
-}
-
-export function pluginCodeHarnesses(
-  input: CodeHarnessInput,
-  list: readonly AppPlugin[] = plugins(),
-): HarnessInstance[] {
-  return list.flatMap((plugin) => plugin.surface?.codeHarness?.(input) ?? []);
-}
-
-export function pluginCodeWorkers(list: readonly AppPlugin[] = plugins()): CodeWorkerOffer[] {
-  return list.flatMap((plugin) => plugin.surface?.codeWorker ?? []);
 }
 
 function distinctPlaces<Place extends { id: string }>(socket: string, places: Place[]): Place[] {

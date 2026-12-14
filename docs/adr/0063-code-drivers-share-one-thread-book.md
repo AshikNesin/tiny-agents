@@ -1,6 +1,6 @@
 # ADR 0063: Code drivers share one thread book
 
-- Status: **accepted** (amends [0011](0011-code-harness-adapters.md))
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (amends [0011](0011-code-harness-adapters.md))
 - Date: 2026-12-06
 
 ## Context

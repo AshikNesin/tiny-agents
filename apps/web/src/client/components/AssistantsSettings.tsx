@@ -15,7 +15,7 @@ import { assistantsApi } from "../lib/assistants-api";
 import { errorMessage } from "../lib/errors";
 import { useBotChoices } from "../queries/bot-choices";
 import { RESOURCE_QUERY, useResource } from "../queries/resource";
-import { SETTINGS_ROW, SettingsGroup } from "../pages/code/SettingsRows";
+import { SETTINGS_ROW, SettingsGroup } from "./SettingsRows";
 
 const ASSISTANTS_KEY = ["assistants"] as const;
 const NO_BOT = "none";

@@ -2,10 +2,10 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import * as schema from "../../../apps/web/src/server/db/schema";
 import { createAppDb, sqliteConnection } from "../../../apps/web/src/server/db";
 
 const MIGRATIONS = "apps/web/drizzle";
+const DROPS_THE_CODE_TABLES = "0062_t3code_only";
 
 let dir: string;
 
@@ -33,7 +33,7 @@ function migrationsBefore(tag: string): string {
 }
 
 describe("migration 0026", () => {
-  it("copies the Shelley tables into the Code tables before dropping them", async () => {
+  it("copies the Shelley tables into the Code tables before dropping them", () => {
     const file = path.join(dir, "app.db");
     const before = createAppDb(`file:${file}`, {
       migrationsFolder: migrationsBefore("0026_drop_legacy_columns"),
@@ -64,26 +64,31 @@ describe("migration 0026", () => {
       .run("h2", bot.id, "cOld", null, "t2", "legacy-2", "lost", 1_700_000_000_000);
     old.close();
 
-    const after = createAppDb(`file:${file}`, { migrationsFolder: MIGRATIONS });
-    const threads = await after.select().from(schema.codeThreads);
-    expect(threads).toMatchObject([
-      {
-        id: "shelley:cOld",
-        instanceId: "shelley",
-        nativeId: "cOld",
-        followed: true,
-        seenCursor: 7,
-      },
+    const after = sqliteConnection(
+      createAppDb(`file:${file}`, { migrationsFolder: migrationsBefore(DROPS_THE_CODE_TABLES) }),
+    );
+    expect(
+      after
+        .prepare(
+          "SELECT id, instance_id AS instanceId, native_id AS nativeId, followed, seen_cursor AS seenCursor FROM code_threads",
+        )
+        .all(),
+    ).toEqual([
+      { id: "shelley:cOld", instanceId: "shelley", nativeId: "cOld", followed: 1, seenCursor: 7 },
     ]);
-    const handoffs = await after.select().from(schema.codeHandoffs);
-    expect(handoffs.map((h) => [h.id, h.threadId, h.title, h.status])).toEqual([
+    expect(
+      after
+        .prepare("SELECT id, thread_id, title, status FROM code_handoffs ORDER BY id")
+        .raw()
+        .all(),
+    ).toEqual([
       ["h1", "shelley:cOld", "old", "running"],
       ["h2", "shelley:cOld", null, "finished"],
     ]);
-    const tables = sqliteConnection(after)
+    const tables = after
       .prepare("SELECT name FROM sqlite_master WHERE name LIKE 'shelley_%'")
       .all();
     expect(tables).toEqual([]);
-    sqliteConnection(after).close();
+    after.close();
   });
 });

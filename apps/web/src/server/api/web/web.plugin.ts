@@ -7,7 +7,7 @@ import { createVaultBroker } from "../vault/vault.broker";
 export const webPlugin: AppPlugin = definePlugin({
   id: "web",
   feature: "webSearch",
-  defaults: { bots: ["web"], projectBots: ["web"] },
+  defaults: { bots: ["web"] },
   toolsets: ({ env }) => [
     createWebToolkit({ apiKey: option("tinyfishApiKey", env), vault: createVaultBroker() }),
   ],

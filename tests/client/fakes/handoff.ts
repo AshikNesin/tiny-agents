@@ -1,0 +1,20 @@
+import type { CodeHandoff } from "../../../apps/web/src/shared/api/t3code";
+
+export function handoff(id: string, overrides: Partial<CodeHandoff> = {}): CodeHandoff {
+  return {
+    id,
+    title: id,
+    repo: "acme/site",
+    status: "running",
+    summary: null,
+    question: null,
+    threads: [],
+    pullRequests: [],
+    bot: { id: "b1", name: "Travel" },
+    conversationId: null,
+    inTask: false,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  };
+}

@@ -6,11 +6,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { TaskPage } from "@/pages/tasks/TaskPage";
 import { useBotsStore } from "@/store/bots";
-import { useCodeStore } from "@/store/code";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import type { Task, TaskThread, TaskThreadMessage } from "../../../apps/web/src/shared/api/tasks";
 import { fakeApi } from "../fakes/api";
+import { handoff } from "../fakes/handoff";
 import { AppQueryProvider } from "../query-provider";
 
 let api: ReturnType<typeof fakeApi>;
@@ -34,7 +34,6 @@ function handed(overrides: Partial<Task> = {}): Task {
     trouble: null,
     waitingFor: null,
     closeProposed: false,
-    codeEngine: "auto",
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,
@@ -56,7 +55,6 @@ function bot(id: string, name: string): BotListEntry {
     approvals: 0,
     questions: 0,
     pinnedAt: null,
-    projectId: null,
   };
 }
 
@@ -135,7 +133,6 @@ describe("a task's page", () => {
       models: [MODEL],
       canAnswer: true,
     });
-    useCodeStore.setState({ threads: null });
   });
 
   it("answers a bot's approval on the task with the chat's own card", async () => {
@@ -225,8 +222,17 @@ describe("a task's page", () => {
     ).toBeTruthy();
   });
 
-  it("shows the code run a bot started as the Code hand-off card", async () => {
+  it("shows the work a bot handed to T3 Code as the hand-off card, with its live state", async () => {
     api.get("/tasks", () => [handed()]);
+    api.get("/t3code/handoffs/:id", () =>
+      handoff("h42", {
+        title: "Remove user ID",
+        status: "running",
+        threads: [{ threadId: "th1", link: "[Remove user ID](https://t3.test/threads/th1)" }],
+        pullRequests: [{ url: "https://github.com/acme/site/pull/12", state: "open" }],
+        inTask: true,
+      }),
+    );
     threadIs({
       messages: [
         said("assistant", "m1", "Started it.", {
@@ -237,13 +243,7 @@ describe("a task's page", () => {
               name: "code_start",
               args: {},
               status: "done",
-              code: {
-                threadId: "t3code:42",
-                harness: "Native",
-                title: "Remove user ID",
-                cwd: null,
-                url: "/code/t/t3code%3A42",
-              },
+              code: { id: "h42", title: "Remove user ID", repo: "acme/site" },
             },
           ],
         }),
@@ -254,11 +254,16 @@ describe("a task's page", () => {
     mount();
 
     const card = await screen.findByTestId("code-handoff");
-    expect(card).toHaveTextContent("Remove user ID");
-    expect(within(card).getByRole("link", { name: /Open the code run/ })).toHaveAttribute(
+    expect(card).toHaveTextContent("T3 Code");
+    expect(await within(card).findByText("Working")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Remove user ID" })).toHaveAttribute(
       "href",
-      "/code/t/t3code%3A42",
+      "https://t3.test/threads/th1",
     );
+    expect(
+      within(card).getByRole("link", { name: "github.com/acme/site/pull/12" }),
+    ).toHaveAttribute("href", "https://github.com/acme/site/pull/12");
+    expect(card.querySelector('a[href^="/code"]')).toBeNull();
   });
 
   it("shows a reply delivered from GitHub as a reply card with its links", async () => {
@@ -344,38 +349,23 @@ describe("a task's page", () => {
     );
   });
 
-  it("gives each code run the task started its own tab beside the thread", async () => {
-    api.get("/tasks", () => [
-      handed({
-        code: [{ threadId: "t3code:42", title: "Rework billing", running: true, attention: null }],
-      }),
-    ]);
-    threadIs({ messages: [], waits: [], busy: false });
-    mount();
-
-    const parts = await screen.findByRole("tablist", { name: "Parts of this task" });
-    expect(
-      within(parts)
-        .getAllByRole("tab")
-        .map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]),
-    ).toEqual([
-      ["Thread", "true"],
-      ["Rework billing Running", "false"],
-    ]);
-  });
-
-  it("says where the task came from and marks a code run that waits on you", async () => {
+  it("lists what the task handed to T3 Code, with no tabs", async () => {
     api.get("/tasks", () => [
       handed({
         origin: "suggestion",
-        state: "needs_you",
         code: [
-          {
-            threadId: "t3code:42",
+          handoff("h1", {
             title: "Rework billing",
-            running: true,
-            attention: "Approve running the migration?",
-          },
+            status: "running",
+            inTask: true,
+            pullRequests: [{ url: "https://github.com/acme/site/pull/12", state: "draft" }],
+          }),
+          handoff("h2", {
+            title: "Fix the footer",
+            status: "unsent",
+            summary: "T3 Code is not set up.",
+            inTask: true,
+          }),
         ],
       }),
     ]);
@@ -383,8 +373,48 @@ describe("a task's page", () => {
     mount();
 
     expect(await screen.findByText("Suggested by Travel")).toBeInTheDocument();
-    const parts = screen.getByRole("tablist", { name: "Parts of this task" });
-    expect(within(parts).getAllByRole("tab")[1]).toHaveTextContent("Rework billing Needs you");
+    const handoffs = screen.getByRole("region", { name: "Handed to T3 Code" });
+    const [working, unsent] = Array.from(
+      handoffs.querySelectorAll<HTMLElement>(":scope > ul > li"),
+    );
+    expect(working).toHaveTextContent("Rework billing");
+    expect(within(working!).getByText("Working")).toBeInTheDocument();
+    expect(within(working!).getByText("Draft")).toBeInTheDocument();
+    expect(within(working!).getByRole("button", { name: "Stop Rework billing" })).toBeEnabled();
+    expect(within(working!).queryByRole("textbox")).toBeNull();
+    expect(within(unsent!).getByText("Not sent")).toBeInTheDocument();
+    expect(within(unsent!).getByText("T3 Code is not set up.")).toBeInTheDocument();
+    expect(within(unsent!).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Where code runs" })).toBeNull();
+  });
+
+  it("shows what a hand-off asks and sends the owner's reply to T3 Code", async () => {
+    const asking = handoff("h1", {
+      title: "Rework billing",
+      status: "needs_user",
+      question: "Approve running the migration?",
+      inTask: true,
+    });
+    api.get("/tasks", () => [handed({ state: "needs_you", code: [asking] })]);
+    api.post("/t3code/handoffs/:id/reply", () => ({ ...asking, status: "running" }));
+    threadIs({ messages: [], waits: [], busy: false });
+    const user = userEvent.setup();
+    mount();
+
+    const handoffs = await screen.findByRole("region", { name: "Handed to T3 Code" });
+    expect(within(handoffs).getByText("Approve running the migration?")).toBeInTheDocument();
+    await user.type(within(handoffs).getByRole("textbox", { name: "Your reply" }), "Go ahead");
+    api.get("/tasks", () => [handed({ code: [{ ...asking, status: "running", question: null }] })]);
+    await user.click(within(handoffs).getByRole("button", { name: "Reply" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/t3code/handoffs/h1/reply").map((request) => request.body)).toEqual([
+        { text: "Go ahead" },
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByText("Approve running the migration?")).toBeNull());
+    expect(within(handoffs).getByText("Working")).toBeInTheDocument();
   });
 
   it("moves the task to another bot", async () => {
@@ -407,31 +437,6 @@ describe("a task's page", () => {
       ]),
     );
     expect(await screen.findByText("Moved to Money")).toBeInTheDocument();
-  });
-
-  it("lets the owner say where code for this task runs", async () => {
-    useBotsStore.setState({ bots: [{ ...bot("b1", "Travel"), projectId: "p1" }] });
-    api.get("/tasks", () => [handed()]);
-    threadIs({ messages: [], waits: [], busy: true });
-    api.patch("/tasks/:id", () => handed({ codeEngine: "t3" }));
-    const user = userEvent.setup();
-    mount();
-
-    const engine = await screen.findByRole("combobox", { name: "Where code runs" });
-    expect(engine).toHaveTextContent("Default (T3 Code)");
-    await user.click(engine);
-    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
-      "Default (T3 Code)",
-      "Here",
-      "T3 Code",
-    ]);
-    await user.click(await screen.findByRole("option", { name: "T3 Code" }));
-
-    await waitFor(() =>
-      expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([
-        { codeEngine: "t3" },
-      ]),
-    );
   });
 
   it("lets the owner tell the bot what to do about a task that went wrong before it ran", async () => {
@@ -548,29 +553,6 @@ describe("a task's page", () => {
     expect(screen.queryByRole("button", { name: "Webhook URL" })).toBeNull();
   });
 
-  it("asks where code runs only on an open task whose bot has a repository or that ran code", async () => {
-    const coder = { ...bot("b1", "Travel"), projectId: "p1" };
-    const run = { threadId: "t3code:1", title: "Fix it", running: false, attention: null };
-    const cases: [string, BotListEntry, Partial<Task>, boolean][] = [
-      ["no repository, no code", bot("b1", "Travel"), {}, false],
-      ["a repository", coder, {}, true],
-      ["code it ran", bot("b1", "Travel"), { code: [run] }, true],
-      ["finished", coder, { status: "done", state: "done" }, false],
-    ];
-    const seen: [string, boolean][] = [];
-    for (const [name, entry, overrides] of cases) {
-      useBotsStore.setState({ bots: [entry] });
-      api.get("/tasks", () => [handed(overrides)]);
-      threadIs({ messages: [], waits: [], busy: false });
-      const view = mount();
-      await screen.findByRole("button", { name: "Delete task" });
-      seen.push([name, screen.queryByRole("combobox", { name: "Where code runs" }) !== null]);
-      view.unmount();
-    }
-
-    expect(seen).toEqual(cases.map(([name, , , shown]) => [name, shown]));
-  });
-
   it("marks the task done and goes back to Home", async () => {
     api.get("/tasks", () => [handed({ state: "review", result: "Booked" })]);
     threadIs({ messages: [], waits: [], busy: false });
@@ -596,6 +578,7 @@ describe("a task's page", () => {
     await user.click(await screen.findByRole("button", { name: "Delete task" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent('Delete "Book my flight"?');
+    expect(dialog).toHaveTextContent("Work it handed to T3 Code keeps running there.");
     expect(api.sent("DELETE", "/tasks/t9")).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 

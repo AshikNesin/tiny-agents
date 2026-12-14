@@ -1,6 +1,6 @@
 # ADR 0100: Code work goes to T3 Code by default
 
-- Status: **accepted** (amends [0088](0088-a-task-is-handed-work-with-its-own-thread.md)
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (amends [0088](0088-a-task-is-handed-work-with-its-own-thread.md)
   and [0095](0095-one-unit-of-work.md))
 - Date: 2026-12-14
 

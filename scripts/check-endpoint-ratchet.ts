@@ -65,6 +65,7 @@ export function endpointProblems(
   current: Sites,
   endpoints: Endpoints,
   base: Endpoints | null,
+  deleted: (paths: string[]) => boolean = () => false,
 ): string[] {
   const problems: string[] = [];
   const allowed = endpoints.unconverted;
@@ -112,10 +113,10 @@ export function endpointProblems(
       );
     }
   }
-  for (const feature of Object.keys(base.converted)) {
-    if (!endpoints.converted[feature]) {
+  for (const [feature, paths] of Object.entries(base.converted)) {
+    if (!endpoints.converted[feature] && !deleted(paths)) {
       problems.push(
-        `${feature}: ${ENDPOINTS} drops it from \`converted\`. A converted feature stays converted.`,
+        `${feature}: ${ENDPOINTS} drops it from \`converted\`. A converted feature stays converted; only a feature whose files are all deleted leaves the list.`,
       );
     }
   }
@@ -143,7 +144,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const ref = args[args.indexOf("--base") + 1];
   const base = args.includes("--base") && ref ? baseEndpoints(ref) : null;
-  const problems = endpointProblems(current, endpoints, base);
+  const gone = (paths: string[]) =>
+    paths.every((listed) => !existsSync(path.join(root, listed.replace(/\/\*\*$/, ""))));
+  const problems = endpointProblems(current, endpoints, base, gone);
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
   const left = countSites(withoutExceptions(current, endpoints.exceptions));

@@ -4,14 +4,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.mobile.data.api.ApiClient
 import groot.mobile.data.api.ApiSession
 import groot.mobile.data.api.BotDraft
-import groot.mobile.data.api.CodeApi
 import groot.mobile.data.api.NotificationPrefs
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.PushDeviceBody
-import groot.mobile.data.api.ReviewVerdict
 import groot.mobile.data.api.Schedule
 import groot.mobile.data.api.TinyAgentsApi
-import groot.mobile.data.code.RewindPoint
 import groot.mobile.data.vault.VaultPolicyDraft
 import groot.mobile.data.vault.vaultCreateBody
 import groot.mobile.data.vault.vaultPolicyBody
@@ -65,7 +62,6 @@ class ApiPathsTest {
 
     private val client = ApiClient(session, OkHttpClient.Builder().addInterceptor(recorder).build())
     private val api = TinyAgentsApi(client)
-    private val code = CodeApi(client)
 
     private val calls = mutableMapOf<String, List<Sent>>()
 
@@ -77,7 +73,6 @@ class ApiPathsTest {
 
     private suspend fun everyCall() {
         val id = "id1"
-        val thread = "fake:t1"
         val surfaces = listOf("browser", "computer")
         call("needsSetup") { api.needsSetup() }
         call("login") { api.login("a@example.com", PASSWORD) }
@@ -154,7 +149,7 @@ class ApiPathsTest {
         call("routineRuns") { api.routineRuns(id) }
         call("tasks") { api.tasks() }
         call("createTask") { api.createTask("T", "d", "high") }
-        call("updateTask") { api.updateTask(id, "T", "d", "done", "low", codeEngine = "t3") }
+        call("updateTask") { api.updateTask(id, "T", "d", "done", "low") }
         call("deleteTask") { api.deleteTask(id) }
         call("handOverTask") { api.handOverTask("Book a flight", id, watch = true) }
         call("taskThread") { api.taskThread(id) }
@@ -205,37 +200,6 @@ class ApiPathsTest {
         call("guests") { api.guests() }
         call("addGuest") { api.addGuest("g@example.com", PASSWORD, null) }
         call("removeGuest") { api.removeGuest(2) }
-
-        call("code.harnesses") { code.harnesses() }
-        call("code.threads") { code.threads() }
-        call("code.models") { code.models("fake") }
-        call("code.snapshot") { code.snapshot(thread) }
-        call("code.threadEvents") { code.threadEvents(thread).toList() }
-        call("code.markSeen") { code.markSeen(thread, 1) }
-        call("code.send") { code.send(thread, "hi") }
-        call("code.send") { code.send(thread, "hi", queue = true) }
-        call("code.interrupt") { code.interrupt(thread) }
-        call("code.allow") { code.allow(thread, "q1", true) }
-        call("code.answer") { code.answer(thread, "q1", mapOf("a" to "b")) }
-        call("code.recover") { code.recover(thread, "retry") }
-        call("code.queued") { code.queued(thread, "q1", "remove") }
-        call("code.settings") { code.settings(thread, model = "m", permissionMode = "default") }
-        call("code.setEffort") { code.setEffort(thread, "high") }
-        call("code.setEffort") { code.setEffort(thread, null) }
-        call("code.archive") { code.archive(thread, true) }
-        call("code.rename") { code.rename(thread, "T") }
-        call("code.delete") { code.delete(thread) }
-        call("code.reviewFiles") { code.reviewFiles(thread) }
-        call("code.reviewFile") { code.reviewFile(thread, "a.ts") }
-        call("code.markViewed") { code.markViewed(thread, "a.ts", "h", true) }
-        call("code.addReviewDraft") { code.addReviewDraft(thread, "a.ts", 1, 1, "q", "b") }
-        call("code.reviewDraftCount") { code.reviewDraftCount(thread) }
-        call("code.sendReview") { code.sendReview(thread) }
-        call("code.pulls") { code.pulls(thread) }
-        call("code.publish") { code.publish(thread) }
-        call("code.linkPull") { code.linkPull(thread, 1) }
-        call("code.unlinkPull") { code.unlinkPull(thread) }
-        call("code.setAutofix") { code.setAutofix(thread, true) }
         call("artifacts") { api.artifacts() }
         call("artifact") { api.artifact(id, "art_abc123") }
         call("artifactVersion") { api.artifactVersion(id, "art_abc123", 2) }
@@ -245,22 +209,6 @@ class ApiPathsTest {
             val request = okhttp3.Request.Builder().url(url).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
             OkHttpClient.Builder().addInterceptor(recorder).build().newCall(request).execute().close()
         }
-        call("code.runWorkflow") { code.runWorkflow(thread, "ship") }
-        call("code.rewind") { code.rewind(thread, RewindPoint("u1", 1, 1, "hi")) }
-        call("code.merge") { code.merge(thread, "squash") }
-        call("code.openReview") { code.openReview("acme/web#1") }
-        call("code.review") { code.review("r1") }
-        call("code.agentReview") { code.agentReview("r1") }
-        call("code.decideFinding") { code.decideFinding("r1", "f1", true) }
-        call("code.archiveReview") { code.archiveReview("r1") }
-        call("code.submitReview") { code.submitReview("r1", ReviewVerdict.Approve, "") }
-        call("code.submitReview") { code.submitReview("r1", ReviewVerdict.RequestChanges, "Fix it") }
-        call("code.reviewConversations") { code.reviewConversations("r1") }
-        call("code.replyToConversation") { code.replyToConversation("r1", "c1", "b") }
-        call("code.resolveConversation") { code.resolveConversation("r1", "c1") }
-        call("code.githubDrafts") { code.githubDrafts(thread) }
-        call("code.addGithubDraft") { code.addGithubDraft(thread, "a.ts", 1, "q", "b", "new") }
-        call("code.removeGithubDraft") { code.removeGithubDraft(thread, "d1") }
     }
 
     private fun publicMethods(type: Class<*>, prefix: String): Set<String> =
@@ -352,7 +300,7 @@ class ApiPathsTest {
     @Test
     fun `the path check calls every public method of the API classes`() = runBlocking {
         everyCall()
-        val expected = publicMethods(TinyAgentsApi::class.java, "") - "socket" + publicMethods(CodeApi::class.java, "code.")
+        val expected = publicMethods(TinyAgentsApi::class.java, "") - "socket"
         assertEquals(expected.sorted(), calls.keys.sorted())
     }
 

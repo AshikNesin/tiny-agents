@@ -1,13 +1,13 @@
 // Feature: jobs (features/jobs.md). A real `routines-tick` job queued an hour ahead; the /jobs
 // list, state filter, row link, detail page, Cancel/Resume (it then runs and completes), Add job
-// with another real type (`code-review-prune`) → completed, Re-run of a completed job, Delete.
+// with another real type (`memory-tidy`) → completed, Re-run of a completed job, Delete.
 import { journey, expect } from "../scripts/lib.mjs";
 
 // Both are real job types this app registers: the routines plugin's one-minute tick (it fires
-// routines whose time has come, so running it early is harmless) and the reviews plugin's daily
-// prune of idle PR review checkouts (a verify instance has none).
+// routines whose time has come, so running it early is harmless) and the memory plugin's daily
+// tidy of each bot's memory pages (a verify instance has no model to tidy with, so it ends at once).
 const TICK = "routines-tick";
-const PRUNE = "code-review-prune";
+const PRUNE = "memory-tidy";
 
 await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
   const short = (id) => id.slice(0, 6);

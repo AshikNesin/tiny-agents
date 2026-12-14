@@ -1,6 +1,6 @@
 # ADR 0020: A native Code harness on the agent runtime
 
-- Status: **accepted** (builds on [0011](0011-code-harness-adapters.md), [0013](0013-one-sandbox-connection.md), [0014](0014-tool-gate-and-engine-seam.md))
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (builds on [0011](0011-code-harness-adapters.md), [0013](0013-one-sandbox-connection.md), [0014](0014-tool-gate-and-engine-seam.md))
 - Date: 2026-11-22
 
 ## Context

@@ -1,7 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import {
-  DEFAULT_SSH_USER,
   generateSshKey,
   sshMachine,
   sshPublicKey,
@@ -9,7 +8,6 @@ import {
   type PlaceSettings,
   type SshEndpoint,
 } from "@tiny-agents/sandbox";
-import type { EditorSshTarget } from "../../../shared/api/code";
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { oneWord } from "../options/option-checks";
@@ -124,23 +122,6 @@ export function vmEndpoint(input: VmSettings, hostKeys: HostKeyStore): SshEndpoi
   };
 }
 
-function remoteHost(host: string): string | null {
-  return /^(localhost|127\.0\.0\.1|0\.0\.0\.0|::1|\[::1\])$/i.test(host) ? null : host;
-}
-
-function vmEditor(input: VmSettings): EditorSshTarget | null {
-  const host = vmHost(input);
-  if (!host) return null;
-  const port = Number(input.setting("sandboxPort"));
-  const keyFile = input.env.SANDBOX_SSH_KEY_FILE;
-  return {
-    host: remoteHost(host),
-    user: input.setting("sandboxUser") ?? DEFAULT_SSH_USER,
-    port: Number.isInteger(port) && port > 0 && port !== 22 ? port : null,
-    keyFile: keyFile ? resolve(keyFile) : null,
-  };
-}
-
 export const vmPlace: AppSandboxPlace<VmSetting> = {
   id: "ssh",
   label: "Your VM",
@@ -155,6 +136,5 @@ export const vmPlace: AppSandboxPlace<VmSetting> = {
   setupHint: (input) =>
     vmHost(input) ? undefined : "Set the sandbox host in Settings → Features.",
   publicKey: vmPublicKey,
-  editor: vmEditor,
   prepare: writeVmPublicKey,
 };

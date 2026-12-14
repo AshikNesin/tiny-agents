@@ -10,7 +10,7 @@ import { registerMemoryTidyJob, scheduleMemoryTidy } from "./memories.tidy";
 
 export const memoryPlugin: AppPlugin = definePlugin({
   id: "memory",
-  defaults: { bots: ["memory"], projectBots: ["memory"] },
+  defaults: { bots: ["memory"] },
   toolsets: () => [createMemoryCapability(memoryStore)],
   surface: { routes: memoriesRoutes, jobs: registerMemoryTidyJob },
   start({ runtime, sideCaller }) {

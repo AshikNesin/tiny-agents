@@ -1,6 +1,6 @@
 # ADR 0052: Code thread ids always carry their instance
 
-- Status: **accepted** (supersedes the bare-id rule of
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (supersedes the bare-id rule of
   [0011](0011-code-harness-adapters.md))
 - Date: 2026-11-28
 

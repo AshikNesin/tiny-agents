@@ -53,10 +53,7 @@ export async function getBot(id: string): Promise<Bot> {
   return toBot(await findBotRow(id));
 }
 
-export async function createBot(
-  data: CreateBotDTO & { projectId?: string },
-  rt: BotAgentRuntime = runtime(),
-) {
+export async function createBot(data: CreateBotDTO, rt: BotAgentRuntime = runtime()) {
   if (!rt.catalog.get(data.modelId)) {
     throw Boom.badRequest("Unknown model. Pick one set up in Settings → Models.");
   }
@@ -65,7 +62,6 @@ export async function createBot(
   const conversationId = await startBotConversation(
     {
       modelId: data.modelId,
-      projectId: data.projectId ?? null,
       systemPrompt: data.systemPrompt,
       toolPermissions,
       autoReview: data.autoReview,
@@ -88,7 +84,6 @@ export async function createBot(
       ...(data.autonomy !== undefined ? { autonomy: data.autonomy } : {}),
       ...(data.yoloByDefault !== undefined ? { yoloByDefault: data.yoloByDefault } : {}),
       ...(data.browserProfile !== undefined ? { browserProfile: data.browserProfile } : {}),
-      ...(data.projectId ? { projectId: data.projectId } : {}),
     })
     .returning();
   if (!row) throw new Error("Bot insert returned no row");

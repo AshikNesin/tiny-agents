@@ -1,6 +1,6 @@
 # ADR 0095: One unit of work: routine trouble, review verdicts, and where code runs
 
-- Status: **accepted** (builds on [0093](0093-answer-on-home-and-the-fourth-level.md) and
+- Status: **accepted**, the review verdicts and "where code runs" are removed by the move to T3 Code only ([Code](../features/code.md)) (builds on [0093](0093-answer-on-home-and-the-fourth-level.md) and
   [0094](0094-close-in-one-tap-held-suggestions-and-the-brief.md); amended by
   [0100](0100-code-work-goes-to-t3-code-by-default.md): `auto` means T3 Code
   when reachable, and `code_start` applies the engine itself)

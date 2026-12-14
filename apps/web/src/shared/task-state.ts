@@ -4,9 +4,6 @@ import type { StatusLabels } from "./machines/status-label";
 const TASK_ORIGINS = ["you", "bot", "suggestion", "schedule", "watch"] as const;
 export type TaskOrigin = (typeof TASK_ORIGINS)[number];
 
-export const CODE_ENGINES = ["auto", "here", "t3"] as const;
-export type CodeEngine = (typeof CODE_ENGINES)[number];
-
 const TASK_STATES = [
   "needs_you",
   "review",

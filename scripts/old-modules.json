@@ -209,13 +209,6 @@
       "step": "1.2"
     },
     {
-      "file": "apps/web/src/server/api/code/code.hub.ts",
-      "names": ["hub"],
-      "replacedBy": "apps/web/src/server/app-root.ts",
-      "note": "App.codeHub",
-      "step": "1.2"
-    },
-    {
       "file": "apps/web/src/server/api/connections/connections.manager.ts",
       "names": ["manager"],
       "replacedBy": "apps/web/src/server/app-root.ts",

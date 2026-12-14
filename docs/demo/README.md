@@ -6,6 +6,9 @@ Every screen in these films is the app's own UI.
 
 [![Watch the Tiny Agents film (1:16)](launch-poster.jpg)](tiny-agents-launch.mp4)
 
+The film was made before coding moved to T3 Code: its Code beat shows a
+page the app no longer has ([Code](../features/code.md)).
+
 **In 76 seconds:** an evening of catching up. Code Buddy handed a flaky test to
 Claude Code and reports back with the fix and its cost; Travel Planner's 7 AM
 routine found a fare in its own browser (click the stream to take control) and

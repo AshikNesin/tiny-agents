@@ -34,7 +34,6 @@ export {
 export {
   misconfiguredMachine,
   settingsPlace,
-  type PlaceEditorTarget,
   type PlaceField,
   type PlaceInput,
   type PlaceSettings,

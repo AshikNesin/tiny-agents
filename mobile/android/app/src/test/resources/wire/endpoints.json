@@ -25,26 +25,6 @@
   },
   {
     "method": "DELETE",
-    "path": "/api/v1/code/github/app"
-  },
-  {
-    "method": "DELETE",
-    "path": "/api/v1/code/projects/:project"
-  },
-  {
-    "method": "DELETE",
-    "path": "/api/v1/code/threads/:id"
-  },
-  {
-    "method": "DELETE",
-    "path": "/api/v1/code/threads/:id/pr/yolo"
-  },
-  {
-    "method": "DELETE",
-    "path": "/api/v1/code/threads/:id/review/drafts/:draft"
-  },
-  {
-    "method": "DELETE",
     "path": "/api/v1/computer/:profile"
   },
   {
@@ -226,110 +206,6 @@
   {
     "method": "GET",
     "path": "/api/v1/capabilities"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/events"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/github"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/github/app/repositories"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/github/callback"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/github/installed"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/harnesses/:instance/asset"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/harnesses/:instance/find-files"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/harnesses/:instance/models"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/harnesses/:instance/skills"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/harnesses/:instance/tools"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/projects"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/projects/:project/workers/:worker/choices"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/reviews"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/reviews/:review"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/reviews/:review/threads"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/status"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/checkpoints"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/events"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/pr"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/pr/checks/:job/log"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/review/drafts"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/review/file"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/review/files"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/workers/oauth/callback"
   },
   {
     "method": "GET",
@@ -533,6 +409,22 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/t3code"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/t3code/handoffs"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/t3code/handoffs/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/t3code/oauth/callback"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/tasks"
   },
   {
@@ -574,14 +466,6 @@
   {
     "method": "PATCH",
     "path": "/api/v1/bots/:id"
-  },
-  {
-    "method": "PATCH",
-    "path": "/api/v1/code/projects/:project"
-  },
-  {
-    "method": "PATCH",
-    "path": "/api/v1/code/threads/:id/pr"
   },
   {
     "method": "PATCH",
@@ -734,174 +618,6 @@
   {
     "method": "POST",
     "path": "/api/v1/browser/:profile/vnc-ticket"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/github/app/install"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/github/app/manifest"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/github/webhook"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/projects"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/projects/:project/chat"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/agent-review"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/archive"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/findings/:finding"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/submit"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/threads/:thread/reply"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/threads/:thread/resolve"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/archive"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/checkpoints/:cp/revert"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/interrupt"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/jobs/:job/kill"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/messages"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/pr/autofix"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/pr/draft"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/pr/link"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/pr/merge"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/pr/unlink"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/pr/yolo"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/publish"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/push-base"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/queued/:qid/:action"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/recover"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/rename"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/requests/:rid"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/review/drafts"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/review/send"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/review/viewed"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/rewind"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/rewind/undo"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/seen"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/settings"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/suggest"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/workflows/:name"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/uploads/:instance"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/workers/:worker/check"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/workers/:worker/sign-in"
   },
   {
     "method": "POST",
@@ -1101,6 +817,22 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/t3code/check"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/t3code/handoffs/:id/reply"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/t3code/handoffs/:id/stop"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/t3code/sign-in"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/tasks"
   },
   {
@@ -1194,14 +926,6 @@
   {
     "method": "PUT",
     "path": "/api/v1/bots/:id/yolo"
-  },
-  {
-    "method": "PUT",
-    "path": "/api/v1/code/github"
-  },
-  {
-    "method": "PUT",
-    "path": "/api/v1/code/threads/:id/review/file"
   },
   {
     "method": "PUT",

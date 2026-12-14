@@ -21,13 +21,6 @@ export async function assertBotNameFree(name: string, selfId?: string): Promise<
   if (taken) throw Boom.conflict(`A bot named "${taken.name}" already exists`);
 }
 
-export async function freeBotName(base: string): Promise<string> {
-  const taken = new Set((await namedBots()).map((row) => nameKey(row.name)));
-  const candidates = [base, `${base} project`];
-  for (let n = 2; n <= 20; n += 1) candidates.push(`${base} project ${n}`);
-  return candidates.find((name) => !taken.has(nameKey(name))) ?? `${base} ${Date.now()}`;
-}
-
 export async function botByName(name: string): Promise<NamedBot | undefined> {
   const rows = await namedBots();
   const key = nameKey(name);

@@ -3,7 +3,6 @@ import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import {
   Bot,
   CalendarClock,
-  Code2,
   Keyboard,
   LogOut,
   MessageSquare,
@@ -16,9 +15,8 @@ import {
 import { Layout } from "@groot/shell/components/Layout";
 import type { CommandGroupEntry } from "@groot/shell/components/CommandPalette";
 import { useTheme } from "@groot/shell/lib/theme";
-import { chatBots, useBotsStore } from "../../store/bots";
+import { useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
-import { useCodeStore } from "../../store/code";
 import { ShortcutsDialog, useKeyCommands } from "../keys";
 import { useSignOut } from "./sign-out";
 import type { Bot as BotRow } from "../../../shared/api/bots";
@@ -29,7 +27,6 @@ import { isSettingsPath } from "../../pages/settings/sections";
 import { APP_NAV, featureNav, guestNav } from "./nav";
 import { useFeatureFlags } from "../../queries/options";
 import { settingsCommandGroup } from "./settings-commands";
-import { codeThreadGroup } from "./code-thread-commands";
 import { pastChatGroup } from "./past-chat-commands";
 import { useSearchCommandGroups } from "./search-commands";
 import { usePastChatsByBot } from "../../queries/bots";
@@ -58,20 +55,12 @@ export function AppShell() {
   const openShortcuts = useKeyCommands((s) => s.setHelp);
   const { theme, setTheme } = useTheme();
 
-  const connectCode = useCodeStore((s) => s.connect);
-  const disconnectCode = useCodeStore((s) => s.disconnect);
-  const codeThreads = useCodeStore((s) => s.threads);
-  const codeCommands = useKeyCommands((s) => s.commands);
-  const codeConfigured = useCodeStore((s) => (s.harnesses?.length ?? 0) > 0);
+  const keyCommands = useKeyCommands((s) => s.commands);
   const features = useFeatureFlags();
-  useEffect(() => {
-    connectCode();
-    return () => disconnectCode();
-  }, [connectCode, disconnectCode]);
 
   const restricted = viewerRole(useViewer()) !== "owner";
   const paletteOpen = useCommandPaletteStore((s) => s.open);
-  const searchable = useMemo(() => (restricted ? [] : chatBots(bots, true)), [bots, restricted]);
+  const searchable = useMemo(() => (restricted ? [] : bots), [bots, restricted]);
   const pastChats = usePastChatsByBot(
     useMemo(() => searchable.map((bot) => bot.id), [searchable]),
     paletteOpen,
@@ -99,14 +88,13 @@ export function AppShell() {
   useEffect(() => setMobileOpen(false), [pathname, setMobileOpen]);
 
   const commandGroups = useMemo<CommandGroupEntry[]>(() => {
-    const listed = chatBots(bots, !restricted);
     const botGroup: CommandGroupEntry[] =
-      listed.length === 0
+      bots.length === 0
         ? []
         : [
             {
               heading: "Bots",
-              items: listed.map((bot) => ({
+              items: bots.map((bot) => ({
                 id: bot.id,
                 label: `Chat with ${bot.name}`,
                 keywords: [bot.name],
@@ -115,18 +103,17 @@ export function AppShell() {
               })),
             },
           ];
-    const codeGroup = codeThreadGroup(codeThreads, navigate);
-    const codeActions: CommandGroupEntry[] =
-      codeCommands.length > 0
+    const chatActions: CommandGroupEntry[] =
+      keyCommands.length > 0
         ? [
             {
-              heading: pathname.startsWith("/code") ? "Code actions" : "Chat actions",
-              items: codeCommands
+              heading: "Chat actions",
+              items: keyCommands
                 .filter((command) => command.enabled !== false && command.keys !== ":")
                 .map((command) => ({
-                  id: `code-command-${command.id}`,
+                  id: `chat-command-${command.id}`,
                   label: command.label,
-                  icon: Code2,
+                  icon: MessageSquare,
                   shortcut: command.keys,
                   onSelect: command.run,
                 })),
@@ -148,9 +135,8 @@ export function AppShell() {
           ...(restricted ? [] : [{ label: "New bot", icon: Plus, onSelect: openCreateBot }]),
         ],
       },
-      ...codeActions,
+      ...chatActions,
       ...botGroup,
-      ...codeGroup,
       ...searchGroups,
       ...pastChatGroup(searchable, pastChats, navigate),
       {
@@ -174,7 +160,7 @@ export function AppShell() {
           { label: "Settings", icon: Settings, onSelect: () => navigate("/settings") },
         ],
       },
-      settingsCommandGroup(restricted, codeConfigured, navigate),
+      settingsCommandGroup(restricted, navigate),
       {
         heading: "Theme",
         items: [
@@ -215,12 +201,9 @@ export function AppShell() {
     setTheme,
     signOut,
     openShortcuts,
-    codeThreads,
-    codeCommands,
-    codeConfigured,
+    keyCommands,
     features,
     restricted,
-    pathname,
     searchable,
     pastChats,
     searchGroups,
@@ -241,9 +224,7 @@ export function AppShell() {
   const inChats =
     matchPath("/tasks/:id", pathname) !== null ||
     pathname === "/chats" ||
-    pathname.startsWith("/chats/") ||
-    pathname.startsWith("/code/") ||
-    pathname.startsWith("/reviews/");
+    pathname.startsWith("/chats/");
   const inSettings = isSettingsPath(pathname);
   const collapsed = useUiStore((s) => s.collapsed);
 

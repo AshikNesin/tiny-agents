@@ -13,7 +13,6 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { AppSidebar } from "@/components/shell/AppSidebar";
 import { useBotsStore } from "@/store/bots";
-import { useCodeStore } from "@/store/code";
 import type { Features, FeaturesData } from "../../../../apps/web/src/shared/api/options";
 import { fakeApi } from "../../fakes/api";
 import { AppQueryProvider } from "../../query-provider";
@@ -66,7 +65,6 @@ function renderSidebar() {
 }
 
 beforeEach(() => {
-  useCodeStore.setState({ harnesses: [], statuses: {}, threads: null });
   useBotsStore.setState({ bots: [] });
 });
 afterEach(() => window.localStorage.clear());

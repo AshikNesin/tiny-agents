@@ -372,13 +372,7 @@ const CASES: [string, ChatMessage][] = [
       call({
         name: "code_start",
         args: { prompt: "Fix it" },
-        code: {
-          threadId: "t1",
-          harness: "shelley",
-          title: "Fix the bug",
-          cwd: "/repo",
-          url: "/code/t1",
-        },
+        code: { id: "h1", title: "Fix the bug", repo: "acme/site" },
       }),
     ]),
   ],

@@ -31,13 +31,7 @@ const credentialCard = (status: ChatCredentialRequest["status"]): ChatCredential
   purpose: request.purpose,
   fields: request.fields,
 });
-const code = {
-  threadId: "t-1",
-  harness: "Claude Code",
-  title: "Fix the build",
-  cwd: "/work",
-  url: "/code/t-1",
-};
+const code = { id: "h1", title: "Fix the build", repo: "acme/web" };
 
 const finished: [string, ToolOutcome, ToolCallRow][] = [
   ["done", { output: "ok", durationMs: 40 }, { status: "done", output: "ok", durationMs: 40 }],
@@ -121,13 +115,9 @@ const finished: [string, ToolOutcome, ToolCallRow][] = [
     { status: "done", output: "Started", code },
   ],
   [
-    "a legacy Shelley hand-off",
-    { output: "Started", details: { shelley: { conversationId: "c9", slug: "fix", url: "/s" } } },
-    {
-      status: "done",
-      output: "Started",
-      code: { threadId: "shelley:c9", harness: "Shelley", title: "fix", cwd: null, url: "/s" },
-    },
+    "a Code hand-off that names no repository",
+    { output: "Started", details: { code: { id: "h2", title: "Tidy up" } } },
+    { status: "done", output: "Started", code: { id: "h2", title: "Tidy up", repo: null } },
   ],
   [
     "an answered Question",

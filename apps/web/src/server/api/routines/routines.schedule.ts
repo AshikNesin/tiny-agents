@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { appEnv } from "../../env";
+import { appEnv, type AppEnv } from "../../env";
 import { option } from "../options/options";
 import {
   DEFAULT_TIME_ZONE,
@@ -104,8 +104,7 @@ export function safeParseEnds(value: unknown): RoutineEnds | undefined {
   return result.success ? result.data : undefined;
 }
 
-export function ownerTimeZone(): string {
-  const env = appEnv();
+export function ownerTimeZone(env: AppEnv = appEnv()): string {
   const chosen = option("timeZone", env) ?? env.TZ;
   return chosen && isTimeZone(chosen) ? chosen : DEFAULT_TIME_ZONE;
 }

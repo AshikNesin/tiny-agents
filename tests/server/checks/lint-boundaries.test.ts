@@ -151,7 +151,7 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export { db } from "../../../../apps/web/src/server/db";\n',
     rules: ["R1"],
   },
-  "apps/web/src/server/api/code/r3-default-param-fail.ts": {
+  "apps/web/src/server/api/t3code/r3-default-param-fail.ts": {
     source:
       "type Env = Readonly<Record<string, string | undefined>>;\nexport function shelleyUrl(env: Env = process.env) {\n  return env.SHELLEY_URL;\n}\n",
     rules: ["R3"],
@@ -287,12 +287,12 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const ping = (probe: () => void) => setInterval(probe, 1000);\n",
     rules: [],
   },
-  "packages/code/src/r24-fail.ts": {
+  "packages/models/src/r24-fail.ts": {
     source: "void 0;\n".repeat(801),
     rules: ["R24"],
     mentions: "sibling module",
   },
-  "packages/code/src/r24-pass.ts": {
+  "packages/models/src/r24-pass.ts": {
     source: "void 0;\n".repeat(799),
     rules: [],
   },
@@ -350,7 +350,7 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const f = (x: string) => x as never;\n",
     rules: [],
   },
-  "packages/code/src/r6-elsewhere-pass.ts": {
+  "packages/models/src/r6-elsewhere-pass.ts": {
     source: "export const f = (x: string) => x as unknown as number;\n",
     rules: [],
   },
@@ -591,7 +591,7 @@ const FIXTURES: Record<string, Fixture> = {
   },
   "apps/web/src/client/r15-wrapped-loader-fail.tsx": {
     source:
-      'import { useEffect, useState } from "react";\nimport { loadModels } from "./pages/code/controls";\nexport function Picker({ id }: { id: string }) {\n  const [models, setModels] = useState<string[]>([]);\n  useEffect(() => {\n    void loadModels(id).then(setModels);\n  }, [id]);\n  return models.length;\n}\n',
+      'import { useEffect, useState } from "react";\nimport { loadModels } from "./pages/models/controls";\nexport function Picker({ id }: { id: string }) {\n  const [models, setModels] = useState<string[]>([]);\n  useEffect(() => {\n    void loadModels(id).then(setModels);\n  }, [id]);\n  return models.length;\n}\n',
     rules: ["R15"],
   },
   "apps/web/src/client/r15-name-only-pass.tsx": {
@@ -742,41 +742,7 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "Move the pi-durable-free code it needs into packages/sandbox",
   },
-  "packages/code/src/drivers/pi/r11-durable-fail.ts": {
-    source:
-      'import type { Conversation } from "@earendil-works/pi-durable";\nexport type C = Conversation;\n',
-    rules: ["R11"],
-    mentions: "The native driver takes the runtime through its port",
-  },
-  "packages/code/src/drivers/pi/r11-agent-fail.ts": {
-    source:
-      'import type { AgentRuntime } from "@tiny-agents/agent";\nexport type R = AgentRuntime;\n',
-    rules: ["R11"],
-  },
-  "packages/code/src/drivers/pi/r11-pass.ts": {
-    source:
-      'import type { HarnessInstance } from "../../contracts";\nexport type H = HarnessInstance;\n',
-    rules: [],
-  },
 
-  "apps/web/src/server/api/code/r11-pulls-fail.ts": {
-    source: 'export { armReconcile } from "../pulls/pulls.reconcile";\n',
-    rules: ["R11"],
-    mentions: "Code imports nothing from the pulls or reviews plugins",
-  },
-  "apps/web/src/server/api/code/r11-reviews-fail.ts": {
-    source: 'export { reviewLender } from "../reviews/reviews.service";\n',
-    rules: ["R11"],
-    mentions: "Code imports nothing from the pulls or reviews plugins",
-  },
-  "apps/web/src/server/api/code/r11-pull-types-pass.ts": {
-    source: 'export type { ThreadPullsView } from "../../../shared/api/pulls";\n',
-    rules: [],
-  },
-  "apps/web/src/server/api/pulls/r11-code-pass.ts": {
-    source: 'export { hearPullChanges } from "../code/code.webhook";\n',
-    rules: [],
-  },
   "apps/web/src/server/api/instabox-sandbox/r11-place-pass.ts": {
     source: 'export { instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";\n',
     rules: [],
@@ -786,7 +752,7 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "Only the instabox-sandbox plugin imports its library",
   },
-  "apps/web/src/server/api/code/r11-instabox-folder-fail.ts": {
+  "apps/web/src/server/api/t3code/r11-instabox-folder-fail.ts": {
     source: 'export { instaboxPlace } from "../instabox-sandbox/instabox-sandbox.place";\n',
     rules: ["R11"],
     mentions: "The core knows no sandbox provider",
@@ -893,11 +859,11 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "Only the microvm-sandbox plugin imports its library",
   },
-  "apps/web/src/server/api/code/r11-sandbox-index-fail.ts": {
+  "apps/web/src/server/api/t3code/r11-sandbox-index-fail.ts": {
     source: 'export * from "../vm-sandbox";\n',
     rules: ["R11"],
   },
-  "apps/web/src/server/api/code/r11-sandbox-folder-fail.ts": {
+  "apps/web/src/server/api/t3code/r11-sandbox-folder-fail.ts": {
     source: 'export { vmPlace } from "../vm-sandbox/vm-sandbox.place";\n',
     rules: ["R11"],
   },

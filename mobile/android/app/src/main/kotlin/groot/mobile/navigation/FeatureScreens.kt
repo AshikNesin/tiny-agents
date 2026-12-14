@@ -8,16 +8,12 @@ import groot.mobile.AppContainer
 import groot.mobile.feature.artifacts.ArtifactRoute
 import groot.mobile.feature.artifacts.ArtifactsRoute
 import groot.mobile.feature.bots.BotEditorRoute
-import groot.mobile.feature.code.CodeChangesRoute
-import groot.mobile.feature.code.CodePullRoute
-import groot.mobile.feature.code.CodeThreadRoute
 import groot.mobile.feature.live.LivePageRoute
 import groot.mobile.feature.live.LiveRoute
 import groot.mobile.feature.live.LiveTarget
 import groot.mobile.feature.manage.ConnectionsRoute
 import groot.mobile.feature.manage.MemoryRoute
 import groot.mobile.feature.manage.PeopleRoute
-import groot.mobile.feature.code.ReviewRoute
 import groot.mobile.feature.settings.NotificationPrefsRoute
 import groot.mobile.feature.manage.SkillsRoute
 import groot.mobile.feature.manage.TaskRoute
@@ -85,7 +81,7 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
     }
     composable(Routes.TASK) { entry ->
         ScreenContainer {
-            TaskRoute(container, entry.arguments?.getString("taskId").orEmpty(), onOpenCode = { navigate(Routes.codeThread(it)) }, onBack = back)
+            TaskRoute(container, entry.arguments?.getString("taskId").orEmpty(), onBack = back)
         }
     }
     composable(Routes.SKILLS) { ScreenContainer { SkillsRoute(container, back) } }
@@ -117,30 +113,4 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
     }
     composable(Routes.PEOPLE) { ScreenContainer { PeopleRoute(container, back) } }
     composable(Routes.NOTIFICATIONS) { ScreenContainer { NotificationPrefsRoute(container, back) } }
-    codeScreens(container, navigate, back)
-}
-
-private fun NavGraphBuilder.codeScreens(container: AppContainer, navigate: (String) -> Unit, back: () -> Unit) {
-    composable(Routes.CODE_THREAD) { entry ->
-        val threadId = entry.arguments?.getString("threadId").orEmpty()
-        ScreenContainer {
-            CodeThreadRoute(
-                container,
-                threadId,
-                onOpenThread = { navigate(Routes.codeThread(it)) },
-                onChanges = { navigate(Routes.codeChanges(threadId)) },
-                onPullRequest = { navigate(Routes.codePr(threadId)) },
-                onBack = back,
-            )
-        }
-    }
-    composable(Routes.CODE_CHANGES) { entry ->
-        ScreenContainer { CodeChangesRoute(container, entry.arguments?.getString("threadId").orEmpty(), onBack = back) }
-    }
-    composable(Routes.REVIEW) { entry ->
-        ScreenContainer { ReviewRoute(container, entry.arguments?.getString("reviewId").orEmpty(), onBack = back) }
-    }
-    composable(Routes.CODE_PR) { entry ->
-        ScreenContainer { CodePullRoute(container, entry.arguments?.getString("threadId").orEmpty(), onBack = back) }
-    }
 }

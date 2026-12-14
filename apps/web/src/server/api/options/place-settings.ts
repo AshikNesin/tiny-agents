@@ -5,6 +5,7 @@ import { appEnv, type AppEnv } from "../../env";
 import { pluginBrowserPlaces, pluginSandboxPlaces } from "../../plugins";
 import {
   coreOptionDef,
+  HIDDEN_SECRETS,
   hasStoredOption,
   readSetting,
   resealOptions,
@@ -16,7 +17,6 @@ import {
   type PlaceOptionDef,
   type Restart,
 } from "./options";
-import { workerOptionDef } from "./worker-settings";
 
 export interface SettingsOwner {
   id: string;
@@ -124,12 +124,11 @@ export function settingDef(key: string): SettingDef | undefined {
   if (core) return { def: core, restarts: core.restarts };
   const place = placeSettingDefs().get(key);
   if (place) return { def: place.def, restarts: SOCKETS[place.socket].restarts };
-  const worker = workerOptionDef(key);
-  return worker && { def: worker, restarts: ["codeWorkers", "capabilities"] };
+  return undefined;
 }
 
 export function resealSettings(): ReturnType<typeof resealOptions> {
-  return resealOptions((key) => settingDef(key)?.def);
+  return resealOptions((key) => settingDef(key)?.def ?? HIDDEN_SECRETS[key]);
 }
 
 export function chosenPlaceId(socket: PlaceSocket, env: AppEnv = appEnv()): string | undefined {

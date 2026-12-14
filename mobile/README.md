@@ -15,9 +15,8 @@ groot-mobile-app boilerplate.
   a bot is shared with.
 - **Watch and drive.** The live Browser and Computer views stream a bot's Chrome or desktop. Take control, hand it
   back, reset it, or open an app on the desktop.
-- **Code.** A task's code work, or a bot's hand-off card, opens its thread: watch it live, steer or queue, stop,
-  approve, change the model and permissions, review changes and run a project's pull request (publish, Auto-fix,
-  merge). A pull request review link opens the review, its findings and Approve or Request changes.
+- **Work handed to T3 Code.** Code is written in T3 Code, not here. A task lists what it handed over: the title,
+  how it is going, a question waiting for you, and each pull request as a link that opens in the browser.
 - **Terminal.** Tabs on the sandbox VM, with a full xterm screen.
 - **The rest of the workspace.** Tasks (with routines under Scheduled), Skills, Memory, Connections (MCP servers), Vault and People.
 - **Guests.** A guest account sees only the bots shared with it, without the management screens.

@@ -3,12 +3,10 @@
  * ta-verify: launch, health-check, drive and tear down one isolated
  * tiny-agents instance for verification.
  *
- *   ta-verify up [--port 3100] [--run <id>] [--sandbox] [--local-sandbox]
- *                [--demo-agent] [--fake-github] [--empty]
+ *   ta-verify up [--port 3100] [--run <id>] [--sandbox] [--local-sandbox] [--empty]
  *       --local-sandbox  a sandbox with no Docker: an SSH server on port + 4 that runs
  *                  commands, ptys and file transfers on this machine (local-sandbox.mjs).
  *                  Terminal and the sandbox toolkit work; browser and computer do not.
- *       --demo-agent  a model-free coding agent for /code (demo-agent.ts)
  *                                             start a fresh instance (own DBs, faux model)
  *       --sandbox  point it at the local sandbox container (`pnpm sandbox:up`):
  *                  terminal, computer, browser and bot sandbox tools become reachable
@@ -55,15 +53,7 @@ const DEMO = { email: "demo@example.com", password: "demo@example.com" }; // git
 const [command, ...rest] = process.argv.slice(2);
 const flags = {};
 const positional = [];
-const BOOLEAN_FLAGS = new Set([
-  "sandbox",
-  "empty",
-  "prod",
-  "fixed-clock",
-  "fake-github",
-  "local-sandbox",
-  "demo-agent",
-]);
+const BOOLEAN_FLAGS = new Set(["sandbox", "empty", "prod", "fixed-clock", "local-sandbox"]);
 /** The instant `--fixed-clock` freezes at: the server tests' FIXED_NOW (tests/test-clock.ts). */
 const FIXED_NOW = "2026-11-06T06:30:00.000Z";
 for (let i = 0; i < rest.length; i++) {
@@ -314,8 +304,6 @@ function serverEnv(run) {
     ADMIN_AUTH_KEY: run.adminKey,
     // Without --sandbox: no sandbox, so terminal/computer/browser are unreachable.
     ...sandboxEnv(run),
-    ...(run.fakeGithub ? { TA_VERIFY_FAKE_GITHUB: "1" } : {}),
-    ...(run.demoAgent ? { TA_VERIFY_DEMO_AGENT: "1" } : {}),
     PORTLESS: "0",
     NODE_OPTIONS: "--max-old-space-size=1024",
   };
@@ -372,8 +360,6 @@ async function up() {
     sandboxPort: flags.sandbox ? sandboxPort() : undefined,
     empty: !!flags.empty,
     prod: !!flags.prod,
-    fakeGithub: !!flags["fake-github"],
-    demoAgent: !!flags["demo-agent"],
     localSandboxPort: flags["local-sandbox"] ? port + 4 : undefined,
     fixedNow: flags["fixed-clock"] ? FIXED_NOW : undefined,
     jwtKey: flags.prod ? randomBytes(32).toString("hex") : undefined,
@@ -427,9 +413,7 @@ async function up() {
   }
   const [command, args] = run.prod
     ? [process.execPath, ["dist/server/bundle.js"]]
-    : run.fakeGithub || run.demoAgent
-      ? [tsx, [".agents/skills/verify-tiny-agents/scripts/verify-entry.ts"]]
-      : [tsx, ["apps/web/src/server/entry.node.ts"]];
+    : [tsx, ["apps/web/src/server/entry.node.ts"]];
   const child = spawn(command, args, {
     cwd: REPO,
     env,
@@ -583,9 +567,7 @@ async function drive() {
             run.sandbox && "sandbox",
             run.empty && "empty",
             run.prod && "prod",
-            run.fakeGithub && "fake-github",
             run.localSandboxPort && "local-sandbox",
-            run.demoAgent && "demo-agent",
           ]
             .filter(Boolean)
             .join(","),

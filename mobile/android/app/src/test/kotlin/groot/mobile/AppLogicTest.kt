@@ -177,11 +177,11 @@ class AppLogicTest {
     @Test
     fun `inline markdown renders relative and absolute links as tappable`() {
         val style = MdStyle(SpanStyle(), SpanStyle())
-        val text = "thread [c0mws54j](/code/t/c0mws54j) and [web](https://example.com/x)"
+        val text = "task [t9](/tasks/t9) and [web](https://example.com/x)"
         val annotated = inlineMarkdown(text, style)
         val links = annotated.getLinkAnnotations(0, annotated.length)
         assertEquals(2, links.size)
-        assertTrue(annotated.toString().contains("thread c0mws54j and web"))
+        assertTrue(annotated.toString().contains("task t9 and web"))
         val plain = inlineMarkdown("plain text [not a link] and (parens)", style)
         assertEquals(0, plain.getLinkAnnotations(0, plain.length).size)
     }

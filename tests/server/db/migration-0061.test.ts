@@ -6,6 +6,7 @@ import { createAppDb, sqliteConnection } from "../../../apps/web/src/server/db";
 import { FIXED_NOW } from "../../test-clock";
 
 const MIGRATIONS = "apps/web/drizzle";
+const DROPS_THE_CODE_TABLES = "0062_t3code_only";
 const T = Date.parse(FIXED_NOW);
 
 let dir: string;
@@ -84,7 +85,9 @@ describe("migration 0061", () => {
       .run("amp:T-1", "amp", "T-1", T, T);
     old.close();
 
-    const after = sqliteConnection(createAppDb(`file:${file}`, { migrationsFolder: MIGRATIONS }));
+    const after = sqliteConnection(
+      createAppDb(`file:${file}`, { migrationsFolder: migrationsBefore(DROPS_THE_CODE_TABLES) }),
+    );
     expect(after.prepare("SELECT id FROM providers ORDER BY id").all()).toEqual([{ id: "anth" }]);
     expect(after.prepare("SELECT id FROM models ORDER BY id").all()).toEqual([
       { id: "api-sonnet" },

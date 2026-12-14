@@ -11,7 +11,7 @@ import { createRoutineStore } from "./routines.toolkit-store";
 
 export const routinesPlugin: AppPlugin = definePlugin({
   id: "routines",
-  defaults: { bots: ["routines"], projectBots: ["routines"] },
+  defaults: { bots: ["routines"] },
   toolsets: () => [createRoutinesToolkit(createRoutineStore())],
   surface: {
     routes: routinesRoutes,

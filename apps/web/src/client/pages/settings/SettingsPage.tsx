@@ -14,9 +14,8 @@ import { FeatureSettings } from "../../components/FeatureSettings";
 import { PushoverKeys } from "../../components/PushoverKeys";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
 import { BackupSettings } from "../../components/BackupSettings";
+import { T3CodeSettings } from "../../components/T3CodeSettings";
 import { useViewer, viewerRole } from "../../queries/viewer";
-import { useCodeStore } from "../../store/code";
-import { CodeSettingsSection } from "../code/CodeSettings";
 import { ModelsSettings } from "./models/ModelsSettings";
 import { settingsSectionsFor, type SettingsSectionId } from "./sections";
 
@@ -42,17 +41,15 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   configuration: <AppSettings />,
   backup: <BackupSettings />,
   updates: <UpdatesSettings />,
-  projects: <CodeSettingsSection section="projects" />,
-  github: <CodeSettingsSection section="github" />,
+  t3code: <T3CodeSettings />,
 };
 
 export function SettingsPage() {
   const role = viewerRole(useViewer());
   const restricted = role !== "owner";
-  const code = useCodeStore((s) => s.harnesses === null || s.harnesses.length > 0);
   const splat = (useParams()["*"] ?? "").split("/").filter(Boolean);
   if (role === "loading" || role === "unknown") return null;
-  const sections = settingsSectionsFor(restricted, code);
+  const sections = settingsSectionsFor(restricted);
   const first = sections[0];
   if (!first) return null;
   const active = sections.find((section) => section.id === splat[0]);

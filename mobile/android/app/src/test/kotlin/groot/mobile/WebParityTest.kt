@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,10 +19,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.kit.theme.GrootTheme
 import groot.mobile.data.AppLink
-import groot.mobile.data.Notices
 import groot.mobile.data.api.ApiClient
 import groot.mobile.data.api.ApiSession
-import groot.mobile.data.api.CodeApi
 import groot.mobile.data.api.SessionUser
 import groot.mobile.data.api.TaskThread
 import androidx.compose.ui.test.assertCountEquals
@@ -36,8 +33,6 @@ import groot.mobile.data.api.MadeWatchHook
 import groot.mobile.data.api.WatchHookStatus
 import groot.mobile.data.parseAppLink
 import groot.mobile.feature.chat.ChatContent
-import groot.mobile.feature.code.ReviewScreen
-import groot.mobile.feature.code.ReviewViewModel
 import groot.mobile.feature.home.AppDrawer
 import groot.mobile.feature.home.BotMenuSheet
 import groot.mobile.feature.manage.BotFilter
@@ -64,8 +59,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import android.os.Looper
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -167,7 +160,7 @@ class WebParityTest {
             GrootTheme {
                 TaskScreen(
                     Loadable.Ready(TaskPage(task, TaskThread(listOf(look, hook), emptyList(), busy = false))),
-                    TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenCode = {}, onRetry = {}, onBack = {}),
+                    TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
                 )
             }
         }
@@ -189,7 +182,7 @@ class WebParityTest {
                 GrootTheme {
                     TaskScreen(
                         Loadable.Ready(TaskPage(task, TaskThread(emptyList(), emptyList(), busy = false))),
-                        TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenCode = {}, onRetry = {}, onBack = {}),
+                        TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
                     )
                 }
             }
@@ -333,48 +326,5 @@ class WebParityTest {
         compose.onNode(hasText("YOLO", substring = true)).assertDoesNotExist()
         compose.onNodeWithText("Ask first").performClick()
         assertEquals(1, off)
-    }
-
-    @Test
-    fun `submitting a review leaves the review screen`() {
-        val reply = Interceptor { chain ->
-            val request = chain.request()
-            val path = request.url.encodedPath
-            val data = when {
-                path.endsWith("/submit") -> """{"url":"https://github.com/o/r/pull/7#review"}"""
-                path == "/api/v1/code/reviews/r1" ->
-                    """{"id":"r1","key":"review:r1","repo":"o/r","number":7,"url":"https://github.com/o/r/pull/7","title":"Add notes",
-                       "author":"ana","headRef":"notes","baseRef":"main","headSha":"bbb","mine":false,"reviewedSha":null,"brief":null,
-                       "updatedAt":"2026-11-21T10:00:00Z","reviewing":false,"findings":[]}"""
-                else -> "[]"
-            }
-            Response.Builder()
-                .request(request)
-                .protocol(Protocol.HTTP_1_1)
-                .code(200)
-                .message("OK")
-                .body("""{"success":true,"data":$data}""".toResponseBody("application/json".toMediaType()))
-                .build()
-        }
-        val session = object : ApiSession {
-            override val serverUrl = "http://review.test"
-            override val token = "token"
-            override fun onSessionInvalid() {}
-        }
-        val api = CodeApi(ApiClient(session, OkHttpClient.Builder().addInterceptor(reply).build()))
-        val viewModel = ReviewViewModel(api, Notices(), "r1")
-        var submitted = 0
-        compose.setContent { GrootTheme { ReviewScreen(viewModel, onBack = {}, onSubmitted = { submitted++ }) } }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Submit review")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Submit review").performClick()
-        compose.onNodeWithText("Approve").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Submit") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Submit").performClick()
-        val deadline = System.currentTimeMillis() + 5_000
-        while (submitted == 0 && System.currentTimeMillis() < deadline) {
-            Thread.sleep(50)
-            shadowOf(Looper.getMainLooper()).idle()
-        }
-        assertEquals(1, submitted)
     }
 }

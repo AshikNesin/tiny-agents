@@ -65,10 +65,7 @@
         - cell "Actions for job routines-tick (<job>)":
           - button "Actions for job routines-tick (<job>)"
   - heading "Scheduled jobs" [level=2]
-  - text: 4 total Job name Schedule Timezone Data code-review-prune 15 4 * * * Asia/Kolkata
-  - button "Edit schedule code-review-prune"
-  - button "Cancel schedule code-review-prune"
-  - text: memory-tidy 30 3 * * * Asia/Kolkata
+  - text: 3 total Job name Schedule Timezone Data memory-tidy 30 3 * * * Asia/Kolkata
   - button "Edit schedule memory-tidy"
   - button "Cancel schedule memory-tidy"
   - text: routines-tick * * * * * Server time

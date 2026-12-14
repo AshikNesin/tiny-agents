@@ -76,7 +76,10 @@ describe("connection auth", () => {
     const fake = fakePorts({ blocked: true });
     const outcome = createConnectionAuth(fake.ports).signIn("c1");
     fake.answer("https://idp.example/a");
-    expect(await outcome).toEqual({ status: "blocked" });
+    expect(await outcome).toEqual({
+      status: "blocked",
+      authorizationUrl: "https://idp.example/a",
+    });
   });
 
   it("closes the popup when there is no sign-in URL or the request fails", async () => {

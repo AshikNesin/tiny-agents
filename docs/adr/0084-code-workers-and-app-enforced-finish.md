@@ -1,6 +1,6 @@
 # ADR 0084: Outside coding workers plug in through five verbs, and the app enforces the finish
 
-- Status: **accepted** (amends [0011](0011-code-harness-adapters.md), [0021](0021-code-projects-and-worktrees.md), [0039](0039-code-threads-and-runs.md), [0040](0040-project-chat-is-a-bot.md); the Amp worker is removed by [0102](0102-remove-claude-and-amp.md), the contract stays)
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (amends [0011](0011-code-harness-adapters.md), [0021](0021-code-projects-and-worktrees.md), [0039](0039-code-threads-and-runs.md), [0040](0040-project-chat-is-a-bot.md); the Amp worker is removed by [0102](0102-remove-claude-and-amp.md), the contract stays)
 - Date: 2026-12-12
 
 ## Context

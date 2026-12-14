@@ -1,7 +1,6 @@
 import { readStored, writeStored } from "./browser-storage";
 
 export const chatDraftKey = (botId: string) => `tiny-agents:draft:${botId}`;
-export const codeDraftKey = (key: string) => `tiny-agents:code-draft:${key}`;
 export const taskDraftKey = (taskId: string) => `tiny-agents:task-draft:${taskId}`;
 
 const MENTION_TIP_KEY = "tiny-agents:mention-tip-seen";

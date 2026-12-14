@@ -1,6 +1,6 @@
 # Dictation
 
-Voice input in the bot chat and Code composers. The mic button streams 16 kHz
+Voice input in the bot chat composer. The mic button streams 16 kHz
 PCM over `/api/v1/dictation/ws` to the server, which transcribes it with
 Parakeet Unified English 0.6B on the CPU (`transcribe-cpp`); the first use
 downloads the model into `speech/` next to the agent database.
@@ -16,7 +16,7 @@ downloads the model into `speech/` next to the agent database.
 
 ## How to get to it (user POV)
 
-- Any bot chat composer, or a Code thread's composer: the mic button left of Send.
+- Any bot chat composer: the mic button left of Send.
 
 ## Journey
 
