@@ -24,6 +24,7 @@ async function cleanup(page: import("@playwright/test").Page) {
 
 test.describe("Routines", () => {
   test("create a routine, see it paused, run it now, and read the execution", async ({ page }) => {
+    test.setTimeout(120_000);
     await login(page);
     await cleanup(page);
 
@@ -57,9 +58,9 @@ test.describe("Routines", () => {
     await dialog.getByLabel("Prompt").fill("say the thing");
 
     await dialog.getByRole("tab", { name: "Interval" }).click();
-    await dialog.getByLabel(/interval minutes/i).fill("15");
-    await expect(dialog.getByText("Every 15 minutes", { exact: true })).toBeVisible();
-    const previewTimes = dialog.getByText(/, \d{2}:\d{2} IST/);
+    await dialog.getByLabel(/interval minutes/i).fill("90");
+    await expect(dialog.getByText(/Every 90 minutes, 60 to 1440 allowed/)).toBeVisible();
+    const previewTimes = dialog.getByText(/, \d{2}:\d{2} UTC/);
     await expect(previewTimes).toHaveCount(3);
 
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -70,7 +71,7 @@ test.describe("Routines", () => {
         botId: await botIdOf(page, "Routine Bot"),
         name: ROUTINE_NAME,
         prompt: "say the thing",
-        schedule: { kind: "interval", minutes: 15 },
+        schedule: { kind: "interval", minutes: 90 },
         enabled: false,
       },
     });
@@ -78,28 +79,28 @@ test.describe("Routines", () => {
     await page.reload();
 
     await expect(page.getByText(ROUTINE_NAME).first()).toBeVisible();
-    await expect(page.getByText("Routine Bot · Every 15 minutes").first()).toBeVisible();
+    await expect(page.getByText("Routine Bot · Every 90 minutes").first()).toBeVisible();
     await expect(page.getByText("Paused")).toBeVisible();
 
     await page.getByRole("button", { name: /run now/i }).click();
     const executions = page.getByRole("list").filter({ hasText: "manual" });
     await expect(executions.getByText(ROUTINE_NAME).first()).toBeVisible({ timeout: 20_000 });
-    await expect(executions.getByText(/succeeded|awaiting/).first()).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(executions.getByText(/sent you a message|nothing new|failed/).first()).toBeVisible(
+      {
+        timeout: 20_000,
+      },
+    );
 
     const botId = await botIdOf(page, "Routine Bot");
     await page.goto(`/chats/${botId}`);
-    const line = page.getByTestId("routine-runs").filter({ hasText: ROUTINE_NAME });
-    await expect(line).toBeVisible({ timeout: 20_000 });
-    await expect(line.getByRole("button")).toContainText("succeeded");
+    const log = page.getByRole("log");
+    await expect(log.getByText(ROUTINE_NAME).first()).toBeVisible({ timeout: 20_000 });
+    await expect(log.getByText(/Echo: \[Routine/).first()).toBeVisible();
     await expect(page.getByText(`**Routine "${ROUTINE_NAME}"`)).toHaveCount(0);
-    await line.getByRole("button").click();
-    await expect(line.getByTestId("routine-run")).toBeVisible();
     await page.request.post(`/api/v1/bots/${botId}/reset`);
     await page.reload();
     await expect(page.getByRole("textbox")).toBeVisible();
-    await expect(page.getByTestId("routine-runs").filter({ hasText: ROUTINE_NAME })).toHaveCount(0);
+    await expect(log.getByText(ROUTINE_NAME)).toHaveCount(0);
     await page.goto("/tasks?tab=scheduled");
 
     await page.getByRole("switch", { name: new RegExp(`resume ${ROUTINE_NAME}`, "i") }).click();

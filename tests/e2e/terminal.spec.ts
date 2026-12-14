@@ -36,6 +36,12 @@ test.describe("Terminal auth + navigation", () => {
     );
     await login(page);
 
+    const sandbox = await page.request.put("/api/v1/features/sandbox", {
+      data: { on: true },
+    });
+    expect(sandbox.ok()).toBeTruthy();
+    await page.reload();
+
     await page.getByRole("button", { name: "Account and navigation" }).click();
     await expect(page.getByRole("menuitem", { name: "Terminal" })).toBeVisible();
     await page.keyboard.press("Escape");
