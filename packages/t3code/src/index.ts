@@ -105,7 +105,11 @@ const ThreadRead = z.object({
 
 const Configured = z.object({ sequence: z.number() });
 
+const ProjectRead = z.object({ defaultModelSelection: z.unknown().nullable().optional() });
+
 const Capabilities = z.object({
+  inheritedProviderInstanceId: z.string().nullable().optional(),
+  inheritedModel: z.string().nullable().optional(),
   providers: z.array(
     z.object({
       providerInstanceId: z.string(),
@@ -138,8 +142,36 @@ function modelSelectionOf(model: string): { instanceId: string; model: string } 
   return { instanceId: model.slice(0, slash), model: model.slice(slash + 1) };
 }
 
+type ModelSelection = { instanceId: string; model: string };
+
+function bestModelOf(capabilities: z.infer<typeof Capabilities>): ModelSelection {
+  const ready = capabilities.providers.filter(
+    (provider) => provider.constraints.length === 0 && provider.models.length > 0,
+  );
+  const inherited = ready.find(
+    (provider) => provider.providerInstanceId === capabilities.inheritedProviderInstanceId,
+  );
+  if (inherited && capabilities.inheritedModel) {
+    return { instanceId: inherited.providerInstanceId, model: capabilities.inheritedModel };
+  }
+  const first = ready[0];
+  if (!first) {
+    throw new Error(
+      "T3 Code has no provider ready to run a model, and the T3 Code project has no default model. Turn on a provider in T3 Code, or pick a model for the task.",
+    );
+  }
+  return { instanceId: first.providerInstanceId, model: first.models[0]!.id };
+}
+
 export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
   const mcp = createMcpClient(options);
+
+  async function launchModel(input: WorkerStart): Promise<ModelSelection | undefined> {
+    if (input.model) return modelSelectionOf(input.model);
+    const project = await mcp.call("t3_project_read", { projectId: input.binding }, ProjectRead);
+    if (project.defaultModelSelection) return undefined;
+    return bestModelOf(await mcp.call("orchestrator_capabilities", {}, Capabilities));
+  }
 
   return {
     id: "t3code",
@@ -192,6 +224,7 @@ export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
     },
 
     async start(input) {
+      const modelSelection = await launchModel(input);
       const launched = await mcp.call(
         "t3_thread_launch",
         {
@@ -205,7 +238,7 @@ export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
           },
           message: promptOf(input),
           clientRequestId: input.key,
-          ...(input.model ? { modelSelection: modelSelectionOf(input.model) } : {}),
+          ...(modelSelection ? { modelSelection } : {}),
         },
         Launched,
       );

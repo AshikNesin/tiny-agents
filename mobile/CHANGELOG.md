@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.2
+
+### Patch Changes
+
+- Wire fixture tests match what the server sends again
+
 ## 0.32.1
 
 ### Patch Changes

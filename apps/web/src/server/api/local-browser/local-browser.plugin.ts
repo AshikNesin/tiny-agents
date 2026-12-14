@@ -3,6 +3,7 @@ import { createChromiumTransport } from "@tiny-agents/sandbox/browser";
 import type { AppPlugin } from "../../plugins";
 import type { AppBrowserPlace } from "../bots/browser-place";
 import { sandboxSetupHint } from "../sandbox/sandbox-host";
+import { browserProfilesDir } from "../../env";
 
 const localBrowserPlace: AppBrowserPlace = {
   id: "local",
@@ -11,6 +12,7 @@ const localBrowserPlace: AppBrowserPlace = {
   claims: ({ env }) => Boolean(env.BROWSER_EXECUTABLE_PATH),
   transport: ({ env }, region) =>
     createChromiumTransport({
+      profilesDir: browserProfilesDir(env),
       ...(env.BROWSER_EXECUTABLE_PATH ? { executablePath: env.BROWSER_EXECUTABLE_PATH } : {}),
       ...region,
     }),

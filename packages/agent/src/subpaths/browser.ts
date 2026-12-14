@@ -3,7 +3,6 @@ export {
   createBrowserSessions,
   createChromiumTransport,
   createRemoteCdpTransport,
-  DEFAULT_BROWSER_PROFILES_DIR,
 } from "@tiny-agents/sandbox/browser";
 export type {
   BrowserSessions,

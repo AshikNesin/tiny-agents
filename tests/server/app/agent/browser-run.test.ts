@@ -75,7 +75,6 @@ describe.skipIf(!chromiumPath)("browser_run drives a real page with one script",
     await sessions?.closeAll();
     sessions = createBrowserSessions({
       transport,
-      profilesDir: profiles,
       allowedPrivateHosts: "localhost",
     });
     const capability = createBrowserToolkit({ sessions });

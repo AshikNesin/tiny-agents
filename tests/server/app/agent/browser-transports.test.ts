@@ -1,8 +1,12 @@
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { Server as HttpServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import net from "node:net";
 import type { BrowserContext, Page } from "playwright-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { pageSession } from "../../../../packages/browser-sdk/src/local";
+import { createChromiumTransport } from "../../../../packages/browser-sdk/src/chromium-transport";
 import {
   createRemoteCdpTransport,
   createWindowResizer,
@@ -11,7 +15,9 @@ import { createForwardingServer } from "../../../../packages/sandbox-sdk/src/ssh
 import {
   installStackCommand,
   stackReadyCommand,
+  launchStackCommand,
   teardownStackCommand,
+  wipeProfileCommand,
 } from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { fakeSandboxConnection } from "./sandbox-connection-fake";
@@ -155,6 +161,36 @@ describe("CDP forwarder", () => {
   });
 });
 
+describe("local Chromium transport profiles", () => {
+  const open = { viewportWidth: 1280, viewportHeight: 800 };
+
+  it("keeps a named profile under its own profilesDir, wipes it there, and refuses a path", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ta-local-profiles-"));
+    try {
+      const executablePath = join(root, "chromium");
+      writeFileSync(executablePath, "#!/bin/sh\nexit 1\n");
+      chmodSync(executablePath, 0o755);
+      const transport = createChromiumTransport({
+        profilesDir: join(root, "profiles"),
+        executablePath,
+      });
+
+      await expect(transport("shared", open)).rejects.toThrow("Could not read the version");
+      expect(existsSync(join(root, "profiles", "shared"))).toBe(true);
+
+      await transport.wipe!("shared");
+      expect(existsSync(join(root, "profiles", "shared"))).toBe(false);
+
+      await expect(transport("../outside", open)).rejects.toThrow(
+        'Invalid browser profile "../outside".',
+      );
+      expect(existsSync(join(root, "outside"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("remote CDP transport setup", () => {
   const open = { viewportWidth: 1280, viewportHeight: 800 };
 
@@ -163,20 +199,56 @@ describe("remote CDP transport setup", () => {
       exec: (command) => {
         if (command === stackReadyCommand()) return { stdout: "missing\n" };
         if (command === installStackCommand()) return {};
-        if (command === teardownStackCommand("profiles/bot-1")) return {};
+        if (command === teardownStackCommand("./data/browser-profiles/bot-1")) return {};
         return { stderr: "Xtigervnc did not start\n", exitCode: 1 };
       },
     });
     const phases: string[] = [];
     await expect(
-      createRemoteCdpTransport({ connection })("profiles/bot-1", {
+      createRemoteCdpTransport({ connection })("bot-1", {
         ...open,
         onPhase: (phase) => phases.push(phase),
       }),
     ).rejects.toThrow("VM exec failed (1): start the browser\nXtigervnc did not start");
     expect(phases).toEqual(["installing", "starting"]);
-    expect(connection.execs.at(-1)!.command).toBe(teardownStackCommand("profiles/bot-1"));
+    expect(connection.execs.at(-1)!.command).toBe(
+      teardownStackCommand("./data/browser-profiles/bot-1"),
+    );
     expect(connection.execs.every((e) => e.options.settleOnExit)).toBe(true);
+  });
+
+  it("keeps a named profile in the VM's own data dir and refuses a server path", async () => {
+    const connection = fakeSandboxConnection({
+      exec: (command) =>
+        command === stackReadyCommand() ? { stdout: "ready\n" } : { exitCode: 1 },
+    });
+    const transport = createRemoteCdpTransport({ connection });
+
+    await expect(transport("shared", open)).rejects.toThrow(
+      "VM exec failed (1): start the browser",
+    );
+    await expect(transport.wipe!("shared")).rejects.toThrow(
+      "VM exec failed (1): reset the profile",
+    );
+    const commands = connection.execs.map((e) => e.command);
+    expect(commands).toContain(
+      launchStackCommand({
+        profileDir: "./data/browser-profiles/shared",
+        width: 1280,
+        height: 800,
+        scale: 2,
+      }),
+    );
+    expect(commands).toContain(wipeProfileCommand("./data/browser-profiles/shared"));
+
+    const execsBefore = connection.execs.length;
+    await expect(transport("/data/browser-profiles/shared", open)).rejects.toThrow(
+      'Invalid browser profile "/data/browser-profiles/shared".',
+    );
+    await expect(transport.wipe!("/data/browser-profiles/shared")).rejects.toThrow(
+      'Invalid browser profile "/data/browser-profiles/shared".',
+    );
+    expect(connection.execs).toHaveLength(execsBefore);
   });
 
   it("names what timed out", async () => {
@@ -185,7 +257,7 @@ describe("remote CDP transport setup", () => {
         throw new SandboxTimeoutError(15_000);
       },
     });
-    await expect(createRemoteCdpTransport({ connection })("profiles/bot-1", open)).rejects.toThrow(
+    await expect(createRemoteCdpTransport({ connection })("bot-1", open)).rejects.toThrow(
       "VM exec timed out: check the browser stack",
     );
   });

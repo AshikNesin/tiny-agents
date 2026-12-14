@@ -7,7 +7,10 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { definePlugin } from "../../../../packages/plugin/src/index";
-import { browserLiveViewHint } from "../../../../apps/web/src/server/api/bots/browser.sessions";
+import {
+  browserLiveViewHint,
+  browserPlace,
+} from "../../../../apps/web/src/server/api/bots/browser.sessions";
 import {
   placeSetting,
   checkPlaceSettings,
@@ -74,6 +77,21 @@ describe("where the browser runs", () => {
     expect(browserLiveViewHint()).toBe(
       "The browser runs at a CDP URL, which has no live view here. Open its service's own page to watch it.",
     );
+  });
+
+  it("says where on the sandbox its profiles live only when the browser runs there, for the Computer to share", () => {
+    onlyBrowserPlace({ SANDBOX_HOST: "vm.example" });
+    setFeature("sandbox", true);
+    expect(browserPlace(appEnv()).sandboxProfilesDir).toBe("./data/browser-profiles");
+
+    onlyBrowserPlace({ BROWSER_EXECUTABLE_PATH: "/usr/bin/chromium", SANDBOX_HOST: "vm.example" });
+    expect(browserPlace(appEnv()).sandboxProfilesDir).toBeUndefined();
+
+    onlyBrowserPlace({
+      BROWSER_CDP_URL: "ws://chrome.example:9222/devtools/browser/x",
+      SANDBOX_HOST: "vm.example",
+    });
+    expect(browserPlace(appEnv()).sandboxProfilesDir).toBeUndefined();
   });
 
   it("names the places on offer when BROWSER_PROVIDER names none of them", () => {

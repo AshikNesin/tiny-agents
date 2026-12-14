@@ -114,7 +114,6 @@ describe("browser page routes", () => {
   const useFake = (next: ReturnType<typeof fakeBrowser>) => {
     fake = next;
     sessions = createBrowserSessions({
-      profilesDir: "/tmp/ta-browser-page-profiles",
       transport: (dir) => fake.transport(dir),
     });
     setBrowserSessionsForTests(sessions);

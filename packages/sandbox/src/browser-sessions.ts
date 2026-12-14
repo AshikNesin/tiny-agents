@@ -1,4 +1,5 @@
 import {
+  browserProfileName,
   parseExemptHosts,
   type BrowserSession,
   type BrowserTransport,
@@ -24,8 +25,6 @@ export function conversationBrowserTarget(conversationId: number): BrowserTarget
 
 export type BrowserDriver = "agent" | "human";
 
-export const DEFAULT_BROWSER_PROFILES_DIR = "./data/browser-profiles";
-
 interface LiveBrowserSession extends LiveEntry {
   session: BrowserSession;
   tabs: Map<string, BrowserSession>;
@@ -42,10 +41,9 @@ export interface LiveBrowserTab {
 export type BrowserClock = LiveClock;
 
 export interface BrowserSessionsOptions {
-  profilesDir?: string;
+  transport: BrowserTransport;
   idleMinutes?: number;
   allowedPrivateHosts?: string;
-  transport?: BrowserTransport;
   viewportWidth?: number;
   viewportHeight?: number;
   humanDriverWaitMs?: number;
@@ -56,7 +54,6 @@ export interface BrowserSessionsOptions {
 type BrowserOpenState = LiveOpenState;
 
 export interface BrowserSessions {
-  readonly profilesDir: string;
   readonly exemptHosts: ReadonlySet<string>;
   acquire(target: BrowserTarget): Promise<LiveBrowserTab>;
   peek(target: BrowserTarget): LiveBrowserTab | undefined;
@@ -99,35 +96,19 @@ export function describeBrowserError(error: unknown): string {
 const OWNER_DRIVING =
   "The owner is driving the browser; wait and retry, or continue without the browser.";
 
-export function createBrowserSessions(options: BrowserSessionsOptions = {}): BrowserSessions {
+export function createBrowserSessions(options: BrowserSessionsOptions): BrowserSessions {
   const clock = options.clock ?? realClock;
-  const profilesDir = (options.profilesDir ?? DEFAULT_BROWSER_PROFILES_DIR).replace(/\/$/, "");
+  const { transport } = options;
   const exemptHosts = parseExemptHosts(options.allowedPrivateHosts);
 
   const tabsOpening = new WeakMap<LiveBrowserSession, Map<string, Promise<BrowserSession>>>();
-
-  function profileDir(key: string): string {
-    if (!/^[\w-]+$/.test(key)) throw new Error(`Invalid browser profile "${key}".`);
-    return `${profilesDir}/${key}`;
-  }
-
-  async function transport(): Promise<BrowserTransport> {
-    return (
-      options.transport ?? (await import("@tiny-agents/browser-sdk")).createChromiumTransport()
-    );
-  }
 
   const live = createLiveSessions<BrowserSession, LiveBrowserSession>({
     clock,
     idleMs: (options.idleMinutes ?? 10) * 60_000,
     humanDriverWaitMs: options.humanDriverWaitMs ?? 10 * 60_000,
     async launch(key, onPhase) {
-      const dir = profileDir(key);
-      const { mkdirSync } = await import("node:fs");
-      mkdirSync(dir, { recursive: true });
-      const session = await (
-        await transport()
-      )(dir, {
+      const session = await transport(browserProfileName(key), {
         viewportWidth: options.viewportWidth ?? 1280,
         viewportHeight: options.viewportHeight ?? 800,
         allowedPrivateHosts: options.allowedPrivateHosts,
@@ -139,10 +120,7 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
     enter: (session, base) => ({ session, tabs: new Map(), ...base }),
     surfaceOf: (entry) => entry.session,
     async wipe(profile) {
-      const dir = profileDir(profile);
-      const { rmSync } = await import("node:fs");
-      rmSync(dir, { recursive: true, force: true });
-      await (await transport()).wipe?.(dir);
+      await transport.wipe?.(browserProfileName(profile));
     },
     touchOnOpen: false,
     touchOnHandBack: false,
@@ -212,7 +190,6 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
   }
 
   const manager: BrowserSessions = {
-    profilesDir,
     exemptHosts,
     acquire,
     peek(target) {

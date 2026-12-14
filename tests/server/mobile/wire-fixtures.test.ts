@@ -496,7 +496,6 @@ function liveBrowser(): BrowserSessions {
     onDisconnect: () => {},
   };
   return createBrowserSessions({
-    profilesDir: "/tmp/ta-android-wire-profiles",
     transport: async () => page,
   });
 }

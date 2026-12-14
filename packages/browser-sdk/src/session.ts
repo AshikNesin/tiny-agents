@@ -51,6 +51,11 @@ export interface BrowserSession {
 }
 
 export interface BrowserTransport {
-  (profileDir: string, open: OpenBrowserOptions): Promise<BrowserSession>;
-  wipe?(profileDir: string): Promise<void>;
+  (profile: string, open: OpenBrowserOptions): Promise<BrowserSession>;
+  wipe?(profile: string): Promise<void>;
+}
+
+export function browserProfileName(profile: string): string {
+  if (!/^[\w-]{1,64}$/.test(profile)) throw new Error(`Invalid browser profile "${profile}".`);
+  return profile;
 }

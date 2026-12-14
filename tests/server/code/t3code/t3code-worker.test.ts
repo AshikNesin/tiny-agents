@@ -190,6 +190,21 @@ const githubIdentity = {
   name: "tiny-agents",
 };
 
+const projectRead = (defaultModelSelection: unknown) =>
+  ok({ ...listedProject(PROJECT, "demo-repo", null), defaultModelSelection });
+
+const WITH_DEFAULT = projectRead({ instanceId: "claudeAgent", model: "claude-sonnet-5-5" });
+
+const provider = (providerInstanceId: string, models: string[], constraints: string[] = []) => ({
+  providerInstanceId,
+  driverKind: providerInstanceId,
+  displayName: providerInstanceId,
+  models: models.map((id) => ({ id, label: id })),
+  canRunChildTask: constraints.length === 0,
+  canRunCrossProviderChildTask: constraints.length === 0,
+  constraints,
+});
+
 describe("T3 Code worker", () => {
   it("fits the worker contract", () => {
     const worker = workerFor(fakeServer({}).fetch);
@@ -225,11 +240,12 @@ describe("T3 Code worker", () => {
   });
 
   it("launches a thread on a new worktree and branch, keyed for a safe retry", async () => {
-    const server = fakeServer({ t3_thread_launch: LAUNCHED });
+    const server = fakeServer({ t3_project_read: WITH_DEFAULT, t3_thread_launch: LAUNCHED });
     const started = await workerFor(server.fetch).start(START);
 
     expect(started).toEqual({ ref: THREAD, url: LINK });
     expect(server.calls()).toEqual([
+      { name: "t3_project_read", arguments: { projectId: PROJECT } },
       {
         name: "t3_thread_launch",
         arguments: {
@@ -257,7 +273,11 @@ describe("T3 Code worker", () => {
   });
 
   it("opens one MCP session with the bearer token and reuses it", async () => {
-    const server = fakeServer({ t3_thread_launch: LAUNCHED, t3_thread_read: threadRead() });
+    const server = fakeServer({
+      t3_project_read: WITH_DEFAULT,
+      t3_thread_launch: LAUNCHED,
+      t3_thread_read: threadRead(),
+    });
     const worker = workerFor(server.fetch);
     await worker.start(START);
     await worker.status(THREAD);
@@ -265,6 +285,7 @@ describe("T3 Code worker", () => {
     expect(server.sent.map((one) => one.body.method)).toEqual([
       "initialize",
       "notifications/initialized",
+      "tools/call",
       "tools/call",
       "tools/call",
     ]);
@@ -304,6 +325,69 @@ describe("T3 Code worker", () => {
     await expect(worker.start({ ...START, model: "sonnet" })).rejects.toThrow(
       'T3 Code needs a model written as provider/model, but got "sonnet". Pick one from the model list, or leave it empty to use the T3 Code project\'s default model.',
     );
+  });
+
+  it("starts on the model the token's T3 Code session runs on when the project has no default", async () => {
+    const server = fakeServer({
+      t3_project_read: projectRead(null),
+      orchestrator_capabilities: ok({
+        inheritedProviderInstanceId: "claudeAgent",
+        inheritedModel: "claude-opus-5-5",
+        providers: [
+          provider("codex", [], ["Provider instance is disabled."]),
+          provider("pi", ["glm-coding-plan/glm-5.2"]),
+          provider("claudeAgent", ["claude-sonnet-5-5", "claude-opus-5-5"]),
+        ],
+      }),
+      t3_thread_launch: LAUNCHED,
+    });
+    await workerFor(server.fetch).start(START);
+
+    expect(server.calls().map((call) => call?.name)).toEqual([
+      "t3_project_read",
+      "orchestrator_capabilities",
+      "t3_thread_launch",
+    ]);
+    expect(server.calls()[2]!.arguments).toMatchObject({
+      modelSelection: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
+    });
+  });
+
+  it("starts on the first ready provider's first model when nothing else names one", async () => {
+    const server = fakeServer({
+      t3_project_read: projectRead(null),
+      orchestrator_capabilities: ok({
+        parentThreadId: null,
+        providers: [
+          provider("codex", ["gpt-5.5"], ["Provider instance is disabled."]),
+          provider("cursor", []),
+          provider("claudeAgent", ["claude-opus-5-5", "claude-sonnet-5-5"]),
+          provider("pi", ["default"]),
+        ],
+      }),
+      t3_thread_launch: LAUNCHED,
+    });
+    await workerFor(server.fetch).start(START);
+
+    expect(server.calls()[2]!.arguments).toMatchObject({
+      modelSelection: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
+    });
+  });
+
+  it("says what to do when the project has no default and no provider is ready", async () => {
+    const server = fakeServer({
+      t3_project_read: projectRead(null),
+      orchestrator_capabilities: ok({
+        providers: [provider("codex", ["gpt-5.5"], ["Provider instance is disabled."])],
+      }),
+    });
+    await expect(workerFor(server.fetch).start(START)).rejects.toThrow(
+      "T3 Code has no provider ready to run a model, and the T3 Code project has no default model. Turn on a provider in T3 Code, or pick a model for the task.",
+    );
+    expect(server.calls().map((call) => call?.name)).toEqual([
+      "t3_project_read",
+      "orchestrator_capabilities",
+    ]);
   });
 
   it("lists the models of every provider and marks the ones that can run", async () => {
@@ -594,6 +678,7 @@ describe("T3 Code worker", () => {
 
   it("passes on the reason when T3 Code refuses a tool call", async () => {
     const server = fakeServer({
+      t3_project_read: WITH_DEFAULT,
       t3_thread_launch: refused(
         "invalid_request",
         "Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models.",

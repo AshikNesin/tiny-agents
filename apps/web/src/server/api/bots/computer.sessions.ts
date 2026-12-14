@@ -5,8 +5,8 @@ import {
   parseExtraPackages,
   type ComputerSessions,
 } from "@tiny-agents/sandbox/computer";
-import { DEFAULT_BROWSER_PROFILES_DIR } from "@tiny-agents/sandbox/browser";
 import { browserTargetForBot, browserTargetForConversation } from "./browser.targets";
+import { browserPlace } from "./browser.sessions";
 import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
 import { option } from "../options/options";
@@ -41,9 +41,7 @@ export function getComputerSessions(env: AppEnv = appEnv()): ComputerSessions | 
     transport: createX11ComputerTransport({
       connection,
       extraPackages: parseExtraPackages(option("computerExtraPackages", env)).packages,
-      browserProfilesDir: env.BROWSER_EXECUTABLE_PATH
-        ? undefined
-        : (env.BROWSER_PROFILES_DIR ?? DEFAULT_BROWSER_PROFILES_DIR),
+      browserProfilesDir: browserPlace(env).sandboxProfilesDir,
     }),
     width: size.width,
     height: size.height,
