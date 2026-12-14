@@ -21,11 +21,11 @@ export function JobOverview({ job }: { job: Job }) {
         <DataField label="Retries">
           {job.retryCount} / {job.retryLimit}
         </DataField>
-        <DataField label="Retry Delay">{job.retryDelay}s</DataField>
+        <DataField label="Retry delay">{job.retryDelay}s</DataField>
         <DataField label="Created">
           <Timestamp value={job.createdAt} empty="N/A" />
         </DataField>
-        <DataField label="Run At">
+        <DataField label="Run at">
           <Timestamp value={job.runAt} empty="N/A" />
         </DataField>
         <DataField label="Started">

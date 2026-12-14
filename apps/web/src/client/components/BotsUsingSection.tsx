@@ -33,7 +33,7 @@ export function BotsUsingSection({
       {bots === null ? (
         <SkeletonList rows={3} trailing={false} />
       ) : bots.length === 0 ? (
-        <EmptyState icon={Bot} title="No bots yet" description={emptyDescription} />
+        <EmptyState size="row" icon={Bot} title="No bots yet" description={emptyDescription} />
       ) : (
         <ul role="list" className={rowsClass}>
           {bots.map((bot) => {

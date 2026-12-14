@@ -43,7 +43,7 @@ export function JobDetail() {
           Back to Jobs
         </Button>
         <ErrorState
-          title="Job Not Found"
+          title="Job not found"
           description={error || "The job you are looking for does not exist."}
         />
       </PageContainer>

@@ -17,10 +17,11 @@ import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup, SwitchRow } from "../pages/
 
 export function FeatureSettings() {
   const features = useFeatures();
+  const options = useOptions();
   if (features.status === "failed") {
     return <p className="text-muted-foreground text-sm">{features.loadError}</p>;
   }
-  if (features.status === "loading") {
+  if (features.status === "loading" || options.status === "loading") {
     return <SkeletonList label="Loading features" rows={5} leading="none" secondaryLine />;
   }
   const on = features.data.features;

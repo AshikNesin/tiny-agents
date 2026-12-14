@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
+import { Skeleton } from "@groot/ui/loading-skeleton";
 import { useConfirm } from "@groot/ui/primitives";
 import type { PushDevice } from "../../shared/api/push";
 import { pushSubscriptionLabels } from "../../shared/machines/push-subscription";
@@ -58,11 +59,15 @@ export function PhoneNotificationSettings() {
     }
   };
 
-  if (!devices) return null;
+  if (!devices) {
+    return loadError ? null : (
+      <Skeleton role="status" aria-label="Loading phones" className="h-5 w-72 max-w-full" />
+    );
+  }
   if (devices.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
-        No phones yet. Install the Android app and sign in to this server.
+        No phones yet. Install the Android app and sign in.
       </p>
     );
   }

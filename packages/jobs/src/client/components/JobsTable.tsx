@@ -25,7 +25,7 @@ import { Link } from "react-router-dom";
 
 const RERUN_HINT = `Only ${JOB_ACTIONS.rerun.map((state) => stateLabel(state).toLowerCase()).join(" and ")} jobs can be re-run`;
 
-const ROW_GRID = "grid-cols-[minmax(0,1fr)_auto_auto] md:grid-cols-12";
+const ROW_GRID = "grid-cols-[minmax(0,1fr)_auto_auto] lg:grid-cols-12";
 
 type Props = {
   jobs: Job[];
@@ -202,7 +202,7 @@ function JobsTableBody({
         <div role="row" className={cn("grid h-9 items-center gap-4 px-2", ROW_GRID)}>
           <div
             role="columnheader"
-            className={cn(tableColumnHeaderClass, "flex items-center gap-3 md:col-span-5")}
+            className={cn(tableColumnHeaderClass, "flex items-center gap-3 lg:col-span-5")}
           >
             <Checkbox
               checked={allSelected}
@@ -212,22 +212,22 @@ function JobsTableBody({
             />
             <span>Job</span>
           </div>
-          <div role="columnheader" className={cn(tableColumnHeaderClass, "md:col-span-2")}>
+          <div role="columnheader" className={cn(tableColumnHeaderClass, "lg:col-span-2")}>
             Status
           </div>
           <div
             role="columnheader"
-            className={cn(tableColumnHeaderClass, "hidden md:col-span-2 md:block")}
+            className={cn(tableColumnHeaderClass, "hidden lg:col-span-2 lg:block")}
           >
             Created
           </div>
           <div
             role="columnheader"
-            className={cn(tableColumnHeaderClass, "hidden md:col-span-2 md:block")}
+            className={cn(tableColumnHeaderClass, "hidden lg:col-span-2 lg:block")}
           >
             Started
           </div>
-          <div role="columnheader" className="md:col-span-1">
+          <div role="columnheader" className="lg:col-span-1">
             <span className="sr-only">Actions</span>
           </div>
         </div>
@@ -266,7 +266,7 @@ function JobRow({
       aria-label={`Job ${label}`}
       className={cn("group relative", listRowGridClass, "rounded-none", ROW_GRID)}
     >
-      <div role="cell" className="flex min-w-0 items-center gap-3 md:col-span-5">
+      <div role="cell" className="flex min-w-0 items-center gap-3 lg:col-span-5">
         <Link
           to={`/jobs/${job.id}`}
           className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -282,28 +282,28 @@ function JobRow({
           <div className="truncate font-medium text-foreground">{job.name}</div>
           <div className="truncate font-mono text-xs text-muted-foreground">
             {formatJobId(job.id)}
-            <span className="font-sans md:hidden"> · {created}</span>
+            <span className="font-sans lg:hidden"> · {created}</span>
           </div>
         </div>
       </div>
-      <div role="cell" className="md:col-span-2">
+      <div role="cell" className="lg:col-span-2">
         <StatusBadge status={job.state} />
       </div>
       <div
         role="cell"
-        className="hidden text-muted-foreground md:col-span-2 md:block"
+        className="hidden text-muted-foreground lg:col-span-2 lg:block"
         title={formatLocaleDateTime(job.createdAt)}
       >
         {created}
       </div>
       <div
         role="cell"
-        className="hidden text-muted-foreground md:col-span-2 md:block"
+        className="hidden text-muted-foreground lg:col-span-2 lg:block"
         title={job.startedAt ? formatLocaleDateTime(job.startedAt) : "N/A"}
       >
         {job.startedAt ? formatRelativeTime(job.startedAt) : "-"}
       </div>
-      <div role="cell" className="flex items-center justify-end gap-2 md:col-span-1">
+      <div role="cell" className="flex items-center justify-end gap-2 lg:col-span-1">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -311,7 +311,7 @@ function JobRow({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Actions for job ${label}`}
-                className="relative z-10 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 md:data-popup-open:opacity-100"
+                className="relative z-10 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 lg:data-popup-open:opacity-100"
               />
             }
           >

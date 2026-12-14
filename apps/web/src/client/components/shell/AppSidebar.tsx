@@ -25,7 +25,7 @@ import { chatBots, useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
 import { useCodeAvailable } from "../../store/code";
 import { PRIMARY_NAV, TOOL_NAV, featureNav, guestNav } from "./nav";
-import { useFeatureFlags } from "../../queries/options";
+import { useNavFeatures } from "../../queries/options";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BotsSection } from "./BotsSection";
 import { BrandMark } from "./BrandMark";
@@ -61,7 +61,7 @@ export function AppSidebar() {
   const openShortcuts = useKeyCommands((s) => s.setHelp);
   const { theme, setTheme } = useTheme();
   const mac = useIsMac();
-  const features = useFeatureFlags();
+  const features = useNavFeatures();
   const nav = featureNav(
     owner ? [...PRIMARY_NAV, ...TOOL_NAV] : guestNav([...PRIMARY_NAV, ...TOOL_NAV]),
     features,

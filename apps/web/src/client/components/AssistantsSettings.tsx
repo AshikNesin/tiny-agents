@@ -177,13 +177,14 @@ export function AssistantsSettings() {
       ) : assistants.status === "loading" ? (
         <SkeletonList
           label="Loading assistants"
-          rows={2}
+          rows={1}
           leading="none"
           secondaryLine
           trailing={false}
         />
       ) : assistants.data.length === 0 ? (
         <EmptyState
+          size="row"
           icon={Bot}
           title="No assistants yet"
           description="An MCP client appears here after its first request."

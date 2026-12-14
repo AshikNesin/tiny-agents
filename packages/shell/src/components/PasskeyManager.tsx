@@ -78,7 +78,7 @@ export function PasskeyManager() {
   };
 
   if (isLoading) {
-    return <SkeletonList label="Loading passkeys" rows={2} leading="none" secondaryLine />;
+    return <SkeletonList label="Loading passkeys" rows={1} leading="none" secondaryLine />;
   }
 
   return (
@@ -100,6 +100,7 @@ export function PasskeyManager() {
           />
         ) : passkeys.length === 0 ? (
           <EmptyState
+            size="row"
             icon={KeyRound}
             title="No passkeys configured"
             description="Add a passkey below to sign in without a password."

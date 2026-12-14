@@ -350,8 +350,8 @@ function OutsideWorker({ harness }: { harness: HarnessInfo }) {
   const failed = harness.status.state === "disabled";
   return (
     <section aria-label={harness.label} className="space-y-4 py-3">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="min-w-64 flex-1">
           <p className="text-sm font-medium">{harness.label}</p>
           <p
             role="status"

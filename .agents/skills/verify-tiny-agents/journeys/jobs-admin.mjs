@@ -141,7 +141,7 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
   await step("Schedule: a recurring job of its own type through the dialog", async () => {
     await page.goto("/jobs");
     await page.getByRole("button", { name: "Schedule", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Schedule Recurring Job" });
+    const dialog = page.getByRole("dialog", { name: "Schedule recurring job" });
     await expect(dialog).toBeVisible();
     // Payload first: the job-type menu's focus return can swallow the editor click (jobs.mjs).
     await dialog.locator(".cm-content").click();
@@ -152,7 +152,7 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
     await page.getByRole("menuitem", { name: schedName }).click();
     await expect(dialog.getByRole("button", { name: "Job type" })).toHaveText(schedName);
     const scheduled = responseTo("POST", /\/api\/v1\/jobs\/schedule$/);
-    await dialog.getByRole("button", { name: "Schedule Job" }).click();
+    await dialog.getByRole("button", { name: "Schedule job" }).click();
     expect((await scheduled).status()).toBe(201);
     await expect(page.getByText("Job has been scheduled")).toBeVisible();
     await expect(dialog).toHaveCount(0);
@@ -174,11 +174,11 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
   await step("Edit schedule: the cron changes, the name is fixed", async () => {
     await page.getByText(CRON, { exact: true }).first().hover(); // the buttons show on hover
     await editButton().first().click();
-    const dialog = page.getByRole("dialog", { name: "Edit Scheduled Job" });
+    const dialog = page.getByRole("dialog", { name: "Edit scheduled job" });
     await expect(dialog.getByRole("button", { name: "Job type" })).toBeDisabled();
     await expect(dialog.getByLabel("Cron expression")).toHaveValue(CRON);
     await dialog.getByLabel("Cron expression").fill(CRON_EDITED);
-    await dialog.getByRole("button", { name: "Save Changes" }).click();
+    await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Scheduled job has been updated")).toBeVisible();
     await expect(page.getByText(CRON_EDITED, { exact: true }).first()).toBeVisible();
     const rows = (await api.get("/jobs/schedule")).filter((s) => s.name === schedName);

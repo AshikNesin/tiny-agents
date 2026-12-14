@@ -37,7 +37,7 @@ export function Storage({ onView }: StorageProps = {}) {
         size="sm"
         onClick={() => actions.openDialog({ kind: "createFolder" })}
       >
-        New Folder
+        New folder
       </Button>
       <Button
         variant="outline"
@@ -88,7 +88,7 @@ export function Storage({ onView }: StorageProps = {}) {
         <div className="flex flex-wrap items-center gap-1.5">
           {selection.fileCount > 0 && (
             <Button variant="ghost" size="sm" onClick={selection.selectAll}>
-              Select All Files
+              Select all files
             </Button>
           )}
           {selection.keys.length > 0 && (
@@ -172,9 +172,9 @@ export function Storage({ onView }: StorageProps = {}) {
       <TextInputDialog
         open={dialog?.kind === "createFolder"}
         onOpenChange={(open) => !open && actions.closeDialog()}
-        title="Create New Folder"
+        title="Create new folder"
         description={`Enter a name for the new folder in ${path || "root"}`}
-        label="Folder Name"
+        label="Folder name"
         placeholder="my-folder"
         submitLabel="Create"
         pendingLabel="Creating..."
@@ -185,9 +185,9 @@ export function Storage({ onView }: StorageProps = {}) {
       <TextInputDialog
         open={Boolean(renameTarget)}
         onOpenChange={(open) => !open && actions.closeDialog()}
-        title="Rename File"
+        title="Rename file"
         description="Enter a new name for the file"
-        label="New Name"
+        label="New name"
         placeholder="filename.txt"
         initialValue={renameTarget?.name}
         hint={renameTarget ? `Current: ${renameTarget.name}` : undefined}

@@ -11,6 +11,11 @@ import { Pencil, Trash2 } from "lucide-react";
 import { ScheduleJobDialog } from "./ScheduleJobDialog";
 import { ScheduledJobsSkeleton } from "./skeletons";
 
+function hasData(data: unknown): boolean {
+  if (data === null || data === undefined) return false;
+  return typeof data !== "object" || Object.keys(data).length > 0;
+}
+
 function EditScheduleButton({
   schedule,
   className,
@@ -60,7 +65,7 @@ export function ScheduledJobsPanel() {
   return (
     <Section title="Scheduled jobs" meta={`${scheduledJobs.length} total`}>
       <div>
-        <div className="hidden md:block">
+        <div className="hidden lg:block">
           <div className="grid h-9 grid-cols-12 items-center gap-4 border-b border-border px-2">
             <div className={cn(tableColumnHeaderClass, "col-span-3")}>Job name</div>
             <div className={cn(tableColumnHeaderClass, "col-span-3")}>Schedule</div>
@@ -77,9 +82,11 @@ export function ScheduledJobsPanel() {
                   {job.timezone || "Server time"}
                 </div>
                 <div className="col-span-3">
-                  <pre className="max-w-xs truncate rounded-md bg-muted px-1.5 py-1 font-mono text-xs">
-                    {JSON.stringify(job.data)}
-                  </pre>
+                  {hasData(job.data) && (
+                    <pre className="max-w-xs truncate rounded-md bg-muted px-1.5 py-1 font-mono text-xs">
+                      {JSON.stringify(job.data)}
+                    </pre>
+                  )}
                 </div>
                 <div className="col-span-1 flex justify-end gap-0.5">
                   <EditScheduleButton
@@ -102,7 +109,7 @@ export function ScheduledJobsPanel() {
             ))}
           </div>
         </div>
-        <div className="md:hidden divide-y divide-border">
+        <div className="lg:hidden divide-y divide-border">
           {scheduledJobs.map((job) => (
             <div key={job.name} className="space-y-2 py-2.5">
               <div className="flex items-center justify-between">
@@ -127,10 +134,12 @@ export function ScheduledJobsPanel() {
                   <span className="text-muted-foreground">Schedule: </span>
                   <span className="font-mono">{job.cron}</span>
                 </div>
-                <div>
-                  <span className="text-muted-foreground">Data: </span>
-                  <span className="font-mono text-[11px]">{JSON.stringify(job.data)}</span>
-                </div>
+                {hasData(job.data) && (
+                  <div>
+                    <span className="text-muted-foreground">Data: </span>
+                    <span className="font-mono text-[11px]">{JSON.stringify(job.data)}</span>
+                  </div>
+                )}
               </div>
             </div>
           ))}

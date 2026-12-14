@@ -42,7 +42,7 @@ export const APP_NAV: AppNavItem[] = [...PRIMARY_NAV, ...TOOL_NAV, ...LIBRARY_NA
 
 export function featureNav(
   items: readonly AppNavItem[],
-  features: Features | undefined,
+  features: Partial<Features> | undefined,
 ): AppNavItem[] {
   return items.filter((item) => !item.feature || features?.[item.feature] === true);
 }

@@ -25,11 +25,11 @@ export function AddJobDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button size="sm" />}>
         <Plus />
-        <span className="hidden md:inline">Add Job</span>
+        <span className="sr-only lg:not-sr-only">Add job</span>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Add New Job</DialogTitle>
+          <DialogTitle>Add new job</DialogTitle>
           <DialogDescription>Manually trigger a background job</DialogDescription>
         </DialogHeader>
         <AddJobForm onDone={() => setOpen(false)} />
@@ -83,7 +83,7 @@ function AddJobForm({ onDone }: { onDone: () => void }) {
           Cancel
         </Button>
         <Button onClick={() => void add.run()} disabled={add.isPending}>
-          Add Job
+          Add job
         </Button>
       </div>
     </DialogBody>

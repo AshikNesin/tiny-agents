@@ -60,11 +60,7 @@ export function SettingsPage() {
     return <Navigate to={`/settings/${(active ?? first).id}`} replace />;
   }
   return (
-    <PageLayout
-      title={active.label}
-      description={active.description}
-      maxWidth={active.wide ? "5xl" : "3xl"}
-    >
+    <PageLayout title={active.label} maxWidth={active.wide ? "5xl" : "3xl"}>
       {ELEMENTS[active.id]}
     </PageLayout>
   );

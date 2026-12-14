@@ -126,6 +126,16 @@ const rowNames = () =>
   screen.getAllByRole("link").map((link) => within(link).getByText(/^Bot /).textContent);
 
 describe("BotsSection", () => {
+  it("says there are no bots only once the list has loaded", async () => {
+    useBotsStore.setState({ loading: true });
+    await renderSection([]);
+    expect(screen.queryByText("No bots yet.")).toBeNull();
+
+    act(() => useBotsStore.setState({ loading: false }));
+
+    expect(screen.getByText("No bots yet.")).toBeTruthy();
+  });
+
   it("is one flat list under a Bots heading, with no Pinned or Recent labels", async () => {
     await renderSection([bot("a"), bot("p", { pinnedAt: "2026-01-02T00:00:00.000Z" })]);
     expect(screen.getByRole("button", { name: "Bots" })).toHaveAttribute("aria-expanded", "true");

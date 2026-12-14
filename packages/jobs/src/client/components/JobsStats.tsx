@@ -61,13 +61,14 @@ export function JobsStats({ filter }: Props) {
   ];
 
   return (
-    <div className="flex flex-row flex-wrap items-stretch divide-x divide-border border-y border-border">
+    <div className="grid grid-cols-3 border-t border-l border-border lg:grid-cols-6">
       {items.map((item) => (
         <StatTile
           key={item.key}
           label={item.label}
           value={item.value.toLocaleString()}
           valueClassName={item.colorClass}
+          className="min-w-0 border-r border-b border-border"
           active={filter.state === item.key}
           onClick={() => filter.setState(item.key)}
         />

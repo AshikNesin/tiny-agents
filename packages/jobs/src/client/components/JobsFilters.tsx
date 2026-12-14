@@ -18,8 +18,8 @@ import { Calendar as CalendarIcon, Filter, MoreHorizontal, Search, X } from "luc
 const DATE_PRESETS: { value: JobsDatePreset; label: string }[] = [
   { value: "today", label: "Today" },
   { value: "last-7-days", label: "Last 7 Days" },
-  { value: "this-month", label: "This Month" },
-  { value: "all", label: "All Time" },
+  { value: "this-month", label: "This month" },
+  { value: "all", label: "All time" },
 ];
 
 type Props = {
@@ -31,7 +31,7 @@ export function JobsFilters({ filter }: Props) {
   const availableJobs = useAvailableJobs();
   const [queueSearch, setQueueSearch] = useState("");
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <Tabs
         value={filter.state}
         onValueChange={(value) => {
@@ -55,7 +55,7 @@ export function JobsFilters({ filter }: Props) {
                   aria-label={
                     activeSecondaryTab ? `State: ${activeSecondaryTab.label}` : "More job states"
                   }
-                  className={`inline-flex h-7 items-center justify-center rounded-md px-2 text-[13px] whitespace-nowrap focus-visible:outline-none ${
+                  className={`inline-flex h-7 items-center justify-center rounded-md px-2 text-[13px] whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
                     activeSecondaryTab
                       ? "bg-muted font-medium text-foreground"
                       : "text-muted-foreground hover:text-foreground"
@@ -98,7 +98,7 @@ export function JobsFilters({ filter }: Props) {
           >
             <DropdownMenuTrigger render={<Button variant="ghost" />}>
               <Filter />
-              <span className="hidden md:inline max-w-[6rem] truncate">
+              <span className="sr-only lg:not-sr-only lg:max-w-[6rem] lg:truncate">
                 {filter.queue !== "all" ? filter.queue : "Queue"}
               </span>
             </DropdownMenuTrigger>
@@ -119,7 +119,7 @@ export function JobsFilters({ filter }: Props) {
               <DropdownMenuSeparator />
               <div className="max-h-[200px] overflow-y-auto">
                 <DropdownMenuItem onSelect={() => filter.setQueue("all")}>
-                  All Queues
+                  All queues
                 </DropdownMenuItem>
                 {availableJobs.map((jobName) =>
                   jobName.toLowerCase().includes(queueSearch.toLowerCase()) ? (
@@ -135,7 +135,7 @@ export function JobsFilters({ filter }: Props) {
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" />}>
             <CalendarIcon />
-            <span className="hidden md:inline">
+            <span className="sr-only lg:not-sr-only">
               {filter.preset !== "all"
                 ? DATE_PRESETS.find((p) => p.value === filter.preset)?.label
                 : "Date"}

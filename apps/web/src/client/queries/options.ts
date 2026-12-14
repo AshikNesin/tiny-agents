@@ -1,6 +1,8 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
+import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FeatureName, Features, FeaturesData, OptionsData } from "../../shared/api/options";
+import { readStored, readStoredJson, writeStored } from "../lib/browser-storage";
 import { optionsApi } from "../lib/options-api";
 import { useResource } from "./resource";
 
@@ -23,6 +25,21 @@ export const useSandboxKey = (place: string) =>
 export function useFeatureFlags(): Features | undefined {
   const features = useFeatures();
   return features.status === "ready" ? features.data.features : undefined;
+}
+
+const NAV_FEATURES_KEY = "tiny-agents:nav-features";
+const storedFeatures = z.record(z.string(), z.boolean());
+
+export function useNavFeatures(): Partial<Features> | undefined {
+  const live = useFeatureFlags();
+  useEffect(() => {
+    if (!live) return;
+    const next = JSON.stringify(live);
+    if (readStored(NAV_FEATURES_KEY) !== next) writeStored(NAV_FEATURES_KEY, next);
+  }, [live]);
+  if (live) return live;
+  const remembered = storedFeatures.safeParse(readStoredJson(NAV_FEATURES_KEY));
+  return remembered.success ? remembered.data : undefined;
 }
 
 export function useFeatureOn(name: FeatureName): boolean {
