@@ -22,7 +22,6 @@ import { useViewer, viewerRole } from "../../queries/viewer";
 import type { ProjectView } from "../../../shared/api/code";
 import { GitHubSettings, useGitHubStatus } from "./GitHubSettings";
 import { ProjectSettings } from "./ProjectSettings";
-import { ReviewListSettings } from "./ReviewListSettings";
 import { SettingsGroup } from "./SettingsRows";
 
 export const projectSettingsPath = (id: string) =>
@@ -81,7 +80,6 @@ function SettingsBody({
     );
   }
   if (section === "github") return <GitHubSettings />;
-  if (section === "reviews") return <ReviewListSettings />;
   if (projects === null) {
     return (
       <div className="flex justify-center p-6">

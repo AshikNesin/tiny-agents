@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { db, llmCalls } from "../../../../apps/web/src/server/db";
-import { startLlmCall } from "../../../../apps/web/src/server/api/traces/traces.calls";
+import { startLlmCall } from "../../../../apps/web/src/server/api/bots/llm-calls";
 
 const autoReview = { purpose: "Auto-review", provider: "openai", model: "gpt-classifier" };
 

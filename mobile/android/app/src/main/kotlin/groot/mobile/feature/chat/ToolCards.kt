@@ -86,14 +86,14 @@ class ChatActions(
     val toolImages: ToolImageSource? = null,
 )
 
-data class ToolImageSource(val botId: String, val chatId: String? = null)
+data class ToolImageSource(val botId: String)
 
 @Composable
 private fun rememberToolImage(source: ToolImageSource, callId: String): Bitmap? {
     val images = LocalContainer.current.images
-    val key = ImageStore.toolImageKey(source.botId, callId, source.chatId)
+    val key = ImageStore.toolImageKey(source.botId, callId)
     val bitmap by produceState(initialValue = images.cached(key), key) {
-        if (value == null) value = images.toolImage(source.botId, callId, source.chatId)
+        if (value == null) value = images.toolImage(source.botId, callId)
     }
     return bitmap
 }

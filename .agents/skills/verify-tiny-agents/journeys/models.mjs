@@ -1,7 +1,7 @@
 // Feature: models (features/models.md). Settings → Models on the faux run: the Faux account,
 // Add models → Claude plan → Check models → Connect behind step-up (no key, no models until Claude Code signs
-// in on the sandbox, #232), the new account card, the default-models table, and the New bot
-// picker, which offers only models that exist (the plan adds none yet).
+// in on the sandbox, #232), the new account card, the default-models table, and the catalog,
+// which offers only models that exist (the plan adds none yet).
 import { journey, expect, DEMO } from "../scripts/lib.mjs";
 
 await journey(
@@ -89,21 +89,11 @@ await journey(
     );
     await proof("models-plan-engine-off");
 
-    await step(
-      "the New bot picker offers only models that exist: none from the plan yet",
-      async () => {
-        const { models } = await api.get("/models");
-        expect(models.some((m) => m.providerName === "Claude plan")).toBe(false);
-        await page.goto("/chats");
-        const create = page.getByRole("button", { name: /Create your first bot|New bot/ }).first();
-        await create.click();
-        const dialog = page.getByRole("dialog", { name: "New bot" });
-        await dialog.getByRole("button", { name: "Test Model (faux)" }).click();
-        await expect(page.getByRole("option", { name: /Test Model \(faux\)/ })).toBeVisible();
-        await expect(page.getByRole("option", { name: /Claude/ })).toHaveCount(0);
-      },
-    );
-    await proof("models-picker");
+    await step("the catalog offers only models that exist: none from the plan yet", async () => {
+      const { models, defaultModelId } = await api.get("/models");
+      expect(models.some((m) => m.providerName === "Claude plan")).toBe(false);
+      expect(defaultModelId).toBe("test-model");
+    });
   },
   { requires: ["plugin:claude-code"] },
 );

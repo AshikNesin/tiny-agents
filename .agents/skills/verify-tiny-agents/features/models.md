@@ -9,21 +9,17 @@ which seeds a `Faux` account with one model, `Test Model (faux)`.
 - `models-settings`: Settings → Models (`/settings/models`): the `Faux` card, Add models → Claude plan → `Check models` (finds none: toast `Claude Code lists its models once it is signed in…`, #232) → `Connect` behind step-up → a `Claude plan` card with `0 models`, `Fallback model` and the `Claude plan engine` region (engine on; `Disable` → `The engine is off. Enable this account to turn it on.`, no `claude-plan-account`, no `claude-plan-sign-in`); `Default models` table.
 
 - `models-catalog`: `GET /api/v1/models` returns `models` (each with `providerName`, `available`, `unavailableReason`), `defaultModelId`, `canAnswer` and `providers` (`id`, `name`, `kind`, `status`, `enabled`, `modelCount`).
-- `models-picker`: the bot dialog's model button opens a menu grouped by account name (`Faux`); a model that can't run is greyed out with its reason.
-- `models-chip`: composer chip (`data-testid=chat-model`) → searchable list → saves the bot's model.
 - `models-configured`: no `No model is set up` banner, sending enabled, the faux model replies `Echo: …`.
 
 ## How to get to it (user POV)
 
-- New bot: `/chats` → `Create your first bot` or `New bot` → model button in the dialog.
-- In a chat (`/chats/<botId>`): the model chip in the composer toolbar.
+- Settings → Models (`/settings/models`). A bot runs on the `New bots` default model; the bot dialog and the composer have no model picker (ADR 0098).
 
 ## Driving it with ta-verify
 
 - **Catalog.** `GET /api/v1/models`: `canAnswer: true`, `defaultModelId: "test-model"`, one `Faux` provider.
-- **Picker.** Open the New bot dialog; button `Test Model (faux)` → a searchable list (`Search models…`), options grouped by account (`Faux`).
 - **Configured.** No banner; send `model <stamp>` → `Echo: model <stamp>`.
-- **Settings.** Needs `ta-verify up --plugins claude-code` (it adds a Claude plan account through the dialog; the kind is hidden while the plugin is off). Check models asks for the step-up password once, before Connect. `ta-verify drive $S/journeys/models.mjs` → `models-tab`, `models-checked`, `models-plan-added`, `models-plan-card`, `models-picker`. The plan adds no models until Claude Code is signed in on the sandbox, so New bot still preselects `Test Model (faux)` and offers no Claude model.
+- **Settings.** Needs `ta-verify up --plugins claude-code` (it adds a Claude plan account through the dialog; the kind is hidden while the plugin is off). Check models asks for the step-up password once, before Connect. `ta-verify drive $S/journeys/models.mjs` → `models-tab`, `models-checked`, `models-plan-added`, `models-plan-card`, `models-plan-engine-off`. The plan adds no models until Claude Code is signed in on the sandbox, so the catalog's default stays `test-model` and it lists no Claude model.
 
 ## Against a real gateway
 

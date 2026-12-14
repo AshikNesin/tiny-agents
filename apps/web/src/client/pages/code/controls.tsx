@@ -188,14 +188,6 @@ const MODE_HINT: Record<PermissionMode, string> = {
   bypassPermissions: "Never ask",
 };
 
-export function composerPermission(settings: {
-  permissionModes: PermissionMode[];
-  defaultPermissionMode?: PermissionMode;
-}): PermissionMode | null {
-  if (settings.permissionModes.includes("bypassPermissions")) return "bypassPermissions";
-  return settings.defaultPermissionMode ?? null;
-}
-
 export function PermissionPicker({
   modes,
   value,

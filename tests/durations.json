@@ -216,7 +216,6 @@
     "tests/server/api/system/updates.test.ts": 57,
     "tests/server/api/tasks/task.service.test.ts": 68,
     "tests/server/api/terminal/terminal-backpressure.test.ts": 1032,
-    "tests/server/api/traces/traces.routes.test.ts": 203,
     "tests/server/api/uploads/uploads.extract.test.ts": 1203,
     "tests/server/api/uploads/uploads.extraction.test.ts": 129,
     "tests/server/api/vault/onepassword.test.ts": 34,

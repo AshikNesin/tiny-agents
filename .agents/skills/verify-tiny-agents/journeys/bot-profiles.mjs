@@ -1,6 +1,6 @@
 // Feature: bot-profiles (features/bot-profiles.md). A bot's OWN browser and desktop on
-// the local sandbox: the owner switches the bot to its own browser profile in the bot
-// settings (Tools → Browser → Browser profile → Own), opens its browser and its
+// the local sandbox: the bot is switched to its own browser profile through the API (the
+// web's bot dialog has no control for it; Android's bot editor does), opens its browser and its
 // computer from the chat's panels (`Open browser` / `Open computer`), and resets each
 // from the panel. Live views are canvas: proof is the VNC socket on the bot's route,
 // the status API (`profile: "own"`), the Browser/Computer pages' `bot-<id>` entries and
@@ -96,23 +96,9 @@ await journey(
     });
 
     // ---- bot settings: its own browser profile ---------------------------------
-    await step("bot settings: Tools → Browser → Browser profile → Own, save", async () => {
+    await step("setup: switch the bot to its own browser profile through the API", async () => {
+      await api.patch(`/bots/${botId}`, { browserProfile: "own" });
       await page.goto(`/chats/${botId}`, LOADED);
-      await page.getByRole("button", { name: `${name} menu` }).click();
-      await page.getByRole("menuitem", { name: "Bot settings" }).click();
-      const dialog = page.getByRole("dialog", { name: `Edit ${name}` });
-      await dialog.getByRole("tab", { name: "Tools" }).click();
-      const group = dialog.getByRole("button", { name: /^Browser\s*\d+ tools?/ });
-      await expect(group).toBeVisible();
-      if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
-      const choice = dialog.getByRole("radiogroup", { name: "Browser profile" });
-      await expect(choice.getByRole("radio", { name: "Shared" })).toBeChecked();
-      await choice.getByRole("radio", { name: "Own" }).click();
-      await expect(dialog.getByText("A browser of its own, with separate sign-ins.")).toBeVisible();
-      await proof("settings-own");
-      await dialog.getByRole("button", { name: "Save changes" }).click();
-      await expect(page.getByText("Bot updated")).toBeVisible();
-      await expect(dialog).toHaveCount(0);
     });
     await step("the bot now has its own browser and desktop (API, both pages)", async () => {
       expect((await api.get(`/bots/${botId}`)).browserProfile).toBe("own");
@@ -120,21 +106,6 @@ await journey(
       expect((await computerStatus()).profile).toBe("own");
       expect((await pageBrowser(profile))?.active).toBe(false);
       expect((await pageDesktop(profile))?.active).toBe(false);
-      // Reopen the dialog: the choice persisted.
-      await page.reload(LOADED);
-      await page.getByRole("button", { name: `${name} menu` }).click();
-      await page.getByRole("menuitem", { name: "Bot settings" }).click();
-      const dialog = page.getByRole("dialog", { name: `Edit ${name}` });
-      await dialog.getByRole("tab", { name: "Tools" }).click();
-      const group = dialog.getByRole("button", { name: /^Browser\s*\d+ tools?/ });
-      if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
-      await expect(
-        dialog
-          .getByRole("radiogroup", { name: "Browser profile" })
-          .getByRole("radio", { name: "Own" }),
-      ).toBeChecked();
-      await page.keyboard.press("Escape");
-      await expect(dialog).toHaveCount(0);
     });
 
     // ---- its own browser --------------------------------------------------------

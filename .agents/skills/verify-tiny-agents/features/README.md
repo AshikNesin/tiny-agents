@@ -55,12 +55,10 @@ Chats
 - [Questions for the owner](./questions.md): `/ask` cards, answers, skip, dismiss.
 - [Assistants](./assistants.md): an outside MCP client borrows a bot's tools; pick its bot and approve in Settings → MCP.
 - [Bot settings](./bot-settings.md): edit dialog, unique names, pin, delete.
-- [Tool permissions](./tool-permissions.md): Allow/Ask/Off, approval cards, always allow.
-- [YOLO mode](./yolo.md): confirm, banner, auto-approval, off on a new chat.
+- [Tool permissions](./tool-permissions.md): stored Allow/Ask/Off applied, approval cards, always allow.
 - [Artifacts](./artifacts.md): a bot's document or page in the side panel, the sandboxed frame, versions and restore.
 - [Self-improvement](./self-improve.md): `/improve` approval, Read more, the prompt really changes.
 - [Bot builder](./bot-builder.md): `/newbot` approval card with the whole new bot, deny creates nothing, approve creates the bot.
-- [Auto-review](./auto-review.md): the switch and its no-classifier behaviour.
 - [Bot-to-bot](./bot-to-bot.md): `@` mentions and relayed peer replies.
 - [Shared bots and guests](./shared-bots.md): guests, sharing, what a guest can and can't reach.
 - [Memory](./memory.md): `/memory` add, edit, search, learning switch, delete.

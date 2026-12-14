@@ -1,13 +1,12 @@
-// Feature: tool-permissions (features/tool-permissions.md). Per-bot Allow/Ask/Off
-// toggles in Edit bot → Tools, the approval card an Ask tool raises, Deny,
-// Approve, Always allow (writes Allow back), and Off hiding the tool.
+// Feature: tool-permissions (features/tool-permissions.md). A bot's stored
+// Allow/Ask/Off (set through the API; the web has no control for it) applies:
+// the approval card an Ask tool raises, Deny, Approve, Always allow (writes
+// Allow back), and Off hiding the tool.
 import { journey, expect, caps } from "../scripts/lib.mjs";
 
 await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Perm Bot ${stamp}`;
   const composer = page.getByPlaceholder(`Message ${name}`, { exact: true });
-  const dialog = page.getByRole("dialog", { name: `Edit ${name}` });
-  const group = dialog.getByRole("radiogroup", { name: "Read the page permission" });
   const card = page.getByText(`${name} wants to read the page`);
   let botId;
 
@@ -15,24 +14,12 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
     await composer.fill(text);
     await composer.press("Enter");
   };
-  const openTools = async () => {
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Bot settings" }).click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("tab", { name: "Tools" }).click();
-  };
-  const searchSnapshot = async () => {
-    await dialog.getByLabel("Search tools").fill("browser snapshot");
-    await expect(group).toBeVisible({ timeout: 15_000 });
-  };
-  const save = async () => {
-    await dialog.getByRole("button", { name: "Save changes" }).click();
-    await expect(dialog).not.toBeVisible({ timeout: 15_000 });
-    // The chat must be back in the accessibility tree once the dialog closes.
-    await expect(page.getByRole("textbox", { name: `Message ${name}` })).toBeVisible();
-  };
   const permission = async () =>
     (await api.get(`/bots/${botId}`)).toolPermissions?.browser_snapshot;
+  const setPermission = async (value) => {
+    await api.patch(`/bots/${botId}`, { toolPermissions: { browser_snapshot: value } });
+    await expect.poll(permission).toBe(value);
+  };
   const settled = () =>
     expect(page.getByRole("button", { name: "Stop generating" })).toHaveCount(0, {
       timeout: 30_000,
@@ -49,61 +36,9 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
     await expect(composer).toBeVisible({ timeout: 15_000 });
   });
 
-  await step("Tools tab: presets, group toggles and per-tool defaults", async () => {
-    await openTools();
-    await expect(dialog.getByRole("switch", { name: "Auto-review" })).toBeVisible();
-    // A writable tool defaults to Ask, and the selected option is visibly distinct.
-    const tasks = dialog.getByRole("radiogroup", { name: "All Tasks tools" });
-    await expect(tasks).toBeVisible({ timeout: 15_000 });
-    const addTask = dialog.getByRole("radiogroup", { name: "Add a task permission" });
-    await expect(addTask.getByRole("radio", { name: "Ask" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    const [onBg, offBg] = await addTask.getByRole("radio", { name: "Ask" }).evaluate((el) => {
-      const sibling = el.parentElement.querySelector('[aria-checked="false"]');
-      return [getComputedStyle(el).backgroundColor, getComputedStyle(sibling).backgroundColor];
-    });
-    expect(onBg, "selected option is visibly distinct").not.toBe(offBg);
-    // Mixed read-only/writable group shows "Mixed"; the group control sets all.
-    await tasks.getByRole("radio", { name: "Off" }).click();
-    await expect(addTask.getByRole("radio", { name: "Off" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await expect(
-      dialog.getByRole("radiogroup", { name: "List tasks permission" }).getByRole("radio", {
-        name: "Off",
-      }),
-    ).toHaveAttribute("aria-checked", "true");
-    // "Ask for everything" puts every tool on Ask, Ask-only tools included.
-    await dialog.getByRole("button", { name: "Ask for everything" }).click();
-    await expect(addTask.getByRole("radio", { name: "Ask" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await dialog.getByRole("button", { name: "Allow read-only" }).click();
-    await expect(
-      dialog.getByRole("radiogroup", { name: "List tasks permission" }).getByRole("radio", {
-        name: "Allow",
-      }),
-    ).toHaveAttribute("aria-checked", "true");
-    // Search narrows the list; a query with no match says so.
-    await dialog.getByLabel("Search tools").fill(`zz-nothing-${stamp}`);
-    await expect(dialog.getByText(`No tools match “zz-nothing-${stamp}”.`)).toBeVisible();
+  await step("setup: set Read the page (browser_snapshot) to Ask through the API", async () => {
+    await setPermission("ask");
   });
-  await step("set Read the page (browser_snapshot) from Allow to Ask and save", async () => {
-    await searchSnapshot();
-    await expect(group.getByRole("radio", { name: "Allow" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await group.getByRole("radio", { name: "Ask" }).click();
-    await expect(group.getByRole("radio", { name: "Ask" })).toHaveAttribute("aria-checked", "true");
-    await save();
-    await expect.poll(permission).toBe("ask");
-  });
-  await proof("set-ask");
 
   await step("an Ask tool raises the approval card; Deny stops it", async () => {
     await send(`/browse 1 deny ${stamp}`);
@@ -161,21 +96,10 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
     await settled();
     await expect(card).toHaveCount(0);
   });
-  await step("reopened Tools tab shows Allow for the tool", async () => {
-    await page.reload();
-    await openTools();
-    await searchSnapshot();
-    await expect(group.getByRole("radio", { name: "Allow" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-  });
   await proof("always-allowed");
 
   await step("Off hides the tool: no card, the call never runs", async () => {
-    await group.getByRole("radio", { name: "Off" }).click();
-    await save();
-    await expect.poll(permission).toBe("off");
+    await setPermission("off");
     await send(`/browse 1 off ${stamp}`);
     await expect(page.getByText(`/browse 1 off ${stamp}`).first()).toBeVisible();
     await expect(page.getByText(/Tool browser_snapshot is not available/).first()).toBeVisible({

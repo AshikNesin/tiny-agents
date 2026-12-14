@@ -34,9 +34,7 @@ import {
   yoloSchema,
   updateBotSchema,
   sendMessageSchema,
-  toolPermissionsSchema,
 } from "./bots.schema";
-import { ownerToolPermissions, setOwnerToolPermissions } from "./tool-permissions";
 import { onTasksChanged } from "../tasks/tasks.work";
 
 const router = routes();
@@ -59,17 +57,6 @@ router.on(E.models, (c) => {
 
 router.on(E.capabilities, (c) => {
   return reply(c, { capabilities: getAgentRuntime().listCapabilities() });
-});
-
-router.on(E.toolPermissions, async (c) => {
-  return reply(c, { permissions: await ownerToolPermissions() });
-});
-
-router.on(E.setToolPermissions, "signedIn", async (c) => {
-  const { permissions } = await parseBody(c, toolPermissionsSchema);
-  const saved = await setOwnerToolPermissions(permissions);
-  await botsService.reconcileAllBots();
-  return reply(c, { permissions: saved });
 });
 
 router.on(S.events, (c) => {

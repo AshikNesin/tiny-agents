@@ -27,8 +27,8 @@ answered a question the task now answers, so the owner asked for them to go.
 - **Routines become the Scheduled tab of Tasks** (`SCHEDULED_PATH` in
   `shared/routines-schedule.ts`). `/routines` goes there. Routines still run
   as ADR 0086 says; only the page moved.
-- **The Traces page goes.** `/traces` goes to `/tasks`. The server's traces
-  API stays, since the phone's wire fixtures still list it.
+- **The Traces page goes**, with the server's traces API. `/traces` goes to
+  `/tasks`. Bots still record their side calls (`bots/llm-calls.ts`).
 - **Past chats and New chat go from the chat.** A bot keeps one running chat;
   past chats are found from the command palette's "Past chats" group
   (`past-chat-commands.ts`). Bots still search them on demand (ADR 0074).

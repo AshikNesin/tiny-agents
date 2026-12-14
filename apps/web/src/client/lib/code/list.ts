@@ -26,38 +26,6 @@ export function statusSections(rows: readonly ThreadSummary[]): StatusSection[] 
   })).filter((section) => section.rows.length > 0);
 }
 
-export interface SidebarSection {
-  key: string;
-  label: string;
-  projectId?: string;
-  rows: ThreadSummary[];
-}
-
-export function sidebarSections(
-  rows: readonly ThreadSummary[],
-  projects: ReadonlyArray<{ id: string; name: string }>,
-): SidebarSection[] {
-  const newestFirst = [...rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const needs = newestFirst.filter((row) => groupOf(row) === "needs-you");
-  const rest = newestFirst.filter((row) => groupOf(row) !== "needs-you");
-  const known = new Set(projects.map((project) => project.id));
-  const loose = rest.filter((row) => !row.projectId || !known.has(row.projectId));
-  return [
-    ...(needs.length > 0 ? [{ key: "needs-you", label: "Needs you", rows: needs }] : []),
-    ...projects.map((project) => ({
-      key: `project:${project.id}`,
-      label: project.name,
-      projectId: project.id,
-      rows: rest.filter((row) => row.projectId === project.id),
-    })),
-    ...(loose.length > 0 ? [{ key: "other", label: "Other", rows: loose }] : []),
-  ];
-}
-
-export function listOrder(sections: ReadonlyArray<{ rows: ThreadSummary[] }>): string[] {
-  return sections.flatMap((section) => section.rows.map((row) => row.id));
-}
-
 export const STATUS_DOT: Record<Group, string> = {
   "needs-you": "bg-warning",
   working: "bg-info animate-pulse motion-reduce:animate-none",

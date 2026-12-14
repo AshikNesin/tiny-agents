@@ -6,16 +6,11 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import { ProjectChat } from "@/pages/code/ProjectChat";
 import { useCodeStore } from "@/store/code";
-import { useUiStore } from "@/store/ui";
 import type { HarnessInfo, ModelOption, ThreadSnapshot, ThreadSummary } from "@/lib/code/api";
 import type { Bot, BotListEntry, CapabilityList } from "../../../apps/web/src/shared/api/bots";
 import type { ComputerStatus } from "../../../apps/web/src/shared/api/live";
 import { codeStreams, type ProjectView } from "../../../apps/web/src/shared/api/code";
-import type {
-  InboxPullView,
-  PullReviewView,
-  ReviewInboxSettings,
-} from "../../../apps/web/src/shared/api/reviews";
+import type { PullReviewView } from "../../../apps/web/src/shared/api/reviews";
 import type { MemoryPagesResponse } from "../../../apps/web/src/shared/api/memories";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
@@ -198,15 +193,6 @@ const computer: ComputerStatus = {
   error: null,
 };
 
-const inbox: ReviewInboxSettings = {
-  repos: "all",
-  direct: true,
-  drafts: false,
-  bots: false,
-  mute: [],
-  limit: 10,
-};
-
 const elsewhere = thread("other", {
   projectId: "p2",
   status: { group: "needs-you", reason: null },
@@ -232,13 +218,10 @@ beforeEach(() => {
   api.get("/bots/:id/computer", () => computer);
   api.get("/capabilities", (): CapabilityList => ({ capabilities: [] }));
   api.get("/code/harnesses/:instanceId/models", (): ModelOption[] => []);
-  api.get("/code/reviews/inbox", (): InboxPullView[] => []);
   api.get("/code/reviews", (): PullReviewView[] => []);
-  api.get("/code/reviews/settings", () => inbox);
   api.post("/code/projects/p1/chat", () => projectBot);
   api.post("/code/threads/:id/messages", () => ({ status: "accepted" }));
   phone(false);
-  useUiStore.setState({ codeSidebarOpen: true, codePane: null, lastCodePane: "changes" });
   useCodeStore.setState({
     harnesses: [agent],
     statuses: {},

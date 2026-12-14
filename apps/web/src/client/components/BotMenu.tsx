@@ -9,18 +9,14 @@ import {
 import type { Bot } from "../../shared/api/bots";
 import { BotAvatar } from "./BotAvatar";
 
-export type BotMenuView = "main" | null;
-
 interface BotMenuProps {
   bot: Bot;
-  view: BotMenuView;
-  onViewChange: (view: BotMenuView) => void;
   onEditBot: () => void;
 }
 
-export function BotMenu({ bot, view, onViewChange, onEditBot }: BotMenuProps) {
+export function BotMenu({ bot, onEditBot }: BotMenuProps) {
   return (
-    <DropdownMenu open={view !== null} onOpenChange={(open) => onViewChange(open ? "main" : null)}>
+    <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <button

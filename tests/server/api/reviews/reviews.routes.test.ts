@@ -13,23 +13,13 @@ import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
 import { reviewsPlugin } from "../../../../apps/web/src/server/api/reviews/reviews.plugin";
 import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
-import { setTerminalServiceForTests } from "../../../../apps/web/src/server/api/terminal/terminal.instance";
-import {
-  TmuxMissingError,
-  type TerminalService,
-} from "../../../../packages/sandbox/src/terminal/terminal";
 import type {
   ProjectView,
   ReviewDraft,
   ReviewFile,
   ReviewFileDiff,
 } from "../../../../apps/web/src/shared/api/code";
-import type {
-  InboxPullView,
-  ReviewInboxSettings,
-  PullReviewView,
-  PullThreadsView,
-} from "../../../../apps/web/src/shared/api/reviews";
+import type { PullReviewView, PullThreadsView } from "../../../../apps/web/src/shared/api/reviews";
 import { fakeHarness, type FakeHarness } from "../../code/fake-harness";
 import { bareRepo, localExec, sh, type LocalExec } from "../../code/projects/local-exec";
 import { fakeGitHub, type FakeGitHub } from "../../code/projects/fake-github";
@@ -209,7 +199,7 @@ describe("PR reviews", () => {
     );
   });
 
-  it("starts the assistant on the first question with a short PR card, never the diff", async () => {
+  it("starts the agent review with a short PR card and the pending comments, never the diff", async () => {
     await newProject();
     await forkPull([
       `printf 'export const a = 2;\\n' > src/a.ts`,
@@ -224,9 +214,7 @@ describe("PR reviews", () => {
     );
     expect(draft.status).toBe(201);
 
-    const asked = await call<{ threadId: string }>("POST", `/reviews/${review.id}/ask`, {
-      message: "Is this safe to merge?",
-    });
+    const asked = await call<{ threadId: string }>("POST", `/reviews/${review.id}/agent-review`);
 
     expect(asked.status).toBe(200);
     expect(threadRef(asked.body.data!.threadId)).toEqual({ instanceId: "fake", nativeId: "t1" });
@@ -242,8 +230,8 @@ describe("PR reviews", () => {
     expect(message).toContain("Changed files (2, +2 −1):\nM src/a.ts +1 −1\n");
     expect(message).toContain("Generated files and lockfiles: 1 (not listed)");
     expect(message).not.toContain("pnpm-lock.yaml");
-    expect(message).toMatch(
-      /Review comments \(1\):\n\n\*\*`src\/a\.ts:1`\*\*\n```\nexport const a = 2;\n```\nWhy 2\?\n\n---\n\nIs this safe to merge\?$/,
+    expect(message).toContain(
+      "Review comments (1):\n\n**`src/a.ts:1`**\n```\nexport const a = 2;\n```\nWhy 2?\n\n---\n\n",
     );
     expect(harness.renamed).toEqual([
       { nativeId: "t1", title: "Review #7: Retry webhooks with backoff" },
@@ -264,27 +252,9 @@ describe("PR reviews", () => {
     ).body.data!;
     expect(waiting).toEqual([]);
 
-    await call("POST", `/reviews/${review.id}/ask`, { message: "And the tests?" });
-    expect(harness.created).toHaveLength(1);
-    expect(harness.sent).toEqual([{ nativeId: "t1", message: "And the tests?" }]);
     expect(
       (await runsOf(asked.body.data!.threadId)).map((run) => [run.trigger, run.workflow]),
-    ).toEqual([
-      ["workflow", "review_pr"],
-      ["workflow", "review_pr"],
-    ]);
-  });
-
-  it("starts the assistant on the model the owner picks, the project's harness named", async () => {
-    await newProject();
-    await forkPull([`printf 'x\\n' > src/x.ts`]);
-    const review = (await call<PullReviewView>("POST", "/reviews", { pr: "acme/web#7" })).body
-      .data!;
-    expect(review.assistant).toEqual({ instanceId: "fake", model: null });
-
-    await call("POST", `/reviews/${review.id}/ask`, { message: "Summarize it", model: "big-1" });
-
-    expect(harness.created[0]!.model).toBe("big-1");
+    ).toEqual([["workflow", "review_pr"]]);
   });
 
   it("starts the review assistant in YOLO mode when the harness allows it", async () => {
@@ -301,7 +271,7 @@ describe("PR reviews", () => {
     const review = (await call<PullReviewView>("POST", "/reviews", { pr: "acme/web#7" })).body
       .data!;
 
-    const asked = await call("POST", `/reviews/${review.id}/ask`, { message: "Summarize it" });
+    const asked = await call("POST", `/reviews/${review.id}/agent-review`);
 
     expect(asked.status).toBe(200);
     expect(yolo.created[0]!.permissionMode).toBe("bypassPermissions");
@@ -317,7 +287,7 @@ describe("PR reviews", () => {
     const review = (await call<PullReviewView>("POST", "/reviews", { pr: "acme/web#7" })).body
       .data!;
 
-    const asked = await call("POST", `/reviews/${review.id}/ask`, { message: "Summarize it" });
+    const asked = await call("POST", `/reviews/${review.id}/agent-review`);
 
     expect(asked.status).toBe(200);
     expect(ask.created[0]!.permissionMode).toBe("default");
@@ -338,7 +308,7 @@ describe("PR reviews", () => {
     expect((await call<PullReviewView[]>("GET", "/reviews")).body.data).toEqual([]);
     const files = await call("GET", `/threads/${encodeURIComponent(review.key)}/review/files`);
     expect(files.status).toBe(404);
-    const ask = await call("POST", `/reviews/${review.id}/ask`, { message: "Still there?" });
+    const ask = await call("POST", `/reviews/${review.id}/agent-review`);
     expect([ask.status, ask.body.error?.message]).toEqual([
       404,
       "This review is archived. Open the PR again.",
@@ -415,19 +385,12 @@ describe("reviewing a Code thread's own PR", () => {
     expect(await sh(local, `git -C ${worktree} status --porcelain`)).toBe("?? src/wip.ts");
   });
 
-  it("never discards, pushes or removes the thread's work from the review", async () => {
+  it("never removes the thread's work when the review is closed", async () => {
     const { worktree } = await threadPull([`printf 'wip\\n' > src/wip.ts`]);
     const review = await open();
 
-    const discard = await call("POST", `/reviews/${review.id}/discard`);
-    const push = await call("POST", `/reviews/${review.id}/push`, { message: "From the review" });
     const archive = await call("POST", `/reviews/${review.id}/archive`);
 
-    expect(discard.status).toBe(409);
-    expect(discard.body.error?.message).toBe(
-      "This review shows the coding thread's worktree, so these changes are that thread's. Discard or push them from the thread.",
-    );
-    expect(push.status).toBe(409);
     expect(archive.status).toBe(200);
     expect(await sh(local, `cat ${worktree}/src/wip.ts`)).toBe("wip");
     expect(await sh(local, `git -C ${bare} rev-parse refs/pull/8/head`)).toBe(
@@ -571,34 +534,6 @@ describe("submitting a PR review", () => {
     await eventually(async () => {
       const after = (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!;
       expect([after.reviewing, after.brief]).toEqual([false, "Looked at a."]);
-    });
-  });
-
-  it("reads the report when the owner asks a question into the running review turn", async () => {
-    await newProject();
-    await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);
-    const review = await open();
-    await call("POST", `/reviews/${review.id}/agent-review`);
-    const asked = await call("POST", `/reviews/${review.id}/ask`, { message: "And the tests?" });
-    expect(asked.status).toBe(200);
-    expect(harness.sent.map((sent) => sent.message)).toEqual([
-      expect.stringContaining("And the tests?"),
-    ]);
-    const report = { brief: "Looked at a and its tests.", findings: [] };
-    harness.items.set("t1", [
-      { kind: "user", id: "u1", text: "Review this pull request.", attachments: [] },
-      { kind: "user", id: "u2", text: "And the tests?", attachments: [] },
-      {
-        kind: "assistant",
-        id: "a1",
-        text: `\`\`\`review-report\n${JSON.stringify(report)}\n\`\`\``,
-      },
-    ]);
-    harness.endTurn("t1");
-
-    await eventually(async () => {
-      const after = (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!;
-      expect([after.reviewing, after.brief]).toEqual([false, "Looked at a and its tests."]);
     });
   });
 
@@ -831,41 +766,6 @@ describe("submitting a PR review", () => {
     ]);
     expect(github.submitted).toEqual([]);
   });
-
-  it("sends the comments to the Code thread that opened the PR instead", async () => {
-    const project = await newProject();
-    await forkPull([`printf 'x\\n' > src/x.ts`], "ashik");
-    await db.insert(codePullRequests).values({
-      threadId: "fake:t9",
-      projectId: project.id,
-      number: 7,
-      url: "https://github.com/acme/web/pull/7",
-      headRef: "ta/x",
-      baseRef: "main",
-    });
-    const review = await open();
-    expect(review.codingThreadId).toBe("fake:t9");
-    await call("POST", comments(review.id), {
-      path: "src/x.ts",
-      startLine: 1,
-      endLine: 1,
-      quote: "x",
-      body: "Rename x",
-    });
-
-    const res = await call("POST", `/reviews/${review.id}/comments/to-thread`);
-
-    expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ threadId: "fake:t9", sent: 1 });
-    expect(harness.sent).toEqual([
-      {
-        nativeId: "t9",
-        message: "Review comments (1):\n\n**`src/x.ts:1`**\n```\nx\n```\nRename x",
-      },
-    ]);
-    expect(github.submitted).toEqual([]);
-    expect((await call<ReviewDraft[]>("GET", comments(review.id))).body.data).toEqual([]);
-  });
 });
 
 describe("the PR's conversations on GitHub", () => {
@@ -964,155 +864,6 @@ describe("the PR's conversations on GitHub", () => {
   });
 });
 
-describe("the review inbox", () => {
-  const pull = (number: number, over: Partial<FakeGitHub["inbox"][number]> = {}) => ({
-    reason: "requested" as const,
-    repo: { owner: "acme", name: "web" },
-    number,
-    title: `PR ${number}`,
-    url: `https://github.com/acme/web/pull/${number}`,
-    author: "maria",
-    draft: false,
-    updatedAt: "2026-11-17T09:00:00Z",
-    headSha: `head${number}`,
-    decision: null,
-    lastReview: null,
-    bot: false,
-    ...over,
-  });
-
-  it("sorts GitHub's PRs into needs review, updated since your review, waiting and yours", async () => {
-    const project = await newProject();
-    await forkPull([`printf 'x\\n' > src/x.ts`]);
-    const review = (await call<PullReviewView>("POST", "/reviews", { pr: "acme/web#7" })).body
-      .data!;
-    github.inbox = [
-      pull(7),
-      pull(8, {
-        reason: "reviewed",
-        lastReview: { at: "2026-11-16T08:00:00Z", commit: "older" },
-      }),
-      pull(9, { reason: "reviewed", lastReview: { at: "2026-11-16T08:00:00Z", commit: "head9" } }),
-      pull(4, { reason: "authored", repo: { owner: "other", name: "lib" }, author: "ashik" }),
-    ];
-
-    const res = await call<InboxPullView[]>("GET", "/reviews/inbox");
-
-    expect(res.status).toBe(200);
-    expect(
-      res.body.data!.map((p) => [p.section, p.repo, p.number, p.projectId, p.reviewId]),
-    ).toEqual([
-      ["needs", "acme/web", 7, project.id, review.id],
-      ["updated", "acme/web", 8, project.id, null],
-      ["waiting", "acme/web", 9, project.id, null],
-      ["mine", "other/lib", 4, null, null],
-    ]);
-    expect(res.body.data![1]?.lastReviewAt).toBe("2026-11-16T08:00:00Z");
-  });
-
-  it("asks GitHub for only what the filter keeps: recent, one repository, no drafts", async () => {
-    const res = await call<InboxPullView[]>(
-      "GET",
-      "/reviews/inbox?days=30&repo=acme/web&drafts=hide",
-    );
-
-    expect(res.status).toBe(200);
-    expect(github.inboxFilter).toEqual({
-      updatedSince: "2026-10-07",
-      repos: [{ owner: "acme", name: "web" }],
-      drafts: false,
-      direct: true,
-    });
-  });
-
-  it("keeps to the projects' repositories, and lists nothing when there is no project", async () => {
-    github.inbox = [pull(7)];
-    const none = await call<InboxPullView[]>("GET", "/reviews/inbox?repo=projects");
-    expect(none.body.data).toEqual([]);
-
-    await newProject();
-    const res = await call<InboxPullView[]>("GET", "/reviews/inbox?repo=projects");
-
-    expect(github.inboxFilter).toEqual({
-      repos: [{ owner: "acme", name: "web" }],
-      drafts: false,
-      direct: true,
-    });
-    expect(res.body.data!.map((p) => p.number)).toEqual([7]);
-  });
-
-  it("leaves out team requests, drafts and bots until the settings let them in", async () => {
-    const defaults = await call<ReviewInboxSettings>("GET", "/reviews/settings");
-    expect(defaults.body.data).toEqual({
-      repos: "all",
-      direct: true,
-      drafts: false,
-      bots: false,
-      mute: [],
-      limit: 10,
-    });
-    github.inbox = [pull(7), pull(8, { author: "renovate", bot: true })];
-
-    const quiet = await call<InboxPullView[]>("GET", "/reviews/inbox");
-
-    expect(github.inboxFilter).toEqual({ drafts: false, direct: true });
-    expect(quiet.body.data!.map((p) => p.number)).toEqual([7]);
-
-    await newProject();
-    const saved = await call<ReviewInboxSettings>("PUT", "/reviews/settings", {
-      repos: "projects",
-      direct: false,
-      drafts: true,
-      bots: true,
-    });
-    expect(saved.body.data).toMatchObject({ repos: "projects", bots: true });
-    const loud = await call<InboxPullView[]>("GET", "/reviews/inbox");
-
-    expect(github.inboxFilter).toEqual({ repos: [{ owner: "acme", name: "web" }] });
-    expect(loud.body.data!.map((p) => p.number)).toEqual([7, 8]);
-  });
-
-  it("hides PRs whose title has a muted word, or whose author is a muted @login", async () => {
-    github.inbox = [
-      pull(7, { title: "Add billing export" }),
-      pull(8, { title: "chore: Back-merge main into develop" }),
-      pull(9, { title: "Syncing with latest", author: "Release-Manager" }),
-    ];
-    await call("PUT", "/reviews/settings", { mute: [" back-merge ", "@release-manager", ""] });
-
-    const res = await call<InboxPullView[]>("GET", "/reviews/inbox");
-
-    expect(res.body.data!.map((p) => p.number)).toEqual([7]);
-    const saved = await call<ReviewInboxSettings>("GET", "/reviews/settings");
-    expect(saved.body.data!.mute).toEqual(["back-merge", "@release-manager"]);
-  });
-
-  it("refuses settings it cannot read", async () => {
-    const res = await call("PUT", "/reviews/settings", { limit: 0 });
-
-    expect(res.status).toBe(400);
-  });
-
-  it("refuses a filter it cannot read", async () => {
-    const res = await call("GET", "/reviews/inbox?days=soon");
-
-    expect(res.status).toBe(400);
-  });
-
-  it("says when GitHub cannot be read", async () => {
-    github.reviewInbox = async () => {
-      throw new Error("Bad credentials");
-    };
-
-    const res = await call("GET", "/reviews/inbox");
-
-    expect(res.status).toBe(400);
-    expect(res.body.error?.message).toBe(
-      "Cannot read your review requests on GitHub: Bad credentials",
-    );
-  });
-});
-
 describe("changes since your review", () => {
   it("diffs the PR from the commit of your last review on GitHub", async () => {
     await newProject();
@@ -1201,146 +952,6 @@ describe("changing the PR's code", () => {
     expect(diff).toMatchObject({
       oldContent: "one\ntwo\nthree\n",
       newContent: "one\nTWO\nthree\n",
-    });
-  });
-
-  it("pushes your changes to the PR's branch as one commit, never forced", async () => {
-    const { review, head, key } = await reviewWith([`printf 'one\\nTWO\\nthree\\n' > src/a.ts`]);
-
-    const res = await call<{ sha: string; branch: string }>("POST", `/reviews/${review.id}/push`, {
-      message: "Shout the second line",
-    });
-
-    expect(res.status).toBe(200);
-    const { sha, branch } = res.body.data!;
-    expect(branch).toBe("retry-webhooks");
-    expect(await sh(local, `git -C ${bare} rev-parse refs/heads/retry-webhooks`)).toBe(sha);
-    expect(await sh(local, `git -C ${bare} log -1 --format=%s%n%P ${sha}`)).toBe(
-      `Shout the second line\n${head}`,
-    );
-    expect(await sh(local, `git -C ${bare} show ${sha}:src/a.ts`)).toBe("one\nTWO\nthree");
-    expect((await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!.headSha).toBe(
-      sha,
-    );
-    expect(await yours(key)).toEqual([]);
-  });
-
-  it("pushes nothing, rather than commit under a made-up name, when GitHub does not say who you are", async () => {
-    const { review } = await reviewWith([`printf 'one\\nTWO\\nthree\\n' > src/a.ts`]);
-    const branchHead = () =>
-      sh(local, `git -C ${bare} rev-parse --verify --quiet refs/heads/retry-webhooks || echo none`);
-    const before = await branchHead();
-    github.viewer = async () => {
-      throw new Error("GitHub is down");
-    };
-
-    const res = await call("POST", `/reviews/${review.id}/push`, { message: "Shout" });
-
-    expect(res.status).toBe(424);
-    expect(res.body.error?.message).toContain("GitHub is down");
-    expect(await branchHead()).toBe(before);
-  });
-
-  it("refuses to push to a fork that does not allow edits from maintainers", async () => {
-    const { review } = await reviewWith([`printf 'x\\n' > src/a.ts`], {
-      maintainerCanModify: false,
-    });
-
-    const res = await call("POST", `/reviews/${review.id}/push`, {
-      message: "Fix",
-    });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error?.message).toBe(
-      "@maria's fork does not allow edits from maintainers, so you cannot push to it. Post your changes as suggestions instead.",
-    );
-  });
-
-  it("refuses to push when you changed nothing", async () => {
-    const { review } = await reviewWith([]);
-
-    const res = await call("POST", `/reviews/${review.id}/push`, {
-      message: "Fix",
-    });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error?.message).toBe("You have not changed anything in this pull request.");
-  });
-
-  it("turns your changes into suggestion comments on the lines they replace", async () => {
-    const { review } = await reviewWith([
-      `printf 'one\\nTWO\\nthree\\nfour\\n' > src/a.ts`,
-      `printf 'bye\\n' > README.md`,
-    ]);
-
-    const res = await call<{ added: number; skipped: number }>(
-      "POST",
-      `/reviews/${review.id}/suggestions`,
-    );
-
-    expect(res.body.data).toEqual({ added: 2, skipped: 1 });
-    const pending = (
-      await call<ReviewDraft[]>("GET", `/threads/review%3A${review.id}/review/drafts?target=github`)
-    ).body.data!;
-    expect(pending.map((d) => [d.path, d.side, d.startLine, d.endLine, d.body])).toEqual([
-      ["src/a.ts", "new", 2, 2, "```suggestion\nTWO\n```"],
-      ["src/a.ts", "new", 3, 3, "```suggestion\nthree\nfour\n```"],
-    ]);
-  });
-
-  it("discards your changes, back to the PR's head", async () => {
-    const { review, head, key } = await reviewWith([
-      `printf 'x\\n' > src/a.ts`,
-      `printf 'new\\n' > src/new.ts`,
-      `git add -A && git -c user.name=me -c user.email=me@x commit --quiet -m local`,
-      `printf 'y\\n' > src/a.ts`,
-    ]);
-
-    expect((await call("POST", `/reviews/${review.id}/discard`)).status).toBe(200);
-
-    expect(await yours(key)).toEqual([]);
-    expect(await sh(local, `git -C ${WORKTREE()} rev-parse HEAD`)).toBe(head);
-    expect(existsSync(join(WORKTREE(), "src/new.ts"))).toBe(false);
-  });
-
-  it("opens a terminal tab in the review's worktree", async () => {
-    const { review } = await reviewWith([]);
-    const typed: string[] = [];
-    setTerminalServiceForTests({
-      create: async (_cols, _rows, options) => {
-        typed.push(options?.typeLine ?? "");
-        return {
-          name: "ta-term-2",
-          foreground: null,
-          attached: false,
-          createdAt: 1792605227,
-        };
-      },
-    } as Partial<TerminalService> as TerminalService);
-
-    const res = await call<{ name: string }>("POST", `/reviews/${review.id}/terminal`);
-
-    setTerminalServiceForTests(undefined);
-    expect(res.status).toBe(201);
-    expect(res.body.data!.name).toBe("ta-term-2");
-    expect(typed).toEqual([`cd '${WORKTREE()}'`]);
-  });
-
-  it("names the tmux install command when the sandbox has no tmux", async () => {
-    const { review } = await reviewWith([]);
-    setTerminalServiceForTests({
-      create: async () => {
-        throw new TmuxMissingError("sudo apt-get install -y tmux");
-      },
-    } as Partial<TerminalService> as TerminalService);
-
-    const res = await call("POST", `/reviews/${review.id}/terminal`);
-
-    setTerminalServiceForTests(undefined);
-    expect(res.status).toBe(503);
-    expect(res.body.error).toMatchObject({
-      message: "tmux is not installed on the sandbox. Run: sudo apt-get install -y tmux",
-      details: { installCommand: "sudo apt-get install -y tmux" },
     });
   });
 });

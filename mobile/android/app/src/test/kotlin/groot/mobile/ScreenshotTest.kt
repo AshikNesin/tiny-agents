@@ -180,11 +180,11 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "w412dp-h1600dp-xxhdpi")
     fun botEditorDark() = capture("bot_editor_dark", ThemeMode.Dark) {
-        ScreenScaffold(title = "Edit bot", onBack = {}) { BotEditor(sampleEditorData, sampleEditorBotsState, onSave = {}, onDelete = {}) }
+        ScreenScaffold(title = "Edit bot", onBack = {}) { BotEditor(sampleEditorData, sampleBotsState, onSave = {}, onDelete = {}) }
     }
 
     @Test fun botEditorNewLight() = capture("bot_editor_new_light", ThemeMode.Light) {
-        ScreenScaffold(title = "New bot", onBack = {}) { BotEditor(sampleEditorData.copy(bot = null), sampleEditorBotsState, onSave = {}, onDelete = {}) }
+        ScreenScaffold(title = "New bot", onBack = {}) { BotEditor(sampleEditorData.copy(bot = null), sampleBotsState, onSave = {}, onDelete = {}) }
     }
 
     @Test fun tasksDark() = capture("tasks_dark", ThemeMode.Dark) { Tasks(Loadable.Ready(sampleTasks)) }

@@ -18,8 +18,6 @@ export type {
   AuthorType,
   Check,
   CheckState,
-  InboxFilter,
-  InboxPull,
   IssueComment,
   JobStep,
   MergeMethod,

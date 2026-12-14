@@ -38,7 +38,7 @@ function Avatar({ login, bot }: { login: string; bot: boolean }) {
 
 const LONG = 700;
 
-export function CommentBody({ text }: { text: string }) {
+function CommentBody({ text }: { text: string }) {
   const shown = text.replace(HTML_COMMENT, "").trim();
   const long = shown.length > LONG;
   const [open, setOpen] = useState(false);
@@ -69,7 +69,7 @@ export function CommentBody({ text }: { text: string }) {
   );
 }
 
-export function CommentByline({ author, bot, at }: { author: string; bot: boolean; at: string }) {
+function CommentByline({ author, bot, at }: { author: string; bot: boolean; at: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2 text-xs">
       <Avatar login={author} bot={bot} />

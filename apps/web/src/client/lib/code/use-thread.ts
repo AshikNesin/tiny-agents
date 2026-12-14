@@ -286,21 +286,13 @@ export interface CodeThread extends ThreadState {
   changeSettings(change: ThreadSettingsBody, note?: string): Promise<boolean>;
 }
 
-export function useCodeThread(
-  id: string,
-  harness: HarnessInfo,
-  onReplaced?: () => void,
-): CodeThread {
+export function useCodeThread(id: string, harness: HarnessInfo): CodeThread {
   const state = useThreadStream(id);
   const rows = useCodeStore((s) => s.threads) ?? NO_ROWS;
   const listRow = rows.find((r) => r.id === id);
   useMarkSeen(id, state.cursor);
   const { items, working, setSettings } = state;
   const starts = useMemo(() => turnStarts(items), [items]);
-  const replaced = useRef(onReplaced);
-  useEffect(() => {
-    replaced.current = onReplaced;
-  });
 
   const actions = useMemo(() => {
     const rewind = async (startId: string, text: string) => {
@@ -310,7 +302,6 @@ export function useCodeThread(
         params: { id },
         body: { at: starts[turn]!.at, turn, turns: starts.length, text },
       });
-      replaced.current?.();
       toast.success(
         result.filesRestored
           ? "Went back to before that turn, files included"
@@ -321,7 +312,6 @@ export function useCodeThread(
             onClick: () =>
               void codeApi
                 .undoRewind({ params: { id }, body: { replaced: result.replaced } })
-                .then(() => replaced.current?.())
                 .catch((error: unknown) => toast.error(errorMessage(error, "Could not undo."))),
           },
         },

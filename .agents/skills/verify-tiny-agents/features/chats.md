@@ -31,7 +31,7 @@ Preconditions:
 - **Send.** In the composer (placeholder `Ask <bot name>…`/`Message <bot name>…`) type `hello <stamp>`, press Enter. The user bubble shows, then `Echo: hello <stamp>` within ~30 s.
 - **Reload.** `page.reload()`. The echo is still visible.
 - **No New chat.** No `Start a new chat` or `Past chats` button in the header; `n` outside the composer changes nothing.
-- **New chat elsewhere.** `POST /api/v1/bots/<id>/reset` (the web has no New chat; Android starts one this way), then reload. No `Echo: hello <stamp>` text left.
+- **New chat elsewhere.** `POST /api/v1/bots/<id>/reset` (neither the web nor Android has New chat), then reload. No `Echo: hello <stamp>` text left.
 - **History.** `Ctrl+K`, type `hello <stamp>`, pick the first option under `Past chats` (Run again and Edit also leave past chats). URL contains `/history/`; the echo shows; `data-testid=past-chat-footer` (Continue) replaces the composer.
 - **Fold.** Send `/trace`; the last `reply-work` contains `Thought`. Wait for `Here is where things stand:` and the `Run this again` button before pressing keys: Edit and Run again are off while the bot replies.
 - **Run again.** Blur the composer, press `t`; `GET /api/v1/bots/<id>/chats` lists one past chat and `/trace` shows once.

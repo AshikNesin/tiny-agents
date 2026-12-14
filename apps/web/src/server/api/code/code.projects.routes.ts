@@ -12,8 +12,7 @@ import {
   projectEndpoints as P,
   type CheckpointView,
 } from "../../../shared/api/code";
-import { terminalIn } from "../terminal/terminal.open";
-import { threadView, worktreeOf } from "./code.worktrees";
+import { worktreeOf } from "./code.worktrees";
 import {
   codeGitHub,
   disconnectGitHubApp,
@@ -38,7 +37,6 @@ import {
   getProject,
   listProjects,
   repoOf,
-  threadWorktree,
   projectView,
   updateProject,
 } from "./code.projects";
@@ -270,35 +268,6 @@ router.on(P.editFile, "signedIn", async (c) => {
     );
   }
   return reply(c, { saved: true });
-});
-
-router.on(P.files, async (c) => {
-  const { worktree, ws } = await threadView(threadParam(c.req.param("id")));
-  return reply(c, await ws.listFiles(worktree).catch(saying));
-});
-
-router.on(P.fileContent, async (c) => {
-  const path = safePath(c.req.query("path"));
-  const { worktree, ws } = await threadView(threadParam(c.req.param("id")));
-  const read = await ws.readText(worktree, path).catch(saying);
-  if (read === "outside") throw Boom.notFound(`No file ${path} in this worktree.`);
-  return reply(
-    c,
-    read === "unshowable" ? { path, content: null } : { path, content: read.content },
-  );
-});
-
-router.on(P.searchFiles, async (c) => {
-  const query = (c.req.query("q") ?? "").trim();
-  if (query.length < 2 || query.length > 200)
-    throw Boom.badRequest("Search for 2 to 200 characters.");
-  const { worktree, ws } = await threadView(threadParam(c.req.param("id")));
-  return reply(c, await ws.search(worktree, query).catch(saying));
-});
-
-router.on(P.terminal, "signedIn", async (c) => {
-  const { worktree } = await threadWorktree(threadParam(c.req.param("id")));
-  return reply(c, await terminalIn(worktree));
 });
 
 router.on(P.setViewed, "signedIn", async (c) => {

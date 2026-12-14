@@ -103,7 +103,7 @@ describe("the app's navigation without the Code app", () => {
 
   it("folds the chat sidebar from the command palette's Toggle sidebar", () => {
     useUiStore.setState({ collapsed: false });
-    const command = sidebarCommand("chat");
+    const command = sidebarCommand();
     expect(command.label).toBe("Toggle sidebar");
     act(() => command.onSelect());
     expect(useUiStore.getState().collapsed).toBe(true);

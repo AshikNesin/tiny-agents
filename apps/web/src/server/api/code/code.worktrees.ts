@@ -47,7 +47,7 @@ export async function lentWorktrees(projectId: string): Promise<string[]> {
 export const workerViewPath = (project: CodeProjectRow, threadId: string) =>
   `${project.checkoutPath.replace(/\/checkout$/, "")}/workers/${threadId}`;
 
-export async function threadView(
+async function threadView(
   threadId: string,
 ): Promise<{ project: CodeProjectRow; worktree: string; ws: Workspace; writable: boolean }> {
   const { thread, project } = await requireProjectThread(threadId);

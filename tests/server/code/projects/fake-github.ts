@@ -4,8 +4,6 @@ import {
   type GitHubClient,
   type JobStep,
   type PullSnapshot,
-  type InboxFilter,
-  type InboxPull,
   type Review,
   type ReviewThread,
 } from "../../../../packages/github/src/index";
@@ -37,9 +35,7 @@ export interface FakeGitHub extends GitHubClient {
   replies: Array<{ threadId: string; body: string }>;
   resolved: string[];
   comments: Array<{ number: number; body: string }>;
-  inbox: InboxPull[];
   issues: Map<number, { title: string; body: string; author: string }>;
-  inboxFilter: InboxFilter | undefined;
   submitted: Array<{ number: number } & Parameters<GitHubClient["submitReview"]>[2]>;
   merged: Array<{ number: number; method: string }>;
   logs: Map<number, string>;
@@ -63,9 +59,7 @@ export function fakeGitHub(local: LocalExec, bare: string, login = "ashik"): Fak
     resolved: [],
     comments: [],
     submitted: [],
-    inbox: [],
     issues: new Map(),
-    inboxFilter: undefined,
     merged: [],
     logs: new Map(),
     running: new Map(),
@@ -183,10 +177,6 @@ export function fakeGitHub(local: LocalExec, bare: string, login = "ashik"): Fak
     async comment(_repo, number, body) {
       gh.comments.push({ number, body });
       return { databaseId: (nextComment += 1) };
-    },
-    async reviewInbox(filter) {
-      gh.inboxFilter = filter;
-      return gh.inbox;
     },
     async submitReview(_repo, number, review) {
       gh.submitted.push({ number, ...review });

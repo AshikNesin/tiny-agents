@@ -9,7 +9,7 @@ A coding thread's own page at `/code/t/<id>` and a pull request's review page at
 - `code-pane` Changes shows the branch against its base; Pull request shows the PR or what it takes to open one.
 - `code-review-page` `/reviews/<id>` shows the title, `repo#number by author`, an `Open on GitHub` link, the agent's brief and findings, and `Approve` / `Request changes` (hidden on your own PR). `/code/reviews/<id>` and `/code/review?pr=<link>` land there.
 - `code-agent-review` `Review with the agent` writes a brief and findings. A finding's `Add to my review` adds it as a pending comment, `Dismiss` drops it; added findings go out with the verdict.
-- Not driven here: Code settings (`/settings/projects`, `/settings/github`, `/settings/reviews`), which `tests/client/pages/code-settings.test.tsx` covers.
+- Not driven here: Code settings (`/settings/projects`, `/settings/github`), which `tests/client/pages/code-settings.test.tsx` covers.
 
 ## How to get to it (user POV)
 

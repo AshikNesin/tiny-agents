@@ -23,7 +23,6 @@ import { isEcho } from "../lib/chat-session";
 import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
 import { ChatPaneHeader } from "./chat-pane/ChatPaneHeader";
-import type { BotMenuView } from "./BotMenu";
 import { ModelWarning } from "./chat-pane/ChatPaneNotices";
 import { DropOverlay, useFileDrop } from "./chat-pane/file-drop";
 import { useLiveViews } from "./chat-pane/live-views";
@@ -68,7 +67,6 @@ function ChatPaneBody({
   const setMobileOpen = useUiStore((s) => s.setMobileOpen);
   const role = viewerRole(useViewer());
   const owner = role === "owner";
-  const [menuView, setMenuView] = useState<BotMenuView>(null);
   const composerRef = useRef<ChatComposerHandle>(null);
   const scroller = useMessageScroller();
 
@@ -155,7 +153,7 @@ function ChatPaneBody({
         group: "Go to",
         keys: "[",
         label: "Show or hide the sidebar",
-        run: () => toggleSidebar("chat"),
+        run: () => toggleSidebar(),
       },
       {
         id: "compose",
@@ -190,18 +188,7 @@ function ChatPaneBody({
       },
       { id: "keys", group: "Go to", keys: "?", label: "Show the keys", run: () => setHelp(true) },
     ];
-  }, [
-    order,
-    bot.id,
-    navigate,
-    toggleSidebar,
-    owner,
-    setMenuView,
-    busy,
-    chat,
-    setHelp,
-    lastTurnActions,
-  ]);
+  }, [order, bot.id, navigate, toggleSidebar, busy, chat, setHelp, lastTurnActions]);
   useHotkey(
     "escape",
     () => {
@@ -235,8 +222,6 @@ function ChatPaneBody({
         <ChatPaneHeader
           bot={bot}
           guest={!owner}
-          menuView={menuView}
-          onMenuViewChange={setMenuView}
           onEditBot={onEditBot}
           live={live}
           onOpenMenu={onOpenMenu ?? (() => setMobileOpen(true))}

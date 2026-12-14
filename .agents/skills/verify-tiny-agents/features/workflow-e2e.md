@@ -16,7 +16,7 @@ This is the way an owner builds a working agent: create a bot, give it a skill, 
 ## How to get to it (user POV)
 
 - Bot: `New bot` on `/chats`. Skills, Vault, Connections: sidebar `Account and navigation` → the matching menuitem. Routines: Home's `Scheduled` tab (`/tasks?tab=scheduled`).
-- The bot's settings: `<bot> actions` → `Edit bot` → tabs `Skills` and `Tools` (the `Connections` block).
+- The bot's settings: `<bot> actions` → `Edit bot` → `What it can reach` (skills and connections).
 
 ## Driving it with ta-verify
 

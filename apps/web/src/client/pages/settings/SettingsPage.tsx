@@ -43,7 +43,6 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   updates: <UpdatesSettings />,
   projects: <CodeSettingsSection section="projects" />,
   github: <CodeSettingsSection section="github" />,
-  reviews: <CodeSettingsSection section="reviews" />,
 };
 
 export function SettingsPage() {

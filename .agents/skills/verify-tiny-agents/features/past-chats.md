@@ -1,6 +1,6 @@
 # Past chats
 
-When a new chat starts (on Android, or through `POST /api/v1/bots/<id>/reset`; the web has no New chat), the chat left behind becomes a past chat, named after its first message (or a model-written title) with its date range and message count. The command palette finds it by its title or last message. A past chat opens read-only; the user can go back to the current chat, continue the past chat (the chat they were on becomes a past chat in turn), or delete it after confirming.
+When a new chat starts (through `POST /api/v1/bots/<id>/reset`, or by going back to an earlier message; neither the web nor Android has New chat), the chat left behind becomes a past chat, named after its first message (or a model-written title) with its date range and message count. The command palette finds it by its title or last message. A past chat opens read-only; the user can go back to the current chat, continue the past chat (the chat they were on becomes a past chat in turn), or delete it after confirming.
 
 ## Sub-features
 

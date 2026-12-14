@@ -7,7 +7,6 @@ import {
   type RepoRef,
   type ReviewCommentInput,
 } from "@tiny-agents/github";
-import type { Hunk } from "@tiny-agents/git";
 import {
   codeProjects,
   codePullRequests,
@@ -18,25 +17,18 @@ import {
   type CodeReviewRow,
   codeFindings,
 } from "../../db";
-import type { ReviewDraft, ReviewTerminal } from "../../../shared/api/code";
-import type {
-  PullReviewView,
-  PullThreadsView,
-  PushedReview,
-  ReviewVerdict,
-  SuggestedChanges,
-} from "../../../shared/api/reviews";
-import { terminalIn } from "../terminal/terminal.open";
+import type { ReviewDraft } from "../../../shared/api/code";
+import type { PullReviewView, PullThreadsView, ReviewVerdict } from "../../../shared/api/reviews";
 import { reviewCard } from "../../../shared/code-messages";
 import { codeGitHub } from "../code/code.github";
 import { codeHub, type CodeHub, type ThreadChange } from "../code/code.hub";
 import { archiveCodeThread } from "../code/code.lifecycle";
 import { app } from "../../app-root";
 import { projectModel, repoOf } from "../code/code.projects";
-import { threadReview, type DraftInput } from "../code/code.review";
+import { threadReview } from "../code/code.review";
 import { sendTurn, startTurnIn } from "../code/code.turns";
 import type { RunTrigger } from "../code/code.runs";
-import { saying, type Workspace } from "../code/code.workspace";
+import type { Workspace } from "../code/code.workspace";
 import type { WorktreeLender } from "../code/code.worktrees";
 
 const KEY_PREFIX = "review:";
@@ -325,11 +317,7 @@ export function readThreadChanges(hub: CodeHub): () => void {
   return hub.onThreadChange(releaseThreadWorktree);
 }
 
-export async function askReview(
-  id: string,
-  question: string,
-  model?: string,
-): Promise<{ threadId: string }> {
+export async function askReview(id: string, question: string): Promise<{ threadId: string }> {
   const hub = codeHub();
   if (!hub) throw Boom.notFound("No coding agent is connected.");
   return hub.serial(reviewKey(id), async () => {
@@ -340,7 +328,7 @@ export async function askReview(
     const known = row.threadId ? hub.resolve(row.threadId) : undefined;
     const { result } = await threadReview(reviewKey(id)).send(async (comments) => {
       const message = comments ? `${comments}\n\n---\n\n${question}` : question;
-      if (!known) return startAssistant(row, project, worktree, message, model);
+      if (!known) return startAssistant(row, project, worktree, message);
       await sendTurn(row.threadId!, { message }, REVIEW_RUN);
       return row.threadId!;
     });
@@ -353,7 +341,6 @@ async function startAssistant(
   project: CodeProjectRow,
   worktree: string,
   message: string,
-  model: string | undefined,
 ): Promise<string> {
   const instance = assistantInstance(project);
   if (!instance) throw Boom.notFound("No coding agent is connected.");
@@ -381,7 +368,7 @@ async function startAssistant(
     {
       cwd: worktree,
       message: `${card}\n\n${message}`,
-      model: model ?? projectModel(project, instance.id),
+      model: projectModel(project, instance.id),
       ...(permissionMode ? { permissionMode } : {}),
     },
     `Review #${row.number}: ${row.title}`.slice(0, 80),
@@ -471,21 +458,6 @@ export async function submitReview(
   return { url: result.url, comments: sent };
 }
 
-export async function sendCommentsToThread(
-  id: string,
-): Promise<{ threadId: string; sent: number }> {
-  const { row, project } = await findReview(id);
-  const threadId = await codingThreadOf(project.id, row.number);
-  if (!threadId || !codeHub()?.resolve(threadId)) {
-    throw Boom.notFound("No Code thread opened this pull request.");
-  }
-  const { sent } = await threadReview(reviewKey(id), "github").send(async (message) => {
-    if (message === null) throw Boom.badRequest("No comments to send.");
-    await sendTurn(threadId, { message }, { trigger: "owner" });
-  });
-  return { threadId, sent };
-}
-
 export async function reviewThreads(id: string): Promise<PullThreadsView> {
   const { row, project } = await findReview(id);
   const github = await codeGitHub().client(project);
@@ -521,120 +493,4 @@ export async function resolveReviewThread(id: string, threadId: string) {
   const { project } = await findReview(id);
   const github = await codeGitHub().client(project);
   await github.resolveThread(threadId);
-}
-
-async function ownWorktree(id: string) {
-  const found = await reviewWorktree(id);
-  if (found.worktree !== reviewPath(found.project, found.row.number)) {
-    throw Boom.conflict(
-      "This review shows the coding thread's worktree, so these changes are that thread's. Discard or push them from the thread.",
-    );
-  }
-  return found;
-}
-
-export async function pushReview(id: string, message: string): Promise<PushedReview> {
-  const { row, project, worktree, ws } = await ownWorktree(id);
-  const github = await codeGitHub().client(project);
-  const pr = await github.snapshot(repoOf(project), row.number);
-  if (pr.state !== "open") {
-    throw Boom.badRequest("This pull request is closed: there is no branch to push to.");
-  }
-  if (!pr.headRepo) throw Boom.badRequest("The pull request's branch was deleted.");
-  if (pr.fromFork && !pr.maintainerCanModify) {
-    throw Boom.badRequest(
-      `@${pr.author ?? row.author}'s fork does not allow edits from maintainers, so you cannot push to it. Post your changes as suggestions instead.`,
-    );
-  }
-  const [dirty, head] = await Promise.all([ws.uncommitted(worktree), ws.headSha(worktree)]);
-  if (dirty.length === 0 && head === row.headSha) {
-    throw Boom.badRequest("You have not changed anything in this pull request.");
-  }
-  if (dirty.length > 0) {
-    const { login } = await github.viewer().catch(viewerUnknown);
-    await ws
-      .commitAll(worktree, message, {
-        name: login,
-        email: `${login}@users.noreply.github.com`,
-      })
-      .catch(saying);
-  }
-  const sha = await ws.push(worktree, pr.headRepo, pr.headRef).catch(saying);
-  await db
-    .update(codeReviews)
-    .set({ headSha: sha, updatedAt: new Date() })
-    .where(eq(codeReviews.id, id));
-  return { sha, branch: pr.headRef };
-}
-
-export async function discardReviewChanges(id: string): Promise<void> {
-  const { row, worktree, ws } = await ownWorktree(id);
-  await ws.discard(worktree, row.headSha).catch(saying);
-}
-
-function suggestion(lines: string[]): string {
-  const longest = Math.max(2, ...lines.map((l) => /^`{3,}/.exec(l)?.[0].length ?? 0));
-  const fence = "`".repeat(longest + 1);
-  return `${fence}suggestion\n${lines.map((l) => `${l}\n`).join("")}${fence}`;
-}
-
-export async function suggestReviewChanges(id: string): Promise<SuggestedChanges> {
-  const { row, worktree, ws } = await reviewWorktree(id);
-  const files = await ws.files(worktree, row.headSha).catch(saying);
-  const read = await Promise.all(
-    files.map(async (file) => {
-      if (file.status !== "modified" || file.binary) return { drafts: [], skipped: 1 };
-      const [mine, pull, sides] = await Promise.all([
-        ws.hunks(worktree, file.path, row.headSha, null),
-        ws.hunks(worktree, file.path, `merge-base:${row.baseRef}:${row.headSha}`, row.headSha, 3),
-        ws.file(worktree, file.path, row.headSha),
-      ]);
-      return suggestionsFor(file.path, mine, pull, sides.oldContent.split("\n"));
-    }),
-  );
-  const drafts = read.flatMap((r) => r.drafts);
-  const comments = threadReview(reviewKey(id), "github");
-  await drafts.reduce<Promise<unknown>>(
-    (previous, draft) => previous.then(() => comments.addDraft(draft)),
-    Promise.resolve(),
-  );
-  const skipped = read.reduce((sum, r) => sum + r.skipped, 0);
-  return { added: drafts.length, skipped };
-}
-
-function suggestionsFor(path: string, mine: Hunk[], pull: Hunk[], headLines: string[]) {
-  const drafts: DraftInput[] = [];
-  let skipped = 0;
-  for (const hunk of mine) {
-    const insertion = hunk.oldCount === 0;
-    const start = insertion ? Math.max(hunk.oldStart, 1) : hunk.oldStart;
-    const end = insertion ? start : hunk.oldStart + hunk.oldCount - 1;
-    const inDiff = pull.some(
-      (p) => p.newCount > 0 && start >= p.newStart && end < p.newStart + p.newCount,
-    );
-    if (!inDiff) {
-      skipped += 1;
-      continue;
-    }
-    const anchor = headLines[start - 1] ?? "";
-    const lines = !insertion
-      ? hunk.added
-      : hunk.oldStart === 0
-        ? [...hunk.added, anchor]
-        : [anchor, ...hunk.added];
-    drafts.push({
-      path,
-      side: "new",
-      startLine: start,
-      endLine: end,
-      quote: headLines.slice(start - 1, end).join("\n"),
-      body: suggestion(lines),
-    });
-  }
-  return { drafts, skipped };
-}
-
-export async function reviewTerminal(id: string): Promise<ReviewTerminal> {
-  const { worktree } = await reviewWorktree(id);
-  return terminalIn(worktree);
 }

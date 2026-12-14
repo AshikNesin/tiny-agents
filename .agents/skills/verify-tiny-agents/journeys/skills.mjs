@@ -99,7 +99,6 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
     await page.getByRole("button", { name: `${botName} actions` }).click();
     await page.getByRole("menuitem", { name: "Edit bot" }).click();
     const dialog = page.getByRole("dialog", { name: `Edit ${botName}` });
-    await dialog.getByRole("tab", { name: "Skills" }).click();
     const sw = dialog.getByRole("switch", { name: `Assign ${name}` });
     await expect(sw).toBeChecked();
     await proof("bot-dialog-skills");
@@ -117,7 +116,6 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
     await page.getByRole("button", { name: `${botName} actions` }).click();
     await page.getByRole("menuitem", { name: "Edit bot" }).click();
     const dialog = page.getByRole("dialog", { name: `Edit ${botName}` });
-    await dialog.getByRole("tab", { name: "Skills" }).click();
     await dialog.getByRole("switch", { name: `Assign ${name}` }).click();
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog).not.toBeVisible({ timeout: 15_000 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.1
+
+### Patch Changes
+
+- Leftover code from the removed screens is gone; nothing you can see changes.
+
 ## 0.31.0
 
 ### Minor Changes

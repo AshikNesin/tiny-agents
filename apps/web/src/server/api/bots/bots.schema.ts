@@ -60,10 +60,6 @@ export const approvalSchema = z.object({
   grant: z.boolean().optional(),
 });
 
-export const toolPermissionsSchema = z.object({
-  permissions: z.record(z.string().min(1).max(128), z.enum(["allow", "ask", "off"])),
-});
-
 const ownerAnswer = z.object({
   selected: z.array(z.string().min(1).max(100)).max(6),
   text: z.string().max(MAX_ANSWER_TEXT).optional(),

@@ -1,4 +1,4 @@
-import { desc, lt } from "drizzle-orm";
+import { lt } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
 import type { StopReason, Usage } from "@earendil-works/pi-ai";
 import { db, llmCalls, type LlmCall } from "../../db";
@@ -43,7 +43,7 @@ async function recordLlmCall(call: LlmCallRecord): Promise<void> {
     });
     await db.delete(llmCalls).where(lt(llmCalls.createdAt, new Date(now - LLM_CALL_RETENTION_MS)));
   } catch (error) {
-    logger.warn({ error, purpose: call.purpose }, "Traces: could not record a side-call");
+    logger.warn({ error, purpose: call.purpose }, "Could not record a side-call");
   }
 }
 
@@ -69,13 +69,4 @@ export function startLlmCall(
       record({ outcome: "error", error: error instanceof Error ? error.message : String(error) }),
     timedOut: () => record({ outcome: "timeout" }),
   };
-}
-
-export async function listLlmCalls(options: { before?: number; limit: number }) {
-  return db.query.llmCalls.findMany({
-    where: options.before ? lt(llmCalls.createdAt, new Date(options.before)) : undefined,
-    orderBy: [desc(llmCalls.createdAt)],
-    limit: options.limit,
-    with: { bot: { columns: { id: true, name: true } } },
-  });
 }
