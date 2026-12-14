@@ -1,24 +1,72 @@
 # http://localhost:<port>/vault/items/verify-pk-key-fixed
-- complementary "Sidebar":
-  - link "tiny-agents":
+- complementary "Settings":
+  - link "Back":
     - /url: /
-  - navigation "Primary":
-    - button "Search"
-    - link "Home":
-      - /url: /tasks
-    - link "Artifacts":
-      - /url: /artifacts
-  - region "Bots":
-    - heading "Bots" [level=2]:
-      - button "Bots" [expanded]
-    - button "New bot"
-    - paragraph: No bots yet.
-  - button "Account and navigation": V Vault Owner fixed
+  - navigation "Settings sections":
+    - paragraph: You
+    - list:
+      - listitem:
+        - link "Account":
+          - /url: /settings/account
+      - listitem:
+        - link "Appearance":
+          - /url: /settings/appearance
+      - listitem:
+        - link "Security":
+          - /url: /settings/security
+      - listitem:
+        - link "Notifications":
+          - /url: /settings/notifications
+    - paragraph: Bots
+    - list:
+      - listitem:
+        - link "Models":
+          - /url: /settings/models
+      - listitem:
+        - link "People":
+          - /url: /settings/people
+      - listitem:
+        - link "Skills":
+          - /url: /skills
+      - listitem:
+        - link "Memory":
+          - /url: /memory
+      - listitem:
+        - link "Connections":
+          - /url: /connections
+      - listitem:
+        - link "Vault":
+          - /url: /vault
+    - paragraph: System
+    - list:
+      - listitem:
+        - link "MCP":
+          - /url: /settings/mcp
+      - listitem:
+        - link "Features":
+          - /url: /settings/features
+      - listitem:
+        - link "Configuration":
+          - /url: /settings/configuration
+      - listitem:
+        - link "Backup":
+          - /url: /settings/backup
+      - listitem:
+        - link "Updates":
+          - /url: /settings/updates
+    - paragraph: Code
+    - list:
+      - listitem:
+        - link "Projects":
+          - /url: /settings/projects
+      - listitem:
+        - link "GitHub":
+          - /url: /settings/github
 - main:
+  - button "Back"
   - heading "Passkey key fixed" [level=1]
   - text: Local API key · verify-pk-key-fixed
   - heading "Values" [level=2]
-  - paragraph: Values never leave the vault except to you, here, or into the page or request a bot is approved for.
   - list:
     - listitem:
       - paragraph: Key
@@ -85,10 +133,7 @@
       - paragraph: created · vault_ui
       - paragraph: local
       - text: a few seconds ago
-  - heading "Danger zone" [level=2]
-  - paragraph: Delete item
-  - paragraph: Unlink it (bots lose it, the value stays in the backend) or delete it there too.
-  - button "Delete"
+  - button "Delete item"
 - region "Notifications alt+T":
   - list:
     - listitem: Key saved

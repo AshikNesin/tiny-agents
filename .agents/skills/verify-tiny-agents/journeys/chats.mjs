@@ -143,21 +143,27 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
       timeout: 15_000,
     });
   });
-  await step("the header has no New chat or Past chats, and n leaves the chat alone", async () => {
-    await expect(page.getByRole("button", { name: "Start a new chat" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Past chats" })).toHaveCount(0);
+  await step("the header has Past chats and New chat, and n leaves the chat alone", async () => {
+    await expect(page.getByRole("button", { name: "Past chats", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New chat", exact: true })).toBeVisible();
     await page.locator("body").click({ position: { x: 1, y: 1 } });
     await page.keyboard.press("n");
     await expect(page.getByText(new RegExp(`Echo: hello ${stamp}`, "i")).first()).toBeVisible();
   });
-  await step("a chat started elsewhere leaves the old one findable in the palette", async () => {
-    await api.post(`/bots/${botId}/reset`);
-    await page.reload();
+  await step("New chat leaves the old one in the header's Past chats and the palette", async () => {
+    // New chat is off while the bot replies; wait for it rather than force the click.
+    const newChat = page.getByRole("button", { name: "New chat", exact: true });
+    await expect(newChat).toBeEnabled({ timeout: 30_000 });
+    await newChat.click();
     await expect(page.getByText(new RegExp(`Echo: hello ${stamp}`, "i"))).toHaveCount(0, {
       timeout: 15_000,
     });
+    await page.getByRole("button", { name: "Past chats", exact: true }).click();
+    await expect(page.getByRole("menuitem").first()).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem")).toHaveCount(0);
     const palette = page.getByRole("dialog", { name: "Command menu" });
-    // Right after a reload the shortcut can land before the shell listens: press until it opens.
+    // The shortcut can land before the shell listens: press until it opens.
     await expect(async () => {
       if (!(await palette.isVisible())) await page.keyboard.press("Control+k");
       await expect(palette).toBeVisible({ timeout: 2_000 });

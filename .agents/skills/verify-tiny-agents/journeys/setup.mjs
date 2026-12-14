@@ -53,9 +53,7 @@ await journey(
       await page.getByRole("button", { name: "Create account" }).click();
       await expect(page.getByText(`Signed in as ${email}.`)).toBeVisible();
       await expect(page).toHaveURL(/\/tasks$/);
-      await expect(page.getByRole("button", { name: "Account and navigation" })).toContainText(
-        name,
-      );
+      await expect(page.getByRole("button", { name: "Account", exact: true })).toContainText(name);
       const me = await page.request.get("/api/v1/auth/me");
       expect(me.status()).toBe(200);
       expect((await me.json()).data.email).toBe(email);
@@ -71,7 +69,7 @@ await journey(
       expect(again.status()).toBe(403);
     });
     await step("log out; /setup now redirects to /login", async () => {
-      await page.getByRole("button", { name: "Account and navigation" }).click();
+      await page.getByRole("button", { name: "Account", exact: true }).click();
       await page.getByRole("menuitem", { name: "Log out" }).click();
       await expect(page).toHaveURL(/\/login/);
       await page.goto("/setup");

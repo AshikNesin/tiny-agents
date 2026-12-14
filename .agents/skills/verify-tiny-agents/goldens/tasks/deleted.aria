@@ -2,25 +2,29 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Home" [level=1]
-  - text: Hand work to your bots and see what needs you.
   - textbox "What do you want done?"
-  - combobox "Who takes it": Pick a bot for me
-  - button "Keep watching"
-  - button "Add as my own to-do" [disabled]
+  - combobox "Who takes it": Auto
+  - button "Watch"
+  - button "Just a to-do" [disabled]
   - button "Hand over" [disabled]
   - tablist "Task filters":
     - tab "Inbox 0" [selected]

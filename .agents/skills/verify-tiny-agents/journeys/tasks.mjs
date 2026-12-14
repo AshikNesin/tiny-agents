@@ -16,7 +16,7 @@ await journey("tasks", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
   await step("add it as my own to-do", async () => {
     await page.getByRole("textbox", { name: "What do you want done?" }).fill(title);
-    await page.getByRole("button", { name: "Add as my own to-do" }).click();
+    await page.getByRole("button", { name: "Just a to-do", exact: true }).click();
     await expect(
       page
         .getByRole("region", { name: /^To do/ })

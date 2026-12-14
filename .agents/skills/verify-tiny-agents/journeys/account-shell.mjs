@@ -1,13 +1,13 @@
-// Feature: account-shell (features/account-shell.md). Account menu, ⌘K palette, theme switching
-// (settings, palette), sidebar collapse to a rail (persisted), guests (Settings → People), the Claude
-// plan card's no-sandbox state, and the phone layout (drawer nav, back buttons).
+// Feature: account-shell (features/account-shell.md). Account menu, the set-up pages in Settings,
+// ⌘K palette, theme switching (settings, palette), hiding the sidebar (persisted), guests
+// (Settings → People), and the phone layout (drawer nav, back buttons).
 import { journey, expect } from "../scripts/lib.mjs";
 
 await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }) => {
   const guestName = `Verify Guest ${stamp}`;
   const guestEmail = `guest-${stamp}@example.com`;
   const sidebar = page.getByRole("complementary", { name: "Sidebar" });
-  const account = page.getByRole("button", { name: "Account and navigation" });
+  const account = page.getByRole("button", { name: "Account", exact: true });
   // Wait out a closing menu first: a click while it animates out is lost.
   const openAccount = async () => {
     await expect(page.getByRole("menu")).toHaveCount(0);
@@ -16,9 +16,9 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   };
   const isDark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
   const storedTheme = () => page.evaluate(() => localStorage.getItem("groot.theme"));
+  const settingsSidebar = page.getByRole("complementary", { name: "Settings" });
   const sections = page.getByRole("navigation", { name: "Settings sections" });
-  // The settings screen's own content column, inside the app's main.
-  const content = page.getByRole("main").getByRole("main");
+  const content = page.getByRole("main");
   // A product bug fails the drive at the end but lets the rest of the recipe run.
   const bugs = [];
   const bugStep = async (name, body) => {
@@ -34,26 +34,40 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await expect(account).toContainText("Demo User");
     await expect(account).toContainText("D");
   });
-  await step("account menu lists the set-up pages, Settings, feedback and Log out", async () => {
+  await step("account menu lists the theme choice, feedback, shortcuts and Log out", async () => {
     await openAccount();
     const menu = page.getByRole("menu");
-    for (const name of ["Skills", "Memory", "Connections", "Vault", "Settings"]) {
-      await expect(menu.getByRole("menuitem", { name })).toBeVisible();
-    }
+    await expect(menu.getByRole("menuitemradio")).toHaveText(["Light", "Dark", "System"]);
     await expect(menu.getByRole("menuitem", { name: "Send feedback" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "Log out" })).toBeVisible();
+    // The set-up pages and Settings moved out of this menu, into the Settings sidebar.
+    for (const name of ["Skills", "Memory", "Connections", "Vault", "Settings"]) {
+      await expect(menu.getByRole("menuitem", { name })).toHaveCount(0);
+    }
   });
   await proof("account-menu");
-  await step("a menu page opens and is marked current in the menu", async () => {
-    await page.getByRole("menuitem", { name: "Memory" }).click();
+  await step("Settings lists the set-up pages; the open one is marked current", async () => {
+    await page.keyboard.press("Escape");
+    await sidebar.getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings\/account$/);
+    for (const name of ["Skills", "Memory", "Connections", "Vault"]) {
+      await expect(sections.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await sections.getByRole("link", { name: "Memory", exact: true }).click();
     await expect(page).toHaveURL(/\/memory$/);
     await expect(page).toHaveTitle("Memory · tiny-agents");
-    await openAccount();
-    await expect(page.getByRole("menuitem", { name: "Memory" })).toHaveAttribute(
+    await expect(sections.getByRole("link", { name: "Memory", exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    await page.keyboard.press("Escape");
+    await expect(sections.locator('[aria-current="page"]')).toHaveCount(1);
+  });
+  await proof("settings-pages");
+  await step("Back leaves Settings for the app and its sidebar", async () => {
+    await page.getByRole("link", { name: "Back", exact: true }).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await expect(account).toBeVisible();
   });
   await step("Send feedback opens the FeedbackBee panel (closed without sending)", async () => {
     await openAccount();
@@ -109,51 +123,45 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   });
   await proof("theme-light");
   await step("theme: the palette's Theme group switches to Dark (marked ✓)", async () => {
-    await page.getByRole("button", { name: "Search" }).click();
-    const palette = page.getByRole("dialog");
+    // Settings has its own sidebar, with no Search button: the keyboard opens the palette.
+    await page.keyboard.press("Control+k");
+    const palette = page.getByRole("dialog", { name: "Command menu" });
     await palette.getByRole("option", { name: "Dark", exact: true }).click();
     expect(await isDark()).toBe(true);
     expect(await storedTheme()).toBe("dark");
     await expect(
       page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark" }),
     ).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Search" }).click();
-    await expect(page.getByRole("dialog").getByRole("option", { name: "Dark ✓" })).toBeVisible();
+    await expect(palette).toHaveCount(0);
+    await page.keyboard.press("Control+k");
+    await expect(palette.getByRole("option", { name: "Dark ✓" })).toBeVisible();
     await page.keyboard.press("Escape");
   });
   await proof("theme-dark");
-  await step("sidebar collapses to an icon rail, persists across reload, expands", async () => {
-    // Settings is a full page with its own chrome: the app sidebar lives elsewhere.
+  await step("sidebar hides (palette Toggle sidebar) and stays hidden across reload", async () => {
+    // Settings is a full page with its own sidebar: the app sidebar lives elsewhere.
     await page.goto("/tasks");
-    await sidebar.getByRole("button", { name: "Search" }).click();
+    const home = sidebar.getByRole("link", { name: "Home", exact: true });
+    await expect(home).toBeVisible();
+    await sidebar.getByRole("button", { name: /^Search/ }).click();
     await page
       .getByRole("dialog")
       .getByRole("option", { name: /Toggle sidebar/ })
       .click();
-    await expect(
-      sidebar.getByRole("link", { name: "Home", exact: true }).getByText("Home", { exact: true }),
-    ).toBeHidden();
-    await expect(sidebar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute(
-      "title",
-      "Home",
-    );
+    await expect(sidebar).toBeHidden();
+    await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
     await page.reload();
-    // The rail must have rendered: toBeHidden alone passes before the app mounts,
+    // The page must have rendered: toBeHidden alone passes before the app mounts,
     // and then Ctrl+B lands before its hotkey is bound.
-    await expect(sidebar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute(
-      "title",
-      "Home",
-    );
-    await expect(
-      sidebar.getByRole("link", { name: "Home", exact: true }).getByText("Home", { exact: true }),
-    ).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+    await expect(sidebar).toBeHidden();
   });
-  await proof("sidebar-rail");
-  await step("expand the sidebar again with Ctrl+B", async () => {
+  await proof("sidebar-hidden");
+  await step("show the sidebar again with Ctrl+B", async () => {
     await page.keyboard.press("Control+b");
-    await expect(
-      sidebar.getByRole("link", { name: "Home", exact: true }).getByText("Home", { exact: true }),
-    ).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Home", exact: true })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
   });
   await step(
     "Settings sections: the Claude plan lives in Models, not a section of its own",
@@ -166,11 +174,15 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
         "Account",
         "Appearance",
         "Security",
-        "MCP",
-        "Models",
-        "Features",
         "Notifications",
+        "Models",
         "People",
+        "Skills",
+        "Memory",
+        "Connections",
+        "Vault",
+        "MCP",
+        "Features",
         "Configuration",
         "Backup",
         "Updates",
@@ -212,7 +224,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await page.getByRole("button", { name: "Open menu" }).click();
     await expect(sidebar).toBeInViewport();
     // The drawer matches the desktop sidebar: Home, Artifacts and bots.
-    // Terminal, Computer, Browser, Skills, ... are in the account menu.
+    // Skills and the other set-up pages are in Settings; Terminal needs its feature on.
     for (const name of ["Home", "Artifacts"]) {
       await expect(sidebar.getByRole("link", { name })).toBeVisible();
     }
@@ -226,12 +238,16 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await expect(page).toHaveURL(/\/artifacts$/);
     await expect(sidebar).not.toBeInViewport();
   });
-  await step("phone: the drawer's account menu opens the secondary pages", async () => {
+  await step("phone: the drawer's Settings link leads to the set-up pages", async () => {
     await page.getByRole("button", { name: "Open menu" }).click();
-    await openAccount();
-    await page.getByRole("menuitem", { name: "Skills" }).click();
+    await sidebar.getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings\/account$/);
+    await expect(settingsSidebar).not.toBeInViewport();
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(settingsSidebar).toBeInViewport();
+    await sections.getByRole("link", { name: "Skills", exact: true }).click();
     await expect(page).toHaveURL(/\/skills$/);
-    await expect(sidebar).not.toBeInViewport();
+    await expect(settingsSidebar).not.toBeInViewport();
   });
   await step("phone: a detail page shows Back instead of the menu button", async () => {
     await page.goto("/vault/new/login");
@@ -241,12 +257,15 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
   });
   await proof("phone-back");
-  await step("phone: Settings sections stay reachable (scrollable strip)", async () => {
+  await step("phone: Settings sections stay reachable (the Settings drawer)", async () => {
     await page.goto("/settings");
-    await sections.getByRole("link", { name: "People" }).click();
-    await expect(content.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
-    await sections.getByRole("link", { name: "Account" }).click();
-    await expect(content.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
+    for (const name of ["People", "Account"]) {
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await expect(settingsSidebar).toBeInViewport();
+      await sections.getByRole("link", { name, exact: true }).click();
+      await expect(content.getByRole("heading", { name, level: 1 })).toBeVisible();
+      await expect(settingsSidebar).not.toBeInViewport();
+    }
   });
   await proof("phone-settings");
   if (bugs.length) throw new Error(`product bug(s): ${bugs.join("; ")}`);

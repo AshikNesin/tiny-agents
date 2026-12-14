@@ -10,7 +10,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { journey, expect, DEMO } from "../scripts/lib.mjs";
+import { journey, expect, DEMO, openSettingsItem } from "../scripts/lib.mjs";
 
 // The MCP SDK is a dependency of packages/agent, not of the repo root.
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -119,10 +119,8 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
   const capability = async () =>
     (await api.get("/capabilities")).capabilities.find((c) => c.id === `mcp:${slug}`);
   const toolNames = (cap) => (cap?.tools ?? []).map((t) => t.name ?? t);
-  const nav = async (item) => {
-    await page.getByRole("button", { name: "Account and navigation" }).click();
-    await page.getByRole("menuitem", { name: item }).click();
-  };
+  // Skills, Vault and Connections sit in the Settings sidebar, behind the gear.
+  const nav = (item) => openSettingsItem(page, item);
   const messages = () => page.getByRole("region", { name: "Messages" });
   const routineTitle = () =>
     messages()
@@ -189,7 +187,8 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
 
   await step("2. create a skill: it reaches the bot through Every bot", async () => {
     await nav("Skills");
-    await page.getByRole("button", { name: "New skill" }).click();
+    // The empty page repeats the header's button.
+    await page.getByRole("button", { name: "New skill" }).first().click();
     const dialog = page.getByRole("dialog", { name: "New skill" });
     await dialog.getByLabel("Name").fill(skillName);
     await dialog.getByLabel("Description").fill(`Workflow skill ${stamp}`);
@@ -213,7 +212,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
   await step("3. a local vault API key, saved without a step-up", async () => {
     await nav("Vault");
     await expect(page).toHaveURL(/\/vault$/);
-    await page.getByRole("button", { name: "New item" }).click();
+    await page.getByRole("button", { name: "New item" }).first().click();
     const picker = page.getByRole("dialog", { name: "New item" });
     await expect(picker).toContainText("Saved in Local");
     await picker.getByRole("button", { name: "API key", exact: true }).click();
@@ -237,7 +236,8 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     "4. add the connection (header auth) after the step-up; a typed key is refused by the server",
     async () => {
       await nav("Connections");
-      await page.getByRole("button", { name: "Add connection" }).click();
+      // The empty page repeats the header's button.
+      await page.getByRole("button", { name: "Add connection" }).first().click();
       const dialog = page.getByRole("dialog", { name: "Add connection" });
       await dialog.getByLabel("Name").fill(connName);
       await dialog.getByLabel("URL").fill(mcp.url);
@@ -490,9 +490,17 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
 
   await step("Connections and the Scheduled tab agree after the reload", async () => {
     await nav("Connections");
-    await expect(page.getByRole("link", { name: new RegExp(`^${connName}`) })).toContainText(
-      "2 tools · used by 1 bot",
-    );
+    // The list row carries the tool count and the status; who uses it is on the connection's page.
+    const row = page.getByRole("link", { name: new RegExp(`^${connName}`) });
+    await expect(row).toContainText("2 tools");
+    await expect(row).toContainText("Connected");
+    await row.click();
+    await expect(
+      page.getByRole("checkbox", { name: `Use ${connName} tools in ${botName}` }),
+    ).toBeChecked();
+    await expect(
+      page.getByRole("checkbox", { name: new RegExp(`^Use ${connName} tools in `), checked: true }),
+    ).toHaveCount(1);
     await page.goto("/tasks?tab=scheduled");
     const run = page.getByRole("listitem").filter({ hasText: routineName }).filter({
       hasText: "sent you a message",

@@ -2,31 +2,34 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
-  - button "Account and navigation" [expanded]: D Demo User
-  - menu "Account and navigation":
-    - menuitem "Log out"
-    - separator
-    - menuitem "Browser"
-    - menuitem "Skills"
-    - menuitem "Memory"
-    - menuitem "Connections"
-    - menuitem "Vault"
-    - menuitem "Settings"
+  - button "Account" [expanded]: D Demo User
+  - menu "Account":
+    - group:
+      - menuitemradio "Light"
+      - menuitemradio "Dark" [checked]
+      - menuitemradio "System"
     - separator
     - menuitem "Send feedback"
+    - menuitem "Keyboard shortcuts ⌘/"
+    - menuitem "Log out"
+  - link "Settings":
+    - /url: /settings
 - main:
   - paragraph: No bots yet
-  - paragraph: A bot is an AI agent you chat with and hand work to. Give it a name and instructions; it takes tasks from Home and remembers the whole conversation.
+  - paragraph: A bot is an AI agent you chat with and hand work to.
   - button "Create your first bot"
 - region "Notifications alt+T"

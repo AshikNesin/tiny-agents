@@ -2,13 +2,16 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
-    - link "Home":
+    - button "Search ⌘K"
+    - link "Home 1 needs you":
       - /url: /tasks
       - text: Home 1
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -19,10 +22,14 @@
           - /url: /chats/<id1>
           - text: Perm Bot fixed 1
         - button "Perm Bot fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Perm Bot fixed menu" [level=1]:
     - button "Perm Bot fixed menu": Perm Bot fixed
+  - button "Past chats"
+  - button "New chat" [disabled]
   - button "Open live view"
   - region "Messages":
     - log:
@@ -30,16 +37,15 @@
       - paragraph: /browse 1 deny fixed
       - button "Copy message"
       - time: 06:30 AM
-      - text: "Perm Bot fixed wants to use the browser: “return await page.snapshot();”"
-      - paragraph: Nothing runs until you answer.
-      - button "Deny"
+      - 'heading "Perm Bot fixed wants to use the browser: “return await page.snapshot();”" [level=3]'
       - button "Approve"
+      - button "Deny"
       - button "Always allow"
       - button "Allow for every bot"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Perm Bot fixed"
   - button "Add files"
+  - button "Model": Test Model (faux)
   - button "Voice input"
-  - button "Stop generating"
-  - paragraph: Enter steers · Alt+Enter queues · Esc stops
+  - button "Send message" [disabled]
 - region "Notifications alt+T"

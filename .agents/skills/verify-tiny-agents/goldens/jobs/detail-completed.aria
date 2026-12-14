@@ -2,39 +2,40 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
-  - navigation "breadcrumb":
-    - list:
-      - listitem:
-        - link "Jobs":
-          - /url: /jobs
-      - listitem: code-review-prune
+  - button "Back"
   - heading "code-review-prune" [level=1]
-  - text: Completed <id1>
+  - text: Completed
   - button "Re-run"
   - button "Delete"
-  - heading "Overview" [level=3]
+  - text: <id1>
+  - heading "Overview" [level=2]
   - term: Priority
   - definition: "0"
   - term: Retries
   - definition: 0 / 3
-  - term: Retry Delay
+  - term: Retry delay
   - definition: <duration>
   - term: Created
   - definition: a few seconds ago
-  - term: Run At
+  - term: Run at
   - definition: a few seconds ago
   - term: Started
   - definition: a few seconds ago
@@ -42,9 +43,9 @@
   - definition: a few seconds ago
   - term: Duration
   - definition: <duration>
-  - heading "Data" [level=3]
+  - heading "Data" [level=2]
   - textbox
-  - heading "Logs" [level=3]
+  - heading "Logs" [level=2]
   - text: "[11/6/2026, 6:30:00 AM] Starting job code-review-prune"
   - tree:
     - 'treeitem "▶ {data: Object, attempt: 1}"':

@@ -8,7 +8,7 @@ A user manages a bot from its chat header or its sidebar row. The `Edit <bot>` d
 - `bot-edit-taken-name` saving a name another bot has keeps the dialog open, marks `Name` `aria-invalid=true` and shows the error under it; nothing is saved.
 - `bot-edit-profile` `Name`, `Description`, `Instructions`, `Save changes`: toast `Bot updated`; header, composer placeholder and sidebar row follow the new name; the description shows atop the bot menu and in the empty chat.
 - `bot-edit-persist` the saved values come back in the dialog after a reload and in `GET /api/v1/bots/<id>`.
-- `bot-pin` row menu `Pin`: the bot moves under a `Pinned` group (`pinnedAt` set); `Unpin` moves it back.
+- `bot-pin` row menu `Pin`: the bot moves above every unpinned bot (`pinnedAt` set; the list has no `Pinned` heading); `Unpin` moves it back.
 - `bot-row-edit` row menu `Edit bot` opens the same dialog.
 - `bot-delete` `Delete bot` → inline `Delete <bot>? This cannot be undone.` → `Delete bot`: dialog closes, the row is gone, the URL leaves the bot, the API no longer lists it.
 
@@ -27,7 +27,7 @@ Preconditions:
 - **Taken name.** Fill `Name` with the other bot's name, `Save changes`: `Name` gets `aria-invalid=true`, `A bot named "<other>" already exists` shows under it; the API still has the old name.
 - **Save.** Fill `Name`, `Description`, `Instructions`; `Save changes`. Toast `Bot updated`; `<new name> menu`, placeholder `Message <new name>`, the sidebar row; the description appears once in the empty chat and atop the bot menu; `GET /api/v1/bots/<id>` matches.
 - **Reload.** Reopen the dialog: all three fields hold the saved values. `Cancel`.
-- **Pin/Unpin.** Hover the row, `<bot> actions` → `Pin`: text `Pinned` in the Bots region and `pinnedAt` set. Again → `Unpin`: gone, `pinnedAt` null.
+- **Pin/Unpin.** Of the two bots, take the one lower in the Bots region. Hover its row, `<bot> actions` → `Pin`: its row is now above the other's and `pinnedAt` is set. Again → `Unpin`: the order is back, `pinnedAt` null.
 - **Edit from the row.** `<bot> actions` → `Edit bot`: the dialog shows the saved description.
 - **Delete.** `Delete bot`, check the confirmation text, `Delete bot`. The row is gone, URL no longer has the id, not in `GET /api/v1/bots`.
 - **Proof.** `ta-verify drive $S/journeys/bot-settings.mjs` → `bot-settings/edit-open`, `name-taken`, `saved`, `pinned`, `delete-confirm`, `deleted`.

@@ -1,40 +1,82 @@
 # http://localhost:<port>/skills/<id1>
-- complementary "Sidebar":
-  - link "tiny-agents":
+- complementary "Settings":
+  - link "Back":
     - /url: /
-  - navigation "Primary":
-    - button "Search"
-    - link "Home":
-      - /url: /tasks
-    - link "Artifacts":
-      - /url: /artifacts
-  - region "Bots":
-    - heading "Bots" [level=2]:
-      - button "Bots" [expanded]
-    - button "New bot"
+  - navigation "Settings sections":
+    - paragraph: You
     - list:
       - listitem:
-        - link "Skill Bot fixed":
-          - /url: /chats/<id2>
-        - button "Skill Bot fixed actions"
-  - button "Account and navigation": D Demo User
-- main:
-  - navigation "breadcrumb":
+        - link "Account":
+          - /url: /settings/account
+      - listitem:
+        - link "Appearance":
+          - /url: /settings/appearance
+      - listitem:
+        - link "Security":
+          - /url: /settings/security
+      - listitem:
+        - link "Notifications":
+          - /url: /settings/notifications
+    - paragraph: Bots
     - list:
+      - listitem:
+        - link "Models":
+          - /url: /settings/models
+      - listitem:
+        - link "People":
+          - /url: /settings/people
       - listitem:
         - link "Skills":
           - /url: /skills
-      - listitem: verify-skill-fixed
+      - listitem:
+        - link "Memory":
+          - /url: /memory
+      - listitem:
+        - link "Connections":
+          - /url: /connections
+      - listitem:
+        - link "Vault":
+          - /url: /vault
+    - paragraph: System
+    - list:
+      - listitem:
+        - link "MCP":
+          - /url: /settings/mcp
+      - listitem:
+        - link "Features":
+          - /url: /settings/features
+      - listitem:
+        - link "Configuration":
+          - /url: /settings/configuration
+      - listitem:
+        - link "Backup":
+          - /url: /settings/backup
+      - listitem:
+        - link "Updates":
+          - /url: /settings/updates
+    - paragraph: Code
+    - list:
+      - listitem:
+        - link "Projects":
+          - /url: /settings/projects
+      - listitem:
+        - link "GitHub":
+          - /url: /settings/github
+- main:
+  - button "Back"
   - heading "verify-skill-fixed" [level=1]
-  - button "Delete"
   - button "Save changes" [disabled]
-  - heading "Details" [level=3]
-  - text: Name
-  - textbox "Name" [disabled]: verify-skill-fixed
-  - paragraph: Bots reference a skill by its name, so it can't be changed.
   - text: Description
   - textbox "Description": Edited by verify fixed
-  - paragraph: Shown when the bot decides whether to load this skill.
+  - paragraph: A bot reads this to decide whether to load the skill.
+  - heading "Instructions" [level=2]
+  - tablist "Instructions view":
+    - tab "Edit"
+    - tab "Preview" [selected]
+  - heading "Edited heading fixed" [level=1]
+  - list:
+    - listitem: first
+    - listitem: second
   - heading "Used by bots" [level=2]
   - text: 1 bot
   - paragraph: Every bot
@@ -42,23 +84,20 @@
   - switch "Every bot" [checked]
   - list:
     - listitem:
-      - checkbox "Use verify-skill-fixed with Skill Bot fixed" [checked]
       - text: Skill Bot fixed
-  - heading "Instructions" [level=3]
-  - tablist:
-    - tab "Edit"
-    - tab "Preview" [selected]
-  - tabpanel "Preview":
-    - heading "Edited heading fixed" [level=1]
-    - list:
-      - listitem: first
-      - listitem: second
+      - checkbox "Use verify-skill-fixed with Skill Bot fixed" [checked]
   - heading "Files" [level=2]
   - text: 0 bundled
   - paragraph: No bundled files.
   - heading "History" [level=2]
-  - text: "revision 2 v2 · You a few seconds ago # Edited heading fixed - first - second v1 · You a few seconds ago # Step one fixed Do the thing."
-  - button "Restore v1"
+  - text: revision 2
+  - list:
+    - listitem: "v2 · You a few seconds ago # Edited heading fixed - first - second"
+    - listitem:
+      - text: v1 · You a few seconds ago
+      - button "Restore v1"
+      - text: "# Step one fixed Do the thing."
+  - button "Delete skill"
 - region "Notifications alt+T":
   - list:
     - listitem: Skill saved

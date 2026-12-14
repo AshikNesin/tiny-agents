@@ -5,7 +5,7 @@
 // closed state, and no secret in the server log.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { journey, expect, DEMO } from "../scripts/lib.mjs";
+import { journey, expect, DEMO, openSettingsItem } from "../scripts/lib.mjs";
 
 const MASK = "••••••••••";
 
@@ -48,26 +48,24 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
   };
   // In-app navigation: a full page load drops the step-up token (page memory only).
   const toVault = async () => {
-    await page.getByRole("button", { name: "Account and navigation" }).click();
-    await page.getByRole("menuitem", { name: "Vault" }).click();
+    await openSettingsItem(page, "Vault");
     await expect(page).toHaveURL(/\/vault$/);
   };
   const newItem = async (kindButton, heading) => {
     await toVault();
-    await page.getByRole("button", { name: "New item" }).click();
+    await page.getByRole("button", { name: "New item" }).first().click();
     const picker = page.getByRole("dialog", { name: "New item" });
     await expect(picker).toContainText("Saved in Local");
     await picker.getByRole("button", { name: kindButton, exact: true }).click();
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   };
 
-  await step("open Vault from the account menu: Local ready", async () => {
-    await page.getByRole("button", { name: "Account and navigation" }).click();
-    await page.getByRole("menuitem", { name: "Vault" }).click();
+  await step("open Vault from Settings: Local ready", async () => {
+    await openSettingsItem(page, "Vault");
     await expect(page).toHaveURL(/\/vault$/);
     await expect(page.getByRole("heading", { name: "Vault", exact: true })).toBeVisible();
     await expect(page.getByText("Encrypted with SECRETS_KEY")).toBeVisible();
-    await expect(page.getByRole("button", { name: "New item" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "New item" }).first()).toBeEnabled();
   });
   await proof("backends");
 
@@ -182,7 +180,7 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
     await expect.poll(async () => (await detail(keyHandle)).item.disabled).toBe(true);
     await toVault();
     const row = page.getByRole("link", { name: new RegExp(`^${keyTitle}`) });
-    await expect(row).toContainText("off");
+    await expect(row).toContainText("Off");
     await expect(row).toContainText("api.example.com");
   });
 

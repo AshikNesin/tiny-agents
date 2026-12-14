@@ -16,7 +16,7 @@ A user connects remote MCP servers on `/connections` so bots get their tools. Th
 
 ## How to get to it (user POV)
 
-- Sidebar button `Account and navigation` → menuitem `Connections` (`/connections`); also the ⌘K palette.
+- Sidebar link `Settings` → link `Connections` in navigation `Settings sections` (`/connections`); also the ⌘K palette.
 - A connection: its row link (`/connections/<id>`); a tool: its link in the `Tools` list.
 - From a bot: `<bot> actions` → `Edit bot` → `What it can reach`.
 
@@ -35,7 +35,7 @@ Preconditions:
 - **Tool page.** Link `echo` → heading `echo`, `mcp__<slug>__echo`, `Available to bots` on; textbox `value` → `Run tool` → `Success`, `echo:hi <stamp>`. `/connections/<id>/tools/reset`: `Off for every bot`; `Run tool` → dialog `Run reset?` → `Run` → `reset done` (server counted one call); `Available to bots` on → `Bots can use this tool`.
 - **Reconnect.** Breadcrumb link → `Reconnect` → toast; status back to `connected`, the server saw new requests.
 - **Vault header (API only).** Step-up, create an API-key vault item holding a new key, `PATCH /connections/<id> { secretRef }`, server accepts only that key now, `Reconnect` in the UI → `connected`, server saw the vault value; neither read leaks it.
-- **Needs attention.** Add `Verify Broken <stamp>` at a closed loopback port → status `error`, badge `Error`; list shows `Needs attention` with it; the good row shows `2 tools · used by 1 bot`.
+- **Needs attention.** Add `Verify Broken <stamp>` at a closed loopback port → status `error`, badge `Error`; list shows `Needs attention` with it; the good row shows `2 tools` and `Connected`.
 - **Remove.** `Remove` → dialog says `1 bot will lose these tools` → `Remove` → toast, back on the list, row gone, capability gone, bot unlinked.
 - **Proof.** `ta-verify drive $S/journeys/connections.mjs` → `connections/test-failed`, `test-passed`, `connected`, `reset-off`, `bot-dialog-connection`, `tool-echo-ran`, `tool-reset-ran`, `list-attention`, `removed`.
 

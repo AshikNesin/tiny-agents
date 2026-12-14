@@ -24,7 +24,7 @@ Preconditions:
 - **Browser check.** `Email` (exact) = `not-an-email`, `Create account`: the input's `validity.valid` is false and nothing is sent.
 - **Form check.** `Email` = `a@b` (passes the browser, fails the schema), `Password` (exact) = `123`, `Confirm password` = `456`, `Create account`. The three messages show; API still `needsSetup: true`.
 - **Create.** `Name (optional)` = `Verify Owner <stamp>`, `Email` = `owner-<stamp>@example.com`, matching passwords, `Create account`. Toast `Signed in as …`; URL `/chats`; account button contains the name; `GET /api/v1/auth/me` is that email.
-- **Closed.** API `needsSetup: false`; `POST /api/v1/auth/setup` → 403. Log out (account menu) → `/login`; `/setup` → `/login` with `Welcome back`.
+- **Closed.** API `needsSetup: false`; `POST /api/v1/auth/setup` → 403. Log out (the `Account` button's menu) → `/login`; `/setup` → `/login` with `Welcome back`.
 - **Login.** Sign in with the new email and password → `/chats`.
 - **Proof.** `ta-verify drive $S/journeys/setup.mjs --run <empty id>` → `setup/setup-form`, `setup/setup-validation`, `setup/signed-in`, `setup/setup-closed`.
 

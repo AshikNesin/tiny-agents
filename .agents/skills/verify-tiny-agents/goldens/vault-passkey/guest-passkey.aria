@@ -1,35 +1,31 @@
 # http://localhost:<port>/settings/security
-- main:
-  - link "Back to tiny-agents":
+- complementary "Settings":
+  - link "Back":
     - /url: /
-  - button "Search (⌘K)"
-  - complementary:
-    - combobox "Search settings"
-    - navigation "Settings sections":
-      - text: Personal
-      - list:
-        - listitem:
-          - link "Appearance":
-            - /url: /settings/appearance
-        - listitem:
-          - link "Security":
-            - /url: /settings/security
-  - main:
-    - heading "Security" [level=1]
-    - text: Passkeys for passwordless sign-in.
-    - heading "Add a passkey" [level=3]
-    - text: Use biometrics (Face ID / Touch ID) or a security key for passwordless sign-in. Name (optional)
-    - textbox "Name (optional)":
-      - /placeholder: e.g. My iPhone, Work Laptop
-    - button "Add passkey"
-    - heading "Your passkeys" [level=3]
-    - text: Devices currently authorised to sign in to your account.
+  - navigation "Settings sections":
+    - paragraph: You
     - list:
       - listitem:
-        - paragraph: vault-guest-pk-fixed
-        - text: Device-bound passkey Added Nov 6, 2026
-        - button "Edit"
-        - button "Delete" [disabled]
+        - link "Appearance":
+          - /url: /settings/appearance
+      - listitem:
+        - link "Security":
+          - /url: /settings/security
+- main:
+  - heading "Security" [level=1]
+  - heading "Your passkeys" [level=2]
+  - list:
+    - listitem:
+      - paragraph: vault-guest-pk-fixed
+      - text: Device-bound passkey Added Nov 6, 2026
+      - button "Edit"
+      - button "Delete" [disabled]
+  - heading "Add a passkey" [level=2]
+  - text: Name (optional)
+  - textbox "Name (optional)":
+    - /placeholder: e.g. My iPhone, Work Laptop
+  - button "Add passkey"
+  - paragraph: Face ID, Touch ID or a security key.
 - region "Notifications alt+T":
   - list:
     - listitem: Passkey added successfully

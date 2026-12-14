@@ -27,8 +27,8 @@ Preconditions:
 
 - **Editor.** `New schedule` → dialog `New schedule`; combobox `Bot` → option with the bot name (the listbox is portalled to page level); combobox `Each run` reads `Ask the bot, post its reply`; fill `Name`, `Prompt`; `Time zone` has `America/New_York`; tabs include `Manual`, no `Webhook`. Tab `Interval`, `Interval minutes` `15` → the floor message and `Create` disabled; `Only when this changes` = a URL → `Every 15 minutes`; cleared again.
 - **Preview.** `Interval minutes` `90`, `Time zone` `Asia/Kolkata` → `Every 90 minutes` and three list items `<Ddd>, <DD> <Mon> <YYYY>, HH:MM IST`; `Create` enabled. `Cancel` closes the dialog.
-- **Paused card.** Setup: `POST /api/v1/routines` (`interval` 60, `tz: "Asia/Kolkata"`, `enabled: false`); the response has `action: "ask"`. Reload. The card (anchored on switch `Resume <name>`) shows `Routine Bot <stamp> · Every hour` and `Paused`, and no `Messaged you …` line.
-- **Run now.** The card's `Run now` → toast `Run started`. `GET /api/v1/routines/<id>/runs` polls to exactly `[manual:delivered]`; its output is the faux echo of the labelled run prompt: `Echo: [Routine "<name>", … (Asia/Kolkata). The owner started it by hand.] say the thing`. Under `Recent runs` the item shows `sent you a message`, `manual` and the output.
+- **Paused card.** Setup: `POST /api/v1/routines` (`interval` 60, `tz: "Asia/Kolkata"`, `enabled: false`); the response has `action: "ask"`. Reload. The row (a list item of `Scheduled work`, anchored on switch `Resume <name>`) shows `Routine Bot <stamp> · Every hour` and `Paused`, and no `Messaged you …` line.
+- **Run now.** The row's `Actions for <name>` → `Run now` → toast `Run started`. `GET /api/v1/routines/<id>/runs` polls to exactly `[manual:delivered]`; its output is the faux echo of the labelled run prompt: `Echo: [Routine "<name>", … (Asia/Kolkata). The owner started it by hand.] say the thing`. Under `Recent runs` the item shows `sent you a message`, `manual` and the output.
 - **Chat message.** `/chats/<botId>`: a paragraph that is exactly the routine's name (rendered bold, no literal `**`), the `Echo: [Routine "…` paragraph with the prompt, and no `routine-runs` card.
 - **Say.** Setup (API): `action: "say"`, `schedule: { kind: "manual" }`, prompt `Drink water <stamp>`. Its card reads `<bot> · Only when run by hand or by its webhook` and `Runs when you start it`. `Run now` → `[manual:delivered]`, output exactly the text, `conversationId: null`. The chat shows the name and the exact text, no `Echo:`.
 - **Failed run.** Setup (API): a manual routine with `check: { url: "http://127.0.0.1:9/feed" }` (a private address the check refuses). `Run now` → toast `Not started: The check URL could not be fetched…`; the run is `manual` + `failed` with that error. After a reload the card shows `Needs attention` and `The last run went wrong. It pauses after 3 in a row.`; `Recent runs` shows `failed` and the error.
@@ -37,7 +37,7 @@ Preconditions:
 
 ## Gotchas
 
-- Every card has its own `Run now`, `Edit`, `Delete` and a status paragraph: always scope to one card, or a leftover routine makes the locator ambiguous.
+- Every row has its own switch, an `Actions for <name>` menu (`Run now`, `Edit`, `Delete`) and a status paragraph: always scope to one row, or a leftover routine makes the locator ambiguous.
 - Run-time labels (preview, card, `Recent runs`) use the routine's zone with its abbreviation; chat cards and message times use the viewer's zone.
 - Chromium reports India's zone as `Asia/Calcutta`, so a browser pinned to `Asia/Kolkata` prefills `Asia/Calcutta`. Type the zone when a journey needs `Asia/Kolkata` exactly.
 - Saving an enabled routine from the editor makes it due for the next one-minute `routines-tick`; a fire can race assertions. Create paused (or `manual`) through the API when the editor isn't what's under test.

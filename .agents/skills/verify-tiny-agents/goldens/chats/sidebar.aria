@@ -2,12 +2,15 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -19,10 +22,14 @@
           - text: "Verify Bot fixed Echo: edited fixed now"
           - status "Replying"
         - button "Verify Bot fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Verify Bot fixed menu" [level=1]:
     - button "Verify Bot fixed menu": Verify Bot fixed
+  - button "Past chats"
+  - button "New chat" [disabled]
   - button "Open live view"
   - region "Messages":
     - log:
@@ -47,6 +54,7 @@
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Verify Bot fixed"
   - button "Add files"
+  - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops

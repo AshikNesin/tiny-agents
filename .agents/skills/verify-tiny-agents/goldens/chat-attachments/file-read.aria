@@ -2,12 +2,15 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -19,10 +22,14 @@
           - text: "Attach Bot fixed Echo: [image attached: only-fixed.png, 320x200 (<id2>)] (The owner attached image(s); call see_image now"
           - status "Replying"
         - button "Attach Bot fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Attach Bot fixed menu" [level=1]:
     - button "Attach Bot fixed menu": Attach Bot fixed
+  - button "Past chats"
+  - button "New chat" [disabled]
   - button "Open live view"
   - region "Messages":
     - log:
@@ -52,6 +59,7 @@
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Attach Bot fixed"
   - button "Add files"
+  - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops

@@ -2,12 +2,15 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -21,18 +24,19 @@
         - link "Relay Host fixed":
           - /url: /chats/<id1>
         - button "Relay Host fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Relay Host fixed menu" [level=1]:
     - button "Relay Host fixed menu": Relay Host fixed
+  - button "Past chats"
+  - button "New chat" [disabled]
   - button "Open live view"
-  - region "Messages":
-    - log:
-      - paragraph: Relay Host fixed
-      - paragraph: Say hi to start the conversation.
-  - button "Jump to the latest message": Scroll to end
+  - heading "Relay Host fixed" [level=2]
   - textbox "Message Relay Host fixed": what do you think @Relay Peer fixed
   - button "Add files or mention a bot"
+  - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Send message"
 - region "Notifications alt+T"

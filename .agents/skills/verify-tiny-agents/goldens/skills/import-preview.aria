@@ -3,12 +3,8 @@
 - dialog "Import skill":
   - heading "Import skill" [level=2]
   - paragraph: Review the parsed skill before installing.
-  - term: Name
-  - definition: verify-import-fixed
-  - term: Files
-  - definition: "0"
-  - term: Description
-  - definition: Imported by verify fixed
+  - paragraph: verify-import-fixed
+  - paragraph: Imported by verify fixed
   - heading "Imported body fixed" [level=1]
   - paragraph: No bundled files.
   - button "Back"

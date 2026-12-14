@@ -4,7 +4,7 @@ A bot's stored per-tool permission still applies, though the web no longer sets 
 
 ## Sub-features
 
-- `perm-card` the approval card, `Nothing runs until you answer.`
+- `perm-card` the approval card (`Approve`, `Deny`, `Always allow`, `Allow for every bot`); nothing runs until you answer: the sidebar reads `<bot>, 1 awaiting approval` and no `Used the browser` step shows.
 - `perm-deny` Deny: the tool row reads `… · 1 failed`, the bot is told the owner denied the call.
 - `perm-approve` Approve: the call runs once; the permission stays Ask.
 - `perm-always` Always allow: the call runs and the tool becomes Allow (no card next time).

@@ -73,9 +73,7 @@ await journey(
       "disabled, the plan's card says the engine is off, with nothing to sign in to",
       async () => {
         // The account's own switch, in its header (model rows have their own).
-        const header = page.locator("[data-slot=card-header]").filter({
-          has: page.getByRole("button", { name: "Claude plan", exact: true }),
-        });
+        const header = page.getByRole("region", { name: "Claude plan", exact: true });
         await header.getByRole("button", { name: "Disable" }).click();
         const engine = page.getByRole("region", { name: "Claude plan engine" });
         await expect(engine).toContainText("The engine is off. Enable this account to turn it on.");

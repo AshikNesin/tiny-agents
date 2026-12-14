@@ -1,13 +1,13 @@
 # Chats with bots
 
-A user creates a bot, chats with it and watches the reply stream in. The conversation survives a reload. The web has no New chat: when a new chat starts elsewhere (Android, or the API), the old one is found by searching the command palette and opens read-only.
+A user creates a bot, chats with it and watches the reply stream in. The conversation survives a reload. The header's `New chat` button starts a fresh chat; the old one moves to past chats, listed in the header's `Past chats` menu and found by searching the command palette, and opens read-only.
 
 ## Sub-features
 
 - `chats-create-bot` creates a named bot from the one-form `New bot` dialog; it takes the default model.
 - `chats-send` sends a message and streams the bot's reply into the transcript.
 - `chats-reload` keeps the transcript after a full reload.
-- `chats-no-new` the header has no `Start a new chat` or `Past chats`, and `n` leaves the chat alone.
+- `chats-new` the header has `Past chats` and `New chat`; `New chat` (off while the bot replies) empties the transcript and the old chat lands in the `Past chats` menu. `n` is not a shortcut and leaves the chat alone.
 - `chats-history` finds an earlier chat in the palette (`⌘K`/`Ctrl+K`, group `Past chats`) and reopens it read-only.
 - `chats-fold` folds a reply's tool calls and reasoning into one quiet line (`data-testid=reply-work`): `Used <toolkits> (N actions)`, one step's title, or `Thought`; live it names the running step and counts up. It opens to a list of steps (`work-steps`).
 - `chats-retry` reruns your last message from before it (`t`, or `Run this again` on the message); the chat as it was becomes a past chat.
@@ -19,7 +19,7 @@ A user creates a bot, chats with it and watches the reply stream in. The convers
 
 - `/chats` after sign-in. Empty account: `Create your first bot`; otherwise sidebar region `Bots` → `New bot`.
 - A bot's chat: its link in the `Bots` sidebar list (`/chats/<botId>`).
-- Past chats: `⌘K`/`Ctrl+K`, type words from the chat's title or last message, pick it under `Past chats`.
+- Past chats: the header's `Past chats` menu, or `⌘K`/`Ctrl+K`, type words from the chat's title or last message, pick it under `Past chats`.
 
 ## Driving it with ta-verify
 
@@ -30,8 +30,8 @@ Preconditions:
 - **Create bot.** Open the dialog: the radiogroup `Works on its own` shows and there is no model picker. Fill `Name` with `Verify Bot <stamp>`, press `Create bot`. Dialog closes; a sidebar link with that name appears; `GET /api/v1/bots` has the row with `modelId` `test-model`.
 - **Send.** In the composer (placeholder `Ask <bot name>…`/`Message <bot name>…`) type `hello <stamp>`, press Enter. The user bubble shows, then `Echo: hello <stamp>` within ~30 s.
 - **Reload.** `page.reload()`. The echo is still visible.
-- **No New chat.** No `Start a new chat` or `Past chats` button in the header; `n` outside the composer changes nothing.
-- **New chat elsewhere.** `POST /api/v1/bots/<id>/reset` (neither the web nor Android has New chat), then reload. No `Echo: hello <stamp>` text left.
+- **Header.** The header has `Past chats` and `New chat` buttons; `n` outside the composer changes nothing.
+- **New chat.** Wait for `New chat` to be enabled (it is off while the bot replies), press it. No `Echo: hello <stamp>` text left; the `Past chats` menu lists at least one chat.
 - **History.** `Ctrl+K`, type `hello <stamp>`, pick the first option under `Past chats` (Run again and Edit also leave past chats). URL contains `/history/`; the echo shows; `data-testid=past-chat-footer` (Continue) replaces the composer.
 - **Fold.** Send `/trace`; the last `reply-work` contains `Thought`. Wait for `Here is where things stand:` and the `Run this again` button before pressing keys: Edit and Run again are off while the bot replies.
 - **Run again.** Blur the composer, press `t`; `GET /api/v1/bots/<id>/chats` lists one past chat and `/trace` shows once.

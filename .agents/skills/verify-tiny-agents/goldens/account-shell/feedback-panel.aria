@@ -1,33 +1,37 @@
-# http://localhost:<port>/memory
+# http://localhost:<port>/tasks
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
-  - heading "Memory" [level=1]
-  - text: Markdown notes shared across every bot and per bot. Bots learn automatically as you chat; edit anything directly or undo any change.
-  - searchbox "Search memories"
-  - button "Export .md"
-  - region "Shared memory":
-    - heading "Shared across all bots" [level=2]
-    - paragraph: Loaded into every bot so you never have to repeat who you are.
-    - button "New shared topic"
-    - text: USER.md 0/1,800
-    - textbox "USER.md":
-      - /placeholder: Who you are, preferences, timezone, communication style, standing rules…
-  - paragraph: No bots yet
-  - paragraph: Create a bot to give it its own MEMORY.md and topic pages.
+  - heading "Home" [level=1]
+  - textbox "What do you want done?"
+  - combobox "Who takes it": Auto
+  - button "Watch"
+  - button "Just a to-do" [disabled]
+  - button "Hand over" [disabled]
+  - tablist "Task filters":
+    - tab "Inbox 0" [selected]
+    - tab "Scheduled 0"
+    - tab "Done 0"
+  - paragraph: All clear
+  - paragraph: Nothing needs you and nothing is running. Hand something over above.
 - region "Notifications alt+T"
 - dialog "Tell us more":
   - heading "Tell us more" [level=2]

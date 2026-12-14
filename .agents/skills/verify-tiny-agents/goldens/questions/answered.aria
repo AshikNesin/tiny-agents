@@ -2,12 +2,15 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -16,12 +19,16 @@
       - listitem:
         - link "Ask Bot fixed":
           - /url: /chats/<id1>
-          - text: "Ask Bot fixed Echo: The owner answered your questions: Q: Which stack should the project use? A: React Q: Which extras do you want? A: now"
+          - text: Ask Bot fixed /ask fixed now
         - button "Ask Bot fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Ask Bot fixed menu" [level=1]:
     - button "Ask Bot fixed menu": Ask Bot fixed
+  - button "Past chats"
+  - button "New chat"
   - button "Open live view"
   - region "Messages":
     - log:
@@ -32,6 +39,12 @@
       - button "Run this again"
       - time: 06:30 AM
       - text: New messages
+      - paragraph: "Echo: The owner answered your questions:"
+      - paragraph: "Q: Which stack should the project use? A: React"
+      - paragraph: "Q: Which extras do you want? A: Auth; Tests"
+      - paragraph: "Q: Anything else I should know? A: Ship it Friday fixed"
+      - button "Copy message"
+      - time: 06:30 AM
       - button "Asked you 3 questions" [expanded]
       - term: Which stack should the project use?
       - definition: React
@@ -39,15 +52,10 @@
       - definition: Auth, Tests
       - term: Anything else I should know?
       - definition: Ship it Friday fixed
-      - paragraph: "Echo: The owner answered your questions:"
-      - paragraph: "Q: Which stack should the project use? A: React"
-      - paragraph: "Q: Which extras do you want? A: Auth; Tests"
-      - paragraph: "Q: Anything else I should know? A: Ship it Friday fixed"
-      - button "Copy message"
-      - time: 06:30 AM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Ask Bot fixed"
   - button "Add files"
+  - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T"

@@ -16,6 +16,7 @@
     - group "Actions":
       - text: Actions
       - option "Toggle sidebar ⌘ B" [selected]
+      - option "Keyboard shortcuts ⌘ /"
       - option "New bot"
     - group "Bots":
       - text: Bots

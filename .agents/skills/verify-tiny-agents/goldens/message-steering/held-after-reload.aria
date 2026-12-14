@@ -2,12 +2,15 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -19,10 +22,14 @@
           - text: Steer Bot fixed steer cancel fixed now
           - status "Replying"
         - button "Steer Bot fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Steer Bot fixed menu" [level=1]:
     - button "Steer Bot fixed menu": Steer Bot fixed
+  - button "Past chats"
+  - button "New chat" [disabled]
   - button "Open live view"
   - region "Messages":
     - log:
@@ -31,7 +38,7 @@
       - button "Copy message"
       - time: 06:30 AM
       - text: New messages
-      - status "thinking…"
+      - paragraph: "Echo: first-fixed w0"
   - button "Jump to the latest message": Scroll to end
   - list "Waiting to send":
     - listitem:
@@ -39,6 +46,7 @@
       - button "Cancel this message"
   - textbox "Message Steer Bot fixed"
   - button "Add files"
+  - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops

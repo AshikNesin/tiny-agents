@@ -9,6 +9,13 @@ await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp
   const input = palette.getByRole("combobox", { name: "Type a command or search…" });
   let botId;
 
+  // Settings and the set-up pages have their own sidebar, with no Search button.
+  const openWithKeyboard = async () => {
+    await page.keyboard.press("Control+k");
+    await expect(palette).toBeVisible();
+    await expect(input).toBeFocused();
+  };
+
   const openWithButton = async () => {
     await page.getByRole("button", { name: /^Search/ }).click();
     await expect(palette).toBeVisible();
@@ -30,7 +37,7 @@ await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp
 
   await step("open from the sidebar Search button: groups listed", async () => {
     await openWithButton();
-    for (const group of ["Actions", "Bots", "Navigation", "Theme", "Account"])
+    for (const group of ["Actions", "Bots", "Navigation", "Settings", "Theme", "Account"])
       await expect(palette.getByRole("group", { name: group }).first()).toBeVisible();
     await expect(palette.getByRole("option", { name })).toBeVisible();
   });
@@ -84,7 +91,7 @@ await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp
   await proof("navigated");
 
   await step("the highlighted option runs on Enter (Settings)", async () => {
-    await openWithButton();
+    await openWithKeyboard();
     await input.fill("Settings");
     const option = palette.getByRole("option", { name: "Settings", exact: true }).first();
     await expect(option).toHaveAttribute("aria-selected", "true");
@@ -94,7 +101,7 @@ await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp
   });
 
   await step("Actions → New bot opens the New bot dialog", async () => {
-    await openWithButton();
+    await openWithKeyboard();
     await input.fill("New bot");
     await palette.getByRole("option", { name: "New bot" }).first().click();
     await expect(palette).toHaveCount(0);
@@ -106,7 +113,7 @@ await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp
   });
 
   await step("each group and command is listed once, nothing unconfigured", async () => {
-    await openWithButton();
+    await openWithKeyboard();
     const headings = await palette
       .getByRole("group")
       .evaluateAll((groups) =>

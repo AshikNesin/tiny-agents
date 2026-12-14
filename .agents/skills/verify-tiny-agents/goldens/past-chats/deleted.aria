@@ -2,12 +2,15 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -18,10 +21,14 @@
           - /url: /chats/<id1>
           - text: "Past Bot fixed Echo: pack the bags fixed now"
         - button "Past Bot fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Past Bot fixed menu" [level=1]:
     - button "Past Bot fixed menu": Past Bot fixed
+  - button "Past chats"
+  - button "New chat"
   - button "Open live view"
   - region "Messages":
     - log:
@@ -37,6 +44,7 @@
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Past Bot fixed"
   - button "Add files"
+  - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T":

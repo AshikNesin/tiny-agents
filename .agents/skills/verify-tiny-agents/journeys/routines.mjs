@@ -28,20 +28,25 @@ await journey(
     let routineId;
     let sayId;
     let checkId;
-    // A routine card has no landmark: anchor on its resume/pause switch.
+    // A routine is a row of the Scheduled work list: anchor on its resume/pause switch.
     const card = (routine) =>
       page
-        .getByRole("switch", { name: new RegExp(`^(resume|pause) ${routine}$`, "i") })
-        .locator("xpath=ancestor::*[.//button[normalize-space()='Run now']][1]");
+        .getByRole("list", { name: "Scheduled work" })
+        .getByRole("listitem")
+        .filter({
+          has: page.getByRole("switch", { name: new RegExp(`^(resume|pause) ${routine}$`, "i") }),
+        });
+    // Run now sits in the row's actions menu.
+    const runNow = async (routine) => {
+      await page.getByRole("button", { name: `Actions for ${routine}`, exact: true }).click();
+      await page.getByRole("menuitem", { name: "Run now", exact: true }).click();
+    };
     const messages = () => page.getByRole("region", { name: "Messages" });
     const runs = async (id) => (await api.get(`/routines/${id}/runs`)).runs;
-    // A run row in Recent runs: the list item in the page that is not a routine card.
     const recentRun = (routine) =>
-      page
-        .getByRole("main")
-        .getByRole("listitem")
-        .filter({ hasText: routine })
-        .filter({ hasNot: page.getByRole("switch") });
+      page.getByRole("region", { name: "Recent runs" }).getByRole("listitem").filter({
+        hasText: routine,
+      });
     const removeRoutine = (id) => async () => {
       const res = await page.request.delete(`/api/v1/routines/${id}`);
       if (!res.ok() && res.status() !== 404) throw new Error(`delete routine ${res.status()}`);
@@ -130,7 +135,7 @@ await journey(
     });
 
     await step("Run now: the run is delivered and listed as manual", async () => {
-      await card(name).getByRole("button", { name: "Run now" }).click();
+      await runNow(name);
       await expect(page.getByText("Run started")).toBeVisible();
       await expect
         .poll(async () => (await runs(routineId)).map((r) => `${r.trigger}:${r.status}`), {
@@ -183,7 +188,7 @@ await journey(
         `${botName} · Only when run by hand or by its webhook`,
       );
       await expect(card(sayName)).toContainText("Runs when you start it");
-      await card(sayName).getByRole("button", { name: "Run now" }).click();
+      await runNow(sayName);
       await expect(page.getByText("Run started")).toBeVisible();
       await expect
         .poll(async () => (await runs(sayId)).map((r) => `${r.trigger}:${r.status}`), {
@@ -219,7 +224,8 @@ await journey(
       checkId = routine.id;
       cleanup(removeRoutine(checkId));
       await page.goto("/tasks?tab=scheduled");
-      await card(checkName).getByRole("button", { name: "Run now" }).click();
+      await expect(card(checkName)).toBeVisible();
+      await runNow(checkName);
       await expect(
         page.getByText(/^Not started: The check URL could not be fetched/),
       ).toBeVisible();

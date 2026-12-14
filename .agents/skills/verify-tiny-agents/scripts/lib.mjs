@@ -99,8 +99,20 @@ export async function openToolGroups(page, count = 1) {
 export async function openAccountMenuItem(page, name) {
   await expect(async () => {
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Account and navigation" }).click();
+    await page.getByRole("button", { name: "Account", exact: true }).click();
     await page.getByRole("menuitem", { name }).click({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
+// Skills, Memory, Connections, Vault and every settings section sit in the
+// Settings sidebar, behind the gear beside the account button. In-app clicks
+// only: a full page load would drop page-memory state such as a vault step-up.
+export async function openSettingsItem(page, name) {
+  const sections = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(async () => {
+    if (!(await sections.isVisible()))
+      await page.getByRole("link", { name: "Settings", exact: true }).click({ timeout: 3_000 });
+    await sections.getByRole("link", { name, exact: true }).click({ timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
 }
 

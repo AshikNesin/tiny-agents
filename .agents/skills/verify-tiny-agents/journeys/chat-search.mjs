@@ -47,6 +47,10 @@ await journey("chat-search", async ({ page, step, proof, cleanup, api, stamp }) 
     await say(`/recall ${word}`, /Found 1 match in earlier chats/);
     await expect(quoted(fact)).toHaveCount(1);
     await expect(quoted(fact)).toContainText(`owner: ${fact} you: Echo: ${fact}`);
+    // The sidebar's preview of this reply lands a moment later; the proof waits for it.
+    await expect(
+      page.getByRole("complementary", { name: "Sidebar" }).getByRole("link", { name }),
+    ).toContainText("Echo: Found 1 match", { timeout: 15_000 });
   });
   await proof("found");
 
