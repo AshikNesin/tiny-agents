@@ -4,6 +4,7 @@ import {
   Bot,
   CalendarClock,
   Code2,
+  Keyboard,
   LogOut,
   MessageSquare,
   Monitor,
@@ -14,13 +15,12 @@ import {
 } from "lucide-react";
 import { Layout } from "@groot/shell/components/Layout";
 import type { CommandGroupEntry } from "@groot/shell/components/CommandPalette";
-import { useAuthStore } from "@groot/shell/store/auth";
 import { useTheme } from "@groot/shell/lib/theme";
-import { toast } from "sonner";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
 import { useCodeStore } from "../../store/code";
-import { useKeyCommands } from "../keys";
+import { ShortcutsDialog, useKeyCommands } from "../keys";
+import { useSignOut } from "./sign-out";
 import type { Bot as BotRow } from "../../../shared/api/bots";
 import { BotDialog } from "../BotDialog";
 import { AppSidebar } from "./AppSidebar";
@@ -54,7 +54,8 @@ export function AppShell() {
   const setBotDialogOpen = useUiStore((s) => s.setBotDialogOpen);
   const editingBot = useUiStore((s) => s.editingBot);
   const setMobileOpen = useUiStore((s) => s.setMobileOpen);
-  const logout = useAuthStore((s) => s.logout);
+  const signOut = useSignOut();
+  const openShortcuts = useKeyCommands((s) => s.setHelp);
   const { theme, setTheme } = useTheme();
 
   const connectCode = useCodeStore((s) => s.connect);
@@ -138,6 +139,12 @@ export function AppShell() {
         heading: "Actions",
         items: [
           sidebarCommand(),
+          {
+            label: "Keyboard shortcuts",
+            icon: Keyboard,
+            shortcut: "mod+/",
+            onSelect: () => openShortcuts(true),
+          },
           ...(restricted ? [] : [{ label: "New bot", icon: Plus, onSelect: openCreateBot }]),
         ],
       },
@@ -195,11 +202,7 @@ export function AppShell() {
             label: "Log out",
             icon: LogOut,
             variant: "destructive",
-            onSelect: () => {
-              void logout();
-              toast.success("Signed out", { description: "You have been logged out safely." });
-              navigate("/login");
-            },
+            onSelect: signOut,
           },
         ],
       },
@@ -210,7 +213,8 @@ export function AppShell() {
     openCreateBot,
     theme,
     setTheme,
-    logout,
+    signOut,
+    openShortcuts,
     codeThreads,
     codeCommands,
     codeConfigured,
@@ -259,6 +263,7 @@ export function AppShell() {
           mainClassName={inChats ? "h-dvh overflow-hidden" : "min-h-dvh"}
         />
       </div>
+      <ShortcutsDialog />
       <BotDialog
         open={botDialogOpen}
         onOpenChange={setBotDialogOpen}

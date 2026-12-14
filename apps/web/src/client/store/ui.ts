@@ -29,6 +29,8 @@ interface UiState {
   setDraftSending: (key: string, sending: boolean) => void;
   mobileOpen: boolean;
   setMobileOpen: (open: boolean) => void;
+  needsYou: number;
+  setNeedsYou: (count: number) => void;
 
   botDialogOpen: boolean;
   editingBot: Bot | null;
@@ -60,6 +62,8 @@ export const useUiStore = create<UiState>((set) => ({
   toggleSidebar: () => useUiStore.getState().setCollapsed(!useUiStore.getState().collapsed),
   mobileOpen: false,
   setMobileOpen: (mobileOpen) => set({ mobileOpen }),
+  needsYou: 0,
+  setNeedsYou: (needsYou) => set({ needsYou }),
 
   botDialogOpen: false,
   editingBot: null,

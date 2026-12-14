@@ -166,12 +166,13 @@ html {
 }
 
 .chat-md [data-streamdown="code-block"] {
+  --code-surface: color-mix(in oklab, var(--muted) 50%, var(--background));
   margin-block: 0.75em;
   gap: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: color-mix(in oklab, var(--muted) 50%, transparent);
+  background: var(--code-surface);
   padding: 0;
 }
 .chat-md [data-streamdown="code-block-header"] {
@@ -179,13 +180,29 @@ html {
   border-bottom: 1px solid var(--border);
   padding-inline: 8px;
 }
+.chat-md [data-streamdown="code-block-body"],
+.chat-md:not([class*="bg-"]) [data-streamdown="table-wrapper"] > div:last-child {
+  --scroll-shade: color-mix(in oklab, var(--foreground) 22%, transparent);
+  background:
+    linear-gradient(to right, var(--scroll-surface) 30%, transparent) left / 32px 100% no-repeat
+      local,
+    linear-gradient(to left, var(--scroll-surface) 30%, transparent) right / 32px 100% no-repeat
+      local,
+    linear-gradient(to right, var(--scroll-shade), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, var(--scroll-shade), transparent) right / 12px 100% no-repeat scroll;
+  background-color: var(--scroll-surface);
+  overscroll-behavior-x: contain;
+}
 .chat-md [data-streamdown="code-block-body"] {
+  --scroll-surface: var(--code-surface);
   border: 0;
   border-radius: 0;
-  background: transparent;
   padding: 12px;
   font-size: 13px;
   line-height: 1.55;
+}
+.chat-md [data-streamdown="code-block-body"] > pre {
+  background: transparent !important;
 }
 .chat-md [data-streamdown="code-block-actions"] {
   border: 0;
@@ -200,7 +217,12 @@ html {
   background: transparent;
   padding: 0;
 }
-.chat-md [data-streamdown="table-wrapper"] > div {
+.chat-md [data-streamdown="table-wrapper"] > div:last-child {
+  --scroll-surface: var(--background);
+  border: 0;
+  border-radius: 0;
+}
+.chat-md [data-streamdown="table-wrapper"] > div:first-child:not(:last-child) {
   border: 0;
   border-radius: 0;
 }
@@ -212,6 +234,13 @@ html {
   border-bottom: 1px solid var(--border);
   padding: 6px 12px 6px 0;
   font-size: 13px;
+  min-width: 7rem;
+  overflow-wrap: normal;
+  word-break: normal;
+  vertical-align: top;
+}
+.chat-md :is(th, td):last-child {
+  padding-right: 0;
 }
 .chat-md th {
   color: var(--muted-foreground);

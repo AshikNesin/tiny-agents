@@ -106,7 +106,7 @@ describe("the tool pages in the sidebar", () => {
 });
 
 describe("the account menu", () => {
-  it("holds the theme, feedback and log out, and a gear beside it opens Settings", async () => {
+  it("holds the theme, feedback, keyboard shortcuts and log out, and a gear beside it opens Settings", async () => {
     serve({ sandbox: true, browser: true, computer: true });
     renderSidebar();
     await loaded();
@@ -118,6 +118,10 @@ describe("the account menu", () => {
     const themes = await within(menu).findAllByRole("menuitemradio");
     expect(themes.map((item) => item.textContent?.trim())).toEqual(["Light", "Dark", "System"]);
     const actions = await within(menu).findAllByRole("menuitem");
-    expect(actions.map((item) => item.textContent?.trim())).toEqual(["Send feedback", "Log out"]);
+    expect(actions.map((item) => item.textContent?.trim())).toEqual([
+      "Send feedback",
+      expect.stringMatching(/^Keyboard shortcuts/),
+      "Log out",
+    ]);
   });
 });

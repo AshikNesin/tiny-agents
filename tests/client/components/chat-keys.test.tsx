@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ChatPane } from "@/components/ChatPane";
+import { ShortcutsDialog, useKeyCommands } from "@/components/keys";
 import { useBotsStore } from "@/store/bots";
 import { chatSessions } from "@/store/chats";
 import type { Bot, SendMessageBody } from "../../../apps/web/src/shared/api/bots";
@@ -108,6 +109,7 @@ async function renderPane() {
     <AppQueryProvider>
       <MemoryRouter initialEntries={["/chats/host"]}>
         <Where />
+        <ShortcutsDialog />
         <Routes>
           <Route
             path="/chats/:botId"
@@ -129,6 +131,7 @@ const sends = () => api.sent<SendMessageBody>("POST", "/bots/host/messages");
 const where = () => screen.getByTestId("where").textContent;
 
 beforeEach(() => {
+  useKeyCommands.setState({ helpOpen: false });
   seedStore();
   api = chatBackend(HOST);
   signedInAs(api, "owner");
