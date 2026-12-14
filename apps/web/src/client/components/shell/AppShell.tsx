@@ -31,6 +31,7 @@ import { useFeatureFlags } from "../../queries/options";
 import { settingsCommandGroup } from "./settings-commands";
 import { codeThreadGroup } from "./code-thread-commands";
 import { pastChatGroup } from "./past-chat-commands";
+import { useSearchCommandGroups } from "./search-commands";
 import { usePastChatsByBot } from "../../queries/bots";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { sidebarCommand } from "./sidebar-command";
@@ -74,6 +75,7 @@ export function AppShell() {
     useMemo(() => searchable.map((bot) => bot.id), [searchable]),
     paletteOpen,
   );
+  const searchGroups = useSearchCommandGroups(paletteOpen && !restricted, navigate);
   useEffect(() => {
     void loadBots();
     void loadModels();
@@ -142,6 +144,7 @@ export function AppShell() {
       ...codeActions,
       ...botGroup,
       ...codeGroup,
+      ...searchGroups,
       ...pastChatGroup(searchable, pastChats, navigate),
       {
         heading: "Navigation",
@@ -216,6 +219,7 @@ export function AppShell() {
     pathname,
     searchable,
     pastChats,
+    searchGroups,
   ]);
 
   const onSaved = (bot: BotRow) => {

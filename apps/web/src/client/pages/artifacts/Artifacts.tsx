@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { FileText, Layers, Search } from "lucide-react";
 import { Card } from "@groot/ui/card";
 import { EmptyState } from "@groot/ui/empty-state";
@@ -13,8 +14,10 @@ import { ArtifactPanel } from "../../components/artifacts/ArtifactPanel";
 import { ARTIFACT_ICONS } from "../../components/artifacts/ArtifactCard";
 import { useArtifactLibrary } from "../../queries/artifacts";
 import { useArtifactPanel } from "../../store/artifacts";
+import { artifactRawUrl } from "../../lib/artifacts-api";
 
 const ALL_BOTS = "all";
+const ARTIFACT_PARAM = "artifact";
 
 function matches(artifact: ArtifactListItem, query: string, botId: string): boolean {
   if (botId !== ALL_BOTS && artifact.botId !== botId) return false;
@@ -22,6 +25,48 @@ function matches(artifact: ArtifactListItem, query: string, botId: string): bool
   if (!q) return true;
   return [artifact.title, artifact.name, artifact.botName, artifact.slug].some((text) =>
     text.toLowerCase().includes(q),
+  );
+}
+
+const PICTURE_KINDS = new Set(["image", "svg"]);
+
+function ArtifactThumb({
+  artifact,
+  icon: Icon,
+}: {
+  artifact: ArtifactListItem;
+  icon: typeof FileText;
+}) {
+  const picture = PICTURE_KINDS.has(artifact.kind);
+  return (
+    <span
+      data-testid="artifact-thumb"
+      className="relative flex h-24 w-full overflow-hidden border-b border-border bg-muted/50 text-muted-foreground"
+    >
+      {picture ? (
+        <img
+          src={artifactRawUrl(artifact.botId, artifact.id, artifact.headSeq)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-cover"
+        />
+      ) : artifact.preview ? (
+        <span
+          className={cn(
+            "block w-full px-3 py-2.5 text-[11px] leading-[1.45] whitespace-pre-wrap break-words [mask-image:linear-gradient(to_bottom,black_60%,transparent)]",
+            (artifact.kind === "code" || artifact.kind === "mermaid") && "font-mono whitespace-pre",
+          )}
+        >
+          {artifact.preview}
+        </span>
+      ) : (
+        <span className="flex w-full items-start gap-2 px-3 py-2.5">
+          <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 font-mono text-xs break-all">{artifact.name}</span>
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -50,6 +95,25 @@ export function ArtifactsPage() {
     setOpenBot(artifact.botId);
     show({ artifactId: artifact.id, seq: artifact.headSeq });
   };
+
+  const [params, setParams] = useSearchParams();
+  const linked = params.get(ARTIFACT_PARAM);
+  useEffect(() => {
+    if (!linked || all === null) return;
+    const found = all.find((artifact) => artifact.id === linked);
+    if (found) {
+      setOpenBot(found.botId);
+      show({ artifactId: found.id, seq: found.headSeq });
+    }
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(ARTIFACT_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [linked, all, show, setParams]);
 
   return (
     <div className="flex h-full min-h-0">
@@ -124,12 +188,7 @@ export function ArtifactsPage() {
                               aria-current={selected ? "true" : undefined}
                               className="flex w-full flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                             >
-                              <span className="flex h-24 w-full items-start gap-2 border-b border-border bg-muted/50 px-3 py-2.5 text-muted-foreground">
-                                <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
-                                <span className="min-w-0 font-mono text-xs break-all">
-                                  {artifact.name}
-                                </span>
-                              </span>
+                              <ArtifactThumb artifact={artifact} icon={Icon} />
                               <span className="block w-full px-3 py-2.5">
                                 <span className="block truncate text-sm text-foreground">
                                   {artifact.title}

@@ -2,8 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { artifactsApi } from "../lib/artifacts-api";
 import { RESOURCE_MUTATION, useResource } from "./resource";
 
-export const useArtifactLibrary = () =>
-  useResource(["artifacts", "library"], () => artifactsApi.list(), "Failed to load artifacts");
+export const useArtifactLibrary = (enabled = true) =>
+  useResource(["artifacts", "library"], () => artifactsApi.list(), "Failed to load artifacts", {
+    enabled,
+  });
 
 export const useArtifact = (botId: string, artifactId: string) =>
   useResource(

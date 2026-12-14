@@ -16,6 +16,7 @@ import type {
   ArtifactVersion,
   ArtifactVersionOp,
 } from "../../../shared/api/artifacts";
+import { artifactPreview, PREVIEW_SOURCE_CHARS } from "./artifacts.preview";
 
 type ArtifactRow = typeof artifacts.$inferSelect;
 type VersionRow = typeof artifactVersions.$inferSelect;
@@ -286,13 +287,24 @@ const LIBRARY_LIMIT = 500;
 
 export function artifactLibrary(): ArtifactListItem[] {
   return db
-    .select({ artifact: artifacts, botName: bots.name })
+    .select({
+      artifact: artifacts,
+      botName: bots.name,
+      head: sql<string | null>`substr(${artifactVersions.content}, 1, ${PREVIEW_SOURCE_CHARS})`,
+    })
     .from(artifacts)
     .innerJoin(bots, eq(bots.id, artifacts.botId))
+    .leftJoin(
+      artifactVersions,
+      and(
+        eq(artifactVersions.artifactId, artifacts.id),
+        eq(artifactVersions.seq, artifacts.headSeq),
+      ),
+    )
     .orderBy(desc(artifacts.updatedAt))
     .limit(LIBRARY_LIMIT)
     .all()
-    .map(({ artifact: row, botName }) => ({
+    .map(({ artifact: row, botName, head }) => ({
       id: row.id,
       botId: row.botId,
       botName,
@@ -301,6 +313,7 @@ export function artifactLibrary(): ArtifactListItem[] {
       name: nameOf(row),
       kind: row.kind,
       headSeq: row.headSeq,
+      preview: artifactPreview(row.kind, head ?? ""),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     }));

@@ -115,3 +115,17 @@ export function useTaskMutations() {
   });
   return { create, update, remove, handOver, reply, stop, decide, answer, start, dismiss, move };
 }
+
+const NO_BOTS: ReadonlySet<string> = new Set();
+
+export function useWorkingBotIds(enabled: boolean): ReadonlySet<string> {
+  const tasks = useTasks(enabled).latest;
+  return useMemo(() => {
+    const ids = (tasks ?? []).flatMap((task) =>
+      task.state === "working" && task.bot ? [task.bot.id] : [],
+    );
+    return ids.length === 0 ? NO_BOTS : new Set(ids);
+  }, [tasks]);
+}
+
+export const usePaletteTasks = (enabled: boolean) => useTasks(enabled).latest;

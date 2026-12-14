@@ -71,6 +71,7 @@ function libraryItem(headSeq: number): ArtifactListItem {
     name: "landing.md",
     kind: "markdown",
     headSeq,
+    preview: null,
     createdAt: at,
     updatedAt: at,
   };
