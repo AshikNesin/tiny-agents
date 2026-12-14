@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.4
+
+### Patch Changes
+
+- A watch's webhook sheet says whether it has a URL and makes a new one only when you ask, and a watch's own checks show as quiet lines in its thread.
+
 ## 0.31.3
 
 ### Patch Changes

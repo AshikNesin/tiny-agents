@@ -26,6 +26,14 @@ import groot.mobile.data.api.ApiSession
 import groot.mobile.data.api.CodeApi
 import groot.mobile.data.api.SessionUser
 import groot.mobile.data.api.TaskThread
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import groot.mobile.data.api.TinyAgentsApi
+import groot.mobile.data.api.TaskMessage
+import groot.mobile.data.api.MadeWatchHook
+import groot.mobile.data.api.WatchHookStatus
 import groot.mobile.data.parseAppLink
 import groot.mobile.feature.chat.ChatContent
 import groot.mobile.feature.code.ReviewScreen
@@ -74,16 +82,100 @@ class WebParityTest {
     )
 
     @Test
-    fun `a watch's webhook sheet says it is shown once and copies the URL`() {
-        var copies = 0
+    fun `a watch's webhook sheet says a URL exists without showing or replacing it until asked`() {
+        var makes = 0
         compose.setContent {
-            GrootTheme { WatchHookSheet("https://ta.example.com/api/v1/watches/hooks/abc123", onCopy = { copies++ }, onDismiss = {}) }
+            GrootTheme {
+                WatchHookSheet(
+                    status = WatchHookStatus(exists = true, madeAt = null),
+                    url = null,
+                    making = false,
+                    onMake = { makes++ },
+                    onCopy = {},
+                    onDismiss = {},
+                )
+            }
         }
-        compose.onNode(hasText("Copy it now: it is shown only once.", substring = true)).assertIsDisplayed()
-        compose.onNodeWithText("https://ta.example.com/api/v1/watches/hooks/abc123").assertIsDisplayed()
+        compose.onNodeWithText("This watch has a webhook URL.").assertIsDisplayed()
+        compose.onNode(hasText("Making a new URL stops the old one.", substring = true)).assertIsDisplayed()
+        assertEquals(0, makes)
+        compose.onNodeWithText("Make a new URL").performClick()
+        assertEquals(1, makes)
+    }
+
+    @Test
+    fun `a watch with no webhook URL offers to make one`() {
+        compose.setContent {
+            GrootTheme {
+                WatchHookSheet(WatchHookStatus(exists = false, madeAt = null), url = null, making = false, onMake = {}, onCopy = {}, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("This watch has no webhook URL yet.").assertIsDisplayed()
+        compose.onNodeWithText("Make a URL").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a just-made webhook URL says it is shown once and copies the URL`() {
+        val copied = mutableListOf<String>()
+        compose.setContent {
+            GrootTheme {
+                WatchHookSheet(
+                    status = WatchHookStatus(exists = true, madeAt = 1_797_217_200_000),
+                    url = "https://ta.example.com/api/v1/watches/hooks/abc123",
+                    making = false,
+                    onMake = {},
+                    onCopy = { copied += it },
+                    onDismiss = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Copy it now: it is shown only once.").assertIsDisplayed()
         compose.onNodeWithText("Copy").performClick()
-        assertEquals(1, copies)
+        assertEquals(listOf("https://ta.example.com/api/v1/watches/hooks/abc123"), copied)
         compose.onNodeWithText("Copied").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the webhook API reads whether a URL exists and makes one only on request`() = runBlocking {
+        val calls = mutableListOf<String>()
+        val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            val request = chain.request()
+            calls += "${request.method} ${request.url.encodedPath}"
+            val body = if (request.method == "GET") """{"exists":true,"madeAt":"2026-12-14T03:00:00.000Z"}"""
+            else """{"url":"https://ta.example.com/api/v1/watches/hooks/tok","madeAt":"2026-12-14T04:00:00.000Z"}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("""{"success":true,"data":$body}""".toResponseBody("application/json".toMediaType())).build()
+        }).build()
+        val session = object : ApiSession {
+            override val serverUrl = "http://hook.test"
+            override val token = "token"
+            override fun onSessionInvalid() {}
+        }
+        val api = TinyAgentsApi(ApiClient(session, http))
+        assertEquals(WatchHookStatus(exists = true, madeAt = 1_797_217_200_000), api.watchHook("t1"))
+        assertEquals(listOf("GET /api/v1/tasks/t1/hook"), calls)
+        assertEquals(MadeWatchHook("https://ta.example.com/api/v1/watches/hooks/tok", 1_797_220_800_000), api.makeWatchHook("t1"))
+        assertEquals(listOf("GET /api/v1/tasks/t1/hook", "POST /api/v1/tasks/t1/hook"), calls)
+    }
+
+    @Test
+    fun `a watch's own checks show as quiet lines, not as messages from you`() {
+        val task = sampleTasks.first { it.botId != null }
+        val hook = TaskMessage.from(JSONObject("""{"id":"m2","role":"user","text":"","failed":false,"tools":[],"watch":{"kind":"hook","body":"{\"price\":42}"}}"""))
+        val look = TaskMessage.from(JSONObject("""{"id":"m1","role":"user","text":"","failed":false,"tools":[],"watch":{"kind":"look"}}"""))
+        compose.setContent {
+            GrootTheme {
+                TaskScreen(
+                    Loadable.Ready(TaskPage(task, TaskThread(listOf(look, hook), emptyList(), busy = false))),
+                    TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenCode = {}, onRetry = {}, onBack = {}),
+                )
+            }
+        }
+        compose.onNodeWithText("Watch check").assertIsDisplayed()
+        compose.onNodeWithText("Watch check · a webhook arrived").assertIsDisplayed()
+        compose.onAllNodesWithText("You").assertCountEquals(0)
+        compose.onNodeWithText("What it sent").performClick()
+        compose.onNodeWithText("{\"price\":42}").assertIsDisplayed()
     }
 
     @Test

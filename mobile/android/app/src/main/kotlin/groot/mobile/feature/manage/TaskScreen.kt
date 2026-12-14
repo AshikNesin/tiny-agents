@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,8 @@ import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.TaskMessage
 import groot.mobile.data.api.TaskThread
 import groot.mobile.data.api.TaskWait
+import groot.mobile.data.api.WatchHookStatus
+import groot.mobile.data.api.WatchPrompt
 import groot.mobile.data.tasks.CODE_ENGINES
 import groot.mobile.data.tasks.codeEngineLabel
 import groot.mobile.data.tasks.deleteTaskText
@@ -51,6 +54,7 @@ import groot.mobile.feature.chat.OwnerQuestionsCard
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.ConfirmDialog
+import groot.mobile.ui.components.dateTime
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.IconBtn
@@ -93,7 +97,9 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     var choosingEngine by remember { mutableStateOf(false) }
+    var hook by remember { mutableStateOf<WatchHookStatus?>(null) }
     var hookUrl by remember { mutableStateOf<String?>(null) }
+    var makingHook by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val page = (state as? Loadable.Ready)?.value
     val busy = page?.thread?.busy == true || page?.task?.state == "working"
@@ -133,7 +139,8 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
             isWatch = task.origin == "watch",
             onHook = {
                 menu = false
-                resource.act("Could not make a webhook URL.") { hookUrl = container.api.watchHook(taskId) }
+                hookUrl = null
+                resource.act("Could not read the webhook URL.") { hook = container.api.watchHook(taskId) }
             },
             onMove = {
                 menu = false
@@ -150,11 +157,32 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
             onDismiss = { menu = false },
         )
     }
-    hookUrl?.let { url ->
-        WatchHookSheet(url, onCopy = {
-            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Tiny Agents", url))
-            container.notices.show("Copied the webhook URL")
-        }, onDismiss = { hookUrl = null })
+    hook?.let { status ->
+        WatchHookSheet(
+            status = status,
+            url = hookUrl,
+            making = makingHook,
+            onMake = {
+                makingHook = true
+                resource.act("Could not make a webhook URL.") {
+                    try {
+                        val made = container.api.makeWatchHook(taskId)
+                        hookUrl = made.url
+                        hook = WatchHookStatus(exists = true, madeAt = made.madeAt)
+                    } finally {
+                        makingHook = false
+                    }
+                }
+            },
+            onCopy = { url ->
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Tiny Agents", url))
+                container.notices.show("Copied the webhook URL")
+            },
+            onDismiss = {
+                hook = null
+                hookUrl = null
+            },
+        )
     }
     if (choosingEngine && task != null) {
         EngineSheet(
@@ -206,22 +234,48 @@ internal fun TaskMenuSheet(
     }
 }
 
+internal fun watchHookLine(status: WatchHookStatus): String = when {
+    !status.exists -> "This watch has no webhook URL yet."
+    status.madeAt != null -> "This watch has a webhook URL, made ${dateTime(status.madeAt)}."
+    else -> "This watch has a webhook URL."
+}
+
 @Composable
-internal fun WatchHookSheet(url: String, onCopy: () -> Unit, onDismiss: () -> Unit) {
+internal fun WatchHookSheet(
+    status: WatchHookStatus,
+    url: String?,
+    making: Boolean,
+    onMake: () -> Unit,
+    onCopy: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     Sheet(onDismiss = onDismiss, title = "Webhook URL") {
         Text(
-            "Copy it now: it is shown only once. Anything that POSTs to this URL makes the bot look again at once, at most once a minute. Making a new URL stops the old one.",
+            "Anything that POSTs to this URL makes the bot look again at once, at most once a minute.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SelectionContainer {
-            Text(url, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        if (url != null) {
+            Text("Copy it now: it is shown only once.", style = MaterialTheme.typography.bodyMedium)
+            SelectionContainer {
+                Text(url, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            }
+            var copied by remember(url) { mutableStateOf(false) }
+            PrimaryButton(if (copied) "Copied" else "Copy", icon = if (copied) AppIcons.Check else AppIcons.Copy, onClick = {
+                onCopy(url)
+                copied = true
+            })
+        } else {
+            Text(watchHookLine(status), style = MaterialTheme.typography.bodyMedium)
+            if (status.exists) {
+                Text(
+                    "It is shown only when it is made. Making a new URL stops the old one.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            PrimaryButton(if (status.exists) "Make a new URL" else "Make a URL", onClick = onMake, loading = making)
         }
-        var copied by remember(url) { mutableStateOf(false) }
-        PrimaryButton(if (copied) "Copied" else "Copy", icon = if (copied) AppIcons.Check else AppIcons.Copy, onClick = {
-            onCopy()
-            copied = true
-        })
     }
 }
 
@@ -341,7 +395,45 @@ private fun StateLine(task: OwnerTask, busy: Boolean) {
 }
 
 @Composable
+internal fun WatchPromptLine(watch: WatchPrompt) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(S.xs)) {
+        Text(
+            if (watch.kind == "hook") "Watch check · a webhook arrived" else "Watch check",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val body = watch.body
+        if (watch.kind == "hook" && !body.isNullOrBlank()) {
+            Text(
+                if (open) "Hide what it sent" else "What it sent",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable { open = !open },
+            )
+            if (open) {
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Dims.cardRadius))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(S.sm),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun MessageRow(message: TaskMessage, botName: String) {
+    message.watch?.let {
+        WatchPromptLine(it)
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(S.xs)) {
         Text(
             if (message.fromOwner) "You" else botName,
