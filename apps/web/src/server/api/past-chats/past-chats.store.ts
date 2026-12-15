@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
+import utc from "dayjs/plugin/utc.js";
 import type { PastChatStore } from "@tiny-agents/agent";
 import { ownerOrNone } from "../bots/bots.owner";
 import { searchChatLog } from "./past-chats.log";

@@ -1,8 +1,8 @@
 import { Cron } from "croner";
 import cronstrue from "cronstrue";
 import dayjs from "dayjs";
-import timezone from "dayjs/plugin/timezone";
-import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone.js";
+import utc from "dayjs/plugin/utc.js";
 import type { ClockSchedule, Schedule } from "./api/routines";
 
 dayjs.extend(utc);
