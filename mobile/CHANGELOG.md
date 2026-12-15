@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.6
+
+### Patch Changes
+
+- Approval cards and tool rows lead with what the bot means to do, and keep scripts and commands behind Read more instead of in the title.
+
 ## 0.33.5
 
 ### Patch Changes

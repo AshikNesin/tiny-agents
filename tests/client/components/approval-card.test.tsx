@@ -301,3 +301,58 @@ describe("approval cards lock while the answer is on its way", () => {
     expect(screen.getByRole("button", { name: "Deny" })).not.toHaveAttribute("aria-busy");
   });
 });
+
+describe("ApprovalCard for code", () => {
+  const script =
+    "const r = await tools.browser_run({ code: \"await page.goto('https://nesin.io/orukey'); return 1;\" });\nreturn r;";
+
+  it("leads with the plain intent and keeps the script behind Show script", async () => {
+    const user = userEvent.setup();
+    const el = card("codemode", {
+      intent: "Open nesin.io/orukey to check the deployed page",
+      code: script,
+    });
+    expect(el?.querySelector('[data-slot="approval-intent"]')).toHaveTextContent(
+      "E2E Test wants to open nesin.io/orukey to check the deployed page",
+    );
+    expect(el?.querySelector('[data-slot="approval-target"]')).toHaveTextContent(
+      "codemode · nesin.io/orukey",
+    );
+    expect(el).not.toHaveTextContent("const r = await");
+
+    await user.click(screen.getByRole("button", { name: "Show script" }));
+    expect(el).toHaveTextContent("const r = await tools.browser_run");
+    expect(el).toHaveTextContent("return r;");
+    expect(screen.getByRole("button", { name: "Hide script" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  it("shows a drafted line at once, then the line the side model wrote for a script with no intent", async () => {
+    let answer: (value: { intent: string | null }) => void = () => {};
+    const approvalIntent = vi.fn(
+      () => new Promise<{ intent: string | null }>((resolve) => (answer = resolve)),
+    );
+    const el = card("codemode", { code: script }, { owner: { ...actions, approvalIntent } });
+    const intent = () => el?.querySelector('[data-slot="approval-intent"]');
+    expect(intent()).toHaveTextContent(
+      "E2E Test wants to run a script that uses browser_run on nesin.io/orukey",
+    );
+    expect(approvalIntent).toHaveBeenCalledWith(7);
+
+    answer({ intent: "Check that nesin.io/orukey is live" });
+    await screen.findByText("E2E Test wants to check that nesin.io/orukey is live");
+  });
+
+  it("does not ask the side model when the call states its intent", () => {
+    const approvalIntent = vi.fn(async () => ({ intent: "never" }));
+    card(
+      "exec",
+      { intent: "Run the bot-avatar tests", command: "pnpm test -- bot-avatar" },
+      { owner: { ...actions, approvalIntent } },
+    );
+    expect(approvalIntent).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Show command" })).toBeTruthy();
+  });
+});

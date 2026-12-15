@@ -312,10 +312,15 @@ describe("Tasks page", () => {
       busy: true,
     }));
     api.post("/tasks/:id/approvals/:taskId", () => ({ decided: "approved" }));
+    api.get("/tasks/:id/approvals/:taskId/intent", () => ({
+      intent: "Pay the March invoice of $120",
+    }));
     const user = userEvent.setup();
     mount();
 
-    expect(await screen.findByText(/pay_invoice|Pay invoice/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText("Travel wants to pay the March invoice of $120"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() =>

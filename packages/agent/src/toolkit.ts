@@ -7,6 +7,7 @@ import {
 } from "@earendil-works/pi-durable";
 import type { GateHooks } from "./approvals";
 import type { Capability, ToolInfo } from "./capabilities";
+import { withIntent } from "./intent";
 
 interface ToolPolicy {
   readOnly?: boolean;
@@ -36,6 +37,7 @@ interface ToolDeclaration<TParameters extends TSchema> {
   vault?: boolean;
   ownerOnly?: true;
   replay?: "safe" | "unsafe";
+  intent?: true;
   parameters: TParameters;
   gate?: GateHooks<Static<TParameters>>;
   execute: ToolRegistration<TParameters>["execute"];
@@ -62,7 +64,7 @@ export function tool<TParameters extends TSchema>(
     registration: defineTool({
       name,
       description,
-      parameters,
+      parameters: declaration.intent ? withIntent(parameters) : parameters,
       ...(replay ? { replay } : {}),
       execute,
       ...(cancel ? { cancel } : {}),

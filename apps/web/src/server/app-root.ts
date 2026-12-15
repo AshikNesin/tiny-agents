@@ -64,6 +64,7 @@ export interface App {
   assistants: AssistantsState;
   turnBudgets: WeakMap<object, TurnBudget>;
   botViewers: Map<string, number>;
+  toolIntents: Map<string, Promise<string | null>>;
   botChatListeners: Map<string, Set<(event: BotChatEvent) => void>>;
   chatPostListeners: Set<(conversation: string) => void>;
   openSseStreams: Set<SseStream<never>>;
@@ -113,6 +114,7 @@ function emptyApp(): App {
     assistants: { running: new Map(), configured: new Map(), waiting: new Map() },
     turnBudgets: new WeakMap(),
     botViewers: new Map(),
+    toolIntents: new Map(),
     botChatListeners: new Map(),
     chatPostListeners: new Set(),
     openSseStreams: new Set(),

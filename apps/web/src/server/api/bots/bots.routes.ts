@@ -246,6 +246,12 @@ router.on(E.decideApproval, "signedIn", async (c) => {
   return reply(c, { decided: payload.decision });
 });
 
+router.on(E.approvalIntent, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const taskId = parseTaskId(c.req.param("taskId"));
+  return reply(c, await chatsService.approvalIntent(id, taskId));
+});
+
 router.on(E.answerQuestions, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const taskId = parseTaskId(c.req.param("taskId"));

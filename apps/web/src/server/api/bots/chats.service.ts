@@ -28,7 +28,8 @@ import { previewText } from "./bots.list";
 import { requireApprovalAnswer, type Viewer } from "../people/access";
 import { authorOf } from "../people/people.service";
 import { getBot, updateBotRow, type BotAgentRuntime } from "./bots.service";
-import type { Bot, YoloState } from "../../../shared/api/bots";
+import type { ApprovalIntent, Bot, YoloState } from "../../../shared/api/bots";
+import { writeIntent } from "./tool-intent";
 import { withToolPicks } from "../../../shared/tool-picks";
 import type { ToolChoice } from "../../../shared/api/bots";
 import { getConnectionManager } from "../connections/connections.manager";
@@ -287,6 +288,19 @@ export async function decideApproval(
   await requireApprovalAnswer(viewer, input, waitingCall);
   await rememberApproval(bot, input, waitingCall, rt);
   await chat.decideApproval(input.taskId, input.decision, { grant: input.grant });
+}
+
+export async function approvalIntent(
+  id: string,
+  taskId: number,
+  rt: BotAgentRuntime = runtime(),
+): Promise<ApprovalIntent> {
+  const chat = await openBotChat(id, rt);
+  const call = (await chat.read()).messages
+    .flatMap((message) => message.toolCalls ?? [])
+    .find((toolCall) => toolCall.taskId === taskId);
+  if (!call) throw Boom.notFound("No such approval");
+  return { intent: await writeIntent(call, { id: chat.bot.id, modelId: chat.bot.modelId }) };
 }
 
 export async function setYolo(

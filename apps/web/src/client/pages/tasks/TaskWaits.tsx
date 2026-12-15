@@ -1,10 +1,10 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
-import { ChevronRight, KeyRound, MessageCircleQuestion, Shield } from "lucide-react";
+import { KeyRound, MessageCircleQuestion } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { cn } from "@groot/ui/lib/utils";
-import { gatedCall, MAX_ANSWER_TEXT } from "@tiny-agents/agent/wire";
+import { MAX_ANSWER_TEXT } from "@tiny-agents/agent/wire";
 import type { Task } from "../../../shared/api/tasks";
 import type { ChatToolCall, OwnerAnswer, OwnerQuestion } from "../../lib/chat-types";
 import {
@@ -14,12 +14,14 @@ import {
   useOwnerDecision,
 } from "../../lib/owner-actions";
 import { chatSessions } from "../../store/chats";
-import { approvalText, vaultApprovalText, type ToolLabelCatalog } from "../../lib/tool-call-text";
+import { tasksApi } from "../../lib/tasks-api";
+import { vaultApprovalText, type ToolLabelCatalog } from "../../lib/tool-call-text";
 import { viewOf } from "../../lib/tool-call-view";
 import { useToolLabels } from "../../lib/use-tool-labels";
 import { useTaskMutations, useTaskThread } from "../../queries/tasks";
 import { HandoffSummary } from "../../components/HandoffSummary";
 import { ToolRow } from "../../components/chat-message/ToolRow";
+import { ApprovalDecision } from "../../components/chat-message/tool-cards";
 
 export function useTaskOwnerActions(
   task: Task,
@@ -43,6 +45,7 @@ export function useTaskOwnerActions(
         onResolved?.(taskId);
         await onChanged();
       },
+      approvalIntent: (taskId) => tasksApi.approvalIntent({ params: { id: task.id, taskId } }),
     }),
     [mutations.decide, mutations.answer, task.id, onChanged, onResolved],
   );
@@ -53,132 +56,13 @@ const WAITING = new Set(["awaiting_approval", "awaiting_answer"]);
 const PAYLOAD_PRE =
   "block max-h-44 min-w-0 overflow-auto whitespace-pre-wrap wrap-anywhere font-mono text-xs leading-5 text-foreground select-text [scrollbar-width:thin]";
 
-function InlineApproval({
-  call,
-  labels,
-  actions,
-  botName,
-}: {
+function InlineApproval(props: {
   call: ChatToolCall & { taskId: number };
   labels: ToolLabelCatalog;
   actions: OwnerActions;
   botName: string;
 }) {
-  const { busy, pending, run } = useOwnerDecision("Failed to answer", { settle: false });
-  const [showFull, setShowFull] = useState(false);
-  const decide = (
-    key: string,
-    decision: "approved" | "denied",
-    alwaysAllow?: string,
-    everyBot?: boolean,
-  ) =>
-    run(
-      () =>
-        actions.decideApproval(call.taskId, decision, {
-          alwaysAllow,
-          ...(everyBot ? { everyBot } : {}),
-        }),
-      key,
-    );
-  const text = approvalText(call, botName, labels);
-
-  return (
-    <div
-      role="group"
-      aria-label={text.title}
-      aria-busy={busy || undefined}
-      className={cn("flex min-w-0 flex-col gap-2 transition-opacity", busy && "opacity-70")}
-    >
-      <div className="flex min-w-0 items-start gap-2">
-        <Shield aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-warning" />
-        <span className="min-w-0 text-[13px] leading-snug font-medium text-foreground wrap-anywhere">
-          {text.title}
-        </span>
-      </div>
-      {text.facts && (
-        <dl className="flex min-w-0 flex-col gap-1 rounded-lg border border-border/70 bg-background px-2.5 py-2 text-xs">
-          {text.facts.map((fact) => (
-            <div key={fact.label} className="flex min-w-0 gap-2">
-              <dt className="shrink-0 text-muted-foreground">{fact.label}</dt>
-              <dd className="min-w-0 whitespace-pre-wrap wrap-anywhere text-foreground select-text">
-                {fact.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {text.foldedPayload !== undefined && (
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowFull((v) => !v)}
-            className="inline-flex w-fit items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-            aria-expanded={showFull}
-          >
-            <ChevronRight
-              aria-hidden="true"
-              className={cn("size-3 transition-transform duration-150", showFull && "rotate-90")}
-            />
-            {showFull ? "Read less" : "Read more"}
-          </button>
-          {showFull && (
-            <div className="rounded-lg border border-border/70 bg-background px-2.5 py-2">
-              <pre className={PAYLOAD_PRE}>{text.foldedPayload}</pre>
-            </div>
-          )}
-        </div>
-      )}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 pt-0.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            className="text-muted-foreground hover:text-foreground"
-            aria-busy={pending === "always" || undefined}
-            disabled={busy}
-            onClick={() => void decide("always", "approved", gatedCall(call).name)}
-            title={text.alwaysAllowHint}
-          >
-            Always allow
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            className="text-muted-foreground hover:text-foreground"
-            aria-busy={pending === "every-bot" || undefined}
-            disabled={busy}
-            onClick={() => void decide("every-bot", "approved", gatedCall(call).name, true)}
-            title={text.allowEveryBotHint}
-          >
-            Allow for every bot
-          </Button>
-        </div>
-        <div className="ms-auto flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-busy={pending === "deny" || undefined}
-            disabled={busy}
-            onClick={() => void decide("deny", "denied")}
-          >
-            {pending === "deny" ? "Denying…" : "Deny"}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            aria-busy={pending === "approve" || undefined}
-            disabled={busy}
-            onClick={() => void decide("approve", "approved")}
-          >
-            {pending === "approve" ? "Approving…" : "Approve"}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
+  return <ApprovalDecision {...props} variant="inline" />;
 }
 
 function InlineVaultApproval({

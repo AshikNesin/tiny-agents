@@ -169,6 +169,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
 
   const execTool = tool({
     name: "exec",
+    intent: true,
     label: "Ran a command",
     askLabel: "run a command",
     summary: "Run a shell command in the sandbox",

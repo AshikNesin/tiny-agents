@@ -347,7 +347,7 @@
             "output": "Echo: [Routine \"Morning check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
             "error": null,
             "conversationId": "9",
-            "tokens": 1769
+            "tokens": 1860
           }
         ]
       }
@@ -425,7 +425,7 @@
             "output": "Echo: [Routine \"Soon\", Fri, 06 Nov 2026, 12:01 IST (Asia/Kolkata).] Say good morning",
             "error": null,
             "conversationId": "23",
-            "tokens": 1749
+            "tokens": 1840
           }
         ]
       }
@@ -452,7 +452,7 @@
             "output": "Echo: [Routine \"Soon\", Fri, 06 Nov 2026, 12:01 IST (Asia/Kolkata).] Say good morning",
             "error": null,
             "conversationId": "23",
-            "tokens": 1749,
+            "tokens": 1840,
             "routineName": "Soon",
             "botName": "Routiner"
           },
@@ -468,7 +468,7 @@
             "output": "Echo: [Routine \"Morning check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
             "error": null,
             "conversationId": "9",
-            "tokens": 1769,
+            "tokens": 1860,
             "routineName": "Morning check",
             "botName": "Routiner"
           }
@@ -625,7 +625,7 @@
           "output": "Echo: [Routine \"Morning check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
           "error": null,
           "conversationId": "9",
-          "tokens": 1769,
+          "tokens": 1860,
           "checkState": null
         },
         {
@@ -640,7 +640,7 @@
           "output": "Echo: [Routine \"Soon\", Fri, 06 Nov 2026, 12:01 IST (Asia/Kolkata).] Say good morning",
           "error": null,
           "conversationId": "23",
-          "tokens": 1749,
+          "tokens": 1840,
           "checkState": null
         }
       ]

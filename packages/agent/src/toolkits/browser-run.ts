@@ -435,6 +435,7 @@ export function createBrowserRunTool(page: BrowserPage) {
 
   return tool({
     name: "browser_run",
+    intent: true,
     label: "Used the browser",
     askLabel: "use the browser",
     summary: "Drive the browser with a short Playwright-style script.",

@@ -340,7 +340,7 @@ describe("a one-step work line", () => {
   const command =
     "cd /home/exedev/tiny-agents-code/AshikNesin--tiny-agents/checkouts/main && pnpm install && pnpm test";
 
-  it("shows the whole command in monospace with the step's icon, no quotes, and the full text on hover", () => {
+  it("leads with what the command does, then the whole command in monospace, with the step's icon and the full text on hover", () => {
     render(
       <ChatMessageView
         message={msg({
@@ -355,8 +355,8 @@ describe("a one-step work line", () => {
     const header = within(work).getAllByRole("button")[0];
     expect(header.querySelector('[data-slot="trace-icon"] svg')).not.toBeNull();
     const title = header.querySelector('[data-slot="trace-title"]')!;
-    expect(title).toHaveAttribute("title", `exec ${command}`);
-    expect(title).toHaveTextContent(`exec ${command}`);
+    expect(title).toHaveAttribute("title", `Run pnpm install in main\n${command}`);
+    expect(title).toHaveTextContent(`Run pnpm install in main ${command}`);
     expect(title.textContent).not.toMatch(/[“”]/);
     expect(within(title as HTMLElement).getByText(command)).toHaveClass("font-mono");
     expect(header).toHaveTextContent("271ms");

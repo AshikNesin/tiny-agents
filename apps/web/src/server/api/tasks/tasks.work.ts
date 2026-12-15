@@ -25,6 +25,8 @@ import { onOwnerWait, withdrawFromConversation } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
 import { getBot } from "../bots/bots.service";
+import { writeIntent } from "../bots/tool-intent";
+import type { ApprovalIntent } from "../../../shared/api/bots";
 import { rememberApproval, withPickedTools, type ApprovalChoice } from "../bots/chats.service";
 import { ownerUserId } from "../people/people.service";
 import type { SideCaller } from "../bots/side-call";
@@ -602,6 +604,20 @@ export async function decideTaskApproval(
       : host.runtime.decideApproval(ref, taskId, choice.decision),
   );
   announceTasksChanged();
+}
+
+export async function taskApprovalIntent(
+  host: TasksHost,
+  id: string,
+  taskId: number,
+): Promise<ApprovalIntent> {
+  const row = await delegated(id);
+  const call = (await host.runtime.readChat(conversationRef(row.conversationId))).messages
+    .flatMap((message) => message.toolCalls ?? [])
+    .find((toolCall) => toolCall.taskId === taskId);
+  if (!call) throw Boom.notFound("No such approval");
+  const bot = await getBot(row.botId);
+  return { intent: await writeIntent(call, { id: bot.id, modelId: bot.modelId }) };
 }
 
 export async function answerTaskQuestions(

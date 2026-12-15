@@ -17,6 +17,7 @@ import {
   namespacesOf,
 } from "@earendil-works/pi-durable/codemode";
 import type { Capability, CapabilityInfo } from "./capabilities";
+import { withIntent } from "./intent";
 import { errorText } from "./tool-text";
 import { CALL_TOOL_NAME } from "./wire";
 
@@ -218,7 +219,11 @@ export function createToolsCapability(options: ToolsCapabilityOptions = {}): Cap
   const sandbox = options.sandbox ?? new CodemodeSandbox();
   const inlineBudget = options.inlineBudget ?? DEFAULT_CODEMODE_INLINE_BUDGET;
   const codemodeExt = createCodemodeExtension({ sandbox, models: false, inlineBudget });
-  const codemodeTool = codemodeExt.tools![0]!;
+  const pluckedCodemode = codemodeExt.tools![0]!;
+  const codemodeTool = {
+    ...pluckedCodemode,
+    parameters: withIntent(pluckedCodemode.parameters),
+  };
 
   const findTools = defineTool({
     name: FIND_TOOLS_NAME,

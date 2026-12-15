@@ -216,6 +216,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
   const httpRequest = broker
     ? tool({
         name: "http_request",
+        intent: true,
         label: "Called an API",
         askLabel: "call an API",
         summary: "Make an HTTP request, optionally with a vault API key",

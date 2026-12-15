@@ -2,6 +2,7 @@ import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "./chat-types";
 import { formatDuration } from "./format";
 import { isActive, viewOf } from "./tool-call-view";
+import { codeArg, draftIntent, intentTarget, statedIntent } from "./tool-intent";
 
 type ToolLabels = Record<string, string>;
 
@@ -73,7 +74,7 @@ function argSummaryParts(call: ChatToolCall, cap = SUMMARY_CAP): ArgSummary {
     if (typeof value === "string" && value.trim())
       return { text: oneLine(value, cap), code: false };
   }
-  const [key, first] = Object.entries(args)[0] ?? [];
+  const [key, first] = Object.entries(args).find(([name]) => name !== "intent") ?? [];
   return typeof first === "string" && first.trim()
     ? { text: oneLine(first, cap), code: CODE_KEYS.has(key!) }
     : { text: "", code: false };
@@ -86,20 +87,27 @@ export function argSummary(call: ChatToolCall): string {
 export interface StepParts {
   name: string;
   label: string;
+  intent?: string;
   detail: string;
   code: boolean;
 }
 
 export function stepParts(call: ChatToolCall, labels: ToolLabelCatalog): StepParts {
   call = { ...call, ...gatedCall(call) };
-  const { text: detail, code } = argSummaryParts(call);
   const label = call.name === "load_skill" ? "Loaded a skill" : toolLabel(labels, call.name);
-  return { name: call.name, label, detail, code };
+  const script = codeArg(call);
+  const { text: detail, code } = script
+    ? { text: oneLine(script.text), code: true }
+    : argSummaryParts(call);
+  const draft = script ? draftIntent(call, toolAskLabel(labels, call.name)) : undefined;
+  const intent = statedIntent(call) ?? (draft === `Run ${detail}` ? undefined : draft);
+  return { name: call.name, label, ...(intent ? { intent } : {}), detail, code };
 }
 
 export function stepTitle(call: ChatToolCall, labels: ToolLabelCatalog): string {
-  const { label, detail } = stepParts(call, labels);
-  return detail ? `${label} ${detail}` : label;
+  const { label, intent, detail } = stepParts(call, labels);
+  const lead = intent ?? label;
+  return detail ? `${lead} ${detail}` : lead;
 }
 
 const PAYLOAD_FOLD = 120;
@@ -133,29 +141,62 @@ function newBotFacts(args: Record<string, unknown>): ApprovalFact[] {
   ];
 }
 
+interface ApprovalDisclosure {
+  label: string;
+  text: string;
+  lang: "javascript" | "bash";
+}
+
 export interface ApprovalText {
   title: string;
+  tool: string;
+  target?: string;
+  wantsWrittenIntent: boolean;
+  disclosure?: ApprovalDisclosure;
   facts?: ApprovalFact[];
   alwaysAllowHint: string;
   allowEveryBotHint: string;
   foldedPayload?: string;
 }
 
+function labelled(labels: ToolLabelCatalog, name: string): boolean {
+  return Boolean(labels.done[name] || labels.ask[name]);
+}
+
 export function approvalText(
   call: ChatToolCall,
   botName: string,
   labels: ToolLabelCatalog,
+  written?: string,
 ): ApprovalText {
   call = { ...call, ...gatedCall(call) };
   const ask = toolAskLabel(labels, call.name);
+  const stated = statedIntent(call);
+  const script = codeArg(call);
+  const intent = stated ?? written ?? (script ? draftIntent(call, ask) : undefined);
   const summary = argSummaryParts(call, APPROVAL_SUMMARY_CAP).text;
   const payload = approvalPayload(call);
+  const target = intentTarget(call);
   return {
-    title: `${botName} wants to ${ask}${summary ? `: “${summary}”` : ""}`,
+    title: intent
+      ? `${botName} wants to ${midSentence(intent)}`
+      : `${botName} wants to ${ask}${summary ? `: “${summary}”` : ""}`,
+    tool: call.name,
+    ...(target ? { target } : {}),
+    wantsWrittenIntent: !stated && (script !== null || !labelled(labels, call.name)),
+    ...(script
+      ? {
+          disclosure: {
+            label: script.kind === "script" ? "Show script" : "Show command",
+            text: script.text,
+            lang: script.lang,
+          },
+        }
+      : {}),
     alwaysAllowHint: `Approve, and let ${botName} ${ask} without asking`,
     allowEveryBotHint: `Approve, and let every bot ${ask} without asking`,
     ...(call.name === "create_bot" ? { facts: newBotFacts(call.args ?? {}) } : {}),
-    ...(payload.length > PAYLOAD_FOLD ? { foldedPayload: payload } : {}),
+    ...(!script && payload.length > PAYLOAD_FOLD ? { foldedPayload: payload } : {}),
   };
 }
 

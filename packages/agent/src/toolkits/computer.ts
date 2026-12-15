@@ -336,6 +336,7 @@ export function createComputerToolkit(options: ComputerToolkitOptions = {}): Cap
 
   const ax = tool({
     name: "computer_ax",
+    intent: true,
     label: "Used the computer",
     askLabel: "use the computer",
     summary:
@@ -428,6 +429,7 @@ export function createComputerToolkit(options: ComputerToolkitOptions = {}): Cap
 
   const gui = tool({
     name: "computer_gui",
+    intent: true,
     label: "Looked at the computer's screen",
     askLabel: "click and type on the computer's screen",
     summary:

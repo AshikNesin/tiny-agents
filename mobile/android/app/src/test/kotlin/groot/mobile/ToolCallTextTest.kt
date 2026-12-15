@@ -44,6 +44,25 @@ class ToolCallTextTest {
     }
 
     @Test
+    fun `an approval leads with the stated intent and keeps code out of the title`() {
+        val script = "const r = await tools.browser_run({ code: \"await page.goto('nesin.io')\" });"
+        val stated = approvalText(
+            tool("codemode", mapOf("intent" to "Open nesin.io to check the deployed page", "code" to script)),
+            "Ops",
+            sampleLabels,
+        )
+        assertEquals("Ops wants to open nesin.io to check the deployed page", stated.title)
+        assertEquals(script, stated.foldedPayload)
+        val unstated = approvalText(tool("run_command", mapOf("command" to "pnpm test")), "Ops", sampleLabels)
+        assertEquals("Ops wants to run a command", unstated.title)
+        assertEquals("pnpm test", unstated.foldedPayload)
+        assertEquals(
+            "Run the bot-avatar tests",
+            stepTitle(tool("run_command", mapOf("intent" to "Run the bot-avatar tests", "command" to "x")), sampleLabels),
+        )
+    }
+
+    @Test
     fun `a saved artifact gets a card, one still running or failed does not`() {
         val saved = tool("artifact_write", status = ToolStatus.Done).copy(artifact = ArtifactRef("a1", "art_x", "Trip plan", "markdown", 2))
         assertEquals(ToolCard.Artifact, viewOf(saved).card)
