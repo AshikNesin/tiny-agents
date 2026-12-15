@@ -67,7 +67,7 @@ beforeEach(() => {
   api.get("/tasks", () => []);
   api.post("/auth/logout", () => ({}));
   useBotsStore.setState({ bots: [] });
-  useUiStore.setState({ needsYou: 0 });
+  useUiStore.setState({ needsYou: 0, botDialogOpen: false });
   useKeyCommands.setState({ helpOpen: false });
 });
 
@@ -100,6 +100,20 @@ describe("the keyboard shortcuts sheet", () => {
     expect(keys).toHaveTextContent("Show or hide the sidebar");
     expect(keys).toHaveTextContent("New line");
     expect(keys).toHaveTextContent("Stop the reply");
+    expect(keys).toHaveTextContent("New bot");
+  });
+
+  it("opens New bot with Alt+N from anywhere, and says so on the sidebar's + button", async () => {
+    renderShell("/tasks");
+    await screen.findByRole("navigation", { name: "Primary" });
+    expect(screen.getByRole("button", { name: "New bot" })).toHaveAttribute(
+      "title",
+      expect.stringMatching(/^New bot \((⌥N|Alt\+N)\)$/),
+    );
+
+    await userEvent.keyboard("{Alt>}n{/Alt}");
+
+    expect(await screen.findByRole("dialog", { name: /New bot/ })).toBeInTheDocument();
   });
 
   it("opens from the account menu", async () => {

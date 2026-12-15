@@ -15,6 +15,7 @@ import { type OwnerActions, showLivePanel, useOwnerDecision } from "../../lib/ow
 import { useCredentialRequest } from "../../queries/vault";
 import { useWrittenIntent } from "../../lib/use-written-intent";
 import { HighlightedCode } from "./HighlightedCode";
+import { useApprovalCardKeys } from "../../lib/approval-keys";
 import { CredentialRequestForm } from "../vault/CredentialRequestForm";
 
 function DecisionCard({
@@ -65,9 +66,23 @@ const PAYLOAD_PRE =
 
 function DecisionButton({
   pending,
+  hint,
+  children,
   ...props
-}: ComponentProps<typeof Button> & { pending: boolean }) {
-  return <Button size="sm" aria-busy={pending || undefined} {...props} />;
+}: ComponentProps<typeof Button> & { pending: boolean; hint?: string }) {
+  return (
+    <Button size="sm" aria-busy={pending || undefined} {...props}>
+      {children}
+      {hint && (
+        <kbd
+          aria-hidden="true"
+          className="ms-0.5 hidden rounded border border-current/25 px-1 font-mono text-[10px] leading-4 opacity-60 sm:inline pointer-coarse:hidden"
+        >
+          {hint}
+        </kbd>
+      )}
+    </Button>
+  );
 }
 
 function Disclosure({
@@ -127,6 +142,11 @@ export function ApprovalDecision({
         }),
       key,
     );
+  const keyed = useApprovalCardKeys(
+    call.taskId,
+    () => void decide("approve", "approved"),
+    () => void decide("deny", "denied"),
+  );
   const draft = approvalText(call, botName, labels);
   const written = useWrittenIntent(call, draft.wantsWrittenIntent, actions);
   const text = written ? approvalText(call, botName, labels, written) : draft;
@@ -227,6 +247,8 @@ export function ApprovalDecision({
             pending={pending === "deny"}
             disabled={busy}
             onClick={() => void decide("deny", "denied")}
+            hint={keyed ? "D" : undefined}
+            title={keyed ? "Deny (d)" : undefined}
           >
             {inline && pending === "deny" ? "Denying…" : "Deny"}
           </DecisionButton>
@@ -235,6 +257,8 @@ export function ApprovalDecision({
             pending={pending === "approve"}
             disabled={busy}
             onClick={() => void decide("approve", "approved")}
+            hint={keyed ? "A" : undefined}
+            title={keyed ? "Approve (a)" : undefined}
           >
             {inline && pending === "approve" ? "Approving…" : "Approve"}
           </DecisionButton>
@@ -277,6 +301,11 @@ export function VaultApprovalCard({
   const { busy, pending, run } = useOwnerDecision("Failed to answer", { settle: false });
   const decide = (key: string, decision: "approved" | "denied", grant?: boolean) =>
     run(() => actions.decideApproval(call.taskId, decision, { grant }), key);
+  const keyed = useApprovalCardKeys(
+    call.taskId,
+    () => void decide("approve", "approved"),
+    () => void decide("deny", "denied"),
+  );
   const text = vaultApprovalText(call, botName);
   return (
     <DecisionCard label={text.title}>
@@ -295,6 +324,8 @@ export function VaultApprovalCard({
           pending={pending === "deny"}
           disabled={busy}
           onClick={() => decide("deny", "denied")}
+          hint={keyed ? "D" : undefined}
+          title={keyed ? "Deny (d)" : undefined}
         >
           Deny
         </DecisionButton>
@@ -313,6 +344,8 @@ export function VaultApprovalCard({
           pending={pending === "approve"}
           disabled={busy}
           onClick={() => decide("approve", "approved")}
+          hint={keyed ? "A" : undefined}
+          title={keyed ? "Approve once (a)" : undefined}
         >
           Approve once
         </DecisionButton>
