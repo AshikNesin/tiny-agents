@@ -213,7 +213,7 @@ describe("useComposer send", () => {
     await act(() => result.current.composer.uploads.stage([new File(["x"], name)]));
   }
 
-  it("keeps the draft, its files and its tools until the send is accepted, then clears them", async () => {
+  it("empties the box as the send goes out, and keeps its files and tools until it is accepted", async () => {
     const { result, type } = setup();
     type("ship it");
     act(() => result.current.composer.setTools(["mcp__github__*"]));
@@ -233,7 +233,8 @@ describe("useComposer send", () => {
       ["mcp__github__*"],
     ]);
     await waitFor(() => expect(result.current.composer.sending).toBe(true));
-    expect(result.current.composer.draft.text).toBe("ship it");
+    expect(result.current.composer.draft.text).toBe("");
+    expect(result.current.composer.draft.staged.map((item) => item.name)).toEqual(["a.txt"]);
     expect(result.current.composer.canSend).toBe(false);
 
     await act(async () => {
@@ -277,7 +278,8 @@ describe("useComposer send", () => {
     act(() => {
       sending = result.current.composer.send(() => new Promise((resolve) => (accept = resolve)));
     });
-    type("first and second");
+    expect(result.current.composer.draft.text).toBe("");
+    type("and second");
     act(() => result.current.composer.setTools((current) => [...current, "mcp__slack__*"]));
     await stage(result, "b.txt");
 
@@ -288,6 +290,24 @@ describe("useComposer send", () => {
     expect(result.current.composer.draft.text).toBe("and second");
     expect(result.current.composer.draft.staged.map((item) => item.name)).toEqual(["b.txt"]);
     expect(result.current.composer.tools).toEqual(["mcp__slack__*"]);
+  });
+
+  it("puts refused text back ahead of what was typed while the send was out", async () => {
+    const { result, type } = setup();
+    type("first");
+
+    let refuse: (outcome: Delivery) => void = () => undefined;
+    let sending!: Promise<unknown>;
+    act(() => {
+      sending = result.current.composer.send(() => new Promise((resolve) => (refuse = resolve)));
+    });
+    type("second");
+
+    await act(async () => {
+      refuse("kept");
+      await sending;
+    });
+    expect(result.current.composer.draft.text).toBe("first\n\nsecond");
   });
 
   it("keeps a tool removed and picked again while the send was out, and a failed upload that was not sent", async () => {

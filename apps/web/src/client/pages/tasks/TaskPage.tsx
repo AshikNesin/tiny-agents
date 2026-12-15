@@ -27,7 +27,8 @@ import { waitsOnOwner } from "../../lib/tool-call-view";
 import { chatTimeline } from "../../lib/chat-timeline";
 import { taskDraftKey } from "../../lib/composer-browser";
 import { useMarkDone, useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
-import { PageKeys, type KeyCommand } from "../../components/keys";
+import { PageKeys, useApprovalCommands, type KeyCommand } from "../../components/keys";
+import { pendingApprovals, useAimApprovals } from "../../lib/approval-keys";
 import { useBotsStore } from "../../store/bots";
 import { originLine } from "../../lib/task-inbox";
 import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
@@ -285,6 +286,12 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
     [thread.latest?.messages],
   );
   const parked = waitsOnOwner(thread.latest?.messages ?? []);
+  const pending = useMemo(
+    () => pendingApprovals(thread.latest?.messages ?? []),
+    [thread.latest?.messages],
+  );
+  useAimApprovals(pending);
+  const approvalCommands = useApprovalCommands("Task");
   const busy = (thread.latest?.busy ?? false) && !parked;
   const held = useMemo(() => queuedToOutbox(thread.latest?.queued ?? []), [thread.latest?.queued]);
   const botName = task.bot?.name ?? "The bot";
@@ -307,6 +314,7 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <PageKeys source="thread" commands={approvalCommands} />
       <TaskFacts task={task} onChanged={onChanged} />
       <TaskHandoffs task={task} />
       {task.trouble && (
@@ -370,6 +378,7 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
           task={task}
           botId={task.bot.id}
           busy={busy}
+          autoFocus={thread.status === "loading" ? null : !parked}
           onChanged={changed}
         />
       )}
@@ -403,12 +412,14 @@ function TaskComposer({
   task,
   botId,
   busy,
+  autoFocus,
   onChanged,
 }: {
   composerRef: React.RefObject<ChatComposerHandle | null>;
   task: Task;
   botId: string;
   busy: boolean;
+  autoFocus: boolean | null;
   onChanged: () => Promise<void>;
 }) {
   const mutations = useTaskMutations();
@@ -462,6 +473,7 @@ function TaskComposer({
       onStop={stop}
       draftKey={taskDraftKey(task.id)}
       mentions={false}
+      autoFocus={autoFocus}
       placeholder={
         task.status === "done"
           ? `Reply to reopen it with ${bot.name}`

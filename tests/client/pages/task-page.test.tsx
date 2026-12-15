@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -123,6 +123,7 @@ function mount(path = "/tasks/t9") {
 
 describe("a task's page", () => {
   beforeEach(() => {
+    fireEvent.pointerDown(document.body);
     api = fakeApi();
     api.get("/capabilities", () => ({
       capabilities: [{ name: "Web", tools: [{ name: "web_search", label: "Searched the web" }] }],
@@ -173,6 +174,48 @@ describe("a task's page", () => {
         { decision: "approved" },
       ]),
     );
+  });
+
+  it("leaves the reply box alone while an approval waits, so a approves it on arrival", async () => {
+    api.get("/tasks", () => [
+      handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } }),
+    ]);
+    threadIs({
+      messages: [
+        said("assistant", "m2", "I found a fare.", {
+          tools: ["pay_invoice"],
+          toolCalls: [
+            {
+              id: "c1",
+              name: "pay_invoice",
+              args: { amount: 120 },
+              status: "awaiting_approval",
+              taskId: 4,
+            },
+          ],
+        }),
+      ],
+      waits: [{ kind: "approval", taskId: 4, tool: "pay_invoice", preview: '{"amount":120}' }],
+      busy: true,
+    });
+    api.post("/tasks/:id/approvals/:taskId", () => ({ decided: "approved" }));
+    const user = userEvent.setup();
+    mount();
+    expect(await screen.findByRole("button", { name: "Approve" })).toHaveAttribute(
+      "title",
+      "Approve (a)",
+    );
+    const reply = await screen.findByPlaceholderText("Reply to this task");
+
+    await user.keyboard("a");
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/approvals/4").map((request) => request.body)).toEqual([
+        { decision: "approved" },
+      ]),
+    );
+    expect(reply).toHaveValue("");
+    expect(reply).not.toHaveFocus();
   });
 
   const parkedOnAQuestion = () => {
@@ -624,7 +667,7 @@ describe("a task's page", () => {
     ]);
   });
 
-  it("marks the task done with x, and Undo on the toast reopens it", async () => {
+  it("marks the task done with Escape then x from the reply box, and Undo on the toast reopens it", async () => {
     api.get("/tasks", () => [handed({ state: "review", result: "Booked" })]);
     threadIs({ messages: [], waits: [], busy: false });
     api.patch("/tasks/:id", () => handed({ status: "done", state: "done" }));
@@ -634,9 +677,12 @@ describe("a task's page", () => {
       "title",
       "Mark done (x)",
     );
-    (document.activeElement as HTMLElement | null)?.blur();
+    const reply = await screen.findByPlaceholderText("Reply to this task");
+    await waitFor(() => expect(reply).toHaveFocus());
 
-    await user.keyboard("x");
+    await user.keyboard("{Escape}x");
+
+    expect(reply).toHaveValue("");
 
     expect(await screen.findByText("home")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Undo" }));

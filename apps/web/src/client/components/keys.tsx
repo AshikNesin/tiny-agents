@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { formatShortcut, useHotkey, useIsMac } from "@groot/ui/hotkeys";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@groot/ui/dialog";
 import { monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
+import { useApprovalKeys } from "../lib/approval-keys";
 
 export interface KeyCommand {
   id: string;
@@ -43,12 +44,57 @@ function keyOf(event: Pick<KeyboardEvent, "key" | "shiftKey">): string {
   return event.shiftKey ? event.key.toUpperCase() : event.key.toLowerCase();
 }
 
+let keyboardDriving = false;
+let watched: Window | null = null;
+
+export function markKeyboardDriving() {
+  keyboardDriving = true;
+  if (typeof window === "undefined" || watched === window) return;
+  watched = window;
+  window.addEventListener("pointerdown", () => (keyboardDriving = false), { capture: true });
+}
+
+export const isKeyboardDriving = () => keyboardDriving;
+
 function KeyBinding({ base, commands }: { base: string; commands: KeyCommand[] }) {
   useHotkey(base, (event) => {
     const pressed = keyOf(event);
-    commands.find((command) => command.keys === pressed && command.enabled !== false)?.run();
+    const command = commands.find((each) => each.keys === pressed && each.enabled !== false);
+    if (!command) return;
+    markKeyboardDriving();
+    command.run();
   });
   return null;
+}
+
+export function useApprovalCommands(group: KeyCommand["group"]): KeyCommand[] {
+  const target = useApprovalKeys((s) => s.target);
+  return useMemo(() => {
+    const answer = (approve: boolean) => {
+      const { target: aimed, cards } = useApprovalKeys.getState();
+      const card = aimed === null ? undefined : cards[aimed];
+      if (approve) card?.approve();
+      else card?.deny();
+    };
+    return [
+      {
+        id: "approve",
+        group,
+        keys: "a",
+        label: "Approve what the bot asks",
+        enabled: target !== null,
+        run: () => answer(true),
+      },
+      {
+        id: "deny",
+        group,
+        keys: "d",
+        label: "Deny what the bot asks",
+        enabled: target !== null,
+        run: () => answer(false),
+      },
+    ];
+  }, [group, target]);
 }
 
 const OWN_BINDING = new Set(["Escape", "Enter"]);
@@ -85,7 +131,7 @@ export function useShortcutText(keys: string): string {
   return formatShortcut(keys, mac).join(mac ? "" : "+");
 }
 
-function Kbd({ keys, className }: { keys: string; className?: string }) {
+export function Kbd({ keys, className }: { keys: string; className?: string }) {
   const mac = useIsMac();
   const caps =
     isLetter(keys) && keys === keys.toUpperCase() ? ["⇧", keys] : formatShortcut(keys, mac);
@@ -119,7 +165,7 @@ const COMPOSER_KEYS: { keys: string; label: string }[] = [
   { keys: "Enter", label: "Send" },
   { keys: "shift+Enter", label: "New line" },
   { keys: "alt+Enter", label: "Queue for after the reply" },
-  { keys: "Escape", label: "Stop the reply" },
+  { keys: "Escape", label: "Stop the reply, then leave the box" },
 ];
 
 const PAGE_GROUPS = ["Go to", "Chat", "Task", "Thread", "Pane"] as const;

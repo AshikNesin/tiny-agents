@@ -5,6 +5,7 @@ import {
   mentionedBotIds,
   resolveMentions,
   trackPickedMentions,
+  leadingMention,
 } from "@/lib/mentions";
 
 const BOTS = [
@@ -205,5 +206,41 @@ describe("trackPickedMentions", () => {
   it("drops a pick whose text the edit touches", () => {
     expect(trackPickedMentions("hi @Echo ", "hi @Ecbo ", [pick])).toEqual([]);
     expect(trackPickedMentions("hi @Echo ", "", [pick])).toEqual([]);
+  });
+});
+
+const bots = [
+  { id: "w", name: "Writer" },
+  { id: "t", name: "Travel" },
+  { id: "tp", name: "Travel Planner" },
+];
+
+describe("leadingMention", () => {
+  it("takes the bot named at the start and leaves the request without it", () => {
+    expect(leadingMention("@Writer draft the invite", bots)).toEqual({
+      botId: "w",
+      rest: "draft the invite",
+    });
+    expect(leadingMention("  @writer  draft it", bots)).toEqual({ botId: "w", rest: "draft it" });
+  });
+
+  it("prefers the longest name that fits", () => {
+    expect(leadingMention("@Travel Planner book Lisbon", bots)).toEqual({
+      botId: "tp",
+      rest: "book Lisbon",
+    });
+  });
+
+  it("ignores a mention later in the text or a name that only starts the word", () => {
+    expect(leadingMention("ask @Writer to draft it", bots)).toBeNull();
+    expect(leadingMention("@Writers guild", bots)).toBeNull();
+  });
+
+  it("asks which one when two bots share the name, unless one was picked from the list", () => {
+    const twins = [...bots, { id: "w2", name: "Writer" }];
+    expect(leadingMention("@Writer draft it", twins)).toEqual({ ambiguous: "Writer" });
+    expect(
+      leadingMention("@Writer draft it", twins, [{ start: 0, botId: "w2", name: "Writer" }]),
+    ).toEqual({ botId: "w2", rest: "draft it" });
   });
 });

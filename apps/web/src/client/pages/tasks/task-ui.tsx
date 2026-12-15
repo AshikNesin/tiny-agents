@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
+import { isEditable } from "@groot/ui/hotkeys";
 import type { TaskState } from "../../../shared/task-state";
 
 export const ROW = "flex min-h-11 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60";
@@ -9,14 +10,24 @@ export const ROW_LIST = "divide-y divide-border";
 
 export const TRIAGE_LIST = "flex flex-col gap-2.5";
 
-export const HIGHLIGHT = "ring-2 ring-ring/50";
+export const HIGHLIGHT = "bg-muted/50 outline-none ring-2 ring-primary/60";
+
+export const INBOX_LIST = "data-inbox";
+
+function showHighlighted(node: HTMLElement | null) {
+  if (!node) return;
+  node.scrollIntoView?.({ block: "nearest" });
+  const active = document.activeElement;
+  const free =
+    !active ||
+    active === document.body ||
+    (active.closest(`[${INBOX_LIST}]`) !== null && !isEditable(active));
+  if (free) node.focus({ preventScroll: true });
+}
 
 export function highlightProps(highlighted: boolean | undefined) {
   if (!highlighted) return {};
-  return {
-    "data-highlighted": true,
-    ref: (node: HTMLElement | null) => node?.scrollIntoView?.({ block: "nearest" }),
-  };
+  return { "data-highlighted": true, tabIndex: -1, ref: showHighlighted };
 }
 
 export function TriageCard({

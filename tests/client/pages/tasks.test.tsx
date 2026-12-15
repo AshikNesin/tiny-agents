@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
@@ -110,8 +110,14 @@ const section = (name: string) => screen.findByRole("region", { name: new RegExp
 
 describe("Tasks page", () => {
   beforeEach(() => {
+    fireEvent.pointerDown(document.body);
     api = fakeApi();
-    useBotsStore.setState({ bots: [bot("b1", "Travel")], modelsLoaded: false, canAnswer: false });
+    useBotsStore.setState({
+      bots: [bot("b1", "Travel")],
+      botsLoaded: true,
+      modelsLoaded: false,
+      canAnswer: false,
+    });
   });
 
   it("hands what you typed to a bot and lets the server pick which", async () => {
@@ -246,6 +252,171 @@ describe("Tasks page", () => {
       "/settings/models",
     );
     expect(screen.queryByRole("button", { name: "Create your first bot" })).toBeNull();
+  });
+
+  it("hands to the bot named with a leading @, picked from the list, then goes back to the default bot", async () => {
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Chief", { isDefault: true })] });
+    tasksAre([]);
+    api.post("/tasks/hand-over", () => ({
+      task: handed({}),
+      routed: "chosen",
+      alternative: null,
+    }));
+    const user = userEvent.setup();
+    mount();
+    const box = await screen.findByLabelText("What do you want done?");
+
+    await user.type(box, "@Tr");
+    expect(await screen.findByRole("option", { name: /Travel/ })).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(box).toHaveValue("@Travel ");
+    expect(screen.getByRole("combobox", { name: "Who takes it" })).toHaveTextContent("Travel");
+    await user.keyboard("Book my flight{Enter}");
+
+    await waitFor(() =>
+      expect(
+        api.sent<TaskHandOverBody>("POST", "/tasks/hand-over").map((request) => request.body),
+      ).toEqual([{ text: "Book my flight", botId: "b1" }]),
+    );
+    await waitFor(() => expect(box).toHaveValue(""));
+    expect(screen.getByRole("combobox", { name: "Who takes it" })).toHaveTextContent("Chief");
+  });
+
+  it("goes back to the default bot after handing to the one picked in the menu", async () => {
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Chief", { isDefault: true })] });
+    tasksAre([]);
+    api.post("/tasks/hand-over", () => ({
+      task: handed({}),
+      routed: "chosen",
+      alternative: null,
+    }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("combobox", { name: "Who takes it" }));
+    await user.click(await screen.findByRole("option", { name: "Travel" }));
+    await waitFor(() => expect(screen.getByLabelText("What do you want done?")).toHaveFocus());
+    await user.keyboard("Book my flight{Enter}");
+
+    await waitFor(() =>
+      expect(
+        api.sent<TaskHandOverBody>("POST", "/tasks/hand-over").map((request) => request.body),
+      ).toEqual([{ text: "Book my flight", botId: "b1" }]),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Who takes it" })).toHaveTextContent("Chief"),
+    );
+  });
+
+  it("opens on the first row that needs you, so a approves it at once and the highlight moves to the next", async () => {
+    const asks = (id: string, title: string, taskId: number, updatedAt: string) =>
+      handed({
+        id,
+        title,
+        updatedAt,
+        state: "needs_you",
+        waits: { approvals: 1, questions: 0 },
+      });
+    let tasks = [
+      asks("t2", "Pay the invoice", 5, "2026-10-02T00:00:00.000Z"),
+      asks("t1", "Book my flight", 4, "2026-10-01T00:00:00.000Z"),
+    ];
+    api.get("/tasks", () => tasks);
+    api.get<never>("/tasks/:id/thread", (request) => {
+      const taskId = request.params.id === "t1" ? 4 : 5;
+      const waiting = tasks.some(
+        (row) => row.id === request.params.id && row.state === "needs_you",
+      );
+      return {
+        messages: [
+          {
+            id: `m${taskId}`,
+            role: "assistant",
+            text: "",
+            status: "streaming",
+            createdAt: 1,
+            failed: false,
+            tools: ["pay_invoice"],
+            toolCalls: [
+              {
+                id: `c${taskId}`,
+                name: "pay_invoice",
+                args: { amount: taskId },
+                status: waiting ? "awaiting_approval" : "done",
+                taskId,
+              },
+            ],
+          },
+        ],
+        waits: [],
+        busy: true,
+      };
+    });
+    api.post("/tasks/:id/approvals/:taskId", (request) => {
+      tasks = tasks.map((row) =>
+        row.id === request.params.id
+          ? { ...row, state: "working", waits: { approvals: 0, questions: 0 } }
+          : row,
+      );
+      return { decided: "approved" };
+    });
+    const user = userEvent.setup();
+    mount();
+    const rowOf = (title: string) => screen.getByText(title).closest("li")!;
+
+    await waitFor(() =>
+      expect(rowOf("Book my flight")).toHaveAttribute("data-highlighted", "true"),
+    );
+    expect(screen.getByLabelText("What do you want done?")).not.toHaveFocus();
+    const approve = await within(rowOf("Book my flight")).findByRole("button", { name: "Approve" });
+    await waitFor(() => expect(approve).toHaveAttribute("title", "Approve (a)"));
+
+    await user.keyboard("a");
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t1/approvals/4").map((request) => request.body)).toEqual([
+        { decision: "approved" },
+      ]),
+    );
+    await waitFor(() =>
+      expect(rowOf("Pay the invoice")).toHaveAttribute("data-highlighted", "true"),
+    );
+    await waitFor(() =>
+      expect(
+        within(rowOf("Pay the invoice")).getByRole("button", { name: "Approve" }),
+      ).toHaveAttribute("title", "Approve (a)"),
+    );
+    await user.keyboard("a");
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t2/approvals/5").map((request) => request.body)).toEqual([
+        { decision: "approved" },
+      ]),
+    );
+    expect(api.sent("POST", "/tasks/t1/approvals/4")).toHaveLength(1);
+  });
+
+  it("c and / put the cursor in the hand-over box, and ↓ from the empty box goes back to the list", async () => {
+    tasksAre([handed({ state: "needs_you", trouble: "The site was down" })]);
+    api.get("/tasks/:id/thread", () => ({ messages: [], waits: [], busy: false }));
+    const user = userEvent.setup();
+    mount();
+    const box = screen.getByLabelText("What do you want done?");
+    const row = () => screen.getByText("Book my flight").closest("li")!;
+    await waitFor(() => expect(row()).toHaveAttribute("data-highlighted", "true"));
+    expect(box).not.toHaveFocus();
+
+    await user.keyboard("c");
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue("");
+
+    await user.keyboard("{ArrowDown}");
+    expect(box).not.toHaveFocus();
+    expect(row()).toHaveFocus();
+
+    await user.keyboard("/");
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue("");
   });
 
   it("is ready to type on Home without a click", async () => {
@@ -499,7 +670,7 @@ describe("Tasks page", () => {
     );
   });
 
-  it("answers a bot's question inline on Home using option chips or typed reply", async () => {
+  it("answers a bot's question on Home with the chat's stepped card, by number key", async () => {
     tasksAre([handed({ state: "needs_you", waits: { approvals: 0, questions: 1 } })]);
     api.get("/tasks/:id/thread", () => ({
       messages: [
@@ -536,26 +707,17 @@ describe("Tasks page", () => {
     mount();
 
     const card = await screen.findByRole("group", { name: "Questions from Travel" });
-    expect(within(card).getByText("Window or aisle?")).toBeInTheDocument();
+    expect(within(card).getByText("Travel has a question for you")).toBeInTheDocument();
     expect(
       within(card).getByText("Or open the task and reply to skip these questions."),
     ).toBeInTheDocument();
-    expect(within(card).getByRole("button", { name: "Send" })).toBeDisabled();
 
-    await user.click(within(card).getByRole("button", { name: "Window" }));
-    await user.type(
-      within(card).getByRole("textbox", { name: "Window or aisle?" }),
-      "Near the front",
-    );
-    await user.click(within(card).getByRole("button", { name: "Send" }));
+    await user.keyboard("2");
 
     await waitFor(() =>
       expect(api.sent("POST", "/tasks/t9/questions/5").map((request) => request.body)).toEqual([
-        { answers: [{ selected: ["Window"], text: "Near the front" }] },
+        { answers: [{ selected: ["Aisle"] }] },
       ]),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole("group", { name: "Questions from Travel" })).toBeNull(),
     );
   });
 
@@ -925,29 +1087,6 @@ describe("Tasks page", () => {
       ]),
     );
     expect(await screen.findByText("Moved to Books")).toBeInTheDocument();
-  });
-
-  it("opens with a brief of where things stand", async () => {
-    tasksAre([
-      handed({ id: "t1", state: "needs_you", waits: { approvals: 1, questions: 0 } }),
-      handed({ id: "t2", state: "review", result: "Booked" }),
-      handed({ id: "t3", state: "waiting", waitingFor: "the airline" }),
-    ]);
-    mount();
-
-    expect(await screen.findByLabelText("Brief")).toHaveTextContent(
-      "1 needs you · 1 ready for review · 1 waiting on someone else",
-    );
-  });
-
-  it("counts a bot's own chat that waits on you in the brief, as Needs you does", async () => {
-    tasksAre([handed({ id: "t2", state: "review", result: "Booked" })]);
-    useBotsStore.setState({ bots: [bot("b2", "Inbox", { questions: 1 })] });
-    mount();
-
-    await waitFor(() =>
-      expect(screen.getByLabelText("Brief")).toHaveTextContent("1 needs you · 1 ready for review"),
-    );
   });
 
   it("lists a hand-off that asks under Needs you and sends your reply to T3 Code", async () => {

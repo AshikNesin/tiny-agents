@@ -30,7 +30,7 @@ work went and offers a second bot when two fit.
 - **The morning brief.** At the owner's first check-in time each day,
   `tickMorning` in `tasks.checkin.ts` releases as many held suggestions
   as the day has room for, most urgent first, then pushes one quiet
-  message (event `brief.morning`) with the line Home shows
+  message (event `brief.morning`) with the brief line
   (`briefOf` in `shared/brief.ts`). A day with nothing to say sends
   nothing.
 - **Router.** The router sees the owner's recent tasks and the bot each

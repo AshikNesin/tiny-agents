@@ -63,6 +63,5 @@ test.describe("Home", () => {
     const row = section(page, "Waiting").getByRole("button", { name: new RegExp(`^${title}`) });
     await expect(row).toBeVisible({ timeout: 60_000 });
     await expect(row).toContainText("Waiting on its next look");
-    await expect(page.getByLabel("Brief")).toContainText("1 watch");
   });
 });

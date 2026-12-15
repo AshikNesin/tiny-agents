@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { isDialogOpen, isEditable } from "@groot/ui/hotkeys";
+import { useMemo, useRef, useState } from "react";
+import { useHotkey } from "@groot/ui/hotkeys";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowUpRight, Check, CheckCircle2, ChevronDown } from "lucide-react";
@@ -19,15 +19,15 @@ import type { ReactNode } from "react";
 import type { Task } from "../../../shared/api/tasks";
 import { errorMessage } from "../../lib/errors";
 import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
-import { briefOf } from "../../../shared/brief";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
 import { useMarkDone, useTaskInbox, useTaskMutations } from "../../queries/tasks";
-import { PageKeys, type KeyCommand } from "../../components/keys";
+import { PageKeys, useApprovalCommands, type KeyCommand } from "../../components/keys";
 import { useBotsStore } from "../../store/bots";
 import { NavButton } from "../../components/shell/NavButton";
 import { HandoffSummary } from "../../components/HandoffSummary";
 import { PaneTabs } from "../../components/PaneTabs";
 import { HandOver } from "./HandOver";
+import { spotOf, useArrival, useInboxCursor, useListKeysAroundFields } from "./inbox-keys";
 import { TaskEditor } from "./TaskEditor";
 import { TaskScheduled, useScheduled } from "./TaskScheduled";
 import { BotWaitsInPlace, TaskWaitsInPlace } from "./TaskWaits";
@@ -42,6 +42,7 @@ import {
   TriageCard,
   HIGHLIGHT,
   highlightProps,
+  INBOX_LIST,
 } from "./task-ui";
 
 type Tab = "inbox" | "scheduled" | "done";
@@ -140,21 +141,34 @@ export function Tasks() {
   };
 
   const rows = useMemo(
-    () => (tab === "inbox" ? sections.flatMap((section) => section.rows) : []),
+    () =>
+      tab === "inbox"
+        ? sections.flatMap((section) =>
+            section.rows.map((row) => ({ ...row, spot: spotOf(section, row) })),
+          )
+        : [],
     [tab, sections],
   );
-  const [cursorKey, setCursorKey] = useState<string | null>(null);
-  const cursor = rows.findIndex((row) => row.key === cursorKey);
-  const current = cursor === -1 ? undefined : rows[cursor];
+  const { cursor, current, moveTo, step } = useInboxCursor(rows);
   const currentTask =
     current?.kind === "task" && current.task.state !== "suggested" ? current.task : null;
+  const box = useRef<HTMLTextAreaElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const arrival = useArrival(
+    resource.status !== "loading" && tasks !== undefined,
+    sections.some((section) => section.state === "needs_you"),
+    () => {
+      if (tab === "inbox" && rows[0]) moveTo(rows[0].spot);
+    },
+  );
+  const enterList = () => {
+    box.current?.blur();
+    if (!current && rows[0]) moveTo(rows[0].spot);
+    else list.current?.querySelector<HTMLElement>("[data-highlighted]")?.focus();
+  };
+  const approvalCommands = useApprovalCommands("Task");
+  useHotkey("/", () => box.current?.focus());
   const commands = useMemo<KeyCommand[]>(() => {
-    const step = (by: 1 | -1) => {
-      if (rows.length === 0) return;
-      const at = cursor === -1 ? (by === 1 ? 0 : rows.length - 1) : cursor + by;
-      const next = rows[Math.min(Math.max(at, 0), rows.length - 1)];
-      if (next) setCursorKey(next.key);
-    };
     const openRow = (row: InboxRow) => {
       if (row.kind === "task") show(row.task.id);
       else if (row.kind === "bot") navigate(`/chats/${row.bot.id}`);
@@ -163,6 +177,13 @@ export function Tasks() {
     return [
       { id: "next-row", group: "Go to", keys: "j", label: "Next item", run: () => step(1) },
       { id: "prev-row", group: "Go to", keys: "k", label: "Previous item", run: () => step(-1) },
+      {
+        id: "compose",
+        group: "Go to",
+        keys: "c",
+        label: "Write in the hand-over box (or /)",
+        run: () => box.current?.focus(),
+      },
       {
         id: "open-row",
         group: "Go to",
@@ -179,20 +200,15 @@ export function Tasks() {
         enabled: currentTask !== null && currentTask.status !== "done",
         run: () => currentTask && void toggle(currentTask),
       },
+      ...approvalCommands,
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, cursor, current, currentTask]);
-  useListKeysAroundFields(commands.find((command) => command.id === "open-row"));
-
-  const chatWaits = useMemo(
-    () =>
-      allSections
-        .filter((section) => section.state === "needs_you")
-        .flatMap((section) => section.rows)
-        .filter((row) => row.kind !== "task").length,
-    [allSections],
+  }, [rows, cursor, current, currentTask, approvalCommands]);
+  useListKeysAroundFields(
+    commands.find((command) => command.id === "open-row"),
+    list,
   );
-  const brief = useMemo(() => briefOf(tasks ?? [], Date.now(), chatWaits), [tasks, chatWaits]);
+
   const suggestions = { onStart: startSuggested, onDismiss: dismiss };
 
   const remove = async (id: string) => {
@@ -212,13 +228,14 @@ export function Tasks() {
         <h1 className="ml-1 text-sm font-medium md:sr-only">Home</h1>
       </header>
       <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 sm:px-6 sm:pt-6">
-        <HandOver bots={bots} only={only} onChanged={refresh} />
-
-        {brief && !only && (
-          <p aria-label="Brief" className="text-muted-foreground mt-3 px-2 text-[13px]">
-            {brief}
-          </p>
-        )}
+        <HandOver
+          bots={bots}
+          only={only}
+          onChanged={refresh}
+          field={box}
+          autoFocus={arrival === null ? null : arrival === "box"}
+          onArrowDown={rows.length > 0 ? enterList : undefined}
+        />
 
         <div className="mt-7 mb-4 flex items-center gap-2">
           <PaneTabs
@@ -300,7 +317,7 @@ export function Tasks() {
             description="Nothing needs you and nothing is running. Hand something over above."
           />
         ) : (
-          <div className="space-y-6">
+          <div ref={list} {...{ [INBOX_LIST]: true }} className="space-y-6">
             {sections.map((section) => {
               const isTriage = section.state === "needs_you";
               return (
@@ -315,7 +332,7 @@ export function Tasks() {
                       <InboxItem
                         key={row.key}
                         row={row}
-                        highlighted={row.key === current?.key}
+                        highlighted={spotOf(section, row) === current?.spot}
                         state={section.state}
                         onOpen={show}
                         onToggle={toggle}
@@ -343,35 +360,6 @@ export function Tasks() {
     </div>
   );
 }
-
-function useListKeysAroundFields(command: KeyCommand | undefined) {
-  const latest = useRef(command);
-  useEffect(() => {
-    latest.current = command;
-  });
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat) return;
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      const focused = document.activeElement;
-      if (event.key === "Escape" && isEditable(focused) && !isDialogOpen()) {
-        (focused as HTMLElement).blur();
-        return;
-      }
-      if (event.key !== "Enter") return;
-      if (focused && focused !== document.body && focused.closest(INTERACTIVE)) return;
-      if (isDialogOpen() || latest.current?.enabled === false) return;
-      if (!latest.current) return;
-      event.preventDefault();
-      latest.current.run();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-}
-
-const INTERACTIVE =
-  "a[href], button, input, textarea, select, summary, [contenteditable='true'], [role='button'], [role='menuitem'], [role='option'], [role='tab']";
 
 interface SuggestionActions {
   onStart: (task: Task) => Promise<void>;
@@ -403,7 +391,7 @@ function InboxItem({
   if (row.kind === "task" && row.task.state === "needs_you") {
     return (
       <NeedsYouTaskCard task={row.task} onOpen={onOpen} highlighted={highlighted}>
-        <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
+        <TaskWaitsInPlace task={row.task} onChanged={onChanged} aimed={highlighted} />
       </NeedsYouTaskCard>
     );
   }
@@ -452,7 +440,9 @@ function InboxItem({
             <ArrowUpRight className="size-3.5" aria-hidden />
           </span>
         </Link>
-        {row.kind === "bot" && <BotWaitsInPlace botId={row.bot.id} botName={row.bot.name} />}
+        {row.kind === "bot" && (
+          <BotWaitsInPlace botId={row.bot.id} botName={row.bot.name} aimed={highlighted} />
+        )}
       </TriageCard>
     );
   }

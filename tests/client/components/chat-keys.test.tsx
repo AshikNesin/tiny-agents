@@ -132,6 +132,7 @@ const sends = () => api.sent<SendMessageBody>("POST", "/bots/host/messages");
 const where = () => screen.getByTestId("where").textContent;
 
 beforeEach(() => {
+  fireEvent.pointerDown(document.body);
   useKeyCommands.setState({ helpOpen: false });
   seedStore();
   api = chatBackend(HOST);
@@ -183,6 +184,39 @@ describe("chat keys", () => {
     await act(async () => {});
     expect(api.sent("POST", "/bots/host/reset-context")).toHaveLength(0);
     expect(screen.queryByText("Chat history")).toBeNull();
+  });
+
+  it("Escape leaves an idle composer, so the next letter is a key again", async () => {
+    const composer = await renderPane();
+    act(() => {
+      botStream("host").send({
+        type: "snapshot",
+        state: { messages: [], busy: false, queued: [] },
+      });
+    });
+    await waitFor(() => expect(composer).toHaveFocus());
+
+    await userEvent.keyboard("{Escape}j");
+
+    expect(composer).not.toHaveFocus();
+    expect(composer.value).toBe("");
+    expect(where()).toBe("/chats/older");
+  });
+
+  it("Escape in the composer stops a reply first, and leaves the box on the second press", async () => {
+    const composer = await renderPane();
+    act(() => {
+      botStream("host").send({ type: "snapshot", state: { messages: [], busy: true, queued: [] } });
+    });
+    await waitFor(() => expect(composer).toHaveFocus());
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(api.sent("POST", "/bots/host/abort")).toHaveLength(1));
+    expect(composer).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+    expect(composer).not.toHaveFocus();
+    expect(api.sent("POST", "/bots/host/abort")).toHaveLength(1);
   });
 
   it("Escape outside the composer stops a reply", async () => {
@@ -320,6 +354,18 @@ describe("approvals by key", () => {
 
     await waitFor(() => expect(decisions(3)).toEqual(["approved"]));
     expect(decisions(4)).toEqual([]);
+  });
+
+  it("leaves the composer alone when the chat opens on an approval, so a answers it at once", async () => {
+    const composer = await renderPane();
+    waiting(3);
+    await screen.findByRole("button", { name: "Approve" });
+    expect(composer).not.toHaveFocus();
+
+    await userEvent.keyboard("a");
+
+    await waitFor(() => expect(decisions(3)).toEqual(["approved"]));
+    expect(composer.value).toBe("");
   });
 
   it("d denies it", async () => {

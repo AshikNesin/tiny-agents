@@ -11,7 +11,7 @@ export interface Draft<T> {
   submitting: boolean;
   submit: (
     send: (value: T) => Promise<unknown>,
-    unsent?: (now: T, sent: T) => T,
+    refused: (now: T, sent: T) => T,
   ) => Promise<"sent" | "kept" | "busy">;
 }
 
@@ -42,16 +42,23 @@ export function useDraft<T>(key: string, schema: z.ZodType<T>, empty: T): Draft<
     },
     clear,
     submitting,
-    submit: async (send, unsent) => {
+    submit: async (send, refused) => {
       if (useUiStore.getState().draftsSending.includes(key)) return "busy";
       useUiStore.getState().setDraftSending(key, true);
-      try {
-        const sent = current();
-        if ((await send(sent)) === "kept") return "kept";
+      const sent = current();
+      const putBack = () => {
         const now = current();
-        if (JSON.stringify(now) === JSON.stringify(sent)) clear();
-        else if (unsent) writeStored(key, JSON.stringify(unsent(now, sent)));
-        return "sent";
+        const typedMeanwhile = JSON.stringify(now) !== JSON.stringify(empty);
+        writeStored(key, JSON.stringify(typedMeanwhile ? refused(now, sent) : sent));
+      };
+      clear();
+      try {
+        if ((await send(sent)) !== "kept") return "sent";
+        putBack();
+        return "kept";
+      } catch (error) {
+        putBack();
+        throw error;
       } finally {
         useUiStore.getState().setDraftSending(key, false);
       }

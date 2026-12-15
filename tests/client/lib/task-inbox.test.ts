@@ -101,6 +101,35 @@ describe("inboxSections", () => {
     ]);
   });
 
+  it("keeps Needs you oldest waiting first, and a row stays put after one of its waits is answered", () => {
+    const waitStarts = new Map<string, string>();
+    const asks = (id: string, at: string, approvals = 1) =>
+      task(id, { state: "needs_you", updatedAt: at, waits: { approvals, questions: 0 } });
+    const needsYou = (tasks: Task[], bots: BotListEntry[] = []) =>
+      inboxSections(tasks, bots, [], null, waitStarts)[0]!.rows.map((row) => row.key);
+
+    expect(
+      needsYou(
+        [asks("second", "2026-12-02T00:00:00.000Z"), asks("first", "2026-12-01T00:00:00.000Z")],
+        [bot("third", { approvals: 1, lastActivityAt: "2026-12-03T00:00:00.000Z" })],
+      ),
+    ).toEqual(["task-first", "task-second", "bot-third"]);
+
+    expect(
+      needsYou(
+        [asks("second", "2026-12-02T00:00:00.000Z"), asks("first", "2026-12-09T00:00:00.000Z")],
+        [bot("third", { approvals: 1, lastActivityAt: "2026-12-03T00:00:00.000Z" })],
+      ),
+    ).toEqual(["task-first", "task-second", "bot-third"]);
+
+    expect(
+      needsYou(
+        [asks("second", "2026-12-02T00:00:00.000Z")],
+        [bot("third", { approvals: 1, lastActivityAt: "2026-12-09T00:00:00.000Z" })],
+      ),
+    ).toEqual(["task-second", "bot-third"]);
+  });
+
   it("counts nothing as needing you when that section is empty", () => {
     expect(needsYouCount(inboxSections([task("running")], [], [], null))).toBe(0);
   });

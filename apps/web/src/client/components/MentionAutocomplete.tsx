@@ -15,6 +15,7 @@ interface MentionAutocompleteProps {
   onHover: (index: number) => void;
   label?: string;
   icon?: (item: MentionableBot) => ReactNode;
+  below?: boolean;
 }
 
 export function MentionAutocomplete({
@@ -24,6 +25,7 @@ export function MentionAutocomplete({
   onHover,
   label = "Mention a bot",
   icon = (bot) => <BotAvatar name={bot.name} className="size-5" />,
+  below = false,
 }: MentionAutocompleteProps) {
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -39,7 +41,10 @@ export function MentionAutocomplete({
     <div
       role="listbox"
       aria-label={label}
-      className="bg-popover text-popover-foreground border-border absolute bottom-full left-0 z-50 mb-2 w-full overflow-hidden rounded-xl border shadow-lg"
+      className={cn(
+        "bg-popover text-popover-foreground border-border absolute left-0 z-50 w-full overflow-hidden rounded-xl border shadow-lg",
+        below ? "top-full mt-2" : "bottom-full mb-2",
+      )}
     >
       <div ref={listRef} className="max-h-60 overflow-y-auto p-1">
         {items.map((bot, i) => {
