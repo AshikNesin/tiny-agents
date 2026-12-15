@@ -6,17 +6,26 @@ import type {
   RoutineUpdateBody,
 } from "../../shared/api/routines";
 import { routinesApi } from "../lib/routines-api";
+import { isHeld } from "../lib/held-delete";
 import { RESOURCE_MUTATION, useResource } from "./resource";
+
+export const heldRoutineKey = (id: string) => `routine:${id}`;
 
 const RECENT_RUNS = 10;
 const RUNNING_POLL_MS = 4_000;
 
+export const ROUTINES_PAGE_KEY = ["routines", "page"] as const;
+
+export type RoutinesPage = { routines: Routine[]; runs: RoutineRun[] };
+
 export const useRoutines = () =>
   useResource(
-    ["routines", "page"],
-    async (): Promise<{ routines: Routine[]; runs: RoutineRun[] }> => {
+    ROUTINES_PAGE_KEY,
+    async (): Promise<RoutinesPage> => {
       const [routines, recent] = await Promise.all([
-        routinesApi.list(),
+        routinesApi
+          .list()
+          .then((all) => all.filter((routine) => !isHeld(heldRoutineKey(routine.id)))),
         routinesApi.recentRuns({ query: { limit: RECENT_RUNS } }),
       ]);
       return { routines, runs: recent.runs };

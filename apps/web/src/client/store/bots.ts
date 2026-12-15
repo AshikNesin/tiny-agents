@@ -31,8 +31,8 @@ interface BotsState {
   fullBots: Record<string, Bot>;
   connections: Record<string, ConnectionLive>;
 
-  loadBots: () => Promise<BotListEntry[]>;
-  loadModels: () => Promise<void>;
+  loadBots: (options?: { join?: boolean }) => Promise<BotListEntry[]>;
+  loadModels: (options?: { join?: boolean }) => Promise<void>;
   refreshBotsInBackground: () => void;
   markRead: (botId: string) => void;
   togglePin: (botId: string) => Promise<void>;
@@ -40,6 +40,7 @@ interface BotsState {
   loadBot: (botId: string, options?: { fresh?: boolean }) => Promise<Bot>;
   adoptBot: (bot: Bot) => void;
   deleteBot: (bot: Pick<BotListEntry, "id" | "name" | "isDefault">) => void;
+  previewName: (botId: string, name: string) => () => void;
 
   connectActivity: () => void;
   disconnectActivity: () => void;
@@ -52,6 +53,9 @@ function unreadReturnsOnTheNextLoad(error: unknown): void {
 }
 
 let activityConnection: { close(): void } | null = null;
+let botsInFlight: Promise<BotListEntry[]> | undefined;
+let modelsInFlight: Promise<void> | undefined;
+const botInFlight = new Map<string, Promise<Bot>>();
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 const REFRESH_COALESCE_MS = 300;
 
@@ -102,6 +106,21 @@ export const useBotsStore = create<BotsState>((set, get) => {
     }, REFRESH_COALESCE_MS);
   };
 
+  const readModels = async () => {
+    try {
+      const { models, defaultModelId, canAnswer, providers } = await botsApi.models();
+      set({
+        canAnswer,
+        modelsLoaded: true,
+        providers,
+        models,
+        defaultModel: defaultModelId ?? undefined,
+      });
+    } catch (error) {
+      console.error("Could not load the models; the model list keeps its last value", error);
+    }
+  };
+
   return {
     bots: [],
     botsLoaded: false,
@@ -115,29 +134,33 @@ export const useBotsStore = create<BotsState>((set, get) => {
     fullBots: {},
     connections: {},
 
-    loadBots: async () => {
+    loadBots: ({ join = false } = {}) => {
+      if (join && botsInFlight) return botsInFlight;
       set({ loading: true, error: null });
-      try {
-        return await list.load(() => botsApi.list());
-      } catch (error) {
-        set({ loading: false, error: errorMessage(error, "Failed to load bots") });
-        throw error;
-      }
+      const load = (async () => {
+        try {
+          return await list.load(() => botsApi.list());
+        } catch (error) {
+          set({ loading: false, error: errorMessage(error, "Failed to load bots") });
+          throw error;
+        }
+      })();
+      botsInFlight = load;
+      const done = () => {
+        if (botsInFlight === load) botsInFlight = undefined;
+      };
+      load.then(done, done);
+      return load;
     },
 
-    loadModels: async () => {
-      try {
-        const { models, defaultModelId, canAnswer, providers } = await botsApi.models();
-        set({
-          canAnswer,
-          modelsLoaded: true,
-          providers,
-          models,
-          defaultModel: defaultModelId ?? undefined,
-        });
-      } catch (error) {
-        console.error("Could not load the models; the model list keeps its last value", error);
-      }
+    loadModels: ({ join = false } = {}) => {
+      if (join && modelsInFlight) return modelsInFlight;
+      const load = readModels();
+      modelsInFlight = load;
+      void load.finally(() => {
+        if (modelsInFlight === load) modelsInFlight = undefined;
+      });
+      return load;
     },
 
     togglePin: async (botId) => {
@@ -198,9 +221,26 @@ export const useBotsStore = create<BotsState>((set, get) => {
     loadBot: async (botId, { fresh = false } = {}) => {
       const cached = get().fullBots[botId];
       if (cached && !fresh) return cached;
-      const bot = await botsApi.get({ params: { id: botId } });
-      storeRow(bot);
-      return bot;
+      const pending = botInFlight.get(botId);
+      if (pending && !fresh) return pending;
+      const load = botsApi.get({ params: { id: botId } }).then((bot) => {
+        storeRow(bot);
+        return bot;
+      });
+      botInFlight.set(botId, load);
+      const done = () => {
+        if (botInFlight.get(botId) === load) botInFlight.delete(botId);
+      };
+      load.then(done, done);
+      return load;
+    },
+
+    previewName: (botId, name) => {
+      const before = get().bots.find((bot) => bot.id === botId)?.name;
+      patchBot(botId, { name });
+      return () => {
+        if (before !== undefined) patchBot(botId, { name: before });
+      };
     },
 
     adoptBot: (bot) => {
@@ -262,6 +302,7 @@ export const useBotsStore = create<BotsState>((set, get) => {
     connectActivity: () => {
       if (activityConnection) return;
       activityConnection = subscribeSse(botStreams.events, {
+        forLife: true,
         onEvent: (typed) => {
           if (typed.type === "models.changed") {
             void get().loadModels();
@@ -293,7 +334,7 @@ export const useBotsStore = create<BotsState>((set, get) => {
           if (!("conversation" in typed)) {
             const busy = new Set(typed.busy);
             patchBots((bot) => ({ ...bot, replying: busy.has(bot.conversationId) }));
-            get().refreshBotsInBackground();
+            void get().loadBots({ join: true }).catch(shownAsTheBotsError);
             return;
           }
           const { conversation, approvals, questions } = typed;

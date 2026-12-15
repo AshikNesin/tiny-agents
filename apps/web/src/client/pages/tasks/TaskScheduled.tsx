@@ -4,10 +4,19 @@ import { toast } from "sonner";
 import { CalendarClock, Plus } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { EmptyState } from "@groot/ui/empty-state";
-import { useConfirm } from "@groot/ui/primitives";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Routine, RoutineHook, RoutineRun } from "../../../shared/api/routines";
 import { errorMessage } from "../../lib/errors";
-import { useRoutineMutations, useRoutines } from "../../queries/routines";
+import {
+  heldRoutineKey,
+  ROUTINES_PAGE_KEY,
+  useRoutineMutations,
+  useRoutines,
+  type RoutinesPage,
+} from "../../queries/routines";
+import { apiClient } from "@groot/shell/lib/api";
+import { routinesApi } from "../../lib/routines-api";
+import { DELETE_HOLD_MS, holdDelete } from "../../lib/held-delete";
 import { HookUrlDialog } from "./schedule/HookUrlDialog";
 import { RoutineRow } from "./schedule/RoutineRow";
 import { RoutineEditor } from "./schedule/RoutineEditor";
@@ -31,7 +40,7 @@ export function useScheduled(botId: string | null) {
   return {
     routines,
     runs,
-    count: routines.length,
+    count: resource.latest ? routines.length : undefined,
     refresh: resource.refresh,
   };
 }
@@ -46,7 +55,7 @@ export function TaskScheduled({
   refresh: () => Promise<unknown>;
 }) {
   const mutations = useRoutineMutations();
-  const confirm = useConfirm();
+  const client = useQueryClient();
   const navigate = useNavigate();
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Routine | null>(null);
@@ -68,17 +77,55 @@ export function TaskScheduled({
     }
   };
 
-  const remove = async (routine: Routine) => {
-    const confirmed = await confirm({
-      title: `Delete "${routine.name}"?`,
-      description: "The schedule and its run history are permanently deleted.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
-    if (!confirmed) return;
-    if (await act(routine.id, () => mutations.remove.mutateAsync(routine.id))) {
-      toast.success("Schedule deleted");
+  const setEnabled = (id: string, enabled: boolean) =>
+    client.setQueryData<RoutinesPage>(ROUTINES_PAGE_KEY, (page) =>
+      page
+        ? {
+            ...page,
+            routines: page.routines.map((row) => (row.id === id ? { ...row, enabled } : row)),
+          }
+        : page,
+    );
+
+  const toggle = async (routine: Routine, enabled: boolean) => {
+    setEnabled(routine.id, enabled);
+    try {
+      await mutations.update.mutateAsync({ id: routine.id, input: { enabled } });
+    } catch (error) {
+      setEnabled(routine.id, routine.enabled);
+      toast.error(errorMessage(error, enabled ? "Couldn't resume it" : "Couldn't pause it"));
     }
+    await refresh();
+  };
+
+  const remove = (routine: Routine) => {
+    client.setQueryData<RoutinesPage>(ROUTINES_PAGE_KEY, (page) =>
+      page ? { ...page, routines: page.routines.filter((row) => row.id !== routine.id) } : page,
+    );
+    const hold = holdDelete(heldRoutineKey(routine.id), (closing) => {
+      if (closing) {
+        void fetch(apiClient.url(`/routines/${encodeURIComponent(routine.id)}`), {
+          method: "DELETE",
+          credentials: "include",
+          keepalive: true,
+        });
+        return;
+      }
+      routinesApi
+        .remove({ params: { id: routine.id } })
+        .catch((error: unknown) => toast.error(errorMessage(error, "Couldn't delete the schedule")))
+        .finally(() => void refresh());
+    });
+    toast("Deleted", {
+      description: routine.name,
+      duration: DELETE_HOLD_MS,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (hold.undo()) void refresh();
+        },
+      },
+    });
   };
 
   const makeHook = async (routine: Routine, signed: boolean) => {
@@ -127,17 +174,13 @@ export function TaskScheduled({
                 routine={routine}
                 busy={busyId === routine.id}
                 onEdit={() => openEditor(routine)}
-                onDelete={() => void remove(routine)}
+                onDelete={() => remove(routine)}
                 onHook={() => setHookFor(routine)}
                 onRunNow={() => void runNow(routine)}
                 onResume={() =>
                   void act(routine.id, () => mutations.resume.mutateAsync(routine.id))
                 }
-                onToggle={(enabled) =>
-                  void act(routine.id, () =>
-                    mutations.update.mutateAsync({ id: routine.id, input: { enabled } }),
-                  )
-                }
+                onToggle={(enabled) => void toggle(routine, enabled)}
               />
             ))}
           </ul>

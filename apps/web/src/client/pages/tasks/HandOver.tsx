@@ -89,7 +89,8 @@ export function HandOver({
     defaultBot?.id ??
     ANY_BOT;
   const picked = lead && "botId" in lead ? lead.botId : chosen;
-  const noBots = useBotsStore((s) => s.botsLoaded && s.bots.length === 0);
+  const botsLoaded = useBotsStore((s) => s.botsLoaded);
+  const noBots = botsLoaded && bots.length === 0;
   const openCreateBot = useUiStore((s) => s.openCreateBot);
   const noModel = useBotsStore((s) => s.modelsLoaded && !s.canAnswer);
   const anyProvider = useBotsStore((s) => s.providers.some((provider) => provider.enabled));
@@ -228,9 +229,11 @@ export function HandOver({
           >
             <SelectTrigger aria-label="Who takes it" size="sm" className={QUIET_SELECT}>
               <SelectValue>
-                {picked === ANY_BOT
-                  ? "Auto"
-                  : (bots.find((bot) => bot.id === picked)?.name ?? "Auto")}
+                {!botsLoaded && only === null
+                  ? null
+                  : picked === ANY_BOT
+                    ? "Auto"
+                    : (bots.find((bot) => bot.id === picked)?.name ?? "Auto")}
               </SelectValue>
             </SelectTrigger>
             <SelectContent position="popper" className="max-h-72" finalFocus={field}>

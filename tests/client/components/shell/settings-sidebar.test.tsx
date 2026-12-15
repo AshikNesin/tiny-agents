@@ -8,6 +8,7 @@ import { GrootUIProvider } from "@groot/ui/provider";
 import { AppShell } from "@/components/shell/AppShell";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { useBotsStore } from "@/store/bots";
+import { useUiStore } from "@/store/ui";
 import { fakeApi } from "../../fakes/api";
 import { signedInAs } from "../../fakes/viewer";
 import { AppQueryProvider } from "../../query-provider";
@@ -51,6 +52,7 @@ function groupLinks(nav: HTMLElement) {
 }
 
 beforeEach(() => {
+  useUiStore.setState({ settingsReturn: "/" });
   api = fakeApi();
   api.get("/bots", () => []);
   api.get("/models", () => ({ models: [], defaultModelId: null }));
@@ -164,5 +166,23 @@ describe("the settings sidebar", () => {
     renderShell("owner", "/settings/nope");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Account" })).toBeTruthy();
+  });
+
+  it("puts focus on the open section, moves between sections with the arrows, and leaves on Esc", async () => {
+    renderShell("owner", "/artifacts");
+    const user = userEvent.setup();
+    expect((await screen.findByTestId("where")).textContent).toBe("/artifacts");
+
+    await user.keyboard("{Control>},{/Control}");
+    const nav = await sections();
+    const account = await within(nav).findByRole("link", { name: "Account" });
+    await waitFor(() => expect(document.activeElement).toBe(account));
+
+    await user.keyboard("{ArrowDown}");
+    expect(await screen.findByRole("heading", { level: 1, name: "Notifications" })).toBeTruthy();
+    expect(document.activeElement).toBe(within(nav).getByRole("link", { name: "Notifications" }));
+
+    await user.keyboard("{Escape}");
+    expect((await screen.findByTestId("where")).textContent).toBe("/artifacts");
   });
 });
