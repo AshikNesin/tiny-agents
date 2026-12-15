@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
-import { Brain } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Brain, ChevronRightIcon } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@groot/ui/collapsible";
 import { Markdown } from "../../lib/markdown";
-import type { TimelineMessage } from "../../lib/chat-timeline";
+import type { TimelineMessage, TimelineRound } from "../../lib/chat-timeline";
+import { formatDuration } from "../../lib/format";
 import { useOwnerActions } from "../../lib/owner-actions";
 import { isActive, viewOf } from "../../lib/tool-call-view";
 import type { ChatToolCall } from "../../lib/chat-types";
@@ -18,7 +20,7 @@ import {
 import { TypingIndicator } from "../ui/transcript-parts";
 import { Message } from "../ui/message";
 import { MessageEnter, MessageMeta, isFresh } from "./message-chrome";
-import { StepTitle, ToolRow, ToolShot, stepIcon } from "./ToolRow";
+import { StepTitle, ToolRow, ToolShot, groupIcon, stepIcon } from "./ToolRow";
 
 function useNow(ticking: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -74,6 +76,36 @@ function ThoughtRow({
   );
 }
 
+function TimelineStepItem({
+  connectFromAbove,
+  connectToBelow,
+  children,
+}: {
+  connectFromAbove: boolean;
+  connectToBelow: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative min-w-0">
+      {connectFromAbove && (
+        <span
+          aria-hidden="true"
+          data-line="true"
+          className="bg-border pointer-events-none absolute -top-1.5 left-3 h-2 w-px -translate-x-1/2"
+        />
+      )}
+      {connectToBelow && (
+        <span
+          aria-hidden="true"
+          data-line="true"
+          className="bg-border pointer-events-none absolute top-6 -bottom-0.5 left-3 w-px -translate-x-1/2"
+        />
+      )}
+      {children}
+    </div>
+  );
+}
+
 function WorkTrace({
   line,
   steps,
@@ -107,9 +139,18 @@ function WorkTrace({
     );
   }
   const lastShot = steps.findLast((call) => call.image);
+  const rows: { key: string; node: ReactNode }[] = [
+    ...(reasoning
+      ? [{ key: "thought", node: <ThoughtRow text={reasoning} running={running} /> }]
+      : []),
+    ...steps.map((call, i) => ({
+      key: `${call.id}-${i}-${call.name}`,
+      node: <ToolRow call={call} labels={labels} botName={botName} />,
+    })),
+  ];
   return (
     <TraceCollapsible data-testid="reply-work">
-      <TraceCollapsibleTrigger className="aria-expanded:mb-1 aria-expanded:rounded-none aria-expanded:border-b aria-expanded:border-border/50 aria-expanded:pb-1.5">
+      <TraceCollapsibleTrigger>
         <TraceLine status={line.live ? "running" : undefined}>
           {line.step ? (
             <>
@@ -117,7 +158,10 @@ function WorkTrace({
               <StepTitle step={line.step} />
             </>
           ) : (
-            <TraceTitle>{line.title}</TraceTitle>
+            <>
+              <TraceIcon>{groupIcon(steps)}</TraceIcon>
+              <TraceTitle>{line.title}</TraceTitle>
+            </>
           )}
           {line.failed && (
             <TraceDescription className="text-destructive">{line.failed}</TraceDescription>
@@ -128,14 +172,14 @@ function WorkTrace({
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="ps-0 pt-0.5 pb-1">
         <div data-testid="work-steps" className="flex flex-col gap-0.5">
-          {reasoning && <ThoughtRow text={reasoning} running={running} />}
-          {steps.map((call, i) => (
-            <ToolRow
-              key={`${call.id}-${i}-${call.name}`}
-              call={call}
-              labels={labels}
-              botName={botName}
-            />
+          {rows.map((row, index) => (
+            <TimelineStepItem
+              key={row.key}
+              connectFromAbove={index === 0}
+              connectToBelow={index < rows.length - 1}
+            >
+              {row.node}
+            </TimelineStepItem>
           ))}
         </div>
       </TraceCollapsibleContent>
@@ -143,7 +187,303 @@ function WorkTrace({
   );
 }
 
+type RunSegment =
+  | {
+      kind: "work";
+      key: string;
+      steps: ChatToolCall[];
+      reasoning?: string;
+      status: string;
+      startedAt: number;
+      createdAt: number;
+      running: boolean;
+    }
+  | { kind: "prose"; key: string; text: string; streaming: boolean; replyCard: boolean }
+  | { kind: "cards"; key: string; calls: ChatToolCall[] };
+
+function pushWorkSegment(
+  segments: RunSegment[],
+  next: Omit<Extract<RunSegment, { kind: "work" }>, "kind">,
+) {
+  if (next.steps.length === 0 && !next.reasoning) return;
+  const prev = segments.at(-1);
+  if (prev?.kind === "work" && !prev.reasoning && !next.reasoning) {
+    prev.steps = [...prev.steps, ...next.steps];
+    prev.status = next.status;
+    prev.createdAt = next.createdAt;
+    prev.running = next.running;
+    return;
+  }
+  segments.push({ kind: "work", ...next });
+}
+
+function buildRunSegments(
+  rounds: readonly TimelineRound[],
+  options: {
+    readOnly: boolean;
+    streaming: boolean;
+    turnStartedAt: number;
+    markLastProseAsCard: boolean;
+  },
+): RunSegment[] {
+  const { readOnly, streaming, turnStartedAt, markLastProseAsCard } = options;
+  const isStep = (call: ChatToolCall) => !viewOf(call, { readOnly }).card;
+  const isWaitingCard = (call: ChatToolCall) => viewOf(call, { readOnly }).waitingOn !== undefined;
+  const isExecuting = (call: ChatToolCall) => {
+    const { phase } = viewOf(call, { readOnly });
+    return phase === "running" || phase === "pending";
+  };
+  const segments: RunSegment[] = [];
+  rounds.forEach((round, index) => {
+    const isLast = index === rounds.length - 1;
+    const calls = round.toolCalls ?? [];
+    const roundWorking = (streaming && isLast) || calls.some(isExecuting);
+    const roundStatus = roundWorking ? "streaming" : "done";
+    const startedAt = index === 0 ? turnStartedAt : round.createdAt;
+    const steps = calls.filter(isStep);
+    const cards = calls.filter((call) => !isStep(call) && !isWaitingCard(call));
+    const hasText = round.text.trim().length > 0;
+    if (hasText) {
+      if (round.reasoning) {
+        pushWorkSegment(segments, {
+          key: `${round.id}:thought`,
+          steps: [],
+          reasoning: round.reasoning,
+          status: "done",
+          startedAt,
+          createdAt: round.createdAt,
+          running: false,
+        });
+      }
+      segments.push({
+        kind: "prose",
+        key: `${round.id}:prose`,
+        text: round.text,
+        streaming: streaming && isLast,
+        replyCard: false,
+      });
+      pushWorkSegment(segments, {
+        key: `${round.id}:work`,
+        steps,
+        status: roundStatus,
+        startedAt: roundWorking ? turnStartedAt : round.createdAt,
+        createdAt: round.createdAt,
+        running: false,
+      });
+    } else {
+      pushWorkSegment(segments, {
+        key: `${round.id}:work`,
+        steps,
+        reasoning: round.reasoning,
+        status: roundStatus,
+        startedAt: roundWorking ? turnStartedAt : startedAt,
+        createdAt: round.createdAt,
+        running: roundWorking,
+      });
+    }
+    if (cards.length > 0) {
+      segments.push({ kind: "cards", key: `${round.id}:cards`, calls: cards });
+    }
+  });
+  if (markLastProseAsCard) {
+    const lastProse = segments.findLast((segment) => segment.kind === "prose");
+    if (lastProse?.kind === "prose") lastProse.replyCard = true;
+  }
+  return segments;
+}
+
+function runDurationLabel(
+  rounds: readonly TimelineRound[],
+  startedAt: number,
+  createdAt: number,
+  streaming: boolean,
+  now: number,
+): string {
+  if (streaming) {
+    return `Working for ${formatDuration(Math.max(0, now - startedAt), { precision: "seconds" })}`;
+  }
+  const allCalls = rounds.flatMap((round) => round.toolCalls ?? []);
+  const toolTime = allCalls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
+  const waited = allCalls.reduce((sum, call) => sum + (call.waitedMs ?? 0), 0);
+  const elapsed = Math.max(toolTime, Math.max(0, createdAt - startedAt - waited));
+  return elapsed > 0 ? `Worked for ${formatDuration(elapsed)}` : "Worked";
+}
+
+function NarratedRunMessage({
+  message,
+  rounds,
+  botName,
+  labels,
+  readOnly,
+}: {
+  message: TimelineMessage;
+  rounds: readonly TimelineRound[];
+  botName: string;
+  labels: ToolLabelCatalog;
+  readOnly: boolean;
+}) {
+  const streaming = message.status === "streaming";
+  const allCalls = rounds.flatMap((round) => round.toolCalls ?? []);
+  const executing = allCalls.some((call) => {
+    const { phase } = viewOf(call, { readOnly });
+    return phase === "running" || phase === "pending";
+  });
+  const working = streaming || executing;
+  const waitingCards = allCalls.filter(
+    (call) => viewOf(call, { readOnly }).waitingOn !== undefined,
+  );
+  const startedAt = message.startedAt ?? rounds[0]!.createdAt;
+  const now = useNow(working);
+  const [open, setOpen] = useState(true);
+  const lastRound = rounds[rounds.length - 1]!;
+  const hasConcludingAnswer =
+    !working &&
+    waitingCards.length === 0 &&
+    lastRound.text.trim().length > 0 &&
+    (lastRound.toolCalls?.length ?? 0) === 0;
+  const foldedRounds = hasConcludingAnswer ? rounds.slice(0, -1) : rounds;
+  const segments = buildRunSegments(foldedRounds, {
+    readOnly,
+    streaming,
+    turnStartedAt: startedAt,
+    markLastProseAsCard: !hasConcludingAnswer,
+  });
+  const conclusionThought = hasConcludingAnswer ? lastRound.reasoning : undefined;
+  const hasNotice =
+    message.status === "error" || message.status === "stopped" || message.status === "unanswered";
+  const copyText =
+    (hasConcludingAnswer ? lastRound.text : undefined) ??
+    rounds.findLast((round) => round.text.trim().length > 0)?.text ??
+    "";
+  const heading = runDurationLabel(rounds, startedAt, message.createdAt, working, now);
+
+  return (
+    <Message className="group flex-col gap-2">
+      <Collapsible open={open} onOpenChange={setOpen} className="flex w-full min-w-0 flex-col">
+        <CollapsibleTrigger
+          data-testid="run-fold"
+          className="group/run-fold text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex min-h-6 w-fit max-w-full cursor-pointer items-center gap-1 rounded-md py-0.5 text-[13px] tabular-nums outline-none select-none focus-visible:ring-2"
+        >
+          <span className={working ? "shimmer-text" : undefined}>{heading}</span>
+          <ChevronRightIcon className="text-muted-foreground/70 size-3.5 shrink-0 transition-transform duration-150 group-aria-expanded/run-fold:rotate-90" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="min-w-0 overflow-hidden duration-200 [--radix-accordion-content-height:var(--collapsible-panel-height)] data-open:animate-accordion-down data-closed:animate-accordion-up">
+          <div className="flex min-w-0 flex-col gap-2 pt-1.5">
+            {segments.map((segment) => {
+              if (segment.kind === "prose") {
+                return (
+                  <div
+                    key={segment.key}
+                    data-slot={segment.replyCard ? "reply-card" : undefined}
+                    data-variant={segment.replyCard ? "plain" : undefined}
+                    className="chat-md max-w-full min-w-0"
+                  >
+                    <Markdown streaming={segment.streaming}>{segment.text}</Markdown>
+                  </div>
+                );
+              }
+              if (segment.kind === "cards") {
+                return segment.calls.map((call, i) => (
+                  <ToolRow
+                    key={`${segment.key}-${call.id}-${i}`}
+                    call={call}
+                    labels={labels}
+                    botName={botName}
+                  />
+                ));
+              }
+              const line = workLine(
+                {
+                  status: segment.status,
+                  toolCalls: segment.steps,
+                  reasoning: segment.reasoning,
+                  startedAt: segment.startedAt,
+                  createdAt: segment.createdAt,
+                },
+                labels,
+                now,
+              );
+              return (
+                line && (
+                  <WorkTrace
+                    key={segment.key}
+                    line={line}
+                    steps={segment.steps}
+                    reasoning={segment.reasoning}
+                    running={segment.running}
+                    labels={labels}
+                    botName={botName}
+                  />
+                )
+              );
+            })}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+      {waitingCards.map((call, i) => (
+        <ToolRow key={`waiting-${call.id}-${i}`} call={call} labels={labels} botName={botName} />
+      ))}
+      {conclusionThought && (
+        <ThoughtRow text={conclusionThought} running={false} testId="reply-work" />
+      )}
+      {(hasConcludingAnswer || (hasNotice && !working)) && (
+        <MessageEnter
+          fresh={isFresh(message)}
+          align="start"
+          className="flex min-w-0 flex-col items-start gap-1"
+        >
+          <div data-slot="reply-card" data-variant="plain" className="chat-md max-w-full min-w-0">
+            {hasConcludingAnswer && <Markdown streaming={false}>{lastRound.text}</Markdown>}
+            {message.status === "error" && (
+              <p className="text-destructive mt-1 text-xs">
+                {message.error ?? "The model returned an error."}
+              </p>
+            )}
+            {message.status === "stopped" && (
+              <p className="text-muted-foreground mt-1 text-xs">Stopped</p>
+            )}
+            {message.status === "unanswered" && (
+              <p className="text-destructive mt-1 text-xs">{message.error}</p>
+            )}
+          </div>
+        </MessageEnter>
+      )}
+      {copyText && !working && waitingCards.length === 0 && (
+        <MessageMeta text={copyText} at={message.createdAt || undefined} />
+      )}
+    </Message>
+  );
+}
+
 export function AssistantMessage({
+  message,
+  botName,
+  labels,
+}: {
+  message: TimelineMessage;
+  botName: string;
+  labels: ToolLabelCatalog;
+}) {
+  const readOnly = !useOwnerActions();
+  const rounds = message.rounds;
+  const hasNarratedRounds = Boolean(
+    rounds && rounds.length >= 2 && rounds.slice(0, -1).some((r) => r.text.trim().length > 0),
+  );
+  if (hasNarratedRounds && rounds) {
+    return (
+      <NarratedRunMessage
+        message={message}
+        rounds={rounds}
+        botName={botName}
+        labels={labels}
+        readOnly={readOnly}
+      />
+    );
+  }
+  return <SingleTurnAssistantMessage message={message} botName={botName} labels={labels} />;
+}
+
+function SingleTurnAssistantMessage({
   message,
   botName,
   labels,

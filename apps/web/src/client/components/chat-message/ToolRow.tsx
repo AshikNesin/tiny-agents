@@ -7,8 +7,11 @@ import {
   FileText,
   Globe,
   Monitor,
+  MousePointerClick,
   Pencil,
+  ScanEye,
   Search,
+  Sparkles,
   Terminal,
   Wrench,
 } from "lucide-react";
@@ -35,6 +38,7 @@ import { ArtifactCard } from "../artifacts/ArtifactCard";
 import { HighlightedCode, MONO_DETAIL } from "./HighlightedCode";
 import {
   Trace,
+  TraceBadge,
   TraceCollapsible,
   TraceCollapsibleContent,
   TraceCollapsibleTrigger,
@@ -49,17 +53,34 @@ import { ApprovalCard, CredentialRequestCard, TakeoverCard, VaultApprovalCard } 
 const STATUS_ICONS = { clock: <Clock />, ban: <Ban /> };
 
 const STEP_ICONS: [RegExp, ReactNode][] = [
+  [
+    /^(browser|computer)_(click|fill|type|press|select|hover|drag|scroll|run|eval)|fill_secret|enter_code/,
+    <MousePointerClick key="interact" />,
+  ],
+  [
+    /^(browser|computer)_(snapshot|screenshot|console|network)|see_image|screenshot|snapshot/,
+    <ScanEye key="observe" />,
+  ],
   [/search/, <Search key="search" />],
   [/browser|web|http|fetch/, <Globe key="web" />],
   [/computer/, <Monitor key="computer" />],
-  [/exec|process|code|terminal/, <Terminal key="run" />],
+  [/exec|process|code|terminal|command/, <Terminal key="run" />],
   [/write|edit|save|append|replace|patch/, <Pencil key="write" />],
+  [/skill/, <Sparkles key="skill" />],
   [/read|view|get|list/, <Eye key="read" />],
-  [/file|attachment|note|artifact|skill/, <FileText key="file" />],
+  [/file|attachment|note|artifact|memory/, <FileText key="file" />],
 ];
+
+const GROUP_SKIP_TOOLS = new Set(["find_tools", "call_tool", "codemode"]);
 
 export function stepIcon(name: string): ReactNode {
   return STEP_ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? <Wrench />;
+}
+
+export function groupIcon(calls: readonly ChatToolCall[]): ReactNode {
+  const effective = calls.map((call) => gatedCall(call).name);
+  const primary = effective.find((name) => !GROUP_SKIP_TOOLS.has(name)) ?? effective[0] ?? "";
+  return stepIcon(primary);
 }
 
 export function StepTitle({ step }: { step: StepParts }) {
@@ -317,12 +338,14 @@ export function ToolRow({
   const step = stepParts(call, labels);
   const note = approvalNote(view.note, call.approval);
   const duration = durationText(call);
+  const showErrorBadge = call.status === "error";
   const line = (
     <TraceLine status={view.trace}>
       <TraceIcon className={view.icon === "clock" ? "text-warning" : undefined}>
         {view.icon ? STATUS_ICONS[view.icon] : stepIcon(effective.name)}
       </TraceIcon>
       <StepTitle step={step} />
+      {showErrorBadge && <TraceBadge variant="destructive">Error</TraceBadge>}
       {note !== undefined && (
         <TraceDescription className={view.phase === "failed" ? "text-destructive" : undefined}>
           {note}
@@ -349,7 +372,7 @@ export function ToolRow({
           </TraceCollapsibleContent>
         </TraceCollapsible>
       ) : (
-        <div className="px-0.5 py-0.5">{line}</div>
+        <div className="py-0.5">{line}</div>
       )}
     </Trace>
   );

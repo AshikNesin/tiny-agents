@@ -1,4 +1,10 @@
-import { SKIP_REPLY, isSkipReply, type ChatMessage, type RoutineRunCard } from "./chat-types";
+import {
+  SKIP_REPLY,
+  isSkipReply,
+  type ChatMessage,
+  type ChatToolCall,
+  type RoutineRunCard,
+} from "./chat-types";
 import type { OutboxEntry } from "./chat-session";
 import type { WatchPrompt } from "../../shared/api/tasks";
 
@@ -14,10 +20,19 @@ function isHiddenReply(message: ChatMessage): boolean {
   );
 }
 
+export interface TimelineRound {
+  id: string;
+  text: string;
+  reasoning?: string;
+  toolCalls?: ChatToolCall[];
+  createdAt: number;
+}
+
 export type TimelineMessage = ChatMessage & {
   startedAt?: number;
   watch?: WatchPrompt;
   leadCalls?: number;
+  rounds?: TimelineRound[];
 };
 
 export type TimelineItem =
@@ -33,14 +48,24 @@ export type TimelineItem =
 
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 
-function isToolRound(message: ChatMessage): boolean {
+function roundOf(message: ChatMessage): TimelineRound {
+  return {
+    id: message.id,
+    text: message.text,
+    ...(message.reasoning ? { reasoning: message.reasoning } : {}),
+    ...(message.toolCalls?.length ? { toolCalls: message.toolCalls } : {}),
+    createdAt: message.createdAt,
+  };
+}
+
+function continuesTurn(prev: TimelineMessage): boolean {
+  const tail = prev.rounds?.at(-1) ?? prev;
   return (
-    message.role === "assistant" &&
-    message.status === "done" &&
-    !message.peer &&
-    !message.reasoning &&
-    message.text.trim().length === 0 &&
-    (message.toolCalls?.length ?? 0) > 0
+    prev.role === "assistant" &&
+    prev.status === "done" &&
+    !prev.peer &&
+    !prev.posted &&
+    (tail.toolCalls?.length ?? 0) > 0
   );
 }
 
@@ -80,18 +105,20 @@ export function chatTimeline(
     const last = items.at(-1);
     if (
       last?.kind === "message" &&
-      isToolRound(last.message) &&
+      continuesTurn(last.message) &&
       message.role === "assistant" &&
       !message.peer &&
       !message.posted &&
       sameDay(last.at, message.createdAt)
     ) {
+      const rounds = [...(last.message.rounds ?? [roundOf(last.message)]), roundOf(message)];
       last.message = {
         ...message,
         id: last.message.id,
         startedAt: last.message.startedAt ?? last.message.createdAt,
         toolCalls: [...(last.message.toolCalls ?? []), ...(message.toolCalls ?? [])],
         leadCalls: last.message.toolCalls?.length ?? 0,
+        rounds,
       };
       last.ids = [...(last.ids ?? [last.message.id]), message.id];
       last.index = index;

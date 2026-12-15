@@ -122,4 +122,34 @@ describe("chatTimeline", () => {
       "b#2",
     ]);
   });
+
+  it("folds narrated tool rounds of one turn into a single multi-round assistant item", () => {
+    const user: ChatMessage = { ...message("u", 0), role: "user", text: "deploy owlee" };
+    const r1: ChatMessage = {
+      ...message("r1", 1_000),
+      text: "Checking your Coolify setup.",
+      toolCalls: [{ id: "c1", name: "memory_search", args: {}, status: "done" }],
+    };
+    const r2: ChatMessage = {
+      ...message("r2", 4_000),
+      text: "Opening the projects list.",
+      toolCalls: [{ id: "c2", name: "browser_navigate", args: {}, status: "done" }],
+    };
+    const final: ChatMessage = {
+      ...message("r3", 10_000),
+      text: "Owlee is live on owlee.nesin.io.",
+    };
+    const items = chatTimeline([user, r1, r2, final], []);
+    expect(shape(items)).toEqual(["u#0", "r1#3"]);
+    const turn = items[1];
+    if (turn.kind !== "message") throw new Error("expected a merged turn");
+    expect(turn.ids).toEqual(["r1", "r2", "r3"]);
+    expect(turn.message.startedAt).toBe(BASE + 1_000);
+    expect(turn.message.text).toBe("Owlee is live on owlee.nesin.io.");
+    expect(turn.message.rounds?.map((r) => [r.id, r.text, r.toolCalls?.length ?? 0])).toEqual([
+      ["r1", "Checking your Coolify setup.", 1],
+      ["r2", "Opening the projects list.", 1],
+      ["r3", "Owlee is live on owlee.nesin.io.", 0],
+    ]);
+  });
 });

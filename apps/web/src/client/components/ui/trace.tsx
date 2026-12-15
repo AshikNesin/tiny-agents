@@ -28,7 +28,7 @@ function TraceLine({
       data-slot="trace-line"
       data-status={status}
       className={cn(
-        "flex min-h-6 w-full min-w-0 flex-1 items-center gap-1.5 text-[13px] leading-relaxed text-muted-foreground in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-foreground data-[status=error]:*:data-[slot=trace-icon]:text-destructive",
+        "flex min-h-6 max-w-full min-w-0 items-center gap-1.5 text-[13px] leading-6 text-muted-foreground in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-foreground data-[status=error]:*:data-[slot=trace-icon]:text-destructive",
         className,
       )}
       {...props}
@@ -42,7 +42,7 @@ function TraceIcon({ className, ...props }: React.ComponentProps<"span">) {
       data-slot="trace-icon"
       aria-hidden="true"
       className={cn(
-        "flex size-5 shrink-0 items-center justify-center text-muted-foreground/80 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5",
+        "relative z-10 flex size-6 shrink-0 items-center justify-center text-muted-foreground/75 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -51,8 +51,28 @@ function TraceIcon({ className, ...props }: React.ComponentProps<"span">) {
 }
 
 function TraceTitle({ className, ...props }: React.ComponentProps<"span">) {
+  return <span data-slot="trace-title" className={cn("min-w-0 truncate", className)} {...props} />;
+}
+
+function TraceBadge({
+  className,
+  variant = "muted",
+  ...props
+}: React.ComponentProps<"span"> & {
+  variant?: "destructive" | "muted";
+}) {
   return (
-    <span data-slot="trace-title" className={cn("min-w-0 flex-1 truncate", className)} {...props} />
+    <span
+      data-slot="trace-badge"
+      className={cn(
+        "shrink-0 rounded-md px-1.5 py-0.5 text-[11px] leading-none font-medium",
+        variant === "destructive"
+          ? "bg-destructive/15 text-destructive"
+          : "bg-muted text-muted-foreground",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
@@ -100,7 +120,7 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        "group/trace-collapsible-trigger flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-0.5 py-0.5 text-left text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+        "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md py-0.5 text-left text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
         className,
       )}
       {...props}
@@ -108,9 +128,9 @@ function TraceCollapsibleTrigger({
       {children}
       <span
         aria-hidden="true"
-        className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/60 opacity-70 transition-opacity duration-200 group-hover/trace-collapsible-trigger:opacity-100 group-focus-visible/trace-collapsible-trigger:opacity-100 group-aria-expanded/trace-collapsible-trigger:opacity-100"
+        className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/70 opacity-0 transition-opacity duration-150 pointer-coarse:opacity-60 group-hover/trace-collapsible-trigger:opacity-100 group-focus-visible/trace-collapsible-trigger:opacity-100 group-aria-expanded/trace-collapsible-trigger:opacity-100"
       >
-        <ChevronRightIcon className="size-3 shrink-0 transition-transform duration-200 group-aria-expanded/trace-collapsible-trigger:rotate-90" />
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform duration-150 group-aria-expanded/trace-collapsible-trigger:rotate-90" />
       </span>
     </CollapsibleTrigger>
   );
@@ -130,7 +150,7 @@ function TraceCollapsibleContent({
       <div
         data-slot="trace-collapsible-content-inner"
         className={cn(
-          "min-w-0 pt-1 pb-2 ps-6.5 text-[13px] leading-relaxed wrap-break-word text-muted-foreground",
+          "min-w-0 pt-1 pb-2 ps-7.5 text-[13px] leading-relaxed wrap-break-word text-muted-foreground",
           className,
         )}
       >
@@ -145,6 +165,7 @@ export {
   TraceLine,
   TraceIcon,
   TraceTitle,
+  TraceBadge,
   TraceDescription,
   TraceCollapsible,
   TraceCollapsibleTrigger,

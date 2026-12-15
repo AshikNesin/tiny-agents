@@ -12,7 +12,9 @@ import { MemoryRouter } from "react-router-dom";
 import { ChatMessageView } from "@/components/ChatMessageView";
 import { chatTimeline, type TimelineMessage } from "@/lib/chat-timeline";
 import type { ChatMessage } from "@/lib/chat-types";
+import { OwnerActionsProvider } from "@/lib/owner-actions";
 import { ToolImageContext } from "@/lib/tool-images";
+import { AppQueryProvider } from "../query-provider";
 
 vi.mock("streamdown", () => ({
   Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -396,5 +398,172 @@ describe("a one-step work line", () => {
     expect(thought.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(step).getByRole("button"));
     expect(within(step).getByText("status")).toBeInTheDocument();
+  });
+});
+
+describe("multi-round narrated run and process timeline", () => {
+  it("interleaves narrated rounds under a collapsible Worked for header and keeps only one copy button", () => {
+    const [item] = chatTimeline(
+      [
+        msg({
+          id: "r1",
+          text: "Reading your Coolify memory.",
+          createdAt: 1_000,
+          toolCalls: [
+            { id: "c1", name: "memory_search", args: {}, status: "done", durationMs: 400 },
+          ],
+        }),
+        msg({
+          id: "r2",
+          text: "Submitting the New project modal.",
+          createdAt: 15_000,
+          toolCalls: [
+            { id: "c2", name: "browser_click", args: {}, status: "done", durationMs: 500 },
+            {
+              id: "c3",
+              name: "browser_fill",
+              args: {},
+              status: "error",
+              output: "422 Unprocessable",
+              durationMs: 600,
+            },
+          ],
+        }),
+        msg({
+          id: "r3",
+          text: "Owlee is running at https://owlee.nesin.io.",
+          createdAt: 46_000,
+        }),
+      ],
+      [],
+    );
+    if (item.kind !== "message") throw new Error("expected merged turn");
+    render(<ChatMessageView message={item.message} {...base} />);
+
+    const fold = screen.getByTestId("run-fold");
+    expect(fold).toHaveTextContent("Worked for 45.0s");
+    expect(fold).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Reading your Coolify memory.")).toBeInTheDocument();
+    expect(screen.getByText("Submitting the New project modal.")).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="reply-card"]')).toHaveTextContent(
+      "Owlee is running at https://owlee.nesin.io.",
+    );
+    expect(screen.getAllByRole("button", { name: "Copy message" })).toHaveLength(1);
+
+    fireEvent.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Reading your Coolify memory.")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="reply-card"]')).toHaveTextContent(
+      "Owlee is running at https://owlee.nesin.io.",
+    );
+  });
+
+  it("shows a live Working for header while a multi-round turn is still streaming", () => {
+    const now = Date.now();
+    const [item] = chatTimeline(
+      [
+        msg({
+          id: "r1",
+          text: "Opening Coolify.",
+          createdAt: now - 12_000,
+          toolCalls: [{ id: "c1", name: "browser_navigate", args: {}, status: "done" }],
+        }),
+        msg({
+          id: "live",
+          text: "Selecting Docker Compose:",
+          status: "streaming",
+          createdAt: now - 2_000,
+          toolCalls: [{ id: "c2", name: "browser_click", args: {}, status: "running" }],
+        }),
+      ],
+      [],
+    );
+    if (item.kind !== "message") throw new Error("expected merged turn");
+    render(<ChatMessageView message={item.message} {...base} />);
+
+    const fold = screen.getByTestId("run-fold");
+    expect(fold).toHaveTextContent(/Working for 1\ds/);
+    expect(screen.getByText("Opening Coolify.")).toBeInTheDocument();
+    expect(screen.getByText("Selecting Docker Compose:")).toBeInTheDocument();
+  });
+
+  it("keeps Working for live while a tool executes and keeps pending approvals visible when folded", () => {
+    const now = Date.now();
+    const [item] = chatTimeline(
+      [
+        msg({
+          id: "r1",
+          text: "Checked the server.",
+          createdAt: now - 8_000,
+          toolCalls: [{ id: "c1", name: "memory_search", args: {}, status: "done" }],
+        }),
+        msg({
+          id: "r2",
+          text: "Ready to run the deploy command.",
+          status: "done",
+          createdAt: now - 2_000,
+          toolCalls: [
+            {
+              id: "c2",
+              name: "run_command",
+              args: { intent: "Deploy Owlee", command: "docker compose up -d" },
+              status: "awaiting_approval",
+              taskId: 99,
+            },
+          ],
+        }),
+      ],
+      [],
+    );
+    if (item.kind !== "message") throw new Error("expected merged turn");
+    render(
+      <AppQueryProvider>
+        <OwnerActionsProvider
+          actions={{
+            decideApproval: vi.fn(),
+            answerQuestions: vi.fn(),
+          }}
+        >
+          <ChatMessageView message={item.message} {...base} />
+        </OwnerActionsProvider>
+      </AppQueryProvider>,
+    );
+
+    const fold = screen.getByTestId("run-fold");
+    fireEvent.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+  });
+
+  it("aligns grouped work rows with a leading icon, vertical connector lines, and an Error badge on failed steps", () => {
+    render(
+      <ChatMessageView
+        message={msg({
+          toolCalls: [
+            { id: "c1", name: "browser_click", args: {}, status: "done", durationMs: 200 },
+            {
+              id: "c2",
+              name: "browser_fill",
+              args: {},
+              status: "error",
+              output: "failed",
+              durationMs: 300,
+            },
+          ],
+        })}
+        {...base}
+      />,
+    );
+
+    const work = screen.getByTestId("reply-work");
+    const groupTrigger = within(work).getByRole("button", {
+      name: /browser click and browser fill/,
+    });
+    expect(groupTrigger.querySelector('[data-slot="trace-icon"] svg')).not.toBeNull();
+
+    fireEvent.click(groupTrigger);
+    const steps = screen.getByTestId("work-steps");
+    expect(steps.querySelectorAll('[data-line="true"]').length).toBeGreaterThan(0);
+    expect(within(steps).getByText("Error")).toHaveAttribute("data-slot", "trace-badge");
   });
 });
