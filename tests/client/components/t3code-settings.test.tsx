@@ -28,6 +28,7 @@ const status = (overrides: Partial<T3CodeStatus> = {}): T3CodeStatus => ({
   tokenExpiresAt: null,
   renews: false,
   checkedAt: "2026-12-01T00:00:00.000Z",
+  baseUrl: "https://t3.test",
   ...overrides,
 });
 

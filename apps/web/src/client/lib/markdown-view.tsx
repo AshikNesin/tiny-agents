@@ -1,6 +1,9 @@
-import { Children, isValidElement, type ComponentProps, type ReactNode } from "react";
+import { Children, isValidElement, useContext, type ComponentProps, type ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Streamdown } from "streamdown";
+import { Streamdown, defaultRehypePlugins } from "streamdown";
+import { useT3CodeStatus } from "../queries/t3code";
+import { isWebHref, parseT3ThreadUri, resolveT3ThreadHref } from "./handoff-link";
 import { linkTarget } from "./link-target";
 import { MermaidBlock } from "./mermaid-block";
 
@@ -30,12 +33,62 @@ function MarkdownParagraph({ node: _node, children, ...props }: ParagraphProps) 
 
 type AnchorProps = ComponentProps<"a"> & { node?: unknown };
 
+function T3ThreadAnchorWithQuery({
+  href,
+  children,
+  ...props
+}: Omit<AnchorProps, "node" | "href"> & { href: string }) {
+  const baseUrl = useT3CodeStatus().latest?.baseUrl ?? null;
+  const resolved = resolveT3ThreadHref(href, baseUrl);
+  if (!resolved) return <span {...props}>{children}</span>;
+  const external = isWebHref(resolved.href);
+  return (
+    <a
+      {...props}
+      href={resolved.href}
+      target={external ? "_blank" : undefined}
+      rel={external ? "noreferrer" : undefined}
+    >
+      {children}
+    </a>
+  );
+}
+
+function T3ThreadAnchor({
+  href,
+  children,
+  ...props
+}: Omit<AnchorProps, "node" | "href"> & { href: string }) {
+  const queryClient = useContext(QueryClientContext);
+  if (queryClient) {
+    return (
+      <T3ThreadAnchorWithQuery {...props} href={href}>
+        {children}
+      </T3ThreadAnchorWithQuery>
+    );
+  }
+  const resolved = resolveT3ThreadHref(href, null);
+  if (!resolved) return <span {...props}>{children}</span>;
+  return (
+    <a {...props} href={resolved.href}>
+      {children}
+    </a>
+  );
+}
+
 function MarkdownAnchor({ node: _node, href, children, ...props }: AnchorProps) {
   if (typeof href !== "string") {
     return (
       <a {...props} href={href}>
         {children}
       </a>
+    );
+  }
+  if (parseT3ThreadUri(href)) {
+    return (
+      <T3ThreadAnchor {...props} href={href}>
+        {children}
+      </T3ThreadAnchor>
     );
   }
   const target = linkTarget(href, window.location.origin);
@@ -58,11 +111,39 @@ function MarkdownAnchor({ node: _node, href, children, ...props }: AnchorProps) 
 
 export const markdownComponents = { p: MarkdownParagraph, a: MarkdownAnchor };
 
+type RehypePlugins = NonNullable<ComponentProps<typeof Streamdown>["rehypePlugins"]>;
+
+function buildRehypePlugins(): RehypePlugins {
+  const sanitize = defaultRehypePlugins.sanitize;
+  if (!Array.isArray(sanitize)) return Object.values(defaultRehypePlugins);
+  const [plugin, schema] = sanitize as [unknown, { protocols?: { href?: string[] } }?];
+  const hrefProtocols = schema?.protocols?.href ?? [];
+  const extendedSanitize = [
+    plugin,
+    {
+      ...schema,
+      protocols: {
+        ...schema?.protocols,
+        href: [...hrefProtocols, "t3-thread"],
+      },
+    },
+  ] as unknown as RehypePlugins[number];
+  return [defaultRehypePlugins.raw, extendedSanitize, defaultRehypePlugins.harden].filter(
+    (entry): entry is RehypePlugins[number] => Boolean(entry),
+  );
+}
+
+const markdownRehypePlugins = buildRehypePlugins();
 const markdownPlugins = { renderers: [{ language: "mermaid", component: MermaidBlock }] };
 
 function MarkdownView({ children, streaming }: { children: string; streaming?: boolean }) {
   return (
-    <Streamdown components={markdownComponents} plugins={markdownPlugins} isAnimating={streaming}>
+    <Streamdown
+      components={markdownComponents}
+      plugins={markdownPlugins}
+      rehypePlugins={markdownRehypePlugins}
+      isAnimating={streaming}
+    >
       {children}
     </Streamdown>
   );

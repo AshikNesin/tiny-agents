@@ -9,6 +9,18 @@ import { renewalDue, renewSignIn, SIGN_IN_WARNING_MS, signInState } from "./t3co
 
 const day = (at: number) => new Date(at).toISOString().slice(0, 10);
 
+function publicBaseUrl(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed || !URL.canParse(trimmed)) return null;
+  const parsed = new URL(trimmed);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  parsed.username = "";
+  parsed.password = "";
+  parsed.search = "";
+  parsed.hash = "";
+  return parsed.toString().replace(/\/+$/, "");
+}
+
 export function t3codeStatus(now = Date.now()): T3CodeStatusData {
   const signedIn = Boolean(option("t3codeToken")?.trim());
   const { expiresAt, renews } = signInState();
@@ -18,6 +30,7 @@ export function t3codeStatus(now = Date.now()): T3CodeStatusData {
     tokenExpiresAt: expiresAt === undefined ? null : new Date(expiresAt),
     renews,
     checkedAt: health?.checkedAt ?? null,
+    baseUrl: publicBaseUrl(option("t3codeUrl")),
   };
   if (!option("t3codeUrl")?.trim() || !signedIn) {
     return {

@@ -90,4 +90,70 @@ describe("CodeHandoffCard", () => {
     expect(within(card).getByText("acme/site")).toBeTruthy();
     expect(within(card).queryByRole("link")).toBeNull();
   });
+
+  it("opens t3-thread links in T3 Code web and offers a secondary desktop app link", async () => {
+    api.get("/t3code", () => ({
+      ready: true,
+      problem: null,
+      detail: null,
+      signedIn: true,
+      tokenExpiresAt: null,
+      renews: false,
+      checkedAt: "2026-12-01T00:00:00.000Z",
+      baseUrl: "https://t3.example.com",
+    }));
+    api.get("/t3code/handoffs/:id", () =>
+      handoff("h1", {
+        status: "done",
+        threads: [
+          {
+            threadId: "mcp:launch:abc123",
+            link: "[Billing tests](t3-thread://v2/env-1/mcp:launch:abc123)",
+          },
+        ],
+      }),
+    );
+    render(<CodeHandoffCard handoff={STARTED} />);
+
+    const webLink = await screen.findByRole("link", { name: "Billing tests" });
+    await expect
+      .poll(() => webLink.getAttribute("href"))
+      .toBe("https://t3.example.com/env-1/mcp%3Alaunch%3Aabc123");
+    expect(webLink.getAttribute("target")).toBe("_blank");
+    expect(webLink.getAttribute("rel")).toBe("noreferrer");
+
+    const appLink = screen.getByRole("link", { name: "Open in T3 Code app" });
+    expect(appLink.getAttribute("href")).toBe("t3code://threads/env-1/mcp%3Alaunch%3Aabc123");
+    expect(appLink.getAttribute("title")).toBe("Open in T3 Code app");
+  });
+
+  it("falls back to the desktop deep link when T3 Code baseUrl is not configured", async () => {
+    api.get("/t3code", () => ({
+      ready: false,
+      problem: "not_set_up",
+      detail: null,
+      signedIn: false,
+      tokenExpiresAt: null,
+      renews: false,
+      checkedAt: null,
+      baseUrl: null,
+    }));
+    api.get("/t3code/handoffs/:id", () =>
+      handoff("h1", {
+        status: "done",
+        threads: [
+          {
+            threadId: "mcp:launch:abc123",
+            link: "[Billing tests](t3-thread://v2/env-1/mcp:launch:abc123)",
+          },
+        ],
+      }),
+    );
+    render(<CodeHandoffCard handoff={STARTED} />);
+
+    const link = await screen.findByRole("link", { name: "Billing tests" });
+    expect(link.getAttribute("href")).toBe("t3code://threads/env-1/mcp%3Alaunch%3Aabc123");
+    expect(link.getAttribute("target")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open in T3 Code app" })).toBeNull();
+  });
 });
