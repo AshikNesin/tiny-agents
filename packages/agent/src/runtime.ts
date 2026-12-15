@@ -124,6 +124,7 @@ export interface AgentRuntimeOptions {
   lockWaitMs?: number;
   settings?: HarnessSettings;
   capabilities?: readonly Capability[];
+  codemodeInlineBudget?: number;
   approvalTracker?: WaitTracker;
   reviewer?: Reviewer;
   ownerUserId?: () => Promise<number | undefined>;
@@ -257,6 +258,7 @@ export class AgentRuntime {
         createToolsCapability({
           sandbox: codemodeSandbox,
           describe: (id) => runtime?.capabilityInfo(id),
+          inlineBudget: options.codemodeInlineBudget ?? 0,
         }),
       ];
       const images = options.images ?? (await createNodePhotonImages());

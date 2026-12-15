@@ -67,11 +67,7 @@ export function createSelfImproveCapability(store: InstructionsStore): Capabilit
   const current = section("self-instructions", async (input) => {
     const prompt = await store.read(Number(input.conversationId));
     if (!prompt) return undefined;
-    return (
-      "## Your current instructions\n" +
-      "You can update these with update_instructions; the owner approves every change.\n\n" +
-      prompt
-    );
+    return "Your current instructions are the <instructions> section. You can update these with update_instructions; the owner approves every change.";
   });
 
   return defineToolkit({

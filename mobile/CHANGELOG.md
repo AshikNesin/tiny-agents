@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.1
+
+### Patch Changes
+
+- Wire fixture: routine runs report fewer tokens after the prompt got smaller
+
 ## 0.33.0
 
 ### Minor Changes

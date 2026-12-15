@@ -59,7 +59,7 @@ afterEach(async () => {
 });
 
 describe("self-improve capability", () => {
-  it("renders the bot's current instructions as a prompt section", async () => {
+  it("points at the instructions section instead of repeating the instructions", async () => {
     const { store } = memoryInstructions();
     store.read = async () => PROMPT;
     const prompts: string[] = [];
@@ -74,13 +74,15 @@ describe("self-improve capability", () => {
     runtimes.push(runtime);
     const ref = await runtime.createConversation({
       modelId: TEST_MODEL,
-      systemPrompt: "",
+      systemPrompt: PROMPT,
       capabilities: { enabled: ["self-improve"], permissions: {} },
     });
     await runtime.submit(ref, { requestId: "r1", text: "hi" });
     await until(() => prompts.length > 0, "prompt");
-    expect(prompts[0]).toContain("Your current instructions");
-    expect(prompts[0]).toContain(PROMPT);
+    expect(prompts[0]!.split(PROMPT).length - 1).toBe(1);
+    expect(prompts[0]).toContain(
+      "Your current instructions are the <instructions> section. You can update these with update_instructions",
+    );
   });
 
   it("update_instructions always asks, even when set to allow", async () => {
