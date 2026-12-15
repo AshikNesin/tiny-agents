@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.2
+
+### Patch Changes
+
+- Record POST /api/v1/bots/:id/reset-context in wire endpoints.
+
 ## 0.33.1
 
 ### Patch Changes

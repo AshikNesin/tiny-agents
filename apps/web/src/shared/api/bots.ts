@@ -168,6 +168,7 @@ export const botEndpoints = {
   withdraw: endpoint<{ withdrawn: true }>()("delete", "/bots/:id/messages/:requestId"),
   abort: endpoint<{ aborted: true }>()("post", "/bots/:id/abort"),
   reset: endpoint<Bot>()("post", "/bots/:id/reset"),
+  resetContext: endpoint<Bot>()("post", "/bots/:id/reset-context"),
   rewind: endpoint<Bot, RewindBody>()("post", "/bots/:id/rewind"),
   pastChats: endpoint<PastChatList>()("get", "/bots/:id/chats"),
   pastChat: endpoint<PastChatView>()("get", "/bots/:id/chats/:chatId"),

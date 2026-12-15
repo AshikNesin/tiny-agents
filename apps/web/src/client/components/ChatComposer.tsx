@@ -86,6 +86,7 @@ interface ChatComposerProps {
   busy: boolean;
   onSend: (submission: OwnerSubmission) => Promise<OwnerSendOutcome>;
   onStop: () => Promise<void>;
+  onResetContext?: () => Promise<void> | void;
   onUseDefaultModel?: () => void;
   models?: CatalogModel[];
   onModelChange?: (modelId: string) => void;
@@ -106,6 +107,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     busy,
     onSend,
     onStop,
+    onResetContext,
     onUseDefaultModel,
     models,
     onModelChange,
@@ -172,16 +174,22 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const botTools = useBotTools(bot.id, { enabled: owner });
   const toolChoices = botTools.latest ?? null;
   const slashQuery = owner && composer.token?.kind === "/" ? composer.token.query : null;
+  const slashCommands = useMemo(
+    () =>
+      owner && onResetContext ? [{ command: "/clear", hint: "Reset context and start fresh" }] : [],
+    [owner, onResetContext],
+  );
   const slash = useMemo(
     () =>
       slashQuery !== null
         ? slashEntries(slashQuery, {
+            commands: slashCommands,
             skills: botSkills,
             tools: toolChoices ?? [],
             picked: tools,
           })
         : [],
-    [slashQuery, botSkills, toolChoices, tools],
+    [slashQuery, slashCommands, botSkills, toolChoices, tools],
   );
   const suggestions: MentionableBot[] = mention
     ? mentionMatches
@@ -229,6 +237,17 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   }));
 
   const send = async (whenBusy: "steer" | "followUp" = "steer") => {
+    if (
+      owner &&
+      onResetContext &&
+      text.trim() === "/clear" &&
+      staged.length === 0 &&
+      tools.length === 0
+    ) {
+      composer.clear();
+      void onResetContext();
+      return;
+    }
     if (!canSend) return;
     await composer.send(async (sent, picked) => {
       const mentions = resolveMentions(sent.body, mentionCandidates, bot.id, sent.picked);
@@ -281,6 +300,13 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const pickSlash = (chosen: MentionableBot) => {
     const entry = slash.find((candidate) => slashId(candidate) === chosen.id);
     if (!entry) return;
+    if (entry.kind === "command") {
+      if (entry.value === "/clear" && onResetContext) {
+        composer.clear();
+        void onResetContext();
+      }
+      return;
+    }
     if (entry.kind === "skill") {
       replaceSlash(`/${entry.value} `);
       return;

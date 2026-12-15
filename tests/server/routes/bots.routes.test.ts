@@ -434,6 +434,36 @@ describe("Bots API routes", () => {
     expect(agentRuntime.abort).not.toHaveBeenCalledWith(Number(fresh));
   });
 
+  it("resets context in place with a reset marker and clears YOLO", async () => {
+    const bot = await createBot();
+    const heard: BotChatEvent[] = [];
+    const off = onBotChatEvent(bot.id, (event) => heard.push(event));
+
+    await call(`/api/v1/bots/${bot.id}/yolo`, { method: "PUT", json: { on: true } });
+    expect(await rt.yolo(conv(bot))).toBe(true);
+
+    const response = await call(`/api/v1/bots/${bot.id}/reset-context`, { method: "POST" });
+    expect(response.status).toBe(200);
+    expect(response.body.data.conversationId).toBe(bot.conversationId);
+    expect(await rt.yolo(conv(bot))).toBe(false);
+    expect(heard.at(-1)).toEqual({ type: "yolo", on: false });
+
+    const { messages } = await rt.readChat(conv(bot));
+    expect(messages.at(-1)).toMatchObject({
+      role: "marker",
+      marker: "reset",
+      text: "Context reset",
+      status: "done",
+    });
+    expect(messages.at(-1)?.createdAt).toBeGreaterThan(0);
+
+    vi.spyOn(rt, "isBusy").mockReturnValueOnce(true);
+    const busyResponse = await call(`/api/v1/bots/${bot.id}/reset-context`, { method: "POST" });
+    expect(busyResponse.status).toBe(409);
+
+    off();
+  });
+
   it("caps concurrent streams per user at twenty", async () => {
     const bot = await createBot();
     const statuses: number[] = [];

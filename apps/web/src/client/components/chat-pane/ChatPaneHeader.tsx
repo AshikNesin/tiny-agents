@@ -1,21 +1,8 @@
-import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
-import { Globe, History, MonitorPlay, SquarePen } from "lucide-react";
-import { toast } from "sonner";
+import type { ReactNode } from "react";
+import { Globe, MonitorPlay, RotateCcw } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@groot/ui/dropdown-menu";
 import { cn } from "@groot/ui/lib/utils";
 import type { Bot } from "../../../shared/api/bots";
-import { botsApi } from "../../lib/bots-api";
-import { errorMessage } from "../../lib/errors";
-import { pastChatRange, pastChatTitle } from "../../lib/past-chats";
-import { useResource } from "../../queries/resource";
-import { useBotsStore } from "../../store/bots";
 import { BotAvatar } from "../BotAvatar";
 import { BotMenu } from "../BotMenu";
 import { NavButton } from "../shell/NavButton";
@@ -23,92 +10,14 @@ import type { LiveViews } from "./live-views";
 
 const ACTION = "text-muted-foreground hover:text-foreground";
 
-function PastChatsMenu({ botId }: { botId: string }) {
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const chats = useResource(
-    ["bots", "past-chats", botId],
-    async () => (await botsApi.pastChats({ params: { id: botId } })).chats,
-    "Could not load past chats",
-    { enabled: open },
-  );
-  return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className={ACTION}
-            aria-label="Past chats"
-            title="Past chats"
-          />
-        }
-      >
-        <History />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="max-h-[min(24rem,70vh)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto"
-      >
-        {chats.status === "loading" ? (
-          <p className="text-muted-foreground px-2 py-1.5 text-xs">Loading…</p>
-        ) : chats.status === "failed" ? (
-          <p className="text-destructive px-2 py-1.5 text-xs">{chats.loadError}</p>
-        ) : chats.data.length === 0 ? (
-          <p className="text-muted-foreground px-2 py-1.5 text-xs">
-            No past chats yet. A chat lands here when you start a new one.
-          </p>
-        ) : (
-          chats.data.map((chat) => (
-            <DropdownMenuItem
-              key={chat.id}
-              onSelect={() => navigate(`/chats/${botId}/history/${chat.id}`)}
-            >
-              <span className="min-w-0 flex-1 truncate">{pastChatTitle(chat)}</span>
-              <span className="text-muted-foreground shrink-0 text-xs">{pastChatRange(chat)}</span>
-            </DropdownMenuItem>
-          ))
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function NewChatButton({ botId, disabled }: { botId: string; disabled: boolean }) {
-  const adoptBot = useBotsStore((s) => s.adoptBot);
-  const [starting, setStarting] = useState(false);
-  const start = async () => {
-    setStarting(true);
-    try {
-      adoptBot(await botsApi.reset({ params: { id: botId } }));
-    } catch (error) {
-      toast.error(errorMessage(error, "Could not start a new chat"));
-    } finally {
-      setStarting(false);
-    }
-  };
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className={ACTION}
-      onClick={() => void start()}
-      disabled={disabled || starting}
-      aria-label="New chat"
-      title="New chat. This one moves to past chats."
-    >
-      <SquarePen />
-    </Button>
-  );
-}
-
 export function ChatPaneHeader({
   bot,
   guest,
   onEditBot,
   live,
-  canStartNew,
+  canReset,
+  resetting = false,
+  onResetContext,
   actions,
 }: {
   bot: Bot;
@@ -118,7 +27,9 @@ export function ChatPaneHeader({
     LiveViews,
     "hasComputer" | "liveAvailable" | "liveShown" | "liveBusy" | "liveLabel" | "toggleLive"
   >;
-  canStartNew: boolean;
+  canReset: boolean;
+  resetting?: boolean;
+  onResetContext?: () => void;
   actions?: ReactNode;
 }) {
   const { hasComputer, liveAvailable, liveShown, liveBusy, liveLabel, toggleLive } = live;
@@ -144,8 +55,19 @@ export function ChatPaneHeader({
         </span>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
-        {!guest && <PastChatsMenu botId={bot.id} />}
-        {!guest && <NewChatButton botId={bot.id} disabled={!canStartNew} />}
+        {!guest && onResetContext && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className={ACTION}
+            onClick={onResetContext}
+            disabled={!canReset || resetting}
+            aria-label="Reset context"
+            title="Reset context (/clear)"
+          >
+            <RotateCcw />
+          </Button>
+        )}
         {liveAvailable && (
           <Button
             variant="ghost"

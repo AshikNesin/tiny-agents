@@ -13,6 +13,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { ConversationNotFoundError, type CompiledConversation } from "./engine";
 import { applyPermissions, PermissionsDoc, usedTokens, YoloDoc } from "./policy";
+import { GrantsDoc } from "./vault";
 import type { TrustedClass } from "./capabilities";
 import { traceOf, usageTotalsOf, type ConversationTrace, type ConversationUsage } from "./trace";
 import { attachmentsOf, toolImageOf, type ToolImage } from "./transcript";
@@ -104,6 +105,26 @@ export class ConversationStore {
   async compact(ref: ConversationRef, instructions?: string): Promise<void> {
     const conversation = await this.conversation(ref);
     await conversation.compact(instructions, ctx);
+  }
+
+  async resetContext(ref: ConversationRef): Promise<void> {
+    const conversation = await this.conversation(ref);
+    await this.harness.commit(async (tx) => {
+      const grants = await tx.doc(GrantsDoc, ref as ConversationId);
+      grants.grants = [];
+      const yolo = await tx.doc(YoloDoc, ref as ConversationId);
+      yolo.on = false;
+      delete yolo.since;
+      delete yolo.by;
+      delete yolo.upTo;
+    }, ctx);
+    await conversation.submit(
+      {
+        type: "write",
+        entry: { kind: "pi.reset", head: "self", data: { at: Date.now() } },
+      },
+      ctx,
+    );
   }
 
   async continueReply(ref: ConversationRef): Promise<void> {

@@ -22,7 +22,7 @@ export function EditingBanner({ onCancel }: { onCancel: () => void }) {
       <p className="text-muted-foreground mx-auto flex w-full max-w-[46rem] items-center gap-2 px-1 text-xs">
         <span className="min-w-0 flex-1 truncate">
           <span className="text-foreground">Editing your last message</span> · sending goes back to
-          before it; the chat as it was stays in past chats
+          before it
         </span>
         <button
           type="button"

@@ -45,7 +45,11 @@ export function oldestEntryId(messages: ChatMessage[]): string | undefined {
 }
 
 export function lastTurn(messages: readonly ChatMessage[]): LastTurn | null {
-  const last = messages.findLast(
+  const resetAt = messages.findLastIndex(
+    (message) => message.role === "marker" && message.marker === "reset",
+  );
+  const segment = resetAt >= 0 ? messages.slice(resetAt + 1) : messages;
+  const last = segment.findLast(
     (message) => message.role === "user" && message.peer === undefined && isSaved(message.id),
   );
   return last ? { at: last.id, text: last.text } : null;
