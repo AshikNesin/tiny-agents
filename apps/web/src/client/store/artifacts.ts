@@ -7,12 +7,21 @@ interface OpenArtifact {
 
 interface ArtifactPanelState {
   open: OpenArtifact | null;
-  show: (artifact: OpenArtifact) => void;
+  opener: HTMLElement | null;
+  show: (artifact: OpenArtifact, opener?: HTMLElement | null) => void;
   close: () => void;
 }
 
 export const useArtifactPanel = create<ArtifactPanelState>((set) => ({
   open: null,
-  show: (artifact) => set({ open: artifact }),
+  opener: null,
+  show: (artifact, opener) =>
+    set((state) => ({ open: artifact, opener: opener === undefined ? state.opener : opener })),
   close: () => set({ open: null }),
 }));
+
+export function dismissArtifactPanel(): void {
+  const { opener, close } = useArtifactPanel.getState();
+  close();
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
+}

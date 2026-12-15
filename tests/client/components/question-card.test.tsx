@@ -94,6 +94,15 @@ describe("QuestionCard", () => {
     );
   });
 
+  it("Enter sends an open answer; Shift+Enter starts a new line", async () => {
+    view({ questions: [{ question: "When is it due?" }] });
+    const box = screen.getByRole("textbox", { name: "When is it due?" });
+    await user.type(box, "Friday{Shift>}{Enter}{/Shift}noon{Enter}");
+    await waitFor(() =>
+      expect(answerQuestions).toHaveBeenCalledWith(42, [{ selected: [], text: "Friday\nnoon" }]),
+    );
+  });
+
   it("an answer in the owner's own words replaces a picked option", async () => {
     view({});
     await user.type(

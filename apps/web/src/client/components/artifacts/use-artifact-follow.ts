@@ -3,30 +3,35 @@ import type { ChatMessage } from "../../lib/chat-types";
 import { latestArtifactCall } from "../../lib/artifact-view";
 import { useArtifactPanel } from "../../store/artifacts";
 
-export function useArtifactFollow(
-  botId: string,
-  messages: readonly ChatMessage[],
-  loaded: boolean,
-) {
-  const latest = latestArtifactCall(messages);
-  const key = latest ? `${latest.id}:${latest.seq}` : "";
-  const seen = useRef<string | undefined>(undefined);
+interface Loaded {
+  ids: ReadonlySet<string>;
+  newest: number;
+}
+
+function newArtifactCall(messages: readonly ChatMessage[], loaded: Loaded) {
+  return latestArtifactCall(
+    messages.filter((m) => !loaded.ids.has(m.id) && m.createdAt >= loaded.newest),
+  );
+}
+
+export function useArtifactFollow(messages: readonly ChatMessage[], ready: boolean) {
+  const loaded = useRef<Loaded | null>(null);
+  const seen = useRef("");
   const show = useArtifactPanel((s) => s.show);
-  const close = useArtifactPanel((s) => s.close);
 
   useEffect(() => {
-    seen.current = undefined;
-    close();
-  }, [botId, close]);
-
-  useEffect(() => {
-    if (!loaded) return;
-    if (seen.current === undefined) {
-      seen.current = key;
+    if (!ready) return;
+    if (loaded.current === null) {
+      loaded.current = {
+        ids: new Set(messages.map((m) => m.id)),
+        newest: Math.max(0, ...messages.map((m) => m.createdAt)),
+      };
       return;
     }
-    if (seen.current === key || !latest) return;
+    const latest = newArtifactCall(messages, loaded.current);
+    const key = latest ? `${latest.id}:${latest.seq}` : "";
+    if (!latest || key === seen.current) return;
     seen.current = key;
     show({ artifactId: latest.id, seq: latest.seq });
-  }, [loaded, key, latest, show]);
+  }, [ready, messages, show]);
 }

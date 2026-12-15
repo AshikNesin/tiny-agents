@@ -4,6 +4,8 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
+  useState,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import type { TimelineItem } from "../lib/chat-timeline";
@@ -11,6 +13,7 @@ import { formatDayDivider } from "../lib/day-divider";
 import { OwnerActionsProvider, type OwnerActions } from "../lib/owner-actions";
 import { useToolLabels } from "../lib/use-tool-labels";
 import { ChatMessageView } from "./ChatMessageView";
+import { TouchMetaContext } from "./chat-message/message-chrome";
 import { RoutineRuns } from "./RoutineRuns";
 import {
   MessageScroller,
@@ -36,6 +39,7 @@ export interface TranscriptProps {
   empty?: ReactNode;
   tail?: ReactNode;
   contentTestId?: string;
+  highlightId?: string | null;
 }
 
 function useOlderPages(pages: TranscriptPages, timeline: TimelineItem[]) {
@@ -108,10 +112,17 @@ export function Transcript({
   empty,
   tail,
   contentTestId,
+  highlightId,
 }: TranscriptProps) {
   const toolLabels = useToolLabels();
   const sentinel = useOlderPages(pages, timeline);
   const { hasMore, loadingOlder } = pages;
+  const [tapped, setTapped] = useState<string | null>(null);
+  const lastMessageId = timeline.findLast((item) => item.kind === "message")?.message.id;
+  const tap = (id: string) => (event: MouseEvent) => {
+    if ((event.target as Element).closest("button, a, input, textarea, [role=button]")) return;
+    setTapped((current) => (current === id ? null : id));
+  };
 
   return (
     <OwnerActionsProvider actions={actions}>
@@ -188,8 +199,15 @@ export function Transcript({
                   <MessageScrollerItem
                     messageId={message.id}
                     scrollAnchor={scrollAnchor?.(index) ?? false}
+                    onClick={tap(message.id)}
+                    data-highlighted={message.id === highlightId || undefined}
+                    className="data-highlighted:bg-primary/10 -mx-2 rounded-lg px-2"
                   >
-                    <ChatMessageView message={message} botName={botName} labels={toolLabels} />
+                    <TouchMetaContext.Provider
+                      value={message.id === lastMessageId || message.id === tapped}
+                    >
+                      <ChatMessageView message={message} botName={botName} labels={toolLabels} />
+                    </TouchMetaContext.Provider>
                   </MessageScrollerItem>
                 </Fragment>
               );

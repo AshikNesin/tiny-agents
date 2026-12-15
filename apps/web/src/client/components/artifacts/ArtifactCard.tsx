@@ -47,7 +47,9 @@ export function ArtifactCard({
       <Button
         size="sm"
         variant="outline"
-        onClick={() => show({ artifactId: artifact.id, seq: artifact.seq })}
+        onClick={(event) =>
+          show({ artifactId: artifact.id, seq: artifact.seq }, event.currentTarget)
+        }
       >
         Open
         <PanelRightOpen />

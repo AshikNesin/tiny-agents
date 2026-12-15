@@ -28,6 +28,7 @@ import { isSettingsPath } from "../../pages/settings/sections";
 import { APP_NAV, featureNav, guestNav } from "./nav";
 import { useFeatureFlags } from "../../queries/options";
 import { settingsCommandGroup } from "./settings-commands";
+import { useLiveChatCommandGroup } from "./live-chat-commands";
 import { pastChatGroup } from "./past-chat-commands";
 import { useSearchCommandGroups } from "./search-commands";
 import { usePastChatsByBot } from "../../queries/bots";
@@ -69,6 +70,11 @@ export function AppShell() {
     paletteOpen,
   );
   const search = useSearchCommandGroups(paletteOpen && !restricted, navigate, bots);
+  const openBotId = matchPath("/chats/:botId", pathname)?.params.botId;
+  const liveChat = useLiveChatCommandGroup(
+    restricted ? undefined : bots.find((bot) => bot.id === openBotId),
+    navigate,
+  );
   useHotkey("mod+,", () => navigate("/settings"));
   useHotkey(NEW_BOT_KEYS, () => openCreateBot(), { enabled: !restricted });
   useEffect(() => {
@@ -145,6 +151,7 @@ export function AppShell() {
       ...chatActions,
       ...botGroup,
       ...(restricted ? [] : botActionGroup(bots, navigate)),
+      ...liveChat,
       ...search.rest,
       ...pastChatGroup(searchable, pastChats, navigate),
       {
@@ -217,6 +224,7 @@ export function AppShell() {
     searchable,
     pastChats,
     search,
+    liveChat,
   ]);
 
   const onSaved = (bot: BotRow) => {

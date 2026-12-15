@@ -1,0 +1,16 @@
+diff --git a/dist/harness/inbox.js b/dist/harness/inbox.js
+index 35d2c0b8383b5d494a5f432e6fca9197bc36514e..a8ed1d5b98541995c65ad1a790dae68fd7894922 100644
+--- a/dist/harness/inbox.js
++++ b/dist/harness/inbox.js
+@@ -42,7 +42,10 @@ export async function applyBoundary(tx, boundary, at, now) {
+         return queueMode === "all" ? indexes : indexes.slice(0, 1);
+     };
+     const writes = items.flatMap((item, index) => (item.mode === "write" ? [index] : []));
+-    const users = [...pick("steer", boundary.steeringMode), ...(final ? pick("followUp", boundary.followUpMode) : [])];
++    // tiny-agents patch: a steer that missed the run's last tool round is answered in a turn of its own at `final`;
++    // follow-ups wait for the next `final`, so a steer and a queued follow-up never share one answer.
++    const steers = pick("steer", boundary.steeringMode);
++    const users = [...steers, ...(final && steers.length === 0 ? pick("followUp", boundary.followUpMode) : [])];
+     users.sort((a, b) => a - b);
+     // `appendEntry()` copies the drafts' values; the items are removed only afterwards.
+     let first;

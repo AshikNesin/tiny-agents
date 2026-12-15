@@ -8,7 +8,7 @@
  */
 import React from "react";
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ArtifactFrame } from "@/components/artifacts/ArtifactFrame";
 
 function postFromFrame(
@@ -38,8 +38,31 @@ function postedTo(frame: HTMLIFrameElement) {
   return calls;
 }
 
+beforeEach(() => {
+  window.localStorage.setItem("groot.theme", "light");
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.removeItem("groot.theme");
+});
+
+describe("ArtifactFrame in a dark app", () => {
+  it("asks the frame for a dark page around a fragment and paints the frame dark meanwhile", () => {
+    window.localStorage.setItem("groot.theme", "dark");
+    render(<ArtifactFrame kind="html" content="<h1>hello</h1>" title="Doc" />);
+    const frame = screen.getByTestId("artifact-frame") as HTMLIFrameElement;
+    const calls = postedTo(frame);
+    postFromFrame(frame, "null", { type: "artifact.ready", nonce: "n-dark" });
+    expect(calls[0]!.data).toMatchObject({ theme: "dark" });
+    expect(frame).not.toHaveClass("bg-white");
+  });
+
+  it("keeps a whole document on white, as its own page expects", () => {
+    window.localStorage.setItem("groot.theme", "dark");
+    render(<ArtifactFrame kind="html" content="<!doctype html><h1>hi</h1>" title="Doc" />);
+    expect(screen.getByTestId("artifact-frame")).toHaveClass("bg-white");
+  });
 });
 
 describe("ArtifactFrame handshake", () => {
@@ -52,7 +75,13 @@ describe("ArtifactFrame handshake", () => {
     postFromFrame(frame, "null", { type: "artifact.ready", nonce: "n-1234" });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toEqual({
-      data: { type: "artifact.render", kind: "html", content: "<h1>hello</h1>", nonce: "n-1234" },
+      data: {
+        type: "artifact.render",
+        kind: "html",
+        content: "<h1>hello</h1>",
+        theme: "light",
+        nonce: "n-1234",
+      },
       targetOrigin: "*",
     });
 
@@ -100,6 +129,7 @@ describe("ArtifactFrame handshake", () => {
       type: "artifact.render",
       kind: "html",
       content: "<h1>two</h1>",
+      theme: "light",
       nonce: "n-2",
     });
   });

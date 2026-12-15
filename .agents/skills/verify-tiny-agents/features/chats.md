@@ -9,7 +9,7 @@ A user creates a bot, chats with it and watches the reply stream in. The convers
 - `chats-reload` keeps the transcript after a full reload.
 - `chats-new` the header has `Past chats` and `New chat`; `New chat` (off while the bot replies) empties the transcript and the old chat lands in the `Past chats` menu. `n` is not a shortcut and leaves the chat alone.
 - `chats-history` finds an earlier chat in the palette (`⌘K`/`Ctrl+K`, group `Past chats`) and reopens it read-only.
-- `chats-fold` folds a reply's tool calls and reasoning into one quiet line (`data-testid=reply-work`): `Used <toolkits> (N actions)`, one step's title, or `Thought`; live it names the running step and counts up. It opens to a list of steps (`work-steps`).
+- `chats-fold` folds a reply's tool calls and reasoning into one quiet line (`data-testid=reply-work`): `Used <toolkits> (N actions)`, one step's title, or `Thought`; live it names the running step and counts up. It opens to a list of steps (`work-steps`); a fold of a single step opens straight to that step's input and output.
 - `chats-retry` reruns your last message from before it (`t`, or `Run this again` on the message); the chat as it was becomes a past chat.
 - `chats-edit` puts your last message in the composer (`e`, or `Edit this message`); sending goes back to before it (`data-testid=editing-banner` while editing).
 - `chats-keys` lists the chat's keys on `?` (`data-testid=code-keys`).

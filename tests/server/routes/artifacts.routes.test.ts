@@ -558,9 +558,9 @@ describe("artifacts", () => {
     dom.window.close();
   });
 
-  it("wraps an HTML fragment in a plain light page, and leaves a whole document alone", async () => {
+  it("wraps an HTML fragment in a plain page, dark when the app is dark, and leaves a whole document alone", async () => {
     const body = await (await app.request("/api/v1/artifact-frame")).text();
-    const render = async (content: string) => {
+    const render = async (content: string, theme?: string) => {
       const appOrigin = "http://localhost:3000";
       const dom = new JSDOM(body, {
         url: `${appOrigin}/api/v1/artifact-frame`,
@@ -571,7 +571,13 @@ describe("artifacts", () => {
             if (message?.type === "artifact.ready") {
               window.dispatchEvent(
                 new window.MessageEvent("message", {
-                  data: { type: "artifact.render", kind: "html", content, nonce: message.nonce },
+                  data: {
+                    type: "artifact.render",
+                    kind: "html",
+                    content,
+                    nonce: message.nonce,
+                    ...(theme ? { theme } : {}),
+                  },
                   origin: appOrigin,
                   source: window.parent,
                 }),
@@ -586,6 +592,7 @@ describe("artifacts", () => {
       const seen = {
         styles: doc.querySelectorAll("style").length,
         scheme: doc.querySelector("style")?.textContent?.includes("color-scheme:light") ?? false,
+        dark: doc.querySelector("style")?.textContent?.includes("color-scheme:dark") ?? false,
         heading: doc.querySelector("h1")?.textContent,
       };
       dom.window.close();
@@ -595,6 +602,13 @@ describe("artifacts", () => {
     expect(await render("<h1>Q3</h1><p>Revenue up.</p>")).toEqual({
       styles: 1,
       scheme: true,
+      dark: false,
+      heading: "Q3",
+    });
+    expect(await render("<h1>Q3</h1>", "dark")).toEqual({
+      styles: 1,
+      scheme: false,
+      dark: true,
       heading: "Q3",
     });
     expect(await render("  <!-- made by a script -->\n<h1>Q3</h1>")).toMatchObject({
@@ -603,9 +617,9 @@ describe("artifacts", () => {
     });
     expect(
       await render("<!doctype html><html><head></head><body><h1>Q3</h1></body></html>"),
-    ).toEqual({ styles: 0, scheme: false, heading: "Q3" });
+    ).toEqual({ styles: 0, scheme: false, dark: false, heading: "Q3" });
     expect(
       await render("\n  <!-- built -->\n<!DOCTYPE html><html><body><h1>Q3</h1></body></html>"),
-    ).toEqual({ styles: 0, scheme: false, heading: "Q3" });
+    ).toEqual({ styles: 0, scheme: false, dark: false, heading: "Q3" });
   });
 });

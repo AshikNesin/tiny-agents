@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 import type { ArtifactKind } from "../../../shared/api/artifacts";
 import { ARTIFACT_FRAME_CSP } from "../../../shared/api/artifacts";
+import { useTheme } from "@groot/shell/lib/theme";
 import { ARTIFACT_FRAME_URL } from "../../lib/artifacts-api";
+
+const WHOLE_DOCUMENT = /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)/i;
 
 function hashContent(kind: ArtifactKind, content: string): string {
   let hash = 0x811c9dc5;
@@ -32,7 +35,9 @@ export function ArtifactFrame({
 }) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const repliedRef = useRef<HTMLIFrameElement | null>(null);
-  const frameKey = hashContent(kind, content);
+  const theme = useTheme().resolvedTheme;
+  const frameKey = `${hashContent(kind, content)}:${theme}`;
+  const darkPage = theme === "dark" && kind === "html" && !WHOLE_DOCUMENT.test(content);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -44,11 +49,11 @@ export function ArtifactFrame({
       if (typeof data.nonce !== "string" || data.nonce.length === 0) return;
       if (repliedRef.current === element) return;
       repliedRef.current = element;
-      frame.postMessage({ type: "artifact.render", kind, content, nonce: data.nonce }, "*");
+      frame.postMessage({ type: "artifact.render", kind, content, theme, nonce: data.nonce }, "*");
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [kind, content]);
+  }, [kind, content, theme]);
 
   return (
     <iframe
@@ -59,7 +64,7 @@ export function ArtifactFrame({
       csp={ARTIFACT_FRAME_CSP.join("; ")}
       referrerPolicy="no-referrer"
       title={title}
-      className="size-full border-0 bg-white"
+      className={darkPage ? "size-full border-0 bg-[#0d1117]" : "size-full border-0 bg-white"}
       data-testid="artifact-frame"
     />
   );

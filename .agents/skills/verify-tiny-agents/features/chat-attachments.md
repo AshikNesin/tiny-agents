@@ -39,6 +39,6 @@ Preconditions:
 - Regression check for #165 (fixed 2026-11): the enlarged image viewer used to render inside the transcript row, whose `content-visibility: auto` clipped it; it is portalled to the page now. The last step asserts a full-window viewer whose Close works.
 - Use the real file chooser path, not `setInputFiles` on the hidden input: the hidden input skips the `+` menu the user goes through.
 - A 1x1 PNG renders as a near-invisible dot; use a bigger image (the journey crops a screenshot of the app) so proofs are readable.
-- The faux model is text-only: the composer shows `Test Model (faux) reads images with the see_image tool`, and an image-only send echoes as a bare `Echo:`.
+- The faux model is text-only: the composer shows `Test Model (faux) can’t see images itself; a helper describes them to it`, and an image-only send echoes as a bare `Echo:`.
 - The `[Image] <name>` preview is replaced by the reply's preview once the bot answers: poll fast right after sending.
 - The verify instance runs Vite in dev mode: a file change anywhere in the checkout (another agent's edit) can hot-reload the page mid-step and close an open dialog. Rerun on a quiet tree before calling it a bug.

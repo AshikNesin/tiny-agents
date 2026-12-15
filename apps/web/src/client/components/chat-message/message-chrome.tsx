@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import dayjs from "dayjs";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@groot/ui/lib/utils";
@@ -6,10 +6,10 @@ import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import type { ChatMessage } from "../../lib/chat-types";
 
-function messageTime(at: number, now = Date.now()): { short: string; full: string } {
+export function messageTime(at: number, now = Date.now()): { short: string; full: string } {
   const d = dayjs(at);
   const date = d.toDate();
-  const time = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const full = date.toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" });
   const current = dayjs(now);
   if (d.isSame(current, "day")) return { short: time, full };
@@ -38,6 +38,8 @@ export function CopyButton({ text, at }: { text: string; at?: number }) {
   );
 }
 
+export const TouchMetaContext = createContext(true);
+
 export function MessageMeta({
   text,
   at,
@@ -50,11 +52,13 @@ export function MessageMeta({
   actions?: ReactNode;
 }) {
   const stamp = at ? messageTime(at) : undefined;
+  const onTouch = useContext(TouchMetaContext);
   return (
     <div
       data-slot="message-meta"
       className={cn(
         "flex h-6 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100",
+        !onTouch && "pointer-coarse:hidden",
         align === "end" && "flex-row-reverse",
       )}
     >

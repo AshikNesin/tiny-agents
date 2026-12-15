@@ -1,8 +1,29 @@
 import { useState } from "react";
-import { Copy, Download, ExternalLink, MessageSquare, Pencil, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import {
+  Copy,
+  Download,
+  ExternalLink,
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  X,
+} from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@groot/ui/dropdown-menu";
+import { useHotkey } from "@groot/ui/hotkeys";
 import type { ArtifactDetail, ArtifactVersion } from "../../../shared/api/artifacts";
 import { artifactRawUrl } from "../../lib/artifacts-api";
 import {
@@ -22,7 +43,7 @@ import {
   useSaveArtifact,
 } from "../../queries/artifacts";
 import { useRefreshOn } from "../../queries/resource";
-import { useArtifactPanel } from "../../store/artifacts";
+import { dismissArtifactPanel, useArtifactPanel } from "../../store/artifacts";
 import { Textarea } from "@groot/ui/textarea";
 import { CodeBlock, CodeBlockContent, CodeBlockLine } from "../ui/code-block";
 import { useHighlightedCode } from "../ui/hooks/use-highlighted-code";
@@ -56,7 +77,7 @@ export function ArtifactPanel({
 }) {
   const open = useArtifactPanel((s) => s.open);
   const show = useArtifactPanel((s) => s.show);
-  const close = useArtifactPanel((s) => s.close);
+  useHotkey("escape", dismissArtifactPanel, { enabled: open !== null });
   if (!open) return null;
   return (
     <ArtifactPanelBody
@@ -67,7 +88,7 @@ export function ArtifactPanel({
       owner={owner}
       chatLink={chatLink}
       onShow={(seq) => show({ artifactId: open.artifactId, seq })}
-      onClose={close}
+      onClose={dismissArtifactPanel}
     />
   );
 }
@@ -127,76 +148,92 @@ function ArtifactPanelBody({
   return (
     <ArtifactSidePane label={artifact ? `Artifact: ${artifact.title}` : "Artifact"}>
       <div className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-3">
-        <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
-          {artifact?.title ?? "Artifact"}
-        </h2>
-        {!binary && (
-          <PaneTabs
-            label="Artifact view"
-            className="flex-none"
-            tabs={VIEW_TABS}
-            value={view}
-            onChange={setView}
-          />
-        )}
-        {artifact && <VersionPicker artifact={artifact} seq={seq} onPick={onShow} />}
-        {binary && artifact ? (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Download"
-            title="Download"
-            render={(linkProps) => (
-              <a {...linkProps} href={raw} download={artifact.name}>
-                {linkProps.children}
-              </a>
-            )}
-          >
-            <Download />
-          </Button>
-        ) : (
-          version.status === "ready" &&
-          artifact && <PanelActions artifact={artifact} content={version.data.content} />
-        )}
-        {artifact && runsInFrame(artifact.kind) && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Open in new tab"
-            title="Open in new tab"
-            render={(linkProps) => (
-              <a {...linkProps} href={raw} target="_blank" rel="noopener noreferrer">
-                {linkProps.children}
-              </a>
-            )}
-          >
-            <ExternalLink />
-          </Button>
-        )}
-        {chatLink && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Open chat"
-            title="Open chat"
-            render={(linkProps) => (
-              <Link {...linkProps} to={`/chats/${encodeURIComponent(botId)}`}>
-                {linkProps.children}
-              </Link>
-            )}
-          >
-            <MessageSquare />
-          </Button>
-        )}
         <Button
           variant="ghost"
           size="icon-sm"
           onClick={onClose}
           aria-label="Close artifact"
-          title="Close artifact"
+          title="Close artifact (Esc)"
+          className="-ml-1 sm:order-last sm:ml-0"
         >
           <X />
         </Button>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
+          {artifact?.title ?? "Artifact"}
+        </h2>
+        <div className="hidden items-center gap-1 sm:flex">
+          {!binary && (
+            <PaneTabs
+              label="Artifact view"
+              className="flex-none"
+              tabs={VIEW_TABS}
+              value={view}
+              onChange={setView}
+            />
+          )}
+          {artifact && <VersionPicker artifact={artifact} seq={seq} onPick={onShow} />}
+          {binary && artifact ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Download"
+              title="Download"
+              render={(linkProps) => (
+                <a {...linkProps} href={raw} download={artifact.name}>
+                  {linkProps.children}
+                </a>
+              )}
+            >
+              <Download />
+            </Button>
+          ) : (
+            version.status === "ready" &&
+            artifact && <PanelActions artifact={artifact} content={version.data.content} />
+          )}
+          {artifact && runsInFrame(artifact.kind) && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Open in new tab"
+              title="Open in new tab"
+              render={(linkProps) => (
+                <a {...linkProps} href={raw} target="_blank" rel="noopener noreferrer">
+                  {linkProps.children}
+                </a>
+              )}
+            >
+              <ExternalLink />
+            </Button>
+          )}
+          {chatLink && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Open chat"
+              title="Open chat"
+              render={(linkProps) => (
+                <Link {...linkProps} to={`/chats/${encodeURIComponent(botId)}`}>
+                  {linkProps.children}
+                </Link>
+              )}
+            >
+              <MessageSquare />
+            </Button>
+          )}
+        </div>
+        {artifact && (
+          <PanelMenu
+            artifact={artifact}
+            binary={binary}
+            view={view}
+            onView={setView}
+            seq={seq}
+            onPick={onShow}
+            raw={raw}
+            content={version.status === "ready" ? version.data.content : undefined}
+            chatHref={chatLink ? `/chats/${encodeURIComponent(botId)}` : undefined}
+          />
+        )}
       </div>
       {artifact && owner && seq !== artifact.headSeq && (
         <div className="border-border text-muted-foreground flex h-9 shrink-0 items-center gap-2 border-b px-3 text-xs">
@@ -294,19 +331,139 @@ function VersionPicker({
   );
 }
 
+async function copyContent(content: string) {
+  if (await copyText(content)) toast.success("Copied");
+}
+
+function downloadContent(artifact: ArtifactDetail, content: string) {
+  const file = artifactFile(artifact.slug, artifact.kind, artifact.language);
+  const url = URL.createObjectURL(new Blob([content], { type: file.mime }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function openLink(href: string, download?: string) {
+  const link = document.createElement("a");
+  link.href = href;
+  if (download) link.download = download;
+  else {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  link.click();
+}
+
+function PanelMenu({
+  artifact,
+  binary,
+  view,
+  onView,
+  seq,
+  onPick,
+  raw,
+  content,
+  chatHref,
+}: {
+  artifact: ArtifactDetail;
+  binary: boolean;
+  view: View;
+  onView: (view: View) => void;
+  seq: number;
+  onPick: (seq: number) => void;
+  raw: string;
+  content: string | undefined;
+  chatHref: string | undefined;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="More artifact actions"
+            title="More"
+            className="sm:hidden"
+          />
+        }
+      >
+        <MoreHorizontal />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        {!binary && (
+          <>
+            <DropdownMenuRadioGroup value={view} onValueChange={(next) => onView(next as View)}>
+              {VIEW_TABS.map((tab) => (
+                <DropdownMenuRadioItem key={tab.key} value={tab.key}>
+                  {tab.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {artifact.versions.length > 1 && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Version {seq}</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup
+                value={String(seq)}
+                onValueChange={(next) => onPick(Number(next))}
+              >
+                {artifact.versions.map((v) => (
+                  <DropdownMenuRadioItem key={v.seq} value={String(v.seq)}>
+                    v{v.seq} · {OP_LABEL[v.op]}
+                    {v.author === "owner" ? " by you" : ""}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
+        {content !== undefined && !binary && (
+          <DropdownMenuItem onClick={() => void copyContent(content)}>
+            <Copy />
+            Copy
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          onClick={() =>
+            binary
+              ? openLink(raw, artifact.name)
+              : content !== undefined && downloadContent(artifact, content)
+          }
+        >
+          <Download />
+          Download
+        </DropdownMenuItem>
+        {runsInFrame(artifact.kind) && (
+          <DropdownMenuItem onClick={() => openLink(raw)}>
+            <ExternalLink />
+            Open in new tab
+          </DropdownMenuItem>
+        )}
+        {chatHref && <OpenChatItem href={chatHref} />}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function OpenChatItem({ href }: { href: string }) {
+  const navigate = useNavigate();
+  return (
+    <DropdownMenuItem onClick={() => navigate(href)}>
+      <MessageSquare />
+      Open chat
+    </DropdownMenuItem>
+  );
+}
+
 function PanelActions({ artifact, content }: { artifact: ArtifactDetail; content: string }) {
-  const copy = async () => {
-    if (await copyText(content)) toast.success("Copied");
-  };
-  const download = () => {
-    const file = artifactFile(artifact.slug, artifact.kind, artifact.language);
-    const url = URL.createObjectURL(new Blob([content], { type: file.mime }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = file.name;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const copy = () => copyContent(content);
+  const download = () => downloadContent(artifact, content);
   return (
     <>
       <Button variant="ghost" size="icon-sm" onClick={copy} aria-label="Copy" title="Copy">

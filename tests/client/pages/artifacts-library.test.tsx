@@ -5,7 +5,7 @@ import React from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { ArtifactsPage } from "@/pages/artifacts/Artifacts";
 import { useArtifactPanel } from "@/store/artifacts";
@@ -49,6 +49,11 @@ const LIBRARY: ArtifactListItem[] = [
   },
 ];
 
+function Where() {
+  const location = useLocation();
+  return <p data-testid="where">{`${location.pathname}${location.search}`}</p>;
+}
+
 function mount(at = "/artifacts") {
   const api = fakeApi();
   api.get("/artifacts", () => LIBRARY);
@@ -77,6 +82,7 @@ function mount(at = "/artifacts") {
       <MemoryRouter initialEntries={[at]}>
         <GrootUIProvider>
           <ArtifactsPage />
+          <Where />
         </GrootUIProvider>
       </MemoryRouter>
     </AppQueryProvider>,
@@ -119,6 +125,7 @@ describe("Artifacts page", () => {
   it("opens the artifact a ⌘K link names beside the list", async () => {
     mount("/artifacts?artifact=row-plan");
     expect(await screen.findByText("Take the train.")).toBeTruthy();
+    expect(screen.getByTestId("where").textContent).toBe("/artifacts?artifact=row-plan");
   });
 
   it("opens an artifact beside the list", async () => {

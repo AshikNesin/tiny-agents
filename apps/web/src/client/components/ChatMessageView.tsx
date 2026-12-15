@@ -1,4 +1,3 @@
-import dayjs from "dayjs";
 import type { TimelineMessage } from "../lib/chat-timeline";
 import { NO_TOOL_LABELS, type ToolLabelCatalog } from "../lib/tool-call-text";
 import { ownerText } from "../lib/attachment-notes";
@@ -8,6 +7,7 @@ import { PeerCard } from "./chat-message/PeerCard";
 import { TaskReportMessage, taskReportOf } from "./chat-message/TaskReport";
 import { UserMessage } from "./chat-message/UserMessage";
 import { WatchPromptLine } from "./chat-message/WatchPromptLine";
+import { messageTime } from "./chat-message/message-chrome";
 
 export { PeerIncomingCard } from "./chat-message/PeerCard";
 
@@ -18,12 +18,7 @@ export interface ChatMessageViewProps {
 }
 
 function resetTime(at: number): { short: string; full: string; iso: string } {
-  const d = dayjs(at);
-  return {
-    short: d.format("h:mm A"),
-    full: d.format("MMM D, YYYY · h:mm A"),
-    iso: d.toISOString(),
-  };
+  return { ...messageTime(at), iso: new Date(at).toISOString() };
 }
 
 export function ChatMessageView({

@@ -28,7 +28,13 @@ import { previewText } from "./bots.list";
 import { requireApprovalAnswer, type Viewer } from "../people/access";
 import { authorOf } from "../people/people.service";
 import { getBot, updateBotRow, type BotAgentRuntime } from "./bots.service";
-import type { ApprovalIntent, Bot, YoloState } from "../../../shared/api/bots";
+import type {
+  ApprovalIntent,
+  Bot,
+  ChatSearchHit,
+  ChatSearchResult,
+  YoloState,
+} from "../../../shared/api/bots";
 import { writeIntent } from "./tool-intent";
 import { withToolPicks } from "../../../shared/tool-picks";
 import type { ToolChoice } from "../../../shared/api/bots";
@@ -108,6 +114,34 @@ export async function chatHistory(
   return (await openBotChat(id, rt)).page(query);
 }
 
+const CHAT_SEARCH_MAX_HITS = 20;
+const CHAT_SEARCH_TEXT_CAP = 2_000;
+
+export async function searchChat(
+  id: string,
+  query: string,
+  rt: BotAgentRuntime = runtime(),
+): Promise<ChatSearchResult> {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return { hits: [] };
+  const { messages } = await (await openBotChat(id, rt)).read();
+  const hits: ChatSearchHit[] = [];
+  for (let i = messages.length - 1; i >= 0 && hits.length < CHAT_SEARCH_MAX_HITS; i--) {
+    const message = messages[i]!;
+    if (message.role !== "user" && message.role !== "assistant") continue;
+    const text = message.text.trim();
+    const lower = text.toLowerCase();
+    if (!text || !words.every((word) => lower.includes(word))) continue;
+    hits.push({
+      id: message.id,
+      role: message.role,
+      text: text.slice(0, CHAT_SEARCH_TEXT_CAP),
+      createdAt: message.createdAt,
+    });
+  }
+  return { hits };
+}
+
 export async function toolImage(
   id: string,
   callId: string,
@@ -174,7 +208,11 @@ export async function rewindChat(id: string, at: string, rt: BotAgentRuntime = r
   if (rt.isBusy(ref))
     throw Boom.conflict("Stop the reply before going back to an earlier message.");
   const { messages } = await rt.readChat(ref);
-  const index = messages.findIndex((message) => message.id === at && message.role === "user");
+  const latestReset = (message: (typeof messages)[number]) =>
+    message.role === "marker" && message.marker === "reset" && message === messages.at(-1);
+  const index = messages.findIndex(
+    (message) => message.id === at && (message.role === "user" || latestReset(message)),
+  );
   if (index < 0) throw Boom.notFound("That message is not in this chat.");
   const before = messages.slice(0, index).findLast((message) => /^e\d+$/.test(message.id));
   const conversationId = before

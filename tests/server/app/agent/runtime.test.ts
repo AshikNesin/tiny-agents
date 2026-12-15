@@ -274,6 +274,45 @@ describe("AgentRuntime", () => {
   );
 
   it(
+    "answers a steer that missed the reply on its own, before the follow-up queued after it",
+    { timeout: 20_000 },
+    async () => {
+      const runtime = await openTestRuntime({
+        storePath: ":memory:",
+        tokensPerSecond: 5,
+        reply: (text) => `Reply to ${text}, padded for a slow stream`,
+      });
+      try {
+        const ref = await runtime.createConversation({ modelId: TEST_MODEL, systemPrompt: "" });
+        const chat = await observeChat(runtime, ref);
+        await runtime.submit(ref, { requestId: "mixed-1", text: "first" });
+        await until(() => chat.state().busy, "the run to start");
+        await runtime.submit(ref, { requestId: "mixed-2", text: "S2 steer", whenBusy: "steer" });
+        await runtime.submit(ref, { requestId: "mixed-3", text: "Q2 queue", whenBusy: "followUp" });
+        await until(() => chat.state().queued.length === 2, "both to queue");
+
+        await until(
+          async () =>
+            finishedReplyTo(await runtime.readChat(ref), "mixed-3").status === "answered" &&
+            chat.state().messages.at(-1)?.status === "done",
+          "the queued message's reply",
+        );
+        expect(chat.state().messages.map((message) => `${message.role}:${message.text}`)).toEqual([
+          "user:first",
+          "assistant:Reply to first, padded for a slow stream",
+          "user:S2 steer",
+          "assistant:Reply to S2 steer, padded for a slow stream",
+          "user:Q2 queue",
+          "assistant:Reply to Q2 queue, padded for a slow stream",
+        ]);
+        await chat.stop();
+      } finally {
+        await runtime.close();
+      }
+    },
+  );
+
+  it(
     "answers every follow-up queued behind a busy reply in one run (#396)",
     { timeout: 20_000 },
     async () => {

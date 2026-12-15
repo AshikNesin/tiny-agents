@@ -79,7 +79,8 @@ export function CommandPalette({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const mutations = useTaskMutations();
-  const [query, setQuery] = useState("");
+  const query = useCommandPaletteStore((state) => state.query);
+  const setQuery = useCommandPaletteStore((state) => state.setQuery);
   const [tab, setTab] = useState(ALL_TAB);
   const [handOverDraft, setHandOverDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -91,7 +92,7 @@ export function CommandPalette({
       setHandOverDraft(null);
       setBusy(false);
     }
-  }, [open]);
+  }, [open, setQuery]);
 
   const trimmed = query.trim();
   const parsedTodo = useMemo(

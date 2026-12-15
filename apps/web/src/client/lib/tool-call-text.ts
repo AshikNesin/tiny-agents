@@ -380,7 +380,8 @@ export function workLine(
     };
   }
   const toolTime = calls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
-  const elapsed = Math.max(toolTime, work.createdAt - work.startedAt);
+  const waited = calls.reduce((sum, call) => sum + (call.waitedMs ?? 0), 0);
+  const elapsed = Math.max(toolTime, work.createdAt - work.startedAt - waited);
   const title =
     calls.length === 0
       ? "Thought"

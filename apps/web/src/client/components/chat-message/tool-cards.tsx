@@ -173,6 +173,13 @@ export function ApprovalDecision({
   const written = useWrittenIntent(call, draft.wantsWrittenIntent, actions);
   const text = written ? approvalText(call, botName, labels, written) : draft;
   const inline = variant === "inline";
+  const [hint, setHint] = useState<string | null>(null);
+  const showHint = (next: string) => ({
+    onPointerEnter: () => setHint(next),
+    onPointerLeave: () => setHint(null),
+    onFocus: () => setHint(next),
+    onBlur: () => setHint(null),
+  });
   const body = (
     <>
       <div className="flex min-w-0 items-start gap-2">
@@ -246,6 +253,7 @@ export function ApprovalDecision({
             disabled={busy}
             onClick={() => void decide("always", "approved", gatedCall(call).name)}
             title={text.alwaysAllowHint}
+            {...showHint(text.alwaysAllowHint)}
           >
             Always allow
           </DecisionButton>
@@ -258,6 +266,7 @@ export function ApprovalDecision({
             disabled={busy}
             onClick={() => void decide("every-bot", "approved", gatedCall(call).name, true)}
             title={text.allowEveryBotHint}
+            {...showHint(text.allowEveryBotHint)}
           >
             Allow for every bot
           </DecisionButton>
@@ -286,6 +295,11 @@ export function ApprovalDecision({
           </DecisionButton>
         </div>
       </div>
+      {hint && (
+        <p data-testid="approval-hint" className="text-muted-foreground -mt-1 text-[11px]">
+          {hint}.
+        </p>
+      )}
     </>
   );
   return inline ? (

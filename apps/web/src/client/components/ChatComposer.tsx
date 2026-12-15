@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { AtSign, ListPlus, Paperclip, Plus, Wrench } from "lucide-react";
+import { ArrowUp, AtSign, ListPlus, Paperclip, Plus, Square, Wrench } from "lucide-react";
 import { useViewer, viewerRole } from "../queries/viewer";
 import { useSkills } from "../queries/skills";
 import { useBotTools } from "../queries/bot-tools";
@@ -423,7 +423,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
           )}
           {staged.some((item) => item.ref?.kind === "image") && model && !model.vision && (
             <p className="text-muted-foreground px-3.5 pt-1.5 text-[11px]">
-              {model.name} reads images with the see_image tool
+              {model.name} can’t see images itself; a helper describes them to it
             </p>
           )}
           {tools.length > 0 && (
@@ -476,6 +476,15 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             readOnly={dictation.active}
             className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-[3.25rem] w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.5] outline-none disabled:opacity-50 md:text-[15px]"
           />
+          {busy && coarsePointer && (
+            <p
+              data-testid="composer-busy-legend"
+              className="text-muted-foreground flex flex-wrap items-center gap-x-1 px-4 text-[11px] [&_svg]:size-3"
+            >
+              <ArrowUp aria-hidden /> adds to this reply · <ListPlus aria-hidden /> sends after it ·{" "}
+              <Square aria-hidden /> stops it
+            </p>
+          )}
           <div className="flex min-w-0 items-center gap-0.5 px-2 pt-1 pb-2">
             <DropdownMenu>
               <DropdownMenuTrigger

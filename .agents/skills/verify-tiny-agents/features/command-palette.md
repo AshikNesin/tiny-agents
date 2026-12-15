@@ -11,6 +11,7 @@ The ⌘K / Ctrl+K search palette jumps anywhere from anywhere. It opens from the
 - `palette-page` picking a page (`Memory`, `Settings`, `Home`, …) navigates there.
 - `palette-new-bot` Actions → `New bot` opens the `New bot` dialog.
 - `palette-unique` each group and command is listed once.
+- `palette-this-chat` on `/chats/<botId>`, two or more typed characters also search that chat's messages (`GET /api/v1/bots/<id>/search?q=`): group `This chat`, one option per message holding every word, newest first, described `You · <time>` or `<bot> · <time>`. Picking one opens `/chats/<botId>?message=<id>`: the chat loads earlier pages until the message is there, scrolls it to the middle, tints it (`data-highlighted`) for two seconds and drops `?message`.
 
 ## How to get to it (user POV)
 
