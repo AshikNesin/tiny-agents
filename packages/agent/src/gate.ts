@@ -509,15 +509,17 @@ async function yoloOnce(call: GateCall): Promise<boolean> {
   return api.memo("gate:yolo", decided, context);
 }
 
-const reviewMemo = durableMemo<ReviewVerdict>(
+const reviewMemo = durableMemo<ReviewVerdict | null>(
   "gate:review",
-  z.object({
-    approve: z.boolean(),
-    classifier: z.string(),
-    requested: z.number().optional(),
-    risk: z.number().optional(),
-    error: z.string().optional(),
-  }),
+  z
+    .object({
+      approve: z.boolean(),
+      classifier: z.string(),
+      requested: z.number().optional(),
+      risk: z.number().optional(),
+      error: z.string().optional(),
+    })
+    .nullable(),
 );
 
 async function reviewOnce(
@@ -527,7 +529,7 @@ async function reviewOnce(
 ): Promise<ReviewVerdict | undefined> {
   const { api, context } = call;
   const stored = await reviewMemo.read(api, context);
-  if (stored) return stored;
+  if (stored !== undefined) return stored ?? undefined;
   if (!(await mayAutoReview(call.name, api, context))) return undefined;
   let owner: number | undefined;
   try {
@@ -543,5 +545,5 @@ async function reviewOnce(
     instructions: await call.instructions(),
     ownerMessages: messages,
   });
-  return reviewMemo.keep(api, verdict, context);
+  return (await reviewMemo.keep(api, verdict ?? null, context)) ?? undefined;
 }

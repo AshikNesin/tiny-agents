@@ -233,6 +233,25 @@ describe("Tool gate", () => {
       expect(reviewer.inputs).toHaveLength(1);
     }, 15_000);
 
+    it("falls back to asking the owner when no classifier model is configured", async () => {
+      const calls: ReviewInput[] = [];
+      const reviewer: Reviewer = async (input) => {
+        calls.push(input);
+        return undefined;
+      };
+      const { runtime, ref, chat, send, sent } = await setup([], {
+        reviewer,
+        autoReview: true,
+      });
+      await send(ref, { requestId: "r1", text: "send_email unset@x.dev" });
+      const waiting = await awaitingApproval(chat, "send_email");
+      expect(sent).toEqual([]);
+      await runtime.decideApproval(ref, waiting.taskId!, "approved");
+      expect(await until(() => chat.results()[0], "reply")).toBe("Sent to unset@x.dev");
+      expect(chat.toolCall("send_email")).toMatchObject({ status: "done", approval: "approved" });
+      expect(calls).toHaveLength(1);
+    }, 15_000);
+
     it("stops when the owner turns it off", async () => {
       const reviewer = fakeReviewer(true);
       const { runtime, ref, chat, send, config } = await setup([], {
