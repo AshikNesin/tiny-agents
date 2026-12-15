@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Brain, ChevronRight, History, Plus, Search, Trash2 } from "lucide-react";
@@ -15,6 +15,7 @@ import type { BotListEntry } from "../../../shared/api/bots";
 import type { MemoryPageRecord, MemoryPageScope } from "../../../shared/api/memories";
 import { memoriesApi } from "../../lib/memories-api";
 import { errorMessage } from "../../lib/errors";
+import { isModEnter } from "../../lib/form-keys";
 import { ResourceView } from "../../components/ResourceView";
 import { SearchField, rowsClass, sectionLabelClass } from "../../components/library";
 import {
@@ -264,7 +265,11 @@ export function MemoryPage() {
                             size="sm"
                             className="text-muted-foreground"
                             disabled={busyId === `${bot.id}:dream` || !learning}
-                            title="Merge repeated notes and drop stale ones in this bot's memory"
+                            title={
+                              learning
+                                ? "Merge repeated notes and drop stale ones in this bot's memory"
+                                : "Turn on learning to tidy up"
+                            }
                             onClick={() => void runDream(bot)}
                           >
                             Tidy up
@@ -394,6 +399,7 @@ function MemoryRow({
   const saved = page?.content ?? "";
   const currentKey = `${page?.id ?? "none"}:${page?.revision ?? 0}`;
   const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState(saved);
   const [loadedKey, setLoadedKey] = useState(currentKey);
   const [saving, setSaving] = useState(false);
@@ -436,6 +442,7 @@ function MemoryRow({
     <li>
       <div className="group flex min-h-11 items-center gap-1 rounded-lg pr-1 hover:bg-muted/60">
         <button
+          ref={toggleRef}
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
@@ -498,8 +505,20 @@ function MemoryRow({
       {open && (
         <div className="space-y-2 pt-1 pb-3 pl-7.5">
           <Textarea
+            autoFocus
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (isModEnter(e)) {
+                e.preventDefault();
+                if (dirty && !saving && !over) void save();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                cancel();
+                toggleRef.current?.focus();
+              }
+            }}
             rows={Math.max(4, Math.min(16, draft.split("\n").length + 1))}
             placeholder={placeholder}
             aria-label={path}

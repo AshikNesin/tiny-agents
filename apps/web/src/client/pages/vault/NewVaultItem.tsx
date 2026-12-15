@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
@@ -16,6 +16,7 @@ import {
   SECRET_FIELDS,
 } from "../../lib/vault-api";
 import { useVaultMutations } from "../../queries/vault";
+import { submitOnModEnter } from "../../lib/form-keys";
 import { defaultPolicy, PolicyForm, suggestHandle } from "../../components/vault/PolicyForm";
 import { SecretInput } from "../../components/vault/SecretInput";
 import { KIND_DEFAULT_TOOLS } from "../../../shared/vault-kinds";
@@ -62,7 +63,13 @@ export function ValueFieldInput({
   }
   if (field === "notes" || field.endsWith("address")) {
     return (
-      <Textarea id={id} rows={2} value={value} onChange={(event) => onChange(event.target.value)} />
+      <Textarea
+        id={id}
+        rows={2}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={submitOnModEnter}
+      />
     );
   }
   return (
@@ -87,7 +94,11 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
   const [saving, setSaving] = useState(false);
   const usesWebsite = kind === "login" || kind === "card";
 
-  const save = async () => {
+  const canSave = !saving && title.trim() !== "" && policy.handle !== "";
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!canSave) return;
     setSaving(true);
     try {
       const urls = website
@@ -113,72 +124,80 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
 
   return (
     <PageLayout title={`New ${KIND_LABEL[kind].toLowerCase()}`} backTo="/vault">
-      <Section title="Details">
-        <div className="space-y-5 pt-1">
-          <Field label="Name" htmlFor="new-title">
-            <Input
-              id="new-title"
-              value={title}
-              onChange={(event) => {
-                setTitle(event.target.value);
-                if (!handleTouched.current)
-                  setPolicy((prev) => ({ ...prev, handle: suggestHandle(event.target.value) }));
-              }}
-              placeholder={kind === "card" ? "Amex personal" : "GitHub"}
-            />
-          </Field>
-          {usesWebsite && (
-            <Field
-              label="Website"
-              htmlFor="new-website"
-              hint="Its origin is where bots may fill this item."
-            >
+      <form noValidate className="space-y-8" onSubmit={(event) => void save(event)}>
+        <Section title="Details">
+          <div className="space-y-5 pt-1">
+            <Field label="Name" htmlFor="new-title">
               <Input
-                id="new-website"
-                value={website}
-                onChange={(event) => setWebsite(event.target.value)}
-                placeholder={
-                  kind === "card" ? "https://shop.example.com" : "https://github.com/login"
-                }
+                id="new-title"
+                autoFocus
+                value={title}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  if (!handleTouched.current)
+                    setPolicy((prev) => ({ ...prev, handle: suggestHandle(event.target.value) }));
+                }}
+                placeholder={kind === "card" ? "Amex personal" : "GitHub"}
               />
             </Field>
-          )}
-          {FIELDS_BY_KIND[kind].map((field) => (
-            <Field key={field} label={FIELD_LABEL[field]} htmlFor={`new-${field}`}>
-              <ValueFieldInput
-                field={field}
-                value={values[field] ?? ""}
-                onChange={(value) => setValues((prev) => ({ ...prev, [field]: value }))}
-                idPrefix="new"
-              />
-            </Field>
-          ))}
-        </div>
-      </Section>
+            {usesWebsite && (
+              <Field
+                label="Website"
+                htmlFor="new-website"
+                hint="Its origin is where bots may fill this item."
+              >
+                <Input
+                  id="new-website"
+                  value={website}
+                  onChange={(event) => setWebsite(event.target.value)}
+                  placeholder={
+                    kind === "card" ? "https://shop.example.com" : "https://github.com/login"
+                  }
+                />
+              </Field>
+            )}
+            {FIELDS_BY_KIND[kind].map((field) => (
+              <Field key={field} label={FIELD_LABEL[field]} htmlFor={`new-${field}`}>
+                <ValueFieldInput
+                  field={field}
+                  value={values[field] ?? ""}
+                  onChange={(value) => setValues((prev) => ({ ...prev, [field]: value }))}
+                  idPrefix="new"
+                />
+              </Field>
+            ))}
+          </div>
+        </Section>
 
-      <Section title="Who may use it">
-        <div className="pt-1">
-          <PolicyForm
-            kind={kind}
-            value={policy}
-            onChange={(next) => {
-              if (next.handle !== policy.handle) handleTouched.current = true;
-              setPolicy(next);
-            }}
-            defaultTools={KIND_DEFAULT_TOOLS[kind]}
-            idPrefix="new-policy"
-          />
-        </div>
-      </Section>
+        <Section title="Who may use it">
+          <div className="pt-1">
+            <PolicyForm
+              kind={kind}
+              value={policy}
+              onChange={(next) => {
+                if (next.handle !== policy.handle) handleTouched.current = true;
+                setPolicy(next);
+              }}
+              defaultTools={KIND_DEFAULT_TOOLS[kind]}
+              idPrefix="new-policy"
+            />
+          </div>
+        </Section>
 
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={() => void navigate("/vault")} disabled={saving}>
-          Cancel
-        </Button>
-        <Button onClick={() => void save()} disabled={saving || !title.trim() || !policy.handle}>
-          Save
-        </Button>
-      </div>
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => void navigate("/vault")}
+            disabled={saving}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={!canSave}>
+            Save
+          </Button>
+        </div>
+      </form>
     </PageLayout>
   );
 }

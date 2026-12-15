@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -26,6 +26,7 @@ import {
   MAX_PROGRESS_CHARS,
 } from "../../../../shared/routines-schedule";
 import { errorMessage } from "../../../lib/errors";
+import { submitOnModEnter } from "../../../lib/form-keys";
 import {
   compileSchedule,
   defaultForm,
@@ -95,7 +96,9 @@ export function RoutineEditor({
   const set = <K extends keyof EditorForm>(key: K, value: EditorForm[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
 
-  const save = async () => {
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
     if (bots === null || bots.length === 0) {
       toast.error("Create a bot first");
       return;
@@ -141,140 +144,149 @@ export function RoutineEditor({
         <DialogHeader>
           <DialogTitle>{routine ? "Edit schedule" : "New schedule"}</DialogTitle>
         </DialogHeader>
-        <DialogBody>
-          <div className="space-y-5">
-            <div className="space-y-1.5">
-              <Label>Bot</Label>
-              <Select value={form.botId} onValueChange={(v) => set("botId", v)}>
-                <SelectTrigger aria-label="Bot" className="w-full">
-                  <SelectValue placeholder={bots === null ? "Loading bots…" : "Pick a bot"} />
-                </SelectTrigger>
-                <SelectContent position="popper" className="max-h-72">
-                  {(bots ?? []).map((bot) => (
-                    <SelectItem key={bot.id} value={bot.id}>
-                      {bot.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Each run</Label>
-              <Select value={form.action} onValueChange={(v) => set("action", v as RoutineAction)}>
-                <SelectTrigger aria-label="Each run" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectItem value="ask">Ask the bot, post its reply</SelectItem>
-                  <SelectItem value="say">Post this text as-is (no model)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="routine-prompt">{form.action === "say" ? "Message" : "Prompt"}</Label>
-              <Textarea
-                id="routine-prompt"
-                rows={4}
-                className="min-h-24"
-                value={form.prompt}
-                maxLength={MAX_PROMPT_CHARS}
-                onChange={(e) => set("prompt", e.target.value)}
-                placeholder={
-                  form.action === "say"
-                    ? "What should the message say?"
-                    : "What should the bot do each run? When there's nothing new, it stays quiet."
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="routine-name">
-                Name <span className="font-normal text-muted-foreground">(optional)</span>
-              </Label>
-              <Input
-                id="routine-name"
-                value={form.name}
-                maxLength={MAX_NAME_CHARS}
-                onChange={(e) => set("name", e.target.value)}
-                placeholder={nameFromPrompt(form.prompt) || "e.g. Morning digest"}
-              />
-            </div>
-
-            <ScheduleFields form={form} set={set} timeZone={timeZone} />
-
-            <div className="grid gap-5 sm:grid-cols-2 sm:gap-3">
+        <form noValidate className="contents" onSubmit={(event) => void save(event)}>
+          <DialogBody>
+            <div className="space-y-5">
               <div className="space-y-1.5">
-                <Label htmlFor="routine-tz">Time zone</Label>
-                <Input
-                  id="routine-tz"
-                  value={form.tz}
-                  onChange={(e) => set("tz", e.target.value)}
-                  placeholder="Your default"
-                />
+                <Label>Bot</Label>
+                <Select value={form.botId} onValueChange={(v) => set("botId", v)}>
+                  <SelectTrigger aria-label="Bot" className="w-full">
+                    <SelectValue placeholder={bots === null ? "Loading bots…" : "Pick a bot"} />
+                  </SelectTrigger>
+                  <SelectContent position="popper" className="max-h-72">
+                    {(bots ?? []).map((bot) => (
+                      <SelectItem key={bot.id} value={bot.id}>
+                        {bot.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="routine-check">Only when this changes</Label>
-                <Input
-                  id="routine-check"
-                  type="url"
-                  value={form.checkUrl}
-                  onChange={(e) => set("checkUrl", e.target.value)}
-                  placeholder="Optional, https://…"
-                />
+                <Label>Each run</Label>
+                <Select
+                  value={form.action}
+                  onValueChange={(v) => set("action", v as RoutineAction)}
+                >
+                  <SelectTrigger aria-label="Each run" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectItem value="ask">Ask the bot, post its reply</SelectItem>
+                    <SelectItem value="say">Post this text as-is (no model)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
-            </div>
-
-            {routine && (
               <div className="space-y-1.5">
-                <Label htmlFor="routine-progress">Progress note</Label>
+                <Label htmlFor="routine-prompt">
+                  {form.action === "say" ? "Message" : "Prompt"}
+                </Label>
                 <Textarea
-                  id="routine-progress"
-                  rows={3}
-                  value={form.progress}
-                  maxLength={MAX_PROGRESS_CHARS}
-                  onChange={(e) => set("progress", e.target.value)}
-                  placeholder="Empty. A run can keep notes here for the next run."
+                  id="routine-prompt"
+                  rows={4}
+                  className="min-h-24"
+                  value={form.prompt}
+                  maxLength={MAX_PROMPT_CHARS}
+                  onChange={(e) => set("prompt", e.target.value)}
+                  onKeyDown={submitOnModEnter}
+                  placeholder={
+                    form.action === "say"
+                      ? "What should the message say?"
+                      : "What should the bot do each run? When there's nothing new, it stays quiet."
+                  }
                 />
-                <p className="text-xs text-muted-foreground">
-                  Each run writes this with save_routine_progress, and the next run reads it. Clear
-                  it to start over.
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="routine-name">
+                  Name <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="routine-name"
+                  value={form.name}
+                  maxLength={MAX_NAME_CHARS}
+                  onChange={(e) => set("name", e.target.value)}
+                  placeholder={nameFromPrompt(form.prompt) || "e.g. Morning digest"}
+                />
+              </div>
+
+              <ScheduleFields form={form} set={set} timeZone={timeZone} />
+
+              <div className="grid gap-5 sm:grid-cols-2 sm:gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="routine-tz">Time zone</Label>
+                  <Input
+                    id="routine-tz"
+                    value={form.tz}
+                    onChange={(e) => set("tz", e.target.value)}
+                    placeholder="Your default"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="routine-check">Only when this changes</Label>
+                  <Input
+                    id="routine-check"
+                    type="url"
+                    value={form.checkUrl}
+                    onChange={(e) => set("checkUrl", e.target.value)}
+                    placeholder="Optional, https://…"
+                  />
+                </div>
+              </div>
+
+              {routine && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="routine-progress">Progress note</Label>
+                  <Textarea
+                    id="routine-progress"
+                    rows={3}
+                    value={form.progress}
+                    maxLength={MAX_PROGRESS_CHARS}
+                    onChange={(e) => set("progress", e.target.value)}
+                    onKeyDown={submitOnModEnter}
+                    placeholder="Empty. A run can keep notes here for the next run."
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Each run writes this with save_routine_progress, and the next run reads it.
+                    Clear it to start over.
+                  </p>
+                </div>
+              )}
+
+              <div className="border-border space-y-1.5 border-t pt-4">
+                <p className="text-muted-foreground text-xs font-medium">Next runs</p>
+                {compiled.schedule && preview ? (
+                  <>
+                    <p className="text-sm">{preview.sentence}</p>
+                    <ul className="space-y-0.5">
+                      {preview.times.map((time) => (
+                        <li key={time} className="text-xs text-muted-foreground">
+                          {time}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{compiled.error}</p>
+                )}
+                <p className="text-muted-foreground text-xs">
+                  The bot posts each run's message in its chat.
                 </p>
               </div>
-            )}
-
-            <div className="border-border space-y-1.5 border-t pt-4">
-              <p className="text-muted-foreground text-xs font-medium">Next runs</p>
-              {compiled.schedule && preview ? (
-                <>
-                  <p className="text-sm">{preview.sentence}</p>
-                  <ul className="space-y-0.5">
-                    {preview.times.map((time) => (
-                      <li key={time} className="text-xs text-muted-foreground">
-                        {time}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">{compiled.error}</p>
-              )}
-              <p className="text-muted-foreground text-xs">
-                The bot posts each run's message in its chat.
-              </p>
             </div>
-          </div>
-        </DialogBody>
+          </DialogBody>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            onClick={() => void save()}
-            disabled={saving || !compiled.schedule || !form.botId || !form.prompt.trim()}
-          >
-            {routine ? "Save" : "Create"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={saving || !compiled.schedule || !form.botId || !form.prompt.trim()}
+            >
+              {routine ? "Save" : "Create"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

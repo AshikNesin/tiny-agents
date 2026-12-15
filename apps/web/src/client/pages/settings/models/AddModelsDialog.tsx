@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Checkbox } from "@groot/ui/checkbox";
@@ -236,15 +236,19 @@ export function ModelChecklist({
           aria-label="Search models"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
         />
         <Button
+          type="button"
           variant="outline"
           size="sm"
           onClick={() => setChosen(new Set([...chosen, ...shown.map((m) => m.upstreamId)]))}
         >
           All
         </Button>
-        <Button variant="outline" size="sm" onClick={() => setChosen(new Set())}>
+        <Button type="button" variant="outline" size="sm" onClick={() => setChosen(new Set())}>
           None
         </Button>
       </div>
@@ -398,10 +402,7 @@ function Actions({
   canAdd,
   canTest,
   busy,
-  onCheck,
-  onConnect,
   onTest,
-  onAdd,
 }: {
   tab: "connect" | "single";
   checked: boolean;
@@ -410,29 +411,26 @@ function Actions({
   canAdd: boolean;
   canTest: boolean;
   busy: boolean;
-  onCheck: () => void;
-  onConnect: () => void;
   onTest: () => void;
-  onAdd: () => void;
 }) {
   if (tab === "single") {
     return (
       <>
-        <Button variant="outline" onClick={onTest} disabled={busy || !canTest}>
+        <Button type="button" variant="outline" onClick={onTest} disabled={busy || !canTest}>
           Test
         </Button>
-        <Button onClick={onAdd} disabled={busy || !canAdd}>
+        <Button type="submit" disabled={busy || !canAdd}>
           Add
         </Button>
       </>
     );
   }
   return checked || follow ? (
-    <Button onClick={onConnect} disabled={busy || !canConnect}>
+    <Button type="submit" disabled={busy || !canConnect}>
       Connect
     </Button>
   ) : (
-    <Button onClick={onCheck} disabled={busy}>
+    <Button type="submit" disabled={busy}>
       Check models
     </Button>
   );
@@ -561,67 +559,78 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
   );
   const fields = <ConnectionFields draft={draft} set={set} templates={templates} />;
 
+  const canConnect = follow || chosen.size > 0;
+  const canAdd = single.upstreamId.trim() !== "";
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (tab === "single") {
+      if (canAdd) void addSingle();
+    } else if (found !== null || follow) {
+      if (canConnect) void connect();
+    } else void check();
+  };
+
   return (
     <>
       <DialogHeader>
         <DialogTitle>Add models</DialogTitle>
         <DialogDescription>Keys go straight into the vault. Bots never see them.</DialogDescription>
       </DialogHeader>
-      <DialogBody>
-        <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
-          <TabsList className="mb-4">
-            <TabsTrigger value="connect">Connect a provider</TabsTrigger>
-            <TabsTrigger value="single">Add a single model</TabsTrigger>
-          </TabsList>
-          <TabsContent value="connect" className="space-y-4">
-            {fields}
-            {nameField}
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="model-follow"
-                checked={follow}
-                onCheckedChange={(checked) => setFollow(checked === true)}
-              />
-              <Label htmlFor="model-follow" className="font-normal">
-                Add every model it lists, and the ones it adds later
-              </Label>
-            </div>
-            {follow && found && found.length > 0 && (
-              <Text variant="meta" className="block">
-                Adds the {found.length} models it lists now.
-              </Text>
-            )}
-            {!follow && found && found.length > 0 && (
-              <ModelChecklist models={found} chosen={chosen} setChosen={setChosen} />
-            )}
-          </TabsContent>
-          <TabsContent value="single" className="space-y-4">
-            {fields}
-            <SingleModelFields single={single} setSingle={setSingle} />
-            {nameField}
-            {tested && (
-              <Text variant="meta" tone="success" className="block">
-                {tested}
-              </Text>
-            )}
-          </TabsContent>
-        </Tabs>
-      </DialogBody>
-      <DialogFooter>
-        <Actions
-          tab={tab}
-          checked={found !== null}
-          follow={follow}
-          canConnect={follow || chosen.size > 0}
-          canAdd={single.upstreamId.trim() !== ""}
-          canTest={single.upstreamId.trim() !== "" && draft.kind !== "auto"}
-          busy={busy}
-          onCheck={check}
-          onConnect={connect}
-          onTest={test}
-          onAdd={addSingle}
-        />
-      </DialogFooter>
+      <form noValidate className="contents" onSubmit={submit}>
+        <DialogBody>
+          <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
+            <TabsList className="mb-4">
+              <TabsTrigger value="connect">Connect a provider</TabsTrigger>
+              <TabsTrigger value="single">Add a single model</TabsTrigger>
+            </TabsList>
+            <TabsContent value="connect" className="space-y-4">
+              {fields}
+              {nameField}
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="model-follow"
+                  checked={follow}
+                  onCheckedChange={(checked) => setFollow(checked === true)}
+                />
+                <Label htmlFor="model-follow" className="font-normal">
+                  Add every model it lists, and the ones it adds later
+                </Label>
+              </div>
+              {follow && found && found.length > 0 && (
+                <Text variant="meta" className="block">
+                  Adds the {found.length} models it lists now.
+                </Text>
+              )}
+              {!follow && found && found.length > 0 && (
+                <ModelChecklist models={found} chosen={chosen} setChosen={setChosen} />
+              )}
+            </TabsContent>
+            <TabsContent value="single" className="space-y-4">
+              {fields}
+              <SingleModelFields single={single} setSingle={setSingle} />
+              {nameField}
+              {tested && (
+                <Text variant="meta" tone="success" className="block">
+                  {tested}
+                </Text>
+              )}
+            </TabsContent>
+          </Tabs>
+        </DialogBody>
+        <DialogFooter>
+          <Actions
+            tab={tab}
+            checked={found !== null}
+            follow={follow}
+            canConnect={canConnect}
+            canAdd={canAdd}
+            canTest={canAdd && draft.kind !== "auto"}
+            busy={busy}
+            onTest={test}
+          />
+        </DialogFooter>
+      </form>
     </>
   );
 }
