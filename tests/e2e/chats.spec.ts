@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { createBot, saveNewBot } from "./helpers/bots";
+import { login } from "./helpers/login";
 
 async function hasBotNamed(page: import("@playwright/test").Page, name: RegExp): Promise<boolean> {
   const response = await page.request.get("/api/v1/bots");
@@ -8,13 +10,7 @@ async function hasBotNamed(page: import("@playwright/test").Page, name: RegExp):
 
 test.describe("Chats", () => {
   test("create a bot and chat with a streamed reply that survives a refresh", async ({ page }) => {
-    await page.goto("/login");
-    await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await expect(page).toHaveURL(/\/tasks$/);
-    await page.goto("/chats");
-    await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
+    await login(page);
 
     const emptyCta = page.getByRole("button", { name: /create your first bot/i });
     if (await emptyCta.isVisible()) {
@@ -22,14 +18,7 @@ test.describe("Chats", () => {
     } else {
       await page.getByRole("button", { name: /new bot/i }).click();
     }
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await page.getByLabel("Name").fill(`Echo Bot ${Date.now()}`);
-    await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
-      timeout: 15_000,
-    });
-    await page.getByRole("button", { name: /create bot/i }).click();
-    await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
+    await saveNewBot(page, `Echo Bot ${Date.now()}`);
 
     await expect(page.getByRole("link", { name: /echo bot/i }).first()).toBeVisible();
 
@@ -46,21 +35,10 @@ test.describe("Chats", () => {
   test("bot list shows a typing state and unread badge for background replies", async ({
     page,
   }) => {
-    await page.goto("/login");
-    await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await expect(page).toHaveURL(/\/tasks$/);
-    await page.goto("/chats");
-    await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
+    await login(page);
 
     const hasBot = await hasBotNamed(page, /echo bot/i);
-    if (!hasBot) {
-      await page.getByRole("button", { name: /new bot/i }).click();
-      await page.getByLabel("Name").fill("Echo Bot");
-      await page.getByRole("button", { name: /create bot/i }).click();
-      await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
-    }
+    if (!hasBot) await createBot(page, "Echo Bot");
 
     await expect(page.getByRole("button", { name: /^search/i })).toBeVisible();
   });
@@ -69,35 +47,19 @@ test.describe("Chats", () => {
 test.describe("Chats — past chats (issue #101)", () => {
   test("find a past chat in the palette, read, continue and delete it", async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto("/login");
-    await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await expect(page).toHaveURL(/\/tasks$/);
-    await page.goto("/chats");
-    await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
+    await login(page);
 
     const name = `History Bot ${Date.now()}`;
-    await page.getByRole("button", { name: /new bot/i }).click();
-    await page.getByLabel("Name").fill(name);
-    await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
-      timeout: 15_000,
-    });
-    await page.getByRole("button", { name: /create bot/i }).click();
-    await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
+    const botId = await createBot(page, name);
 
     const composer = page.getByPlaceholder(/(?:ask|message) history bot/i);
+    await expect(composer).toBeVisible();
     await composer.fill("plan the goa trip");
     await composer.press("Enter");
     await expect(page.getByText(/Echo: plan the goa trip/i).first()).toBeVisible({
       timeout: 20_000,
     });
 
-    const bots = (await (await page.request.get("/api/v1/bots")).json()) as {
-      data: { id: string; name: string }[];
-    };
-    const botId = bots.data.find((bot) => bot.name === name)?.id;
-    expect(botId).toBeTruthy();
     const startOver = async () => {
       expect((await page.request.post(`/api/v1/bots/${botId}/reset`)).ok()).toBe(true);
       await page.reload();
@@ -147,24 +109,10 @@ test.describe("Chats — past chats (issue #101)", () => {
 
 test.describe("Chats — attachments (issue #17)", () => {
   test("attach an image, send, render, survive reload", async ({ page }) => {
-    await page.goto("/login");
-    await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await expect(page).toHaveURL(/\/tasks$/);
-    await page.goto("/chats");
-    await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
+    await login(page);
 
     const hasBot = await hasBotNamed(page, /attach bot/i);
-    if (!hasBot) {
-      await page.getByRole("button", { name: /new bot/i }).click();
-      await page.getByLabel("Name").fill("Attach Bot");
-      await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
-        timeout: 15_000,
-      });
-      await page.getByRole("button", { name: /create bot/i }).click();
-      await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
-    }
+    if (!hasBot) await createBot(page, "Attach Bot");
     await page
       .getByRole("link", { name: /attach bot/i })
       .first()
@@ -197,23 +145,9 @@ test.describe("Chats — attachments (issue #17)", () => {
   });
 
   test("image-only send works without text", async ({ page }) => {
-    await page.goto("/login");
-    await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await expect(page).toHaveURL(/\/tasks$/);
-    await page.goto("/chats");
-    await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
+    await login(page);
     const hasBot = await hasBotNamed(page, /attach bot/i);
-    if (!hasBot) {
-      await page.getByRole("button", { name: /new bot/i }).click();
-      await page.getByLabel("Name").fill("Attach Bot");
-      await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
-        timeout: 15_000,
-      });
-      await page.getByRole("button", { name: /create bot/i }).click();
-      await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
-    }
+    if (!hasBot) await createBot(page, "Attach Bot");
     await page
       .getByRole("link", { name: /attach bot/i })
       .first()
@@ -239,24 +173,10 @@ test.describe("Chats — steering (issue #9)", () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await page.goto("/login");
-    await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await expect(page).toHaveURL(/\/tasks$/);
-    await page.goto("/chats");
-    await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
+    await login(page);
 
     const hasBot = await hasBotNamed(page, /steer bot/i);
-    if (!hasBot) {
-      await page.getByRole("button", { name: /new bot/i }).click();
-      await page.getByLabel("Name").fill("Steer Bot");
-      await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
-        timeout: 15_000,
-      });
-      await page.getByRole("button", { name: /create bot/i }).click();
-      await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
-    }
+    if (!hasBot) await createBot(page, "Steer Bot");
     await page
       .getByRole("link", { name: /steer bot/i })
       .first()
