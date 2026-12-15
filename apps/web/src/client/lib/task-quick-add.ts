@@ -1,3 +1,5 @@
+import dayjs, { type Dayjs, type ManipulateType } from "dayjs";
+
 type QuickPriority = "low" | "medium" | "high";
 
 export interface QuickTask {
@@ -34,6 +36,22 @@ const PRIORITY_WORDS: Record<string, QuickPriority> = {
   high: "high",
   medium: "medium",
   low: "low",
+};
+const RELATIVE_UNITS: Record<string, { unit: ManipulateType; setsTime: boolean }> = {
+  minute: { unit: "minute", setsTime: true },
+  minutes: { unit: "minute", setsTime: true },
+  min: { unit: "minute", setsTime: true },
+  mins: { unit: "minute", setsTime: true },
+  hour: { unit: "hour", setsTime: true },
+  hours: { unit: "hour", setsTime: true },
+  hr: { unit: "hour", setsTime: true },
+  hrs: { unit: "hour", setsTime: true },
+  day: { unit: "day", setsTime: false },
+  days: { unit: "day", setsTime: false },
+  week: { unit: "week", setsTime: false },
+  weeks: { unit: "week", setsTime: false },
+  wk: { unit: "week", setsTime: false },
+  wks: { unit: "week", setsTime: false },
 };
 
 function stripTrailingPunct(word: string): string {
@@ -107,66 +125,37 @@ function matchTime(
   return matchBareTime(words, index);
 }
 
+function nextWeekdayDate(now: Dayjs, weekday: number): Dayjs {
+  const ahead = (weekday - now.day() + 7) % 7 || 7;
+  return now.add(ahead, "day").startOf("day");
+}
+
 function matchRelative(
   words: string[],
   index: number,
-  now: Date,
-): { day: Date; time?: [number, number]; consumed: number } | undefined {
+  now: Dayjs,
+): { day: Dayjs; time?: [number, number]; consumed: number } | undefined {
   if (words[index]?.toLowerCase() !== "in") return undefined;
   const rawAmount = words[index + 1];
   const rawUnit = words[index + 2];
   if (!rawAmount || !rawUnit || !/^\d+$/.test(rawAmount)) return undefined;
   const amount = Number(rawAmount);
   if (amount <= 0) return undefined;
-  const unit = stripTrailingPunct(rawUnit).toLowerCase();
-  if (unit === "minute" || unit === "minutes" || unit === "min" || unit === "mins") {
-    const target = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      now.getHours(),
-      now.getMinutes() + amount,
-    );
-    return {
-      day: new Date(target.getFullYear(), target.getMonth(), target.getDate()),
-      time: [target.getHours(), target.getMinutes()],
-      consumed: 3,
-    };
-  }
-  if (unit === "hour" || unit === "hours" || unit === "hr" || unit === "hrs") {
-    const target = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      now.getHours() + amount,
-      now.getMinutes(),
-    );
-    return {
-      day: new Date(target.getFullYear(), target.getMonth(), target.getDate()),
-      time: [target.getHours(), target.getMinutes()],
-      consumed: 3,
-    };
-  }
-  if (unit === "day" || unit === "days") {
-    return {
-      day: new Date(now.getFullYear(), now.getMonth(), now.getDate() + amount),
-      consumed: 3,
-    };
-  }
-  if (unit === "week" || unit === "weeks" || unit === "wk" || unit === "wks") {
-    return {
-      day: new Date(now.getFullYear(), now.getMonth(), now.getDate() + amount * 7),
-      consumed: 3,
-    };
-  }
-  return undefined;
+  const spec = RELATIVE_UNITS[stripTrailingPunct(rawUnit).toLowerCase()];
+  if (!spec) return undefined;
+  const target = now.add(amount, spec.unit);
+  return {
+    day: target.startOf("day"),
+    ...(spec.setsTime ? { time: [target.hour(), target.minute()] } : {}),
+    consumed: 3,
+  };
 }
 
 function matchMonthDay(
   words: string[],
   index: number,
-  now: Date,
-): { day: Date; consumed: number } | undefined {
+  now: Dayjs,
+): { day: Dayjs; consumed: number } | undefined {
   const rawMonth = words[index];
   const rawDay = words[index + 1];
   if (!rawMonth || !rawDay || hasTrailingPunct(rawMonth)) return undefined;
@@ -175,14 +164,12 @@ function matchMonthDay(
   const dayMatch = /^(\d{1,2})(?:st|nd|rd|th)?$/i.exec(stripTrailingPunct(rawDay));
   if (!dayMatch) return undefined;
   const dayNum = Number(dayMatch[1]);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let year = now.getFullYear();
-  let candidate = new Date(year, monthIndex, dayNum);
-  if (candidate.getMonth() !== monthIndex || candidate.getDate() !== dayNum) return undefined;
-  if (candidate.getTime() < today.getTime()) {
-    year += 1;
-    candidate = new Date(year, monthIndex, dayNum);
-    if (candidate.getMonth() !== monthIndex || candidate.getDate() !== dayNum) return undefined;
+  const today = now.startOf("day");
+  let candidate = now.startOf("year").month(monthIndex).date(dayNum);
+  if (candidate.month() !== monthIndex || candidate.date() !== dayNum) return undefined;
+  if (candidate.isBefore(today)) {
+    candidate = now.add(1, "year").startOf("year").month(monthIndex).date(dayNum);
+    if (candidate.month() !== monthIndex || candidate.date() !== dayNum) return undefined;
   }
   return { day: candidate, consumed: 2 };
 }
@@ -205,10 +192,11 @@ function tidyTitle(
 export function parseQuickTask(input: string, now = new Date()): QuickTask {
   const trimmed = input.trim();
   if (!trimmed) return { title: "" };
+  const baseNow = dayjs(now);
   const words = trimmed.split(/\s+/);
   const kept: string[] = [];
   let priority: QuickPriority | undefined;
-  let day: Date | undefined;
+  let day: Dayjs | undefined;
   let time: [number, number] | undefined;
   let consumed = false;
   let firstKeptIndex = -1;
@@ -238,7 +226,7 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
       continue;
     }
     if (!day && !time) {
-      const relative = matchRelative(words, i, now);
+      const relative = matchRelative(words, i, baseNow);
       if (relative) {
         day = relative.day;
         if (relative.time) time = relative.time;
@@ -248,21 +236,20 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
       }
     }
     if (!day && (lower === "today" || lower === "tonight")) {
-      day = new Date(now);
+      day = baseNow.startOf("day");
       if (lower === "tonight" && !time) time = [20, 0];
       consumed = true;
       continue;
     }
     if (!day && lower === "tomorrow") {
-      day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      day = baseNow.add(1, "day").startOf("day");
       consumed = true;
       continue;
     }
     if (!day && word.toLowerCase() === "next" && next) {
       const nextWeekday = matchWeekday(stripTrailingPunct(next).toLowerCase());
       if (nextWeekday !== -1) {
-        const ahead = (nextWeekday - now.getDay() + 7) % 7 || 7;
-        day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+        day = nextWeekdayDate(baseNow, nextWeekday);
         consumed = true;
         i += 1;
         continue;
@@ -271,12 +258,11 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
     if (!day) {
       const weekday = matchWeekday(lower);
       if (weekday !== -1) {
-        const ahead = (weekday - now.getDay() + 7) % 7 || 7;
-        day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+        day = nextWeekdayDate(baseNow, weekday);
         consumed = true;
         continue;
       }
-      const monthDay = matchMonthDay(words, i, now);
+      const monthDay = matchMonthDay(words, i, baseNow);
       if (monthDay) {
         day = monthDay.day;
         consumed = true;
@@ -305,11 +291,11 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
   if (!title) return { title: trimmed };
   if (!day && !time) return { title, ...(priority ? { priority } : {}) };
 
-  const base = day ?? new Date(now);
+  const base = day ?? baseNow;
   const [hours, minutes] = time ?? [23, 59];
-  let due = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hours, minutes);
-  if (!day && due.getTime() <= now.getTime()) {
-    due = new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1, hours, minutes);
+  let due = base.hour(hours).minute(minutes).second(0).millisecond(0);
+  if (!day && !due.isAfter(baseNow)) {
+    due = due.add(1, "day");
   }
-  return { title, due, ...(priority ? { priority } : {}) };
+  return { title, due: due.toDate(), ...(priority ? { priority } : {}) };
 }
