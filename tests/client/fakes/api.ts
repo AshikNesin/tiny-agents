@@ -11,6 +11,7 @@ export interface FakeRequest<Body = unknown> {
   query: URLSearchParams;
   body: Body;
   headers: Headers;
+  keepalive: boolean;
 }
 
 type Reply = (request: FakeRequest) => unknown;
@@ -94,6 +95,7 @@ export function fakeApi() {
       query: url.searchParams,
       body: bodyOf(init),
       headers: new Headers(init?.headers),
+      keepalive: init?.keepalive === true,
     };
     requests.push(request);
     if (route?.once) routes.splice(routes.indexOf(route), 1);

@@ -244,16 +244,20 @@ await journey(
       await expect(card(edited).getByRole("switch", { name: `Pause ${edited}` })).toBeChecked();
     });
 
-    await step("Delete asks first and removes the routine", async () => {
-      await card(edited).getByRole("button", { name: "Delete" }).click();
-      const confirm = page.getByRole("alertdialog", { name: `Delete "${edited}"?` });
-      await expect(confirm).toContainText("permanently deleted");
-      await confirm.getByRole("button", { name: "Delete" }).click();
-      await expect(page.getByText("Schedule deleted")).toBeVisible();
-      await expect(card(edited)).toHaveCount(0);
-      const res = await page.request.get(`/api/v1/routines/${editId}`);
-      expect(res.status()).toBe(404);
-    });
+    await step(
+      "Delete removes the routine at once, with Undo while the delete is held",
+      async () => {
+        await card(edited).getByRole("button", { name: "Delete" }).click();
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        await expect(card(edited)).toHaveCount(0);
+        await expect(page.getByText("Deleted", { exact: true })).toBeVisible();
+        await expect
+          .poll(async () => (await page.request.get(`/api/v1/routines/${editId}`)).status(), {
+            timeout: 15_000,
+          })
+          .toBe(404);
+      },
+    );
     await proof("deleted");
 
     // Wait for the once slot to fire by itself. Budget: up to 120 s until the slot, the next

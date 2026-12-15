@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from "react";
-import { matchPath, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { matchPath, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import {
   CalendarClock,
   Keyboard,
@@ -38,9 +38,38 @@ import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BADGED_FAVICON, documentTitle, waitingCount } from "../../lib/attention";
 import { syncThemeColor } from "../../lib/pwa";
+import { HistoryEntryContext, offsetKeeper, useScrollMemory } from "../../lib/scroll-memory";
+
+function useHistoryEntry() {
+  const { key } = useLocation();
+  const back = useNavigationType() === "POP";
+  return useMemo(() => ({ key, back }), [key, back]);
+}
 
 export function AppShell() {
-  const { pathname } = useLocation();
+  const entry = useHistoryEntry();
+  return (
+    <HistoryEntryContext.Provider value={entry}>
+      <Shell />
+    </HistoryEntryContext.Provider>
+  );
+}
+
+function usePageScroll() {
+  const scroller = useRef<HTMLDivElement>(null);
+  const { key } = useLocation();
+  const pushed = useNavigationType() === "PUSH";
+  useLayoutEffect(() => {
+    if (pushed && scroller.current) scroller.current.scrollTop = 0;
+  }, [key, pushed]);
+  useScrollMemory(scroller, "page", offsetKeeper);
+  return scroller;
+}
+
+function Shell() {
+  const location = useLocation();
+  const { pathname } = location;
+  const scroller = usePageScroll();
   const navigate = useNavigate();
   const loadBots = useBotsStore((s) => s.loadBots);
   const loadModels = useBotsStore((s) => s.loadModels);
@@ -72,8 +101,8 @@ export function AppShell() {
   useHotkey("mod+,", () => navigate("/settings"));
   useHotkey(NEW_BOT_KEYS, () => openCreateBot(), { enabled: !restricted });
   useEffect(() => {
-    void loadBots();
-    void loadModels();
+    void loadBots({ join: true });
+    void loadModels({ join: true });
     connectActivity();
     return () => disconnectActivity();
   }, [loadBots, loadModels, connectActivity, disconnectActivity]);
@@ -95,6 +124,10 @@ export function AppShell() {
   }, [resolvedTheme]);
 
   useEffect(() => setMobileOpen(false), [pathname, setMobileOpen]);
+  const setSettingsReturn = useUiStore((s) => s.setSettingsReturn);
+  useEffect(() => {
+    if (!isSettingsPath(pathname)) setSettingsReturn(pathname + location.search);
+  }, [pathname, location.search, setSettingsReturn]);
 
   const commandGroups = useMemo<CommandGroupEntry[]>(() => {
     const botGroup = botChatGroup(bots, navigate);
@@ -244,7 +277,7 @@ export function AppShell() {
       className="bg-background flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
     >
       {inSettings ? <SettingsSidebar /> : <AppSidebar />}
-      <div className="h-full min-w-0 flex-1 overflow-y-auto">
+      <div ref={scroller} className="h-full min-w-0 flex-1 overflow-y-auto">
         <div className={cn("bg-background text-foreground min-h-full", inChats && "h-full")}>
           <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
           <main className={cn("w-full", inChats ? "h-full overflow-hidden" : "min-h-full")}>

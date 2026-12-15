@@ -73,6 +73,48 @@ describe("subscribeSse", () => {
     second.close();
   });
 
+  it("keeps the app-wide stream on its own connection while page streams come and go", async () => {
+    const { fetchMock, calls } = hangingFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    const urls = () => fetchMock.mock.calls.map(([url]) => url);
+    const feed = subscribeSse(botStreams.events, { forLife: true, onEvent: () => undefined });
+    const first = subscribeSse(botStreams.chat, { params: { id: "b1" }, onEvent: () => undefined });
+    await tick();
+    first.close();
+    const second = subscribeSse(botStreams.chat, {
+      params: { id: "b2" },
+      onEvent: () => undefined,
+    });
+    await tick();
+
+    expect(urls()).toEqual([
+      "/api/v1/streams?path=%2Fapi%2Fv1%2Fevents",
+      "/api/v1/streams?path=%2Fapi%2Fv1%2Fbots%2Fb1%2Fstream",
+      "/api/v1/streams?path=%2Fapi%2Fv1%2Fbots%2Fb2%2Fstream",
+    ]);
+    expect(calls[0].aborted).toBe(false);
+    feed.close();
+    second.close();
+  });
+
+  it("drops a page stream that closes while another stays only once things settle", async () => {
+    const { fetchMock } = hangingFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    const kept = subscribeSse(botStreams.chat, { params: { id: "b1" }, onEvent: () => undefined });
+    const gone = subscribeSse(botStreams.chat, { params: { id: "b2" }, onEvent: () => undefined });
+    await tick();
+    gone.close();
+    await tick();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await tick(300);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/streams?path=%2Fapi%2Fv1%2Fbots%2Fb1%2Fstream&path=%2Fapi%2Fv1%2Fbots%2Fb2%2Fstream",
+      "/api/v1/streams?path=%2Fapi%2Fv1%2Fbots%2Fb1%2Fstream",
+    ]);
+    kept.close();
+  });
+
   it("tells a refused stream its status through onRefused, and gives it no event", async () => {
     const respond = (status: number, frames: string[]) =>
       vi.fn(() =>

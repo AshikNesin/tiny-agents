@@ -480,17 +480,65 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     expect(await screen.findByText("Schedule created")).toBeInTheDocument();
   });
 
-  it("deletes a schedule once the owner confirms", async () => {
+  it("deletes a schedule at once and holds the delete, sent with keepalive if the page closes", async () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
 
     await pick(user, "Delete");
-    const dialog = await screen.findByRole("alertdialog");
-    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-    await waitFor(() => expect(api.sent("DELETE", "/routines/r1")).toHaveLength(1));
-    expect(await screen.findByText("Schedule deleted")).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(await screen.findByText("Nothing is scheduled")).toBeInTheDocument();
+    expect(await screen.findByText("Deleted")).toBeInTheDocument();
+    expect(api.sent("DELETE", "/routines/r1")).toHaveLength(0);
+
+    window.dispatchEvent(new Event("pagehide"));
+    await waitFor(() =>
+      expect(api.sent("DELETE", "/routines/r1").map((request) => request.keepalive)).toEqual([
+        true,
+      ]),
+    );
+  });
+
+  it("puts the schedule back on Undo and never deletes it", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+
+    await pick(user, "Delete");
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+
+    const list = await screen.findByRole("list", { name: "Scheduled work" });
+    expect(within(list).getByText("morning-digest")).toBeInTheDocument();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(api.sent("DELETE", "/routines/r1")).toHaveLength(0);
+  });
+
+  it("flips the switch before the server answers, and back with a message when it refuses", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    let answer: (fail: boolean) => void = () => undefined;
+    api.patch(
+      "/routines/:id",
+      () =>
+        new Promise((resolve, reject) => {
+          answer = (fail) =>
+            fail
+              ? reject(new ApiFailure(500, "The scheduler is down"))
+              : resolve({ ...routine, nextFireTimes: [] });
+        }),
+    );
+    mount();
+
+    await user.click(await screen.findByRole("switch", { name: "Pause morning-digest" }));
+
+    const paused = screen.getByRole("switch", { name: "Resume morning-digest" });
+    expect(paused.getAttribute("aria-checked")).toBe("false");
+    answer(true);
+    expect(await screen.findByText("The scheduler is down")).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Pause morning-digest" }).getAttribute("aria-checked"),
+    ).toBe("true");
   });
 
   it("clears an unsaved new routine when the editor is opened again", async () => {
