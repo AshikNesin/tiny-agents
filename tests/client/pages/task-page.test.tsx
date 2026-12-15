@@ -504,6 +504,26 @@ describe("a task's page", () => {
     );
   });
 
+  it("links the settings page a failed task's trouble names", async () => {
+    api.get("/tasks", () => [
+      handed({
+        conversationId: null,
+        state: "needs_you",
+        trouble:
+          'It could not start: Model "m" can\'t run right now (disabled). Check Settings → Models.',
+      }),
+    ]);
+    threadIs({ messages: [], waits: [], busy: false });
+    mount();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("(disabled). Check Settings → Models.");
+    expect(within(alert).getByRole("link", { name: "Settings → Models" })).toHaveAttribute(
+      "href",
+      "/settings/models",
+    );
+  });
+
   it("shows that a watch has a webhook URL without making a new one", async () => {
     api.get("/tasks", () => [handed({ origin: "watch", state: "waiting" })]);
     threadIs({ messages: [], waits: [], busy: false });
