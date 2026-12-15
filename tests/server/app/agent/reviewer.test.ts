@@ -75,8 +75,8 @@ describe("createReviewer", () => {
     ["the risk estimate is unsure", answers(0.99, 0.5, 0.3)],
   ])("leaves the card when %s", async (_why, given) => {
     const verdict = await createReviewer(fakeClassifier(given))(input);
-    expect(verdict.approve).toBe(false);
-    expect(verdict.error).toBeUndefined();
+    expect(verdict).toMatchObject({ approve: false });
+    expect(verdict?.error).toBeUndefined();
   });
 
   it("leaves the card when the classifier fails, times out or answers oddly", async () => {
@@ -263,11 +263,21 @@ describe("createClassifier (the classifier role, on Workers AI through the AI Ga
     return createClassifier({ catalog: () => catalog, models });
   }
 
-  it("is the classifier role's model, and refuses to run without one", async () => {
-    expect(classifierFor("jev").id).toBe("jev");
-    expect(classifierFor(undefined).id).toBe("none");
-    const verdict = await createReviewer(classifierFor(undefined))(input);
-    expect(verdict).toMatchObject({ approve: false, error: expect.stringMatching(/classifier/) });
+  it("is the classifier role's model, and skips review cleanly without one", async () => {
+    const configured = classifierFor("jev");
+    const unset = classifierFor(undefined);
+    expect(configured.id).toBe("jev");
+    expect(configured.configured).toBe(true);
+    expect(unset.id).toBe("none");
+    expect(unset.configured).toBe(false);
+
+    const events: ReviewEvent[] = [];
+    const verdict = await createReviewer(unset, { onReview: (event) => events.push(event) })(input);
+    expect(verdict).toBeUndefined();
+    expect(events).toEqual([]);
+    await expect(
+      unset.classify({ state: reviewState(input), questions: REVIEW_QUESTIONS }),
+    ).rejects.toThrow(/classifier/);
   });
 
   it("speaks Clef's wire format on Workers AI's /ai/run through the gateway", async () => {
@@ -378,7 +388,7 @@ describe("createClassifier (the classifier role, on Workers AI through the AI Ga
       ),
     );
     const verdict = await createReviewer(classifierFor("jev"))(input);
-    expect(verdict.approve).toBe(false);
-    expect(verdict.error).toBeTruthy();
+    expect(verdict?.approve).toBe(false);
+    expect(verdict?.error).toBeTruthy();
   });
 });

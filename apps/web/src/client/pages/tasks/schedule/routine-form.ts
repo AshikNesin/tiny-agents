@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import type { Routine, RoutineAction, Schedule } from "../../../../shared/api/routines";
 import {
   DEFAULT_TIME_ZONE,
@@ -20,10 +21,10 @@ export function browserTimeZone(): string {
 }
 
 function defaultOnceInput(timeZone: string, now = new Date()): string {
-  return localInputFromAt(
-    new Date(now.getTime() + 24 * 60 * 60_000).toISOString(),
-    timeZone,
-  ).replace(/T\d{2}:\d{2}$/, `T${DEFAULT_TIME}`);
+  return localInputFromAt(dayjs(now).add(1, "day").toISOString(), timeZone).replace(
+    /T\d{2}:\d{2}$/,
+    `T${DEFAULT_TIME}`,
+  );
 }
 
 export interface EditorForm {

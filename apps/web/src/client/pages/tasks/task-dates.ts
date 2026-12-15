@@ -1,13 +1,10 @@
-function startOfLocalDay(d: Date): number {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
+import dayjs from "dayjs";
 
 export function formatDue(iso: string): string {
-  const d = new Date(iso);
-  const now = new Date();
-  const allDay =
-    (d.getHours() === 23 && d.getMinutes() === 59) || (!d.getHours() && !d.getMinutes());
-  const days = Math.round((startOfLocalDay(d) - startOfLocalDay(now)) / 86_400_000);
+  const d = dayjs(iso);
+  const now = dayjs();
+  const allDay = (d.hour() === 23 && d.minute() === 59) || (d.hour() === 0 && d.minute() === 0);
+  const days = d.startOf("day").diff(now.startOf("day"), "day");
   const day =
     days === 0
       ? "Today"
@@ -15,18 +12,16 @@ export function formatDue(iso: string): string {
         ? "Tomorrow"
         : days === -1
           ? "Yesterday"
-          : d.toLocaleDateString(undefined, {
+          : d.toDate().toLocaleDateString(undefined, {
               month: "short",
               day: "numeric",
-              ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+              ...(d.year() === now.year() ? {} : { year: "numeric" }),
             });
   if (allDay) return day;
-  return `${day}, ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+  return `${day}, ${d.toDate().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
 }
 
 export function toLocalInput(iso: string | null): string {
   if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return dayjs(iso).format("YYYY-MM-DDTHH:mm");
 }

@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import type { BotListEntry } from "../../shared/api/bots";
 
 export const RECENT_FOLD_LIMIT = 5;
@@ -35,19 +36,17 @@ export function visibleRecent(
 }
 
 export function relativeTime(iso: string, now = Date.now()): string {
-  const at = new Date(iso).getTime();
-  if (Number.isNaN(at)) return "";
-  const minutes = Math.floor((now - at) / 60_000);
+  const date = dayjs(iso);
+  if (!date.isValid()) return "";
+  const current = dayjs(now);
+  const minutes = current.diff(date, "minute");
   if (minutes < 1) return "now";
   if (minutes < 60) return `${minutes}m`;
-  const date = new Date(at);
-  const today = new Date(now);
-  if (date.toDateString() === today.toDateString()) return `${Math.floor(minutes / 60)}h`;
-  const yesterday = new Date(now - 24 * 60 * 60_000);
-  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-  if (now - at < 6 * 24 * 60 * 60_000)
-    return date.toLocaleDateString(undefined, { weekday: "short" });
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (date.isSame(current, "day")) return `${Math.floor(minutes / 60)}h`;
+  if (date.isSame(current.subtract(1, "day"), "day")) return "Yesterday";
+  if (current.diff(date, "day") < 6)
+    return date.toDate().toLocaleDateString(undefined, { weekday: "short" });
+  return date.toDate().toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
 export function previewLine(text: string): string {

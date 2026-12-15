@@ -6,6 +6,7 @@ export type { ClassifierAnswer, ClassifierQuestion } from "@earendil-works/pi-ai
 
 export interface Classifier {
   readonly id: string;
+  readonly configured?: boolean;
   classify(
     context: ClassifierContext,
     signal?: AbortSignal,
@@ -17,13 +18,19 @@ export function createClassifier(source: {
   models: Pick<Models, "classify">;
 }): Classifier {
   const current = () => source.catalog().forRole("classifier");
+  const modelForRole = () => {
+    const role = current();
+    return role ? source.catalog().classifierModel(role.id) : undefined;
+  };
   return {
     get id() {
       return current()?.id ?? "none";
     },
+    get configured() {
+      return modelForRole() !== undefined;
+    },
     async classify(context, signal) {
-      const role = current();
-      const model = role ? source.catalog().classifierModel(role.id) : undefined;
+      const model = modelForRole();
       if (!model) throw new Error("No classifier model is set (Settings → Models).");
       const result = await source.models.classify(model, context, signal ? { signal } : {});
       if (result.stopReason !== "stop") {

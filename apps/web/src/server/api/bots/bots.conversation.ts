@@ -187,8 +187,10 @@ function agentConfig(
   rt: ConfigRuntime,
   unattended: Unattended = false,
   participants: string[] = [],
+  options: { autoReview?: boolean } = {},
 ): BotAgentConfig {
   const run = unattendedRun(unattended);
+  const autoReview = options.autoReview ?? !run;
   const enabled = botToolkits(
     {
       modelId: bot.modelId,
@@ -209,7 +211,7 @@ function agentConfig(
     capabilities: {
       enabled,
       permissions,
-      ...(bot.autoReview ? { autoReview: true } : {}),
+      ...(autoReview ? { autoReview: true } : {}),
       ...(run ? { unattended: true, budgetTokens: run.budgetTokens } : {}),
     },
   };
@@ -237,14 +239,18 @@ export async function outsideCallerConfig(id: string, rt: ConfigRuntime): Promis
   const bot = toBot(row);
   const toolPermissions = botPermissions(await ownerToolPermissions(), bot.toolPermissions);
   const config = agentConfig(
-    { ...bot, toolPermissions, autoReview: false, systemPrompt: "", connections: row.connections },
+    { ...bot, toolPermissions, systemPrompt: "", connections: row.connections },
     rt,
+    false,
+    [],
+    { autoReview: false },
   );
   const capabilities = config.capabilities!;
   return {
     ...config,
     capabilities: {
       ...capabilities,
+      autoReview: false,
       enabled: capabilities.enabled.filter((id) => id !== OWNER_CHAT_TOOLKIT),
     },
   };
