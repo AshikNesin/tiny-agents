@@ -207,6 +207,7 @@ describe("signing in to T3 Code from Settings", () => {
       signedIn: true,
       renews: false,
       tokenExpiresAt: new Date(NOW + 30 * DAY).toISOString(),
+      baseUrl: t3.origin,
     });
   });
 
@@ -326,5 +327,16 @@ describe("keeping the T3 Code sign-in alive", () => {
       problem: "no_orchestrator",
       detail: "T3 Code has no orchestrator thread to hand work to. Add its thread id.",
     });
+  });
+
+  it("exposes baseUrl stripped of trailing slashes, credentials, query, and hash", async () => {
+    save("t3codeUrl", "https://user:secret@t3.example.com/sub/?token=abc#frag");
+    expect((await status()).baseUrl).toBe("https://t3.example.com/sub");
+
+    save("t3codeUrl", "https://t3.example.com///");
+    expect((await status()).baseUrl).toBe("https://t3.example.com");
+
+    save("t3codeUrl", "");
+    expect((await status()).baseUrl).toBeNull();
   });
 });

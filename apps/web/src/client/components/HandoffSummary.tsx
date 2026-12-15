@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ExternalLink } from "lucide-react";
+import { AppWindow, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
@@ -8,8 +8,8 @@ import { cn } from "@groot/ui/lib/utils";
 import type { CodeHandoff, HandoffPullState } from "../../shared/api/t3code";
 import { handoffStatusLabels } from "../../shared/machines/handoff";
 import { errorMessage } from "../lib/errors";
-import { handoffLink } from "../lib/handoff-link";
-import { isOpenHandoff, useHandoffActions } from "../queries/t3code";
+import { handoffLink, isWebHref } from "../lib/handoff-link";
+import { isOpenHandoff, useHandoffActions, useT3CodeStatus } from "../queries/t3code";
 import { MachineStatusBadge } from "./MachineStatusBadge";
 
 const PULL_STATE: Record<HandoffPullState, string> = {
@@ -23,8 +23,14 @@ const LINK =
   "hover:text-foreground inline-flex min-w-0 items-center gap-1 underline-offset-2 hover:underline";
 
 function OutLink({ href, children }: { href: string; children: string }) {
+  const external = isWebHref(href);
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={LINK}>
+    <a
+      href={href}
+      target={external ? "_blank" : undefined}
+      rel={external ? "noreferrer" : undefined}
+      className={LINK}
+    >
       <span className="truncate">{children}</span>
       <ExternalLink className="size-3 shrink-0" aria-hidden />
     </a>
@@ -72,6 +78,8 @@ export function HandoffSummary({
   actions?: boolean;
 }) {
   const note = handoffNote(handoff);
+  const hasT3Thread = handoff.threads.some((thread) => thread.link.includes("t3-thread://"));
+  const baseUrl = useT3CodeStatus(hasT3Thread).latest?.baseUrl ?? null;
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-handoff={handoff.id}>
       <HandoffHeading title={handoff.title} repo={handoff.repo} by={by} status={handoff.status} />
@@ -79,11 +87,23 @@ export function HandoffSummary({
       {(handoff.threads.length > 0 || handoff.pullRequests.length > 0) && (
         <ul className="text-muted-foreground flex min-w-0 flex-col gap-0.5 text-xs">
           {handoff.threads.map((thread) => {
-            const link = handoffLink(thread.link);
+            const link = handoffLink(thread.link, baseUrl);
             return (
-              <li key={thread.threadId} className="flex min-w-0">
+              <li key={thread.threadId} className="flex min-w-0 items-center gap-1.5">
                 {link.href ? (
-                  <OutLink href={link.href}>{link.text}</OutLink>
+                  <>
+                    <OutLink href={link.href}>{link.text}</OutLink>
+                    {link.appHref && link.appHref !== link.href && (
+                      <a
+                        href={link.appHref}
+                        aria-label="Open in T3 Code app"
+                        title="Open in T3 Code app"
+                        className="text-muted-foreground/70 hover:text-foreground inline-flex shrink-0 items-center"
+                      >
+                        <AppWindow className="size-3" aria-hidden />
+                      </a>
+                    )}
+                  </>
                 ) : (
                   <span className="[overflow-wrap:anywhere] select-text">{link.text}</span>
                 )}

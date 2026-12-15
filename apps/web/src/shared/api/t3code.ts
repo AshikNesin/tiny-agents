@@ -42,6 +42,7 @@ export interface T3CodeStatusData {
   tokenExpiresAt: Date | null;
   renews: boolean;
   checkedAt: Date | null;
+  baseUrl: string | null;
 }
 
 export type T3CodeStatus = Jsonified<T3CodeStatusData>;
