@@ -6,10 +6,12 @@ import type { OutboxEntry } from "../../lib/chat-session";
 
 export function QueuedMessages({
   held,
+  waitingOnYou = false,
   onWithdraw,
   onEdit,
 }: {
   held: OutboxEntry[];
+  waitingOnYou?: boolean;
   onWithdraw: (requestId: string) => void;
   onEdit?: (item: OutboxEntry) => void;
 }) {
@@ -25,6 +27,7 @@ export function QueuedMessages({
             <QueuedMessageView
               key={`queued-${item.requestId}`}
               item={item}
+              waitingOnYou={waitingOnYou}
               reduceMotion={reduceMotion}
               onEdit={onEdit ? () => onEdit(item) : undefined}
               onCancel={() => onWithdraw(item.requestId)}
@@ -38,17 +41,19 @@ export function QueuedMessages({
 
 function QueuedMessageView({
   item,
+  waitingOnYou,
   reduceMotion,
   onEdit,
   onCancel,
 }: {
   item: OutboxEntry;
+  waitingOnYou: boolean;
   reduceMotion: boolean;
   onEdit?: () => void;
   onCancel: () => void;
 }) {
   const files = item.attachments?.length ?? 0;
-  const steering = item.state === "steering";
+  const steering = item.state === "steering" && !waitingOnYou;
   return (
     <motion.li
       layout={!reduceMotion}
@@ -73,7 +78,7 @@ function QueuedMessageView({
         ) : (
           <Clock className="size-3" aria-hidden />
         )}
-        {steering ? "Steering" : "Queued"}
+        {steering ? "Steering" : waitingOnYou ? "After you answer" : "Queued"}
       </span>
       <span className="text-foreground/90 min-w-0 flex-1 truncate text-[13px]" title={item.text}>
         {item.text}
@@ -102,7 +107,13 @@ function QueuedMessageView({
           variant="ghost"
           onClick={onCancel}
           aria-label="Cancel this message"
-          title={steering ? "Joins the running reply · cancel" : "Sent after this reply · cancel"}
+          title={
+            steering
+              ? "Joins the running reply · cancel"
+              : waitingOnYou
+                ? "Sent once you answer the card above · cancel"
+                : "Sent after this reply · cancel"
+          }
           className="text-muted-foreground hover:text-destructive"
         >
           <X className="size-3.5" />

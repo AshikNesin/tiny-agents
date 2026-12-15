@@ -1,7 +1,7 @@
 import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { Tasks } from "@/pages/tasks/Tasks";
@@ -17,6 +17,9 @@ import type { T3CodeStatus } from "../../../apps/web/src/shared/api/t3code";
 import { fakeApi } from "../fakes/api";
 import { handoff } from "../fakes/handoff";
 import { AppQueryProvider } from "../query-provider";
+import { botStream } from "../fakes/sse";
+
+vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 let api: ReturnType<typeof fakeApi>;
 
@@ -106,7 +109,7 @@ const section = (name: string) => screen.findByRole("region", { name: new RegExp
 describe("Tasks page", () => {
   beforeEach(() => {
     api = fakeApi();
-    useBotsStore.setState({ bots: [bot("b1", "Travel")] });
+    useBotsStore.setState({ bots: [bot("b1", "Travel")], modelsLoaded: false, canAnswer: false });
   });
 
   it("hands what you typed to a bot and lets the server pick which", async () => {
@@ -131,6 +134,55 @@ describe("Tasks page", () => {
     );
     expect(await screen.findByText("Handed to Travel, the closest match")).toBeInTheDocument();
     expect(screen.getByLabelText("What do you want done?")).toHaveValue("");
+  });
+
+  it("keeps what you typed as your own to-do with Ctrl+Enter, handing nothing over", async () => {
+    tasksAre([]);
+    api.post("/tasks", () => task({}));
+    const user = userEvent.setup();
+    mount();
+
+    await user.type(
+      await screen.findByLabelText("What do you want done?"),
+      "Call mom{Control>}{Enter}{/Control}",
+    );
+
+    await waitFor(() =>
+      expect(api.sent<TaskCreateBody>("POST", "/tasks").map((request) => request.body)).toEqual([
+        { title: "Call mom" },
+      ]),
+    );
+    expect(api.sent("POST", "/tasks/hand-over")).toEqual([]);
+  });
+
+  it("says plainly who took the work when the fallback bot is the only bot", async () => {
+    useBotsStore.setState({ bots: [] });
+    tasksAre([]);
+    api.post("/tasks/hand-over", () => ({
+      task: handed({ bot: { id: "home", name: "Home" } }),
+      routed: "fallback",
+      alternative: null,
+    }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.type(await screen.findByLabelText("What do you want done?"), "Plan a trip{Enter}");
+
+    expect(await screen.findByText("Handed to Home")).toBeInTheDocument();
+    expect(screen.queryByText(/No bot matched/)).toBeNull();
+  });
+
+  it("points to Settings → Models on Home when no model can run", async () => {
+    useBotsStore.setState({ modelsLoaded: true, canAnswer: false });
+    tasksAre([]);
+    mount();
+
+    expect(await screen.findByRole("link", { name: "Add a model" })).toHaveAttribute(
+      "href",
+      "/settings/models",
+    );
+    useBotsStore.setState({ canAnswer: true });
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Add a model" })).toBeNull());
   });
 
   it("keeps what you typed as your own to-do, with its date and priority read out of it", async () => {
@@ -222,6 +274,52 @@ describe("Tasks page", () => {
     );
     await waitFor(() => expect(screen.queryByRole("button", { name: "Approve" })).toBeNull());
     expect(screen.queryByText("task page t9")).toBeNull();
+  });
+
+  it("answers an approval from a bot's own chat on Home, without opening the chat", async () => {
+    tasksAre([]);
+    useBotsStore.setState({ bots: [bot("b2", "Inbox", { approvals: 1 })] });
+    api.post("/bots/:id/approvals/:taskId", () => ({ decided: "approved" }));
+    const user = userEvent.setup();
+    mount();
+
+    const needsYou = await section("Needs you");
+    botStream("b2").send({
+      type: "snapshot",
+      state: {
+        messages: [
+          {
+            id: "m1",
+            role: "assistant",
+            text: "",
+            status: "streaming",
+            createdAt: 1,
+            toolCalls: [
+              {
+                id: "c1",
+                name: "pay_invoice",
+                args: { amount: 120 },
+                status: "awaiting_approval",
+                taskId: 6,
+              },
+            ],
+          },
+        ],
+        busy: true,
+        queued: [],
+      },
+    });
+    await user.click(await within(needsYou).findByRole("button", { name: "Approve" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/bots/b2/approvals/6").map((request) => request.body)).toEqual([
+        { decision: "approved" },
+      ]),
+    );
+    expect(within(needsYou).getByRole("link", { name: /Inbox/ })).toHaveAttribute(
+      "href",
+      "/chats/b2",
+    );
   });
 
   it("denies a tool approval inline on Home and removes it once resolved", async () => {
@@ -610,7 +708,7 @@ describe("Tasks page", () => {
     );
   });
 
-  it("closes in one tap a task its bot proposed to close", async () => {
+  it("marks a task ready for review done in one tap, whether or not its bot proposed it", async () => {
     tasksAre([
       handed({ state: "review", result: "Renewed until 2028", closeProposed: true }),
       handed({ id: "t2", title: "Compare laptops", state: "review", result: "The 14 inch one" }),
@@ -620,14 +718,17 @@ describe("Tasks page", () => {
     mount();
 
     const review = await section("Ready for review");
-    expect(within(review).queryByRole("button", { name: 'Close "Compare laptops"' })).toBeNull();
-    await user.click(within(review).getByRole("button", { name: 'Close "Book my flight"' }));
+    await user.click(within(review).getByRole("button", { name: 'Mark "Book my flight" done' }));
+    await user.click(within(review).getByRole("button", { name: 'Mark "Compare laptops" done' }));
 
-    await waitFor(() =>
+    await waitFor(() => {
       expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([
         { status: "done" },
-      ]),
-    );
+      ]);
+      expect(api.sent("PATCH", "/tasks/t2").map((request) => request.body)).toEqual([
+        { status: "done" },
+      ]);
+    });
   });
 
   it("offers to move a routed task to the other bot that fit", async () => {

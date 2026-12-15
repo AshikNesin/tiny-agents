@@ -302,6 +302,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
           {held.length > 0 && (
             <QueuedMessages
               held={held}
+              waitingOnYou={waitsOnOwner(messages)}
               onWithdraw={(requestId) => void chat.withdraw(requestId)}
               onEdit={(item) => void editQueued(item)}
             />
