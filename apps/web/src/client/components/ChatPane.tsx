@@ -25,6 +25,7 @@ import { isEcho, type OutboxEntry } from "../lib/chat-session";
 import { waitsOnOwner } from "../lib/tool-call-view";
 import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
+import { ApiError } from "@groot/shell/lib/api";
 import { ChatPaneHeader } from "./chat-pane/ChatPaneHeader";
 import { ModelWarning } from "./chat-pane/ChatPaneNotices";
 import { DropOverlay, useFileDrop } from "./chat-pane/file-drop";
@@ -52,6 +53,21 @@ export function ChatPane(props: ChatPaneProps) {
       <ChatPaneBody {...props} />
     </ChatScrollerProvider>
   );
+}
+
+const STOP_SETTLE_MS = 250;
+const STOP_SETTLE_TRIES = 20;
+
+async function resetWhenStopReplyLands(botId: string): Promise<Bot> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await botsApi.resetContext({ params: { id: botId } });
+    } catch (error) {
+      const busy = error instanceof ApiError && error.status === 409;
+      if (!busy || attempt >= STOP_SETTLE_TRIES) throw error;
+      await new Promise((resolve) => setTimeout(resolve, STOP_SETTLE_MS));
+    }
+  }
 }
 
 function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: ChatPaneProps) {
@@ -82,14 +98,8 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
   const [resetting, setResetting] = useState(false);
   const lastMessage = messages.at(-1);
   const canReset =
-    messages.length > 0 &&
-    !busy &&
-    !(lastMessage?.role === "marker" && lastMessage.marker === "reset");
+    messages.length > 0 && !(lastMessage?.role === "marker" && lastMessage.marker === "reset");
   const resetContext = async () => {
-    if (busy) {
-      toast.error("Stop the reply before resetting context.");
-      return;
-    }
     if (!canReset) {
       toast("Context is already fresh.");
       return;
@@ -97,7 +107,8 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
     if (resetting) return;
     setResetting(true);
     try {
-      adoptBot(await botsApi.resetContext({ params: { id: bot.id } }));
+      if (busy) await chat.stop();
+      adoptBot(await resetWhenStopReplyLands(bot.id));
       setEditing(null);
       scroller.scrollToEnd({ behavior: "auto" });
     } catch (error) {

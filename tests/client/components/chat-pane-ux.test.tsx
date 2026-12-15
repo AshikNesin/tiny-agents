@@ -576,6 +576,27 @@ describe("ChatPane header", () => {
     expect(box).toHaveValue("");
   });
 
+  it("stops a running reply and then resets context when /clear is sent mid-reply", async () => {
+    seedStore();
+    let calls = 0;
+    api.post("/bots/host/reset-context", (): Bot => {
+      calls += 1;
+      if (calls === 1) throw new ApiFailure(409, "Stop the reply before resetting context.");
+      return HOST;
+    });
+    const composer = await renderPane();
+    snapshot([done("e1", "user", "hi", 1_000)], true);
+    await user.type(composer, "/clear{Enter}");
+
+    await waitFor(() => expect(api.sent("POST", "/bots/host/reset-context")).toHaveLength(2), {
+      timeout: 3_000,
+    });
+    expect(api.sent("POST", "/bots/host/abort")).toHaveLength(1);
+    expect(api.sent("POST", "/bots/host/messages")).toHaveLength(0);
+    expect(screen.queryByText("Could not reset context")).toBeNull();
+    expect(composer).toHaveValue("");
+  });
+
   it("moves a bot whose model left the catalog to the default model in one tap", async () => {
     seedStore();
     useBotsStore.setState({ defaultModel: "test-model" });
