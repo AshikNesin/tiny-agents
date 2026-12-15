@@ -5,24 +5,26 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vite-plus/test";
 import { BotAvatar } from "@/components/BotAvatar";
 
-const tile = () => document.querySelector<HTMLElement>("[data-slot=bot-avatar]")!;
+const avatar = () => document.querySelector<HTMLImageElement>("[data-slot=bot-avatar]")!;
 
 describe("BotAvatar", () => {
-  it("is a letter tile with the first letter of the bot's name, and loads no image", () => {
-    render(<BotAvatar name="  research & Ops" />);
-    expect(tile()).toHaveTextContent(/^R$/);
-    expect(tile()).toHaveAttribute("aria-hidden", "true");
-    expect(document.querySelector("img")).toBeNull();
+  it("loads the gaze illustration from DiceBear seeded by the bot's name (ADR 0043)", () => {
+    render(<BotAvatar name="research & Ops" />);
+    expect(avatar().tagName).toBe("IMG");
+    expect(avatar()).toHaveAttribute(
+      "src",
+      "https://api.dicebear.com/10.x/gaze/svg?seed=research%20%26%20Ops",
+    );
+    expect(avatar()).toHaveAttribute("alt", "");
+    expect(avatar()).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("keeps one tint for one name, and falls back to ? for an empty name", () => {
+  it("is size-11 by default and takes the caller's size instead", () => {
     const { unmount } = render(<BotAvatar name="Writer" />);
-    const first = tile().style.color;
+    expect(avatar()).toHaveClass("size-11");
     unmount();
-    render(<BotAvatar name="Writer" />);
-    expect(tile().style.color).toBe(first);
-    expect(first).not.toBe("");
-    render(<BotAvatar name="" />);
-    expect(document.querySelectorAll("[data-slot=bot-avatar]")[1]).toHaveTextContent(/^\?$/);
+    render(<BotAvatar name="Writer" className="size-5" />);
+    expect(avatar()).toHaveClass("size-5");
+    expect(avatar()).not.toHaveClass("size-11");
   });
 });
