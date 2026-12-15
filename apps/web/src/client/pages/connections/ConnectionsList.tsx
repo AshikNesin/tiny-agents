@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { Plug, Plus } from "lucide-react";
 import { Button } from "@groot/ui/button";
+import { cn } from "@groot/ui/lib/utils";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Section } from "@groot/shell/components/layout/Section";
 import type { Connection } from "../../../shared/api/connections";
 import { connectionAuth } from "../../lib/connection-auth";
+import { errorMessage } from "../../lib/errors";
 import { useConnections } from "../../queries/connections";
 import { onConnectionChange } from "../../store/bots";
 import { rowClass, rowsClass } from "../../components/library";
@@ -17,12 +20,21 @@ import {
   needsAttention,
 } from "../../components/connections/connection-status";
 
+function signIn(connection: Connection) {
+  void connectionAuth.signIn(connection.id).then((outcome) => {
+    if (outcome.status === "no_url") toast.error("No sign-in URL returned");
+    else if (outcome.status === "blocked") toast.error("Allow pop-ups to finish signing in");
+    else if (outcome.status === "failed")
+      toast.error(errorMessage(outcome.error, "Failed to start sign-in"));
+  });
+}
+
 function ConnectionRows({ connections }: { connections: Connection[] }) {
   return (
     <ul role="list" className={rowsClass}>
       {connections.map((connection) => (
-        <li key={connection.id}>
-          <Link to={`/connections/${connection.id}`} className={rowClass}>
+        <li key={connection.id} className="flex items-center gap-2">
+          <Link to={`/connections/${connection.id}`} className={cn(rowClass, "min-w-0 flex-1")}>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm text-foreground">{connection.name}</p>
               <p className="truncate font-mono text-xs text-muted-foreground">{connection.url}</p>
@@ -32,6 +44,16 @@ function ConnectionRows({ connections }: { connections: Connection[] }) {
             </span>
             <ConnectionStatusBadge status={connection.status} />
           </Link>
+          {connection.status === "needs_auth" && (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={`Sign in to ${connection.name}`}
+              onClick={() => signIn(connection)}
+            >
+              Sign in
+            </Button>
+          )}
         </li>
       ))}
     </ul>

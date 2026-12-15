@@ -7,7 +7,6 @@ import { Textarea } from "@groot/ui/textarea";
 import { EmptyState } from "@groot/ui/empty-state";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { cn } from "@groot/ui/lib/utils";
-import { useConfirm } from "@groot/ui/primitives";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import { Switch } from "@groot/ui/switch";
@@ -52,7 +51,6 @@ export function MemoryPage() {
     botId: string | null;
     label: string;
   } | null>(null);
-  const confirm = useConfirm();
 
   const toggleMemory = (botId: string, on: boolean) => {
     setMemoryEnabled(botId, on);
@@ -86,18 +84,23 @@ export function MemoryPage() {
     }
   };
 
+  const undoDelete = async (page: MemoryPageRecord) => {
+    try {
+      await mutations.undoPage.mutateAsync(page.id);
+      toast.success(`Restored ${page.path}`);
+      await refresh();
+    } catch (error) {
+      toast.error(errorMessage(error, "Couldn't restore the page"));
+    }
+  };
+
   const deleteTopic = async (page: MemoryPageRecord) => {
-    const confirmed = await confirm({
-      title: `Delete ${page.path}?`,
-      description: "It is removed from memory. You can still inspect or restore it later.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
-    if (!confirmed) return;
     setBusyId(page.id);
     try {
       await mutations.deletePage.mutateAsync(page.id);
-      toast.success(`Deleted ${page.path}`);
+      toast.success(`Deleted ${page.path}`, {
+        action: { label: "Undo", onClick: () => void undoDelete(page) },
+      });
       await refresh();
     } catch (error) {
       toast.error(errorMessage(error, "Failed to delete page"));

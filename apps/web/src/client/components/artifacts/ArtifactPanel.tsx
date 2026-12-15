@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Copy, Download, ExternalLink, Pencil, X } from "lucide-react";
+import { Copy, Download, ExternalLink, MessageSquare, Pencil, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui";
 import type { ArtifactDetail, ArtifactVersion } from "../../../shared/api/artifacts";
@@ -44,7 +45,15 @@ const OP_LABEL: Record<ArtifactVersion["op"], string> = {
   restore: "restored",
 };
 
-export function ArtifactPanel({ botId, owner }: { botId: string; owner: boolean }) {
+export function ArtifactPanel({
+  botId,
+  owner,
+  chatLink = false,
+}: {
+  botId: string;
+  owner: boolean;
+  chatLink?: boolean;
+}) {
   const open = useArtifactPanel((s) => s.open);
   const show = useArtifactPanel((s) => s.show);
   const close = useArtifactPanel((s) => s.close);
@@ -56,6 +65,7 @@ export function ArtifactPanel({ botId, owner }: { botId: string; owner: boolean 
       artifactId={open.artifactId}
       requestedSeq={open.seq}
       owner={owner}
+      chatLink={chatLink}
       onShow={(seq) => show({ artifactId: open.artifactId, seq })}
       onClose={close}
     />
@@ -67,6 +77,7 @@ function ArtifactPanelBody({
   artifactId,
   requestedSeq,
   owner,
+  chatLink,
   onShow,
   onClose,
 }: {
@@ -74,6 +85,7 @@ function ArtifactPanelBody({
   artifactId: string;
   requestedSeq: number;
   owner: boolean;
+  chatLink: boolean;
   onShow: (seq: number) => void;
   onClose: () => void;
 }) {
@@ -159,6 +171,21 @@ function ArtifactPanelBody({
             )}
           >
             <ExternalLink />
+          </Button>
+        )}
+        {chatLink && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Open chat"
+            title="Open chat"
+            render={(linkProps) => (
+              <Link {...linkProps} to={`/chats/${encodeURIComponent(botId)}`}>
+                {linkProps.children}
+              </Link>
+            )}
+          >
+            <MessageSquare />
           </Button>
         )}
         <Button

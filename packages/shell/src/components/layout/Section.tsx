@@ -4,7 +4,7 @@ interface SectionProps {
   children: ReactNode;
   className?: string;
   title?: string;
-  description?: string;
+  description?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
 }

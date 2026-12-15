@@ -210,7 +210,7 @@ export function ArtifactsPage() {
           </div>
         </PageLayout>
       </div>
-      {open && openBot && <ArtifactPanel botId={openBot} owner />}
+      {open && openBot && <ArtifactPanel botId={openBot} owner chatLink />}
     </div>
   );
 }

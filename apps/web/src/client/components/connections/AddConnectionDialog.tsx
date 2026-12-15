@@ -153,10 +153,11 @@ export function AddConnectionDialog({
       try {
         const connection = await created;
         const outcome = await signIn;
-        if (outcome?.status === "blocked") toast.error("Allow pop-ups to finish signing in");
-        else if (outcome?.status === "failed")
-          toast.error(errorMessage(outcome.error, "Could not start sign-in"));
-        toast.success("Connection added");
+        if (outcome && outcome.status !== "opened") {
+          toast.warning("Added. Finish sign-in on the connection page");
+        } else {
+          toast.success("Connection added");
+        }
         onCreated(connection);
       } catch (error) {
         toast.error(errorMessage(error, "Failed to add connection"));

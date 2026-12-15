@@ -217,7 +217,7 @@ describe("MemoryPage", () => {
     await waitFor(() => expect(screen.getByDisplayValue("- Old note")).toBeInTheDocument());
   });
 
-  it("filters pages by search query and supports deleting a topic", async () => {
+  it("filters pages by search query, deletes a topic at once, and undoes it from the toast", async () => {
     const topic = page({
       id: "p-t1",
       scope: "bot",
@@ -240,6 +240,12 @@ describe("MemoryPage", () => {
       state.botPages.b1 = [];
       return { deleted: true };
     });
+    const undone: string[] = [];
+    api.post("/memory/pages/p-t1/undo", (): MemoryPageSaveResult => {
+      undone.push("p-t1");
+      state.botPages.b1 = [topic];
+      return { page: topic, redacted: false };
+    });
 
     const user = userEvent.setup();
     renderPage();
@@ -250,9 +256,15 @@ describe("MemoryPage", () => {
 
     await user.clear(screen.getByLabelText("Search memories"));
     await user.click(screen.getByLabelText("Delete topics/deploy.md"));
-    const confirmDialog = await screen.findByRole("alertdialog");
-    await user.click(within(confirmDialog).getByRole("button", { name: "Delete" }));
 
-    await waitFor(() => expect(screen.queryByText("topics/deploy.md")).not.toBeInTheDocument());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(await screen.findByText("Deleted topics/deploy.md")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Delete topics/deploy.md")).not.toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undone).toEqual(["p-t1"]);
+    expect(await screen.findByLabelText("Delete topics/deploy.md")).toBeInTheDocument();
   });
 });

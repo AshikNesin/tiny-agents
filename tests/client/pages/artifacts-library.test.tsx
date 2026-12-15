@@ -126,4 +126,13 @@ describe("Artifacts page", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Trip plan/ }));
     expect(await screen.findByText("Take the train.")).toBeTruthy();
   });
+
+  it("links an open artifact back to its bot's chat", async () => {
+    mount();
+    await userEvent.click(await screen.findByRole("button", { name: /Trip plan/ }));
+    expect(await screen.findByRole("link", { name: "Open chat" })).toHaveAttribute(
+      "href",
+      "/chats/b1",
+    );
+  });
 });
