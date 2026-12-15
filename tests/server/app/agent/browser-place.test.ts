@@ -1,5 +1,4 @@
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -18,6 +17,7 @@ import {
 import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import { pluginBrowserPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
+import { until } from "../../fixtures/until";
 
 const chromiumPath = [
   chromium.executablePath(),
@@ -130,26 +130,24 @@ describe("where the browser runs", () => {
   });
 });
 
-async function chromeWithDebugPort(): Promise<string> {
+async function headlessShellWithDebugPort(): Promise<string> {
   const profile = mkdtempSync(join(tmpdir(), "browser-place-cdp-"));
-  const child = spawn(
-    chromiumPath!,
-    ["--headless=new", "--no-sandbox", "--remote-debugging-port=0", `--user-data-dir=${profile}`],
-    { stdio: ["ignore", "ignore", "pipe"] },
-  );
-  cleanups.push(() => {
-    child.kill("SIGKILL");
+  const context = await chromium.launchPersistentContext(profile, {
+    ...(existsSync(chromium.executablePath()) ? {} : { executablePath: chromiumPath! }),
+    args: ["--no-sandbox", "--remote-debugging-port=0"],
+  });
+  cleanups.push(async () => {
+    await context.close();
     rmSync(profile, { recursive: true, force: true });
   });
-  return new Promise((resolve, reject) => {
-    let seen = "";
-    child.stderr.on("data", (chunk: Buffer) => {
-      seen += chunk.toString("utf8");
-      const url = /DevTools listening on (ws:\/\/\S+)/.exec(seen)?.[1];
-      if (url) resolve(url);
-    });
-    child.once("exit", (code) => reject(new Error(`Chromium exited (${code}): ${seen}`)));
-  });
+  const activePort = join(profile, "DevToolsActivePort");
+  const [, port, path] = await until(
+    () =>
+      existsSync(activePort) &&
+      /^(\d+)\n(\/devtools\/browser\/\S+)/.exec(readFileSync(activePort, "utf8")),
+    "Chromium's DevToolsActivePort",
+  );
+  return `ws://127.0.0.1:${port}${path}`;
 }
 
 describe.skipIf(!chromiumPath)("the CDP-URL browser place", () => {
@@ -160,7 +158,7 @@ describe.skipIf(!chromiumPath)("the CDP-URL browser place", () => {
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     cleanups.push(() => new Promise((resolve) => server.close(resolve)));
-    onlyBrowserPlace({ BROWSER_CDP_URL: await chromeWithDebugPort() });
+    onlyBrowserPlace({ BROWSER_CDP_URL: await headlessShellWithDebugPort() });
 
     const place = pluginBrowserPlaces().find((candidate) => candidate.id === "cdp")!;
     const env = appEnv();
@@ -173,5 +171,5 @@ describe.skipIf(!chromiumPath)("the CDP-URL browser place", () => {
 
     expect(await session.navigate(url)).toEqual({ url, status: 200, title: "Remote" });
     expect(await session.text!()).toBe("Reached");
-  });
+  }, 15_000);
 });
