@@ -260,8 +260,8 @@ export function createLocalBackend(): VaultBackend {
         state: "ready",
         detail:
           masterKeyCustody() === "keychain"
-            ? "Encrypted with SECRETS_KEY (OS keychain)"
-            : "Encrypted with SECRETS_KEY",
+            ? "Encrypted on this server, key kept in the OS keychain"
+            : "Encrypted on this server",
       };
     },
     async listCandidates() {

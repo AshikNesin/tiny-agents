@@ -71,7 +71,7 @@
     - heading "Memory Bot fixed" [level=2]
     - text: 1 topic
     - switch "Turn on memory for Memory Bot fixed"
-    - button "Dream" [disabled]
+    - button "Tidy up" [disabled]
     - button "New topic for Memory Bot fixed"
     - list:
       - listitem:

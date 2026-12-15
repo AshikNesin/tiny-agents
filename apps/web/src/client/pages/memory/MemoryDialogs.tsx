@@ -28,7 +28,7 @@ export const SOURCE_LABELS: Record<MemoryRevisionSource, string> = {
   user: "You",
   tool: "Bot",
   capture: "Auto-learned",
-  dream: "Dream",
+  dream: "Tidied up",
   undo: "Undo",
   migration: "Migrated",
 };

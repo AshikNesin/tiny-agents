@@ -182,7 +182,7 @@ export function RoutineEditor({
                 placeholder={
                   form.action === "say"
                     ? "What should the message say?"
-                    : "What should the bot do each run? It replies NOTHING_NEW to stay quiet."
+                    : "What should the bot do each run? When there's nothing new, it stays quiet."
                 }
               />
             </div>

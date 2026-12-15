@@ -73,14 +73,14 @@ export function MemoryPage() {
       const res = await mutations.dreamBot.mutateAsync(bot.id);
       if (res.changed > 0) {
         toast.success(
-          `Consolidated ${res.changed} ${res.changed === 1 ? "page" : "pages"} for ${bot.name}`,
+          `Tidied ${res.changed} ${res.changed === 1 ? "page" : "pages"} for ${bot.name}`,
         );
         await refresh();
       } else {
         toast.info(res.skippedReason ?? `${bot.name} memory is already clean`);
       }
     } catch (error) {
-      toast.error(errorMessage(error, "Consolidation failed"));
+      toast.error(errorMessage(error, "Couldn't tidy up the memory"));
     } finally {
       setBusyId(null);
     }
@@ -264,10 +264,10 @@ export function MemoryPage() {
                             size="sm"
                             className="text-muted-foreground"
                             disabled={busyId === `${bot.id}:dream` || !learning}
-                            title="Tidy and merge this bot's memory"
+                            title="Merge repeated notes and drop stale ones in this bot's memory"
                             onClick={() => void runDream(bot)}
                           >
-                            Dream
+                            Tidy up
                           </Button>
                           <Button
                             variant="ghost"
