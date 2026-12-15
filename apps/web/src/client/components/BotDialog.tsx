@@ -136,7 +136,17 @@ export function BotDialog({
             Say what the bot is for, what it can reach, and how far it may go on its own.
           </DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-5">
+        <DialogBody
+          className="space-y-5"
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            const oneLine = event.target instanceof HTMLInputElement && !event.shiftKey;
+            if (!oneLine && !(event.metaKey || event.ctrlKey)) return;
+            if (saving || !canSaveDraft(draft)) return;
+            event.preventDefault();
+            void save();
+          }}
+        >
           <ProfileSection
             bot={bot}
             draft={draft}
@@ -151,11 +161,26 @@ export function BotDialog({
             />
           </div>
           <Part title="What it can reach">
-            <ConnectionsSection connections={connections} draft={draft} setDraft={setDraft} />
-            <SkillsSection skills={skills} draft={draft} setDraft={setDraft} />
+            <ConnectionsSection
+              connections={connections}
+              draft={draft}
+              setDraft={setDraft}
+              onLeave={() => onOpenChange(false)}
+            />
+            <SkillsSection
+              skills={skills}
+              draft={draft}
+              setDraft={setDraft}
+              onLeave={() => onOpenChange(false)}
+            />
           </Part>
           <Part title="Sharing">
-            <SharingSection guests={guests} draft={draft} setDraft={setDraft} />
+            <SharingSection
+              guests={guests}
+              draft={draft}
+              setDraft={setDraft}
+              onLeave={() => onOpenChange(false)}
+            />
           </Part>
           {bot && (
             <Part title="Hand-overs">
@@ -170,6 +195,7 @@ export function BotDialog({
           deleting={deleting}
           saving={saving}
           canSave={canSaveDraft(draft)}
+          noModel={!draft.modelId}
           onAskDelete={() => setConfirmingDelete(true)}
           onCancelDelete={() => setConfirmingDelete(false)}
           onDelete={remove}

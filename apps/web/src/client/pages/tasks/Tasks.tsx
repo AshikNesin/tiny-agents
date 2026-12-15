@@ -131,7 +131,15 @@ export function Tasks() {
     }
   };
 
-  const brief = useMemo(() => briefOf(tasks ?? [], Date.now()), [tasks]);
+  const chatWaits = useMemo(
+    () =>
+      allSections
+        .filter((section) => section.state === "needs_you")
+        .flatMap((section) => section.rows)
+        .filter((row) => row.kind !== "task").length,
+    [allSections],
+  );
+  const brief = useMemo(() => briefOf(tasks ?? [], Date.now(), chatWaits), [tasks, chatWaits]);
   const suggestions = { onStart: startSuggested, onDismiss: dismiss };
 
   const remove = async (id: string) => {

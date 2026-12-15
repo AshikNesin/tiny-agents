@@ -9,8 +9,9 @@ interface BriefTask {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function briefOf(tasks: readonly BriefTask[], now: number): string {
+export function briefOf(tasks: readonly BriefTask[], now: number, waitsOutsideTasks = 0): string {
   const count = (state: TaskState) => tasks.filter((task) => task.state === state).length;
+  const needsYou = count("needs_you") + waitsOutsideTasks;
   const watches = tasks.filter((task) => task.origin === "watch" && task.state !== "done").length;
   const parked = tasks.filter((task) => task.state === "waiting" && task.origin !== "watch").length;
   const finished = tasks.filter(
@@ -22,8 +23,8 @@ export function briefOf(tasks: readonly BriefTask[], now: number): string {
   ).length;
   const parts = [
     finished > 0 ? `${finished} finished in the last day` : "",
-    count("needs_you") === 1 ? "1 needs you" : "",
-    count("needs_you") > 1 ? `${count("needs_you")} need you` : "",
+    needsYou === 1 ? "1 needs you" : "",
+    needsYou > 1 ? `${needsYou} need you` : "",
     count("review") > 0 ? `${count("review")} ready for review` : "",
     count("suggested") > 0 ? `${count("suggested")} suggested` : "",
     parked > 0 ? `${parked} waiting on someone else` : "",

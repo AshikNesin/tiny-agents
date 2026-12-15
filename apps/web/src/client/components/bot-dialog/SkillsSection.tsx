@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Switch } from "@groot/ui/switch";
 import type { SkillSummary } from "../../../shared/api/skills";
 import { toggleId, type BotDraft } from "../../lib/bot-draft";
@@ -7,15 +8,24 @@ export function SkillsSection({
   skills,
   draft,
   setDraft,
+  onLeave,
 }: {
   skills: SkillSummary[];
   draft: BotDraft;
   setDraft: (next: (current: BotDraft) => BotDraft) => void;
+  onLeave: () => void;
 }) {
   if (skills.length === 0) {
     return (
       <p className="py-2 text-sm text-muted-foreground">
-        No skills yet. Create or import one in Settings, under Skills.
+        No skills yet.{" "}
+        <Link
+          to="/skills"
+          onClick={onLeave}
+          className="text-foreground underline underline-offset-4"
+        >
+          Create or import one
+        </Link>
       </p>
     );
   }
