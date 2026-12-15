@@ -1,6 +1,7 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
+import { ChevronRight, KeyRound, Monitor, Shield } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { Card, CardDescription, CardTitle } from "@groot/ui/card";
+import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "../../lib/chat-types";
@@ -14,21 +15,51 @@ import { type OwnerActions, showLivePanel, useOwnerDecision } from "../../lib/ow
 import { useCredentialRequest } from "../../queries/vault";
 import { CredentialRequestForm } from "../vault/CredentialRequestForm";
 
-function DecisionCard({ className, ...props }: ComponentProps<typeof Card>) {
+function DecisionCard({
+  className,
+  label,
+  ...props
+}: ComponentProps<typeof Card> & { label: string }) {
   return (
     <Card
-      className={cn("w-full max-w-xl gap-3 rounded-2xl border border-border p-4 ring-0", className)}
+      role="group"
+      aria-label={label}
+      className={cn(
+        "my-1.5 w-full max-w-xl min-w-0 gap-2.5 rounded-xl border border-border/70 p-3 text-xs ring-0",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-function DecisionActions({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-1.5">{children}</div>;
+function DecisionHeader({ icon, title }: { icon: ReactNode; title: string }) {
+  return (
+    <div className="flex min-w-0 items-start gap-2">
+      <span aria-hidden="true" className="mt-0.5 shrink-0">
+        {icon}
+      </span>
+      <span className="min-w-0 text-sm leading-snug font-medium text-foreground wrap-anywhere">
+        {title}
+      </span>
+    </div>
+  );
 }
 
-const PAYLOAD =
-  "bg-muted/50 border-border max-h-64 overflow-auto rounded-lg border p-3 font-mono text-xs whitespace-pre-wrap";
+function DecisionSurface({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-2.5 py-2",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+const PAYLOAD_PRE =
+  "block max-h-56 min-w-0 overflow-auto whitespace-pre-wrap wrap-anywhere font-mono text-xs leading-5 text-foreground select-text [scrollbar-width:thin]";
 
 function DecisionButton({
   pending,
@@ -66,66 +97,86 @@ export function ApprovalCard({
     );
   const text = approvalText(call, botName, labels);
   return (
-    <DecisionCard>
-      <CardTitle>{text.title}</CardTitle>
+    <DecisionCard label={text.title}>
+      <DecisionHeader icon={<Shield className="size-4 text-warning" />} title={text.title} />
       {text.facts && (
-        <dl className="space-y-0.5 text-[13px]">
-          {text.facts.map((fact) => (
-            <div key={fact.label} className="flex gap-1.5">
-              <dt className="text-muted-foreground shrink-0">{fact.label}</dt>
-              <dd className="min-w-0 break-words whitespace-pre-wrap">{fact.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <DecisionSurface>
+          <dl className="flex flex-col gap-1 text-xs">
+            {text.facts.map((fact) => (
+              <div key={fact.label} className="flex min-w-0 gap-2">
+                <dt className="shrink-0 text-muted-foreground">{fact.label}</dt>
+                <dd className="min-w-0 whitespace-pre-wrap wrap-anywhere text-foreground select-text">
+                  {fact.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </DecisionSurface>
       )}
       {text.foldedPayload !== undefined ? (
-        <div className="space-y-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <button
             type="button"
             onClick={() => setShowFull((v) => !v)}
-            className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
+            className="inline-flex w-fit items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
             aria-expanded={showFull}
           >
+            <ChevronRight
+              aria-hidden="true"
+              className={cn("size-3 transition-transform duration-150", showFull && "rotate-90")}
+            />
             {showFull ? "Read less" : "Read more"}
           </button>
-          {showFull && <pre className={PAYLOAD}>{text.foldedPayload}</pre>}
+          {showFull && (
+            <DecisionSurface>
+              <pre className={PAYLOAD_PRE}>{text.foldedPayload}</pre>
+            </DecisionSurface>
+          )}
         </div>
       ) : null}
-      <DecisionActions>
-        <DecisionButton
-          pending={pending === "approve"}
-          disabled={busy}
-          onClick={() => decide("approve", "approved")}
-        >
-          Approve
-        </DecisionButton>
-        <DecisionButton
-          variant="outline"
-          pending={pending === "deny"}
-          disabled={busy}
-          onClick={() => decide("deny", "denied")}
-        >
-          Deny
-        </DecisionButton>
-        <DecisionButton
-          variant="ghost"
-          pending={pending === "always"}
-          disabled={busy}
-          onClick={() => decide("always", "approved", gatedCall(call).name)}
-          title={text.alwaysAllowHint}
-        >
-          Always allow
-        </DecisionButton>
-        <DecisionButton
-          variant="ghost"
-          pending={pending === "every-bot"}
-          disabled={busy}
-          onClick={() => decide("every-bot", "approved", gatedCall(call).name, true)}
-          title={text.allowEveryBotHint}
-        >
-          Allow for every bot
-        </DecisionButton>
-      </DecisionActions>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          <DecisionButton
+            size="xs"
+            variant="ghost"
+            className="text-muted-foreground hover:text-foreground"
+            pending={pending === "always"}
+            disabled={busy}
+            onClick={() => decide("always", "approved", gatedCall(call).name)}
+            title={text.alwaysAllowHint}
+          >
+            Always allow
+          </DecisionButton>
+          <DecisionButton
+            size="xs"
+            variant="ghost"
+            className="text-muted-foreground hover:text-foreground"
+            pending={pending === "every-bot"}
+            disabled={busy}
+            onClick={() => decide("every-bot", "approved", gatedCall(call).name, true)}
+            title={text.allowEveryBotHint}
+          >
+            Allow for every bot
+          </DecisionButton>
+        </div>
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          <DecisionButton
+            variant="outline"
+            pending={pending === "deny"}
+            disabled={busy}
+            onClick={() => decide("deny", "denied")}
+          >
+            Deny
+          </DecisionButton>
+          <DecisionButton
+            pending={pending === "approve"}
+            disabled={busy}
+            onClick={() => decide("approve", "approved")}
+          >
+            Approve
+          </DecisionButton>
+        </div>
+      </div>
     </DecisionCard>
   );
 }
@@ -144,17 +195,24 @@ export function VaultApprovalCard({
     run(() => actions.decideApproval(call.taskId, decision, { grant }), key);
   const text = vaultApprovalText(call, botName);
   return (
-    <DecisionCard>
-      <CardTitle>{text.title}</CardTitle>
-      {text.command !== undefined && <pre className={PAYLOAD}>{text.command}</pre>}
-      <CardDescription className="text-[13px]">{text.description}</CardDescription>
-      <DecisionActions>
+    <DecisionCard label={text.title}>
+      <DecisionHeader icon={<KeyRound className="size-4 text-warning" />} title={text.title} />
+      {text.command !== undefined && (
+        <DecisionSurface>
+          <pre className={PAYLOAD_PRE}>{text.command}</pre>
+        </DecisionSurface>
+      )}
+      <p className="leading-relaxed wrap-anywhere text-muted-foreground select-text">
+        {text.description}
+      </p>
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 pt-0.5">
         <DecisionButton
-          pending={pending === "approve"}
+          variant="outline"
+          pending={pending === "deny"}
           disabled={busy}
-          onClick={() => decide("approve", "approved")}
+          onClick={() => decide("deny", "denied")}
         >
-          Approve once
+          Deny
         </DecisionButton>
         {call.vault.grantable && (
           <DecisionButton
@@ -168,14 +226,13 @@ export function VaultApprovalCard({
           </DecisionButton>
         )}
         <DecisionButton
-          variant="ghost"
-          pending={pending === "deny"}
+          pending={pending === "approve"}
           disabled={busy}
-          onClick={() => decide("deny", "denied")}
+          onClick={() => decide("approve", "approved")}
         >
-          Deny
+          Approve once
         </DecisionButton>
-      </DecisionActions>
+      </div>
     </DecisionCard>
   );
 }
@@ -194,15 +251,17 @@ export function CredentialRequestCard({
   const resource = useCredentialRequest(call.taskId);
   const request = resource.latest ?? null;
   return (
-    <DecisionCard data-testid="credential-card">
-      <CardTitle>{text.title}</CardTitle>
-      <CardDescription className="text-[13px]">{call.credentials.purpose}</CardDescription>
+    <DecisionCard label={text.title} data-testid="credential-card">
+      <DecisionHeader icon={<KeyRound className="size-4 text-info" />} title={text.title} />
+      <p className="leading-relaxed wrap-anywhere text-muted-foreground">
+        {call.credentials.purpose}
+      </p>
       {request ? (
         <CredentialRequestForm taskId={call.taskId} request={request} />
       ) : (
-        <CardDescription className="text-[13px]">
+        <p className="text-muted-foreground">
           {resource.status === "failed" ? resource.loadError : "Loading…"}
-        </CardDescription>
+        </p>
       )}
     </DecisionCard>
   );
@@ -218,17 +277,15 @@ export function TakeoverCard({
   botName: string;
 }) {
   const { busy, run } = useOwnerDecision("Failed to hand the computer back", { settle: false });
+  const title = `${botName} needs you on the computer`;
   return (
-    <DecisionCard data-testid="takeover-card">
-      <CardTitle>{botName} needs you on the computer</CardTitle>
-      <CardDescription className="text-[13px]">
+    <DecisionCard label={title} data-testid="takeover-card">
+      <DecisionHeader icon={<Monitor className="size-4 text-warning" />} title={title} />
+      <p className="leading-relaxed wrap-anywhere text-muted-foreground">
         {call.takeover.reason} You have control; {botName} waits and takes no screenshots until you
         are done.
-      </CardDescription>
-      <DecisionActions>
-        <Button size="sm" onClick={() => showLivePanel("computer")}>
-          Open computer
-        </Button>
+      </p>
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 pt-0.5">
         {actions.handBackComputer && (
           <Button
             size="sm"
@@ -239,7 +296,10 @@ export function TakeoverCard({
             I'm done
           </Button>
         )}
-      </DecisionActions>
+        <Button size="sm" onClick={() => showLivePanel("computer")}>
+          Open computer
+        </Button>
+      </div>
     </DecisionCard>
   );
 }

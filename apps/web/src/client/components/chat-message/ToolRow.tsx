@@ -3,14 +3,19 @@ import {
   Ban,
   Clock,
   ExternalLink,
+  Eye,
   FileText,
   Globe,
   Monitor,
   Pencil,
   Search,
-  SquareTerminal,
+  Terminal,
   Wrench,
 } from "lucide-react";
+import { z } from "zod";
+import { cn } from "@groot/ui/lib/utils";
+import { gatedCall } from "@tiny-agents/agent/wire";
+import { parseJson } from "@tiny-agents/std";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { viewOf } from "../../lib/tool-call-view";
 import {
@@ -25,13 +30,6 @@ import { useToolImageUrl } from "../../lib/tool-images";
 import { BotHandoff } from "../BotHandoff";
 import { CodeHandoffCard } from "../CodeHandoffCard";
 import { ArtifactCard } from "../artifacts/ArtifactCard";
-import {
-  CodeBlock,
-  CodeBlockContent,
-  CodeBlockHeader,
-  CodeBlockLine,
-  CodeBlockTitle,
-} from "../ui/code-block";
 import { useHighlightedCode } from "../ui/hooks/use-highlighted-code";
 import {
   Trace,
@@ -52,39 +50,97 @@ const STEP_ICONS: [RegExp, ReactNode][] = [
   [/search/, <Search key="search" />],
   [/browser|web|http|fetch/, <Globe key="web" />],
   [/computer/, <Monitor key="computer" />],
-  [/exec|process|code|terminal/, <SquareTerminal key="run" />],
+  [/exec|process|code|terminal/, <Terminal key="run" />],
   [/write|edit|save|append|replace|patch/, <Pencil key="write" />],
-  [/read|file|attachment|note|artifact|skill/, <FileText key="read" />],
+  [/read|view|get|list/, <Eye key="read" />],
+  [/file|attachment|note|artifact|skill/, <FileText key="file" />],
 ];
 
 function stepIcon(name: string): ReactNode {
   return STEP_ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? <Wrench />;
 }
 
-function ToolDetailBlock({
-  title,
-  value,
-  destructive = false,
-}: {
-  title: string;
-  value: string;
-  destructive?: boolean;
-}) {
+function notJsonText(): null {
+  return null;
+}
+
+function formatJsonText(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (
+    !(
+      (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
+      (trimmed.startsWith("[") && trimmed.endsWith("]"))
+    )
+  ) {
+    return null;
+  }
+  try {
+    const parsed = parseJson("Tool payload", trimmed, z.unknown());
+    return JSON.stringify(parsed, null, 2);
+  } catch {
+    return notJsonText();
+  }
+}
+
+const MONO_DETAIL =
+  "font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere select-text";
+
+function HighlightedJson({ value, className }: { value: string; className?: string }) {
   const lines = useHighlightedCode(value, "json");
   return (
-    <CodeBlock size="sm" variant={destructive ? "destructive" : "default"}>
-      <CodeBlockHeader>
-        <CodeBlockTitle>{title}</CodeBlockTitle>
-      </CodeBlockHeader>
-      <CodeBlockContent
-        wrap
-        className="max-h-64 overflow-y-auto overscroll-contain [scrollbar-width:auto] [scrollbar-gutter:stable]"
-      >
-        {lines.map((line, i) => (
-          <CodeBlockLine key={i}>{line}</CodeBlockLine>
-        ))}
-      </CodeBlockContent>
-    </CodeBlock>
+    <pre
+      className={cn(
+        "max-h-72 overflow-auto overscroll-contain [scrollbar-width:thin]",
+        MONO_DETAIL,
+        className,
+      )}
+    >
+      {lines.map((line, i) => (
+        <span key={i} className="block">
+          {line}
+        </span>
+      ))}
+    </pre>
+  );
+}
+
+function ArgValue({ value }: { value: unknown }) {
+  if (typeof value === "number" || typeof value === "boolean") {
+    return <span className="text-info">{String(value)}</span>;
+  }
+  if (value === null || value === undefined) {
+    return <span className="text-muted-foreground/70">null</span>;
+  }
+  if (typeof value === "string") {
+    const json = formatJsonText(value);
+    if (json !== null) {
+      return <HighlightedJson value={json} className="mt-0.5 text-muted-foreground" />;
+    }
+    return <span className="text-foreground/90">{value}</span>;
+  }
+  return (
+    <HighlightedJson
+      value={JSON.stringify(value, null, 2)}
+      className="mt-0.5 text-muted-foreground"
+    />
+  );
+}
+
+function ToolOutputBlock({ output, destructive }: { output: string; destructive: boolean }) {
+  const formattedJson = destructive ? null : formatJsonText(output);
+  if (formattedJson !== null) {
+    return <HighlightedJson value={formattedJson} className="text-muted-foreground" />;
+  }
+  return (
+    <pre
+      className={cn(
+        "max-h-72 overflow-auto overscroll-contain [scrollbar-width:thin]",
+        MONO_DETAIL,
+        destructive ? "text-destructive" : "text-muted-foreground",
+      )}
+    >
+      {output}
+    </pre>
   );
 }
 
@@ -128,42 +184,61 @@ export function ToolRow({
   const actions = useOwnerActions();
   const view = viewOf(call, { readOnly: !actions });
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const argsJson = JSON.stringify(call.args, null, 2);
-  const detail =
-    call.output || argsJson !== "{}" ? (
-      <div className="flex flex-col gap-2">
-        {argsJson !== "{}" && <ToolDetailBlock title="Input" value={argsJson} />}
-        {call.output && (
-          <ToolDetailBlock
-            title="Output"
-            value={call.output}
-            destructive={view.phase === "failed"}
-          />
-        )}
-        {call.sources && call.sources.length > 0 && (
-          <Trace>
-            {call.sources.map((source) => {
-              const target = linkTarget(source.url, window.location.origin);
-              const line = (
-                <TraceLine>
-                  <TraceIcon>
-                    <ExternalLink />
-                  </TraceIcon>
-                  <TraceTitle>{source.title}</TraceTitle>
-                </TraceLine>
-              );
-              return target.kind === "text" ? (
-                <TraceLine key={source.url}>{line}</TraceLine>
-              ) : (
-                <a key={source.url} href={target.href} target="_blank" rel="noreferrer">
-                  {line}
-                </a>
-              );
-            })}
-          </Trace>
-        )}
-      </div>
-    ) : null;
+  const effective = gatedCall(call);
+  const argEntries = Object.entries(effective.args).filter(([, value]) => value !== undefined);
+  const hasExitCode = call.exitCode !== undefined && call.exitCode !== 0;
+  const hasSources = Boolean(call.sources && call.sources.length > 0);
+  const hasDetail = argEntries.length > 0 || Boolean(call.output) || hasExitCode || hasSources;
+  const detail = hasDetail ? (
+    <div className="flex min-w-0 flex-col gap-2">
+      {argEntries.length > 0 && (
+        <div className={cn("flex min-w-0 flex-col gap-0.5", MONO_DETAIL)}>
+          {argEntries.map(([key, value]) => (
+            <div key={key} className="min-w-0">
+              <span className="text-muted-foreground">{key} </span>
+              <ArgValue value={value} />
+            </div>
+          ))}
+        </div>
+      )}
+      {call.output && (
+        <ToolOutputBlock output={call.output} destructive={view.phase === "failed"} />
+      )}
+      {hasExitCode && (
+        <div className="font-mono text-xs text-destructive">exit {call.exitCode}</div>
+      )}
+      {hasSources && (
+        <Trace>
+          {call.sources!.map((source) => {
+            const target = linkTarget(source.url, window.location.origin);
+            const line = (
+              <TraceLine className="text-xs">
+                <TraceIcon>
+                  <ExternalLink />
+                </TraceIcon>
+                <TraceTitle>{source.title}</TraceTitle>
+              </TraceLine>
+            );
+            return target.kind === "text" ? (
+              <TraceLine key={source.url} className="text-xs">
+                {line}
+              </TraceLine>
+            ) : (
+              <a
+                key={source.url}
+                href={target.href}
+                target="_blank"
+                rel="noreferrer"
+                className="min-w-0 rounded-md hover:text-foreground"
+              >
+                {line}
+              </a>
+            );
+          })}
+        </Trace>
+      )}
+    </div>
+  ) : null;
 
   switch (view.card) {
     case "vault-approval":
@@ -232,19 +307,23 @@ export function ToolRow({
   const line = (
     <TraceLine status={view.trace}>
       <TraceIcon className={view.icon === "clock" ? "text-warning" : undefined}>
-        {view.icon ? STATUS_ICONS[view.icon] : stepIcon(call.name)}
+        {view.icon ? STATUS_ICONS[view.icon] : stepIcon(effective.name)}
       </TraceIcon>
       <TraceTitle>
-        {label}
-        {summary && <> {summary}</>}
+        <span>{label}</span>
+        {summary && <span className="text-foreground/90"> {summary}</span>}
       </TraceTitle>
-      {note !== undefined && <TraceDescription>{note}</TraceDescription>}
+      {note !== undefined && (
+        <TraceDescription className={view.phase === "failed" ? "text-destructive" : undefined}>
+          {note}
+        </TraceDescription>
+      )}
       {duration !== undefined && <TraceDescription>{duration}</TraceDescription>}
     </TraceLine>
   );
 
   const row = (
-    <Trace className="gap-0">
+    <Trace>
       {detail ? (
         <TraceCollapsible
           onOpenChange={(open) => {
@@ -255,17 +334,17 @@ export function ToolRow({
           }}
         >
           <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-          <TraceCollapsibleContent className="ml-0 border-l-0 pl-0">
+          <TraceCollapsibleContent>
             <div ref={contentRef}>{detail}</div>
           </TraceCollapsibleContent>
         </TraceCollapsible>
       ) : (
-        line
+        <div className="px-0.5 py-0.5">{line}</div>
       )}
     </Trace>
   );
   return call.image ? (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">{row}</div>
       <ToolShot callId={call.id} link />
     </div>
