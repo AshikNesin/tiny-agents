@@ -1029,6 +1029,30 @@ const FIXTURES: Record<string, Fixture> = {
       'export const PaneTabs = () => (\n  <div role="tablist" aria-label="Views">\n    <button type="button" role="tab">A</button>\n  </div>\n);\n',
     rules: [],
   },
+  "apps/web/src/client/lib/r32-mutators-fail.ts": {
+    source:
+      "export function shift(d: Date) {\n  d.setDate(d.getDate() + 1);\n  d.setUTCHours(0, 0, 0, 0);\n  return new Date(d.getFullYear(), d.getMonth(), 1);\n}\n",
+    rules: ["R32", "R32", "R32", "R32", "R32", "R32"],
+    mentions: "use dayjs",
+  },
+  "apps/web/src/shared/r32-utc-fail.ts": {
+    source: "export const epoch = () => Date.UTC(2026, 0, 1);\n",
+    rules: ["R32"],
+    mentions: "use dayjs",
+  },
+  "apps/web/src/client/lib/r32-pass.ts": {
+    source:
+      'import dayjs from "dayjs";\nexport function timestamps(iso: string) {\n  const now = Date.now();\n  const created = new Date();\n  const parsed = new Date(iso);\n  const next = dayjs(parsed).add(1, "day").startOf("day").toDate();\n  return { now, iso: created.toISOString(), ms: parsed.getTime(), next };\n}\n',
+    rules: [],
+  },
+  "packages/core/src/r32-kit-pass.ts": {
+    source: "export const year = (d: Date) => d.getUTCFullYear();\n",
+    rules: [],
+  },
+  "packages/sandbox-sdk/src/proxy/tls-ca.ts": {
+    source: "export const year = (d: Date) => d.getUTCFullYear();\n",
+    rules: [],
+  },
   "tests/server/r21-elsewhere-pass.test.ts": {
     source: 'import { vi } from "vite-plus/test";\nvi.mock("@/lib/bots-api");\n',
     rules: [],
