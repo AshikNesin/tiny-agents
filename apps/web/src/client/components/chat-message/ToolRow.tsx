@@ -18,6 +18,7 @@ import { gatedCall } from "@tiny-agents/agent/wire";
 import { parseJson } from "@tiny-agents/std";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { viewOf } from "../../lib/tool-call-view";
+import { codeArg } from "../../lib/tool-intent";
 import {
   approvalNote,
   durationText,
@@ -31,7 +32,7 @@ import { useToolImageUrl } from "../../lib/tool-images";
 import { BotHandoff } from "../BotHandoff";
 import { CodeHandoffCard } from "../CodeHandoffCard";
 import { ArtifactCard } from "../artifacts/ArtifactCard";
-import { useHighlightedCode } from "../ui/hooks/use-highlighted-code";
+import { HighlightedCode, MONO_DETAIL } from "./HighlightedCode";
 import {
   Trace,
   TraceCollapsible,
@@ -62,13 +63,19 @@ export function stepIcon(name: string): ReactNode {
 }
 
 export function StepTitle({ step }: { step: StepParts }) {
+  const lead = step.intent ?? step.label;
   return (
-    <TraceTitle title={step.detail ? `${step.label} ${step.detail}` : undefined}>
-      <span>{step.label}</span>
+    <TraceTitle title={step.detail ? `${lead}\n${step.detail}` : lead}>
+      <span className={step.intent ? "text-foreground/90" : undefined}>{lead}</span>
       {step.detail && (
         <>
           {" "}
-          <span className={cn("text-foreground/90", step.code && "font-mono text-xs")}>
+          <span
+            className={cn(
+              step.intent ? "text-muted-foreground/70" : "text-foreground/90",
+              step.code && "font-mono text-xs",
+            )}
+          >
             {step.detail}
           </span>
         </>
@@ -99,29 +106,14 @@ function formatJsonText(raw: string): string | null {
   }
 }
 
-const MONO_DETAIL =
-  "font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere select-text";
-
 function HighlightedJson({ value, className }: { value: string; className?: string }) {
-  const lines = useHighlightedCode(value, "json");
-  return (
-    <pre
-      className={cn(
-        "max-h-72 overflow-auto overscroll-contain [scrollbar-width:thin]",
-        MONO_DETAIL,
-        className,
-      )}
-    >
-      {lines.map((line, i) => (
-        <span key={i} className="block">
-          {line}
-        </span>
-      ))}
-    </pre>
-  );
+  return <HighlightedCode value={value} lang="json" className={className} />;
 }
 
-function ArgValue({ value }: { value: unknown }) {
+function ArgValue({ value, lang }: { value: unknown; lang?: string }) {
+  if (lang && typeof value === "string") {
+    return <HighlightedCode value={value} lang={lang} className="mt-0.5 text-muted-foreground" />;
+  }
   if (typeof value === "number" || typeof value === "boolean") {
     return <span className="text-info">{String(value)}</span>;
   }
@@ -203,6 +195,7 @@ export function ToolRow({
   const contentRef = useRef<HTMLDivElement | null>(null);
   const effective = gatedCall(call);
   const argEntries = Object.entries(effective.args).filter(([, value]) => value !== undefined);
+  const script = codeArg(effective);
   const hasExitCode = call.exitCode !== undefined && call.exitCode !== 0;
   const hasSources = Boolean(call.sources && call.sources.length > 0);
   const hasDetail = argEntries.length > 0 || Boolean(call.output) || hasExitCode || hasSources;
@@ -213,7 +206,10 @@ export function ToolRow({
           {argEntries.map(([key, value]) => (
             <div key={key} className="min-w-0">
               <span className="text-muted-foreground">{key} </span>
-              <ArgValue value={value} />
+              <ArgValue
+                value={value}
+                lang={script && script.text === value ? script.lang : undefined}
+              />
             </div>
           ))}
         </div>

@@ -12,6 +12,7 @@ export interface OwnerActions {
     options?: { alwaysAllow?: string; grant?: boolean; everyBot?: boolean },
   ): Promise<unknown>;
   answerQuestions(taskId: number, answers: OwnerAnswer[] | null): Promise<unknown>;
+  approvalIntent?(taskId: number): Promise<{ intent: string | null }>;
   handBackComputer?(): Promise<unknown>;
   skipHint?: string;
 }
@@ -39,6 +40,7 @@ function httpOwnerActions(botId: string): OwnerActions {
         params: { id: botId, taskId },
         body: answers ? { answers } : { dismissed: true },
       }),
+    approvalIntent: (taskId) => botsApi.approvalIntent({ params: { id: botId, taskId } }),
     handBackComputer: () =>
       computerBotApi.driver({ params: { id: botId }, body: { driver: "agent" } }),
   };

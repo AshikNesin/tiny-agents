@@ -9,6 +9,7 @@ import {
 } from "../../../../apps/web/src/server/api/tasks/tasks.service";
 import {
   decideTaskApproval,
+  taskApprovalIntent,
   type TasksHost,
 } from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import { closeAppRuntime, openAppRuntime, resetAppTables, seedBot } from "../../fixtures";
@@ -61,6 +62,16 @@ describe("answering a task's approval", () => {
   });
   afterEach(async () => {
     await closeAppRuntime();
+  });
+
+  it("says what the waiting call wants to do, and 404s a wait that is gone", async () => {
+    const { task } = await handedTask();
+    const { fake } = host(
+      waiting("browser_run", { args: { intent: "Open the deploy page", code: "x" } }),
+    );
+
+    expect(await taskApprovalIntent(fake, task.id, 7)).toEqual({ intent: "Open the deploy page" });
+    await expect(taskApprovalIntent(fake, task.id, 8)).rejects.toThrow("No such approval");
   });
 
   it("allows the tool from then on when the owner says 'always allow'", async () => {

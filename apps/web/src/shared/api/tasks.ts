@@ -4,6 +4,7 @@ import type { TaskStatus } from "../machines/task";
 import type { DismissReason } from "../checkin";
 import type { TaskOrigin, TaskState } from "../task-state";
 import type { CodeHandoffData } from "./t3code";
+import type { ApprovalIntent } from "./bots";
 import type { Deleted } from "./common";
 import { endpoint } from "./endpoint";
 
@@ -146,6 +147,7 @@ export const taskEndpoints = {
     "post",
     "/tasks/:id/approvals/:taskId",
   ),
+  approvalIntent: endpoint<ApprovalIntent>()("get", "/tasks/:id/approvals/:taskId/intent"),
   answer: endpoint<{ answered: true } | { dismissed: true }, TaskAnswerBody>()(
     "post",
     "/tasks/:id/questions/:taskId",

@@ -621,6 +621,18 @@ describe("Bots API routes", () => {
       queued: [],
     } as never);
 
+  it("says what a waiting call wants to do, from the call's own intent", async () => {
+    const bot = await createBot();
+    waitingCard("exec", { args: { intent: "Run the bot-avatar tests", command: "pnpm test" } });
+    const intent = await call(`/api/v1/bots/${bot.id}/approvals/7/intent`);
+    expect(intent.status).toBe(200);
+    expect(intent.body.data).toEqual({ intent: "Run the bot-avatar tests" });
+
+    waitingCard("exec", { args: { command: "pnpm test" } });
+    const missing = await call(`/api/v1/bots/${bot.id}/approvals/8/intent`);
+    expect(missing.status).toBe(404);
+  });
+
   it("answers approvals, with 'always allow' switching the tool to allow", async () => {
     const bot = await createBot();
     waitingCard("send_email");

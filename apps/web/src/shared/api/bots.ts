@@ -156,6 +156,10 @@ export const botStreams = {
   chat: stream<BotStreamEvent>()("/bots/:id/stream"),
 };
 
+export interface ApprovalIntent {
+  intent: string | null;
+}
+
 export const botEndpoints = {
   models: endpoint<ModelsResponse>()("get", "/models"),
   capabilities: endpoint<CapabilityList>()("get", "/capabilities"),
@@ -187,6 +191,7 @@ export const botEndpoints = {
     "post",
     "/bots/:id/approvals/:taskId",
   ),
+  approvalIntent: endpoint<ApprovalIntent>()("get", "/bots/:id/approvals/:taskId/intent"),
   answerQuestions: endpoint<{ answered: true } | { dismissed: true }, AnswerQuestionsBody>()(
     "post",
     "/bots/:id/questions/:taskId",

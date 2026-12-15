@@ -47,14 +47,31 @@ fun argSummary(call: ToolCall): String {
         val value = call.args[key]
         if (value is String && value.isNotBlank()) return value.trim().take(SUMMARY_LENGTH)
     }
-    val first = call.args.values.firstOrNull()
+    val first = call.args.entries.firstOrNull { it.key != INTENT_ARG }?.value
     return if (first is String) first.take(SUMMARY_LENGTH) else ""
 }
+
+private const val INTENT_ARG = "intent"
+private val CODE_ARGS = listOf("code", "script", "command", "cmd")
+
+fun statedIntent(call: ToolCall): String? =
+    (call.args[INTENT_ARG] as? String)?.replace(Regex("\\s+"), " ")?.trim()?.ifEmpty { null }
+
+fun codeArg(call: ToolCall): String? =
+    CODE_ARGS.firstNotNullOfOrNull { key -> (call.args[key] as? String)?.takeIf { it.isNotBlank() } }
+
+private fun midSentence(text: String): String =
+    if (text.length > 1 && text[0].isUpperCase() && text[1].isLowerCase()) {
+        text[0].lowercaseChar() + text.substring(1)
+    } else {
+        text
+    }
 
 fun stepLabel(call: ToolCall, labels: ToolLabels): String =
     if (call.name == "load_skill") "Loaded a skill" else toolLabel(labels, call.name)
 
 fun stepTitle(call: ToolCall, labels: ToolLabels): String {
+    statedIntent(call)?.let { return it }
     val summary = argSummary(call)
     return stepLabel(call, labels) + if (summary.isNotEmpty()) " “$summary”" else ""
 }
@@ -89,12 +106,18 @@ private fun newBotFacts(args: Map<String, Any?>): List<ApprovalFact> {
 
 fun approvalText(call: ToolCall, botName: String, labels: ToolLabels): ApprovalText {
     val ask = toolAskLabel(labels, call.name)
+    val intent = statedIntent(call)
+    val code = codeArg(call)
     val summary = argSummary(call)
-    val payload = approvalPayload(call)
+    val payload = code ?: approvalPayload(call)
     return ApprovalText(
-        title = "$botName wants to $ask" + if (summary.isNotEmpty()) ": “$summary”" else "",
+        title = when {
+            intent != null -> "$botName wants to ${midSentence(intent)}"
+            code != null -> "$botName wants to $ask"
+            else -> "$botName wants to $ask" + if (summary.isNotEmpty()) ": “$summary”" else ""
+        },
         facts = if (call.name == "create_bot") newBotFacts(call.args) else emptyList(),
-        foldedPayload = payload.takeIf { it.length > PAYLOAD_FOLD },
+        foldedPayload = payload.takeIf { code != null || it.length > PAYLOAD_FOLD },
     )
 }
 

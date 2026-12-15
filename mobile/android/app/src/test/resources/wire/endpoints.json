@@ -153,6 +153,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/bots/:id/approvals/:taskId/intent"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/bots/:id/artifacts/:artifactId"
   },
   {
@@ -430,6 +434,10 @@
   {
     "method": "GET",
     "path": "/api/v1/tasks"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/:id/approvals/:taskId/intent"
   },
   {
     "method": "GET",

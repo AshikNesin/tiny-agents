@@ -13,6 +13,8 @@ import {
 } from "../../lib/tool-call-text";
 import { type OwnerActions, showLivePanel, useOwnerDecision } from "../../lib/owner-actions";
 import { useCredentialRequest } from "../../queries/vault";
+import { useWrittenIntent } from "../../lib/use-written-intent";
+import { HighlightedCode } from "./HighlightedCode";
 import { CredentialRequestForm } from "../vault/CredentialRequestForm";
 
 function DecisionCard({
@@ -68,19 +70,49 @@ function DecisionButton({
   return <Button size="sm" aria-busy={pending || undefined} {...props} />;
 }
 
-export function ApprovalCard({
+function Disclosure({
+  label,
+  openLabel,
+  children,
+}: {
+  label: string;
+  openLabel: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex w-fit items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        aria-expanded={open}
+      >
+        <ChevronRight
+          aria-hidden="true"
+          className={cn("size-3 transition-transform duration-150", open && "rotate-90")}
+        />
+        {open ? openLabel : label}
+      </button>
+      {open && children}
+    </div>
+  );
+}
+
+export function ApprovalDecision({
   call,
   labels,
   actions,
   botName,
+  variant = "card",
 }: {
   call: ChatToolCall & { taskId: number };
   labels: ToolLabelCatalog;
   actions: OwnerActions;
   botName: string;
+  variant?: "card" | "inline";
 }) {
   const { busy, pending, run } = useOwnerDecision("Failed to answer", { settle: false });
-  const [showFull, setShowFull] = useState(false);
   const decide = (
     key: string,
     decision: "approved" | "denied",
@@ -95,10 +127,37 @@ export function ApprovalCard({
         }),
       key,
     );
-  const text = approvalText(call, botName, labels);
-  return (
-    <DecisionCard label={text.title}>
-      <DecisionHeader icon={<Shield className="size-4 text-warning" />} title={text.title} />
+  const draft = approvalText(call, botName, labels);
+  const written = useWrittenIntent(call, draft.wantsWrittenIntent, actions);
+  const text = written ? approvalText(call, botName, labels, written) : draft;
+  const inline = variant === "inline";
+  const body = (
+    <>
+      <div className="flex min-w-0 items-start gap-2">
+        <Shield
+          aria-hidden="true"
+          className={cn("mt-0.5 shrink-0 text-warning", inline ? "size-3.5" : "size-4")}
+        />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span
+            data-slot="approval-intent"
+            className={cn(
+              "min-w-0 leading-snug font-semibold text-foreground wrap-anywhere",
+              inline ? "text-[13px]" : "text-sm",
+            )}
+          >
+            {text.title}
+          </span>
+          <span
+            data-slot="approval-target"
+            className="min-w-0 truncate text-xs text-muted-foreground"
+            title={text.target}
+          >
+            <span className="font-mono">{text.tool}</span>
+            {text.target && <> · {text.target}</>}
+          </span>
+        </div>
+      </div>
       {text.facts && (
         <DecisionSurface>
           <dl className="flex flex-col gap-1 text-xs">
@@ -113,47 +172,49 @@ export function ApprovalCard({
           </dl>
         </DecisionSurface>
       )}
-      {text.foldedPayload !== undefined ? (
-        <div className="flex min-w-0 flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => setShowFull((v) => !v)}
-            className="inline-flex w-fit items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-            aria-expanded={showFull}
-          >
-            <ChevronRight
-              aria-hidden="true"
-              className={cn("size-3 transition-transform duration-150", showFull && "rotate-90")}
+      {text.disclosure && (
+        <Disclosure
+          label={text.disclosure.label}
+          openLabel={text.disclosure.label.replace("Show", "Hide")}
+        >
+          <DecisionSurface>
+            <HighlightedCode
+              value={text.disclosure.text}
+              lang={text.disclosure.lang}
+              className="max-h-56 text-foreground"
             />
-            {showFull ? "Read less" : "Read more"}
-          </button>
-          {showFull && (
-            <DecisionSurface>
-              <pre className={PAYLOAD_PRE}>{text.foldedPayload}</pre>
-            </DecisionSurface>
-          )}
-        </div>
-      ) : null}
+          </DecisionSurface>
+        </Disclosure>
+      )}
+      {text.foldedPayload !== undefined && (
+        <Disclosure label="Read more" openLabel="Read less">
+          <DecisionSurface>
+            <pre className={PAYLOAD_PRE}>{text.foldedPayload}</pre>
+          </DecisionSurface>
+        </Disclosure>
+      )}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 pt-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           <DecisionButton
+            type="button"
             size="xs"
             variant="ghost"
-            className="text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground/80 hover:text-foreground"
             pending={pending === "always"}
             disabled={busy}
-            onClick={() => decide("always", "approved", gatedCall(call).name)}
+            onClick={() => void decide("always", "approved", gatedCall(call).name)}
             title={text.alwaysAllowHint}
           >
             Always allow
           </DecisionButton>
           <DecisionButton
+            type="button"
             size="xs"
             variant="ghost"
-            className="text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground/80 hover:text-foreground"
             pending={pending === "every-bot"}
             disabled={busy}
-            onClick={() => decide("every-bot", "approved", gatedCall(call).name, true)}
+            onClick={() => void decide("every-bot", "approved", gatedCall(call).name, true)}
             title={text.allowEveryBotHint}
           >
             Allow for every bot
@@ -161,24 +222,47 @@ export function ApprovalCard({
         </div>
         <div className="ms-auto flex flex-wrap items-center gap-1.5">
           <DecisionButton
+            type="button"
             variant="outline"
             pending={pending === "deny"}
             disabled={busy}
-            onClick={() => decide("deny", "denied")}
+            onClick={() => void decide("deny", "denied")}
           >
-            Deny
+            {inline && pending === "deny" ? "Denying…" : "Deny"}
           </DecisionButton>
           <DecisionButton
+            type="button"
             pending={pending === "approve"}
             disabled={busy}
-            onClick={() => decide("approve", "approved")}
+            onClick={() => void decide("approve", "approved")}
           >
-            Approve
+            {inline && pending === "approve" ? "Approving…" : "Approve"}
           </DecisionButton>
         </div>
       </div>
-    </DecisionCard>
+    </>
   );
+  return inline ? (
+    <div
+      role="group"
+      aria-label={text.title}
+      aria-busy={busy || undefined}
+      className={cn("flex min-w-0 flex-col gap-2 transition-opacity", busy && "opacity-70")}
+    >
+      {body}
+    </div>
+  ) : (
+    <DecisionCard label={text.title}>{body}</DecisionCard>
+  );
+}
+
+export function ApprovalCard(props: {
+  call: ChatToolCall & { taskId: number };
+  labels: ToolLabelCatalog;
+  actions: OwnerActions;
+  botName: string;
+}) {
+  return <ApprovalDecision {...props} />;
 }
 
 export function VaultApprovalCard({

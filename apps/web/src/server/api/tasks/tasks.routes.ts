@@ -18,6 +18,7 @@ import { viewTask, viewTasks } from "./tasks.view";
 import {
   answerTaskQuestions,
   decideTaskApproval,
+  taskApprovalIntent,
   dismissSuggestion,
   handOver,
   moveTask,
@@ -121,6 +122,11 @@ router.on(E.decide, "signedIn", async (c) => {
   const choice = await parseBody(c, taskApprovalSchema);
   await decideTaskApproval(tasksHost(), id, parseWaitId(c.req.param("taskId")), choice);
   return reply(c, { decided: choice.decision });
+});
+
+router.on(E.approvalIntent, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, await taskApprovalIntent(tasksHost(), id, parseWaitId(c.req.param("taskId"))));
 });
 
 router.on(E.answer, "signedIn", async (c) => {
