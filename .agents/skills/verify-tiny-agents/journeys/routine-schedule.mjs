@@ -43,7 +43,7 @@ await journey(
     const card = (name) =>
       page
         .getByRole("switch", { name: new RegExp(`^(resume|pause) ${name}$`, "i") })
-        .locator("xpath=ancestor::*[.//button[normalize-space()='Run now']][1]");
+        .locator("xpath=ancestor::li[1]");
     const routine = (id) => api.get(`/routines/${id}`);
     const messages = () => page.getByRole("region", { name: "Messages" });
     const removeRoutine = (id) => async () => {
@@ -138,7 +138,9 @@ await journey(
     });
 
     await step("Edit: name, prompt, Daily 07:45 in Asia/Kolkata; Save sends a PATCH", async () => {
-      await card(editName).getByRole("button", { name: "Edit" }).click();
+      await card(editName)
+        .getByRole("button", { name: `Edit ${editName}` })
+        .click();
       const dialog = page.getByRole("dialog", { name: "Edit schedule" });
       await expect(dialog.getByLabel("Prompt")).toHaveValue("before the edit");
       await expect(dialog.getByRole("tab", { name: "Interval" })).toHaveAttribute(
@@ -152,8 +154,8 @@ await journey(
       await dialog.getByRole("tab", { name: "Daily" }).click();
       await dialog.getByRole("combobox", { name: "Time" }).click();
       await page.getByRole("option", { name: "07:45", exact: true }).click();
-      await expect(dialog.getByText("At 07:45 (Asia/Kolkata)", { exact: true })).toBeVisible();
-      await expect(dialog.getByText(/07:45 IST$/)).toHaveCount(3);
+      await expect(dialog.getByText("Every day at 07:45 IST", { exact: true })).toBeVisible();
+      await expect(dialog.getByText(/^\w{3}, .*07:45 IST$/)).toHaveCount(3);
       await proof("edit-dialog");
       const patch = page.waitForRequest(
         (r) => r.method() === "PATCH" && r.url().endsWith(`/api/v1/routines/${editId}`),
@@ -173,7 +175,7 @@ await journey(
 
     await step("reload: the edit persists on the card, in the editor and in the API", async () => {
       await page.reload();
-      await expect(card(edited)).toContainText(`${botName} · At 07:45 (Asia/Kolkata)`);
+      await expect(card(edited)).toContainText(`${botName} · Every day at 07:45 IST`);
       await expect(card(edited)).toContainText(/Next run .*07:45 IST/);
       await expect(card(editName)).toHaveCount(0);
       const row = await routine(editId);
@@ -185,7 +187,9 @@ await journey(
         enabled: true,
       });
       expect(new Date(row.nextRunAt).toISOString()).toMatch(/T02:15:00\.000Z$/); // 07:45 IST
-      await card(edited).getByRole("button", { name: "Edit" }).click();
+      await card(edited)
+        .getByRole("button", { name: `Edit ${edited}` })
+        .click();
       const dialog = page.getByRole("dialog", { name: "Edit schedule" });
       await expect(dialog.getByLabel(/^Name/)).toHaveValue(edited);
       await expect(dialog.getByLabel("Prompt")).toHaveValue(editedPrompt);
@@ -244,20 +248,19 @@ await journey(
       await expect(card(edited).getByRole("switch", { name: `Pause ${edited}` })).toBeChecked();
     });
 
-    await step(
-      "Delete removes the routine at once, with Undo while the delete is held",
-      async () => {
-        await card(edited).getByRole("button", { name: "Delete" }).click();
-        await expect(page.getByRole("alertdialog")).toHaveCount(0);
-        await expect(card(edited)).toHaveCount(0);
-        await expect(page.getByText("Deleted", { exact: true })).toBeVisible();
-        await expect
-          .poll(async () => (await page.request.get(`/api/v1/routines/${editId}`)).status(), {
-            timeout: 15_000,
-          })
-          .toBe(404);
-      },
-    );
+    await step("Delete asks first and removes the routine", async () => {
+      await card(edited)
+        .getByRole("button", { name: `Actions for ${edited}` })
+        .click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      const confirm = page.getByRole("alertdialog", { name: `Delete "${edited}"?` });
+      await expect(confirm).toContainText("permanently deleted");
+      await confirm.getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByText("Schedule deleted")).toBeVisible();
+      await expect(card(edited)).toHaveCount(0);
+      const res = await page.request.get(`/api/v1/routines/${editId}`);
+      expect(res.status()).toBe(404);
+    });
     await proof("deleted");
 
     // Wait for the once slot to fire by itself. Budget: up to 120 s until the slot, the next

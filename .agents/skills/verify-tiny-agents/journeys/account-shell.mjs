@@ -105,8 +105,8 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await expect(page).toHaveURL(/\/tasks$/);
     await expect(palette).toHaveCount(0);
   });
-  await step("theme: Settings → Appearance switches and persists", async () => {
-    await page.goto("/settings/appearance");
+  await step("theme: Settings → Account switches and persists", async () => {
+    await page.goto("/settings/account");
     const theme = page.getByRole("group", { name: "Theme" });
     await theme.getByRole("button", { name: "Light" }).click();
     await expect(theme.getByRole("button", { name: "Light" })).toHaveAttribute(
@@ -169,8 +169,6 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
       await expect(page).toHaveURL(/\/settings\/account$/);
       await expect(sections.getByRole("link")).toHaveText([
         "Account",
-        "Appearance",
-        "Security",
         "Notifications",
         "Models",
         "People",
@@ -178,12 +176,10 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
         "Memory",
         "Connections",
         "Vault",
-        "MCP",
         "Features",
-        "Configuration",
-        "Backup",
-        "Updates",
+        "Use from other apps",
         "T3 Code",
+        "Server",
       ]);
     }
   });
@@ -237,7 +233,8 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   await step("phone: the drawer's Settings link leads to the set-up pages", async () => {
     await page.getByRole("button", { name: "Open menu" }).click();
     await sidebar.getByRole("link", { name: "Settings", exact: true }).click();
-    await expect(page).toHaveURL(/\/settings\/account$/);
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole("navigation", { name: "All settings" })).toBeVisible();
     await expect(settingsSidebar).not.toBeInViewport();
     await page.getByRole("button", { name: "Open menu" }).click();
     await expect(settingsSidebar).toBeInViewport();

@@ -1,7 +1,6 @@
 import type { DismissReason } from "../../shared/checkin";
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
-import { useStore } from "zustand";
+import { useEffect, useMemo } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type {
   Task,
@@ -20,8 +19,7 @@ import { errorMessage } from "../lib/errors";
 import { inboxSections, needsYouCount, type WaitStarts } from "../lib/task-inbox";
 import type { CodeHandoff } from "../../shared/api/t3code";
 import { onTasksChanged, useBotsStore } from "../store/bots";
-import { chatSessions } from "../store/chats";
-import { RESOURCE_MUTATION, RESOURCE_QUERY, useResource } from "./resource";
+import { RESOURCE_MUTATION, useResource } from "./resource";
 import { useHandoffs, useT3CodeStatus } from "./t3code";
 
 const BUSY_POLL_MS = 3_000;
@@ -63,41 +61,12 @@ export function useTaskInbox(enabled = true) {
   return { resource, sections, needsYou: needsYouCount(sections) };
 }
 
-const threadKey = (id: string) => ["tasks", "thread", id] as const;
-const readThread = (id: string) => tasksApi.thread({ params: { id } });
-const WAITS_SETTLE_CAP_MS = 1_500;
-
-export function useWaitsSettled(taskIds: readonly string[], botIds: readonly string[]): boolean {
-  const threads = useQueries({
-    queries: taskIds.map((id) => ({
-      queryKey: threadKey(id),
-      queryFn: () => readThread(id),
-      ...RESOURCE_QUERY,
-    })),
-  });
-  const tasksSettled = threads.every((thread) => thread.data !== undefined || thread.isError);
-  const botsSettled = useStore(chatSessions.store, (state) =>
-    botIds.every(
-      (id) => state.sessions[id]?.loaded || Boolean(state.sessions[id]?.messages.length),
-    ),
-  );
-  const [capped, setCapped] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setCapped(true), WAITS_SETTLE_CAP_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  return capped || (tasksSettled && botsSettled);
-}
-
 export function useTaskThread(id: string) {
   const resource = useResource(
-    threadKey(id),
-    () => readThread(id),
+    ["tasks", "thread", id],
+    () => tasksApi.thread({ params: { id } }),
     "Failed to load the task's thread",
-    {
-      refetchInterval: (query) =>
-        query.state.data?.busy && query.state.data.waits.length === 0 ? BUSY_POLL_MS : false,
-    },
+    { refetchInterval: (query) => (query.state.data?.busy ? BUSY_POLL_MS : false) },
   );
   const { refresh } = resource;
   useEffect(() => onTasksChanged(() => void refresh()), [refresh]);

@@ -12,7 +12,15 @@ import {
 import { PaneTabs } from "../../../components/PaneTabs";
 import type { EditorForm, ScheduleKind } from "./routine-form";
 
-const DAYS_OF_WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const WEEK: { value: string; short: string; name: string }[] = [
+  { value: "1", short: "M", name: "Monday" },
+  { value: "2", short: "T", name: "Tuesday" },
+  { value: "3", short: "W", name: "Wednesday" },
+  { value: "4", short: "T", name: "Thursday" },
+  { value: "5", short: "F", name: "Friday" },
+  { value: "6", short: "S", name: "Saturday" },
+  { value: "0", short: "S", name: "Sunday" },
+];
 
 const SCHEDULE_TABS: { key: ScheduleKind; label: string }[] = [
   { key: "once", label: "Once" },
@@ -68,21 +76,39 @@ export function ScheduleFields({
         <TimeSelect label="Time" value={form.dailyTime} onChange={(v) => set("dailyTime", v)} />
       )}
       {form.kind === "weekly" && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Day</Label>
-            <Select value={form.weeklyDay} onValueChange={(v) => set("weeklyDay", v)}>
-              <SelectTrigger aria-label="Day of week" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper" className="max-h-72">
-                {DAYS_OF_WEEK.map((day, index) => (
-                  <SelectItem key={day} value={String(index)}>
-                    {day}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label id="weekly-days">Days</Label>
+            <div role="group" aria-labelledby="weekly-days" className="flex gap-1.5">
+              {WEEK.map((day) => {
+                const on = form.weeklyDays.includes(day.value);
+                return (
+                  <button
+                    key={day.value}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={day.name}
+                    title={day.name}
+                    onClick={() =>
+                      set(
+                        "weeklyDays",
+                        on
+                          ? form.weeklyDays.filter((value) => value !== day.value)
+                          : [...form.weeklyDays, day.value],
+                      )
+                    }
+                    className={cn(
+                      "flex size-9 items-center justify-center rounded-full border text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      on
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border text-muted-foreground hover:bg-muted",
+                    )}
+                  >
+                    {day.short}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <TimeSelect label="Time" value={form.weeklyTime} onChange={(v) => set("weeklyTime", v)} />
         </div>

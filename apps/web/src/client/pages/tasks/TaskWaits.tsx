@@ -226,7 +226,7 @@ export function BotWaitsInPlace({
       (call) => WAITING.has(call.status) && call.taskId !== undefined,
     ),
   );
-  if (!session?.loaded && !session?.messages.length) {
+  if (!session?.loaded) {
     return (
       <div
         aria-hidden="true"

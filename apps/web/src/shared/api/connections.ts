@@ -34,7 +34,7 @@ export interface ConnectionData {
 
 export type Connection = Jsonified<ConnectionData>;
 
-export type ConnectionSummary = Pick<Connection, "id" | "name" | "status"> & {
+export type ConnectionSummary = Pick<Connection, "id" | "name" | "status" | "allBots" | "error"> & {
   toolCount: number;
 };
 
@@ -79,6 +79,7 @@ export interface ConnectionCreateBody {
 export interface ConnectionUpdateBody {
   name?: string;
   url?: string;
+  authType?: "none" | "oauth";
   headerName?: string;
   secret?: string;
   secretRef?: string | null;

@@ -50,12 +50,14 @@ export function PolicyForm({
   onChange,
   defaultTools,
   idPrefix = "policy",
+  hostsLabel = "Sent only to",
 }: {
   kind: VaultKind;
   value: VaultPolicy;
   onChange: (next: VaultPolicy) => void;
   defaultTools: string[];
   idPrefix?: string;
+  hostsLabel?: string;
 }) {
   const bots = useBotsStore((s) => s.bots);
   const [originsText, setOriginsText] = useState(() => value.origins.join("\n"));
@@ -105,7 +107,7 @@ export function PolicyForm({
       {(kind === "api_key" || value.tools.includes("exec")) && (
         <>
           <Field
-            label="Sent only to"
+            label={hostsLabel}
             htmlFor={id("hosts")}
             hint="Hostnames the key may go to, one per line (api.openai.com)."
           >

@@ -191,7 +191,7 @@ export function AppSettings() {
           )}
         </div>
 
-        <div className="min-w-0">
+        <div className={cn("min-w-0", !selectedKey && "max-md:hidden")}>
           {selectedKey ? (
             <div className="space-y-5">
               <div className="flex items-center justify-between gap-3">

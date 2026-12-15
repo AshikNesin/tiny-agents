@@ -29,6 +29,7 @@ import {
 } from "../../lib/vault-api";
 import { useVaultItem, useVaultMutations, useVaultReveal } from "../../queries/vault";
 import { PolicyForm } from "../../components/vault/PolicyForm";
+import { LeaveGuard } from "../../components/LeaveGuard";
 import { useStepUp } from "../../components/vault/StepUp";
 import { ignoreClipboardRefusal } from "../../lib/clipboard";
 import { Switch } from "@groot/ui/switch";
@@ -185,6 +186,10 @@ export function VaultItemDetail({ handle }: { handle: string }) {
   const [draft, setDraft] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const policyDirty =
+    detail !== null &&
+    policy !== null &&
+    JSON.stringify(policy) !== JSON.stringify(policyOf(detail));
 
   const savePolicy = async (next: VaultPolicy) => {
     setBusy(true);
@@ -353,6 +358,7 @@ export function VaultItemDetail({ handle }: { handle: string }) {
         }
       >
         <div className="space-y-5 pt-1">
+          <LeaveGuard when={policyDirty && !busy} />
           <PolicyForm
             key={item.updatedAt}
             kind={item.kind}

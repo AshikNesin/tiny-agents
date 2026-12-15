@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { AccountSettings } from "@groot/shell/components/AccountSettings";
 import { Button } from "@groot/ui/button";
@@ -32,11 +31,6 @@ export function AccountSection() {
     <div>
       <AccountSettings />
       <div className="divide-border border-border divide-y border-b">
-        <ActionRow title="Appearance" detail="Theme and how the app looks on this device.">
-          <Button variant="outline" size="sm" render={<Link to="/settings/appearance" />}>
-            Change
-          </Button>
-        </ActionRow>
         <ActionRow title="Sign out" detail="End this session on this device.">
           <Button variant="outline" size="sm" onClick={signOut}>
             <LogOut className="size-4" /> Sign out

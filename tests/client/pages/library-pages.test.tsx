@@ -16,6 +16,7 @@ import { ConnectionDetail } from "@/pages/connections/ConnectionDetail";
 import { VaultItemDetail } from "@/pages/vault/VaultItemDetail";
 import { VaultList } from "@/pages/vault/VaultList";
 import { StepUpProvider } from "@/components/vault/StepUp";
+import { vaultApi } from "@/lib/vault-api";
 import { StagedAttachment } from "@/components/Attachments";
 import { useBotsStore } from "@/store/bots";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
@@ -83,6 +84,7 @@ const connection: Connection = {
 };
 
 beforeEach(() => {
+  vaultApi.forgetStepUp();
   api = fakeApi();
   api.get("/bots", () => BOTS);
 });
@@ -106,9 +108,9 @@ function renderSkillDetail() {
   );
 }
 
-function renderConnectionDetail() {
+function renderConnectionDetail(shown: Connection = connection) {
   useBotsStore.setState({ bots: BOTS, loading: false });
-  api.get("/connections/:id", () => connection);
+  api.get("/connections/:id", () => shown);
   render(
     <AppQueryProvider>
       <MemoryRouter>
@@ -193,6 +195,46 @@ describe("connection page", () => {
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await settle();
     expect(api.sent("DELETE", "/connections/c1")).toHaveLength(1);
+  });
+
+  it("waits for Reconnect and says what came of it", async () => {
+    const tool = { serverName: "x", label: "X", description: "", readOnly: true, enabled: true };
+    api.post("/connections/:id/reconnect", () => ({ ...connection, status: "connected" }));
+    renderConnectionDetail({
+      ...connection,
+      tools: [
+        { ...tool, name: "a" },
+        { ...tool, name: "b" },
+      ],
+    });
+    await user.click(await screen.findByRole("button", { name: "Reconnect" }));
+    expect(await screen.findByText("Connected · 2 tools")).toBeTruthy();
+    expect(screen.queryByText("Reconnect started")).toBeNull();
+  });
+
+  it("fixes an unreachable address in place with Edit", async () => {
+    const broken = {
+      ...connection,
+      url: "http://localhost:1/mcp",
+      status: "error" as const,
+      error: "fetch failed: bad port",
+    };
+    api.post("/vault/step-up", () => ({ token: "step-up-1", expiresAt: Date.now() + 300_000 }));
+    api.patch("/connections/:id", (request) => ({ ...broken, ...(request.body as object) }));
+    renderConnectionDetail(broken);
+    expect(await screen.findByText("Can't reach localhost:1. Check the address")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Notion" });
+    const address = within(dialog).getByLabelText("URL");
+    await user.clear(address);
+    await user.type(address, "https://mcp.notion.example/mcp");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.type(await screen.findByLabelText("Password"), "hunter2");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await settle();
+    expect(api.sent("PATCH", "/connections/c1").map((request) => request.body)).toEqual([
+      { url: "https://mcp.notion.example/mcp" },
+    ]);
   });
 
   it("shows the bots using it under one shared section", async () => {

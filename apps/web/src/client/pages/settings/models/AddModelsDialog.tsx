@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Checkbox } from "@groot/ui/checkbox";
@@ -35,6 +35,7 @@ import {
 } from "./CustomProvidersEditor";
 import { formatTokens } from "../../../lib/format";
 import { KIND_LABEL, KINDS } from "./model-labels";
+import { MoreOptions } from "../../../components/MoreOptions";
 
 type Kind = DetectableEndpoint["kind"];
 
@@ -119,62 +120,77 @@ function GatewayFields({ draft, set }: { draft: Draft; set: (patch: Partial<Draf
   );
 }
 
+const KEY_PAGES: Record<string, string> = {
+  anthropic: "https://console.anthropic.com/settings/keys",
+  openai: "https://platform.openai.com/api-keys",
+  gemini: "https://aistudio.google.com/apikey",
+  openrouter: "https://openrouter.ai/keys",
+  "cloudflare-ai-gateway": "https://dash.cloudflare.com/?to=/:account/ai/ai-gateway",
+  groq: "https://console.groq.com/keys",
+  deepseek: "https://platform.deepseek.com/api_keys",
+  mistral: "https://console.mistral.ai/api-keys",
+  together: "https://api.together.ai/settings/api-keys",
+  zai: "https://z.ai/manage-apikey/apikey-list",
+  "zai-coding": "https://z.ai/manage-apikey/apikey-list",
+};
+
+function keyPageFor(
+  templates: ProviderTemplate[],
+  draft: Pick<Draft, "kind" | "baseUrl">,
+): string | undefined {
+  const match = templates.find(
+    (t) => t.kind === draft.kind && (t.baseUrl ?? "") === draft.baseUrl.trim(),
+  );
+  return match ? KEY_PAGES[match.id] : undefined;
+}
+
 function ConnectionFields({
   draft,
   set,
   templates,
+  known,
+  problem,
+  nameField,
+  advanced,
+  onAdvanced,
 }: {
   draft: Draft;
   set: (patch: Partial<Draft>) => void;
   templates: ProviderTemplate[];
+  known: boolean;
+  problem: string | null;
+  nameField: ReactNode;
+  advanced: boolean;
+  onAdvanced: (open: boolean) => void;
 }) {
   const presets = templates.filter(
     (t) => (draft.kind === "auto" || t.kind === draft.kind) && t.baseUrl && !t.keyless,
   );
   const gateway = draft.kind === "cloudflare-ai-gateway";
   const kinds: Kind[] = ["auto", ...KINDS];
+  const keyPage = keyPageFor(templates, draft);
+  const endpoint = (
+    <Field label="Endpoint" htmlFor="model-endpoint">
+      <Input
+        id="model-endpoint"
+        list="model-endpoint-presets"
+        placeholder="https://"
+        autoFocus={!known}
+        value={draft.baseUrl}
+        onChange={(e) => set({ baseUrl: e.target.value })}
+      />
+      <datalist id="model-endpoint-presets">
+        {presets.map((t) => (
+          <option key={t.id} value={t.baseUrl ?? ""}>
+            {t.label}
+          </option>
+        ))}
+      </datalist>
+    </Field>
+  );
   return (
     <div className="space-y-4">
-      <Field label="Kind" htmlFor="model-kind">
-        <Select value={draft.kind} onValueChange={(kind) => set({ ...EMPTY, kind: kind as Kind })}>
-          <SelectTrigger id="model-kind" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {kinds.map((kind) => (
-              <SelectItem key={kind} value={kind}>
-                {kindLabel(kind)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      {draft.kind === "auto" && (
-        <Text variant="meta" className="block">
-          For any LLM gateway or OpenAI- or Anthropic-compatible endpoint: the endpoint's model list
-          shows how to talk to it.
-        </Text>
-      )}
-      {gateway ? (
-        <GatewayFields draft={draft} set={set} />
-      ) : (
-        <Field label="Endpoint" htmlFor="model-endpoint">
-          <Input
-            id="model-endpoint"
-            list="model-endpoint-presets"
-            placeholder="https://"
-            value={draft.baseUrl}
-            onChange={(e) => set({ baseUrl: e.target.value })}
-          />
-          <datalist id="model-endpoint-presets">
-            {presets.map((t) => (
-              <option key={t.id} value={t.baseUrl ?? ""}>
-                {t.label}
-              </option>
-            ))}
-          </datalist>
-        </Field>
-      )}
+      {gateway ? <GatewayFields draft={draft} set={set} /> : !known && endpoint}
       <Field
         label={gateway ? "Gateway token" : "API key"}
         htmlFor="model-key"
@@ -188,22 +204,67 @@ function ConnectionFields({
           id="model-key"
           type="password"
           autoComplete="off"
+          autoFocus={known}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? "model-key-problem" : undefined}
           value={draft.apiKey}
           onChange={(e) => set({ apiKey: e.target.value })}
         />
+        {problem && (
+          <p id="model-key-problem" role="alert" className="text-xs text-destructive">
+            {problem}
+          </p>
+        )}
+        {keyPage && (
+          <a
+            href={keyPage}
+            target="_blank"
+            rel="noreferrer"
+            className="w-fit text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            Get a key ↗
+          </a>
+        )}
       </Field>
-      {!gateway && (
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="model-private"
-            checked={draft.allowPrivateNetwork}
-            onCheckedChange={(checked) => set({ allowPrivateNetwork: checked === true })}
-          />
-          <Label htmlFor="model-private" className="font-normal">
-            Private or local endpoint (Ollama, LM Studio, a LAN host)
-          </Label>
-        </div>
-      )}
+      <MoreOptions label="Advanced" open={advanced} onOpenChange={onAdvanced}>
+        <Field label="Kind" htmlFor="model-kind">
+          <Select
+            value={draft.kind}
+            onValueChange={(kind) => set({ ...EMPTY, kind: kind as Kind })}
+          >
+            <SelectTrigger id="model-kind" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {kinds.map((kind) => (
+                <SelectItem key={kind} value={kind}>
+                  {kindLabel(kind)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        {draft.kind === "auto" && (
+          <Text variant="meta" className="block">
+            For any LLM gateway or OpenAI- or Anthropic-compatible endpoint: the endpoint's model
+            list shows how to talk to it.
+          </Text>
+        )}
+        {known && !gateway && endpoint}
+        {!gateway && (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="model-private"
+              checked={draft.allowPrivateNetwork}
+              onCheckedChange={(checked) => set({ allowPrivateNetwork: checked === true })}
+            />
+            <Label htmlFor="model-private" className="font-normal">
+              Private or local endpoint (Ollama, LM Studio, a LAN host)
+            </Label>
+          </div>
+        )}
+        {nameField}
+      </MoreOptions>
     </div>
   );
 }
@@ -454,11 +515,14 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
   const [single, setSingleState] = useState<SingleModel>(EMPTY_SINGLE);
   const [followChoice, setFollow] = useState<boolean | null>(null);
   const [tested, setTested] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
 
   const set = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
     setFound(null);
     setTested(null);
+    setProblem(null);
   };
   const setSingle = (patch: Partial<SingleModel>) => {
     setSingleState((current) => ({ ...current, ...patch }));
@@ -468,8 +532,7 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
   const aggregator = templates.some(
     (t) => t.aggregator && t.kind === draft.kind && (t.baseUrl ?? "") === draft.baseUrl,
   );
-  const follow =
-    followChoice ?? (!template && !aggregator && draft.kind !== "cloudflare-ai-gateway");
+  const follow = followChoice ?? (!aggregator && draft.kind !== "cloudflare-ai-gateway");
 
   const busyWith = async (work: () => Promise<void>, failed: string) => {
     setBusy(true);
@@ -484,7 +547,13 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
 
   const check = () =>
     busyWith(async () => {
-      const found = await run(() => discover.mutateAsync(connectionOf(draft)));
+      let found: Awaited<ReturnType<typeof discover.mutateAsync>> | undefined;
+      try {
+        found = await run(() => discover.mutateAsync(connectionOf(draft)));
+      } catch (error) {
+        setProblem(errorMessage(error, "Couldn't check the endpoint"));
+        return;
+      }
       if (!found) return;
       const { models } = found;
       if (found.kind && found.baseUrl) {
@@ -557,7 +626,18 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
       />
     </Field>
   );
-  const fields = <ConnectionFields draft={draft} set={set} templates={templates} />;
+  const fields = (
+    <ConnectionFields
+      draft={draft}
+      set={set}
+      templates={templates}
+      known={template !== undefined}
+      problem={problem}
+      nameField={nameField}
+      advanced={advanced}
+      onAdvanced={setAdvanced}
+    />
+  );
 
   const canConnect = follow || chosen.size > 0;
   const canAdd = single.upstreamId.trim() !== "";
@@ -586,7 +666,6 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
             </TabsList>
             <TabsContent value="connect" className="space-y-4">
               {fields}
-              {nameField}
               <div className="flex items-start gap-2">
                 <Checkbox
                   id="model-follow"
@@ -609,7 +688,6 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
             <TabsContent value="single" className="space-y-4">
               {fields}
               <SingleModelFields single={single} setSingle={setSingle} />
-              {nameField}
               {tested && (
                 <Text variant="meta" tone="success" className="block">
                   {tested}

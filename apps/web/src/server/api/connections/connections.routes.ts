@@ -88,7 +88,13 @@ router.on(E.get, async (c) => {
 router.on(E.update, "stepUpForSome", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, updateConnectionSchema);
-  if (payload.url !== undefined || payload.secretRef !== undefined) assertStepUp(c);
+  if (
+    payload.url !== undefined ||
+    payload.secretRef !== undefined ||
+    payload.authType !== undefined
+  ) {
+    assertStepUp(c);
+  }
   return reply(c, await connectionsService.update(id, payload));
 });
 

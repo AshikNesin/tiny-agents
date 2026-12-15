@@ -149,7 +149,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
 
     expect(await screen.findAllByText(/Next run Wed, 21 Oct 2026, 09:00 IST/)).toHaveLength(2);
     expect(screen.getAllByText("morning-digest").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Helper Bot · At 09:00, Monday through Friday").length).toBe(2);
+    expect(screen.getAllByText("Helper Bot · At 09:00, Monday through Friday IST").length).toBe(2);
     expect(screen.getByText(/took 1m 4s/)).toBeTruthy();
     expect(screen.getByText("sent you a message")).toBeTruthy();
     expect(screen.getByText("manual")).toBeTruthy();
@@ -328,9 +328,9 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     await user.click(screen.getByRole("combobox", { name: "Time" }));
     await user.click(await screen.findByRole("option", { name: "18:30" }));
 
-    expect(await screen.findByText("At 18:30 (Asia/Kolkata)")).toBeTruthy();
+    expect(await screen.findByText("Every day at 18:30 IST")).toBeTruthy();
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getAllByText(/\d{2}:\d{2} IST/).length).toBe(3);
+    expect(within(dialog).getAllByText(/^\w{3}, .*\d{2}:\d{2} IST$/).length).toBe(3);
 
     await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(created()).toHaveLength(1));
@@ -480,65 +480,17 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     expect(await screen.findByText("Schedule created")).toBeInTheDocument();
   });
 
-  it("deletes a schedule at once and holds the delete, sent with keepalive if the page closes", async () => {
+  it("deletes a schedule once the owner confirms", async () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
 
     await pick(user, "Delete");
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(await screen.findByText("Nothing is scheduled")).toBeInTheDocument();
-    expect(await screen.findByText("Deleted")).toBeInTheDocument();
-    expect(api.sent("DELETE", "/routines/r1")).toHaveLength(0);
-
-    window.dispatchEvent(new Event("pagehide"));
-    await waitFor(() =>
-      expect(api.sent("DELETE", "/routines/r1").map((request) => request.keepalive)).toEqual([
-        true,
-      ]),
-    );
-  });
-
-  it("puts the schedule back on Undo and never deletes it", async () => {
-    loadPage();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-    mount();
-
-    await pick(user, "Delete");
-    await user.click(await screen.findByRole("button", { name: "Undo" }));
-
-    const list = await screen.findByRole("list", { name: "Scheduled work" });
-    expect(within(list).getByText("morning-digest")).toBeInTheDocument();
-    window.dispatchEvent(new Event("pagehide"));
-    expect(api.sent("DELETE", "/routines/r1")).toHaveLength(0);
-  });
-
-  it("flips the switch before the server answers, and back with a message when it refuses", async () => {
-    loadPage();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-    let answer: (fail: boolean) => void = () => undefined;
-    api.patch(
-      "/routines/:id",
-      () =>
-        new Promise((resolve, reject) => {
-          answer = (fail) =>
-            fail
-              ? reject(new ApiFailure(500, "The scheduler is down"))
-              : resolve({ ...routine, nextFireTimes: [] });
-        }),
-    );
-    mount();
-
-    await user.click(await screen.findByRole("switch", { name: "Pause morning-digest" }));
-
-    const paused = screen.getByRole("switch", { name: "Resume morning-digest" });
-    expect(paused.getAttribute("aria-checked")).toBe("false");
-    answer(true);
-    expect(await screen.findByText("The scheduler is down")).toBeInTheDocument();
-    expect(
-      screen.getByRole("switch", { name: "Pause morning-digest" }).getAttribute("aria-checked"),
-    ).toBe("true");
+    await waitFor(() => expect(api.sent("DELETE", "/routines/r1")).toHaveLength(1));
+    expect(await screen.findByText("Schedule deleted")).toBeInTheDocument();
   });
 
   it("clears an unsaved new routine when the editor is opened again", async () => {
@@ -571,8 +523,63 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     await waitFor(() => expect(created()).toHaveLength(1));
     expect(created()[0]!.body).toMatchObject({
       botId: "b1",
-      name: "Summarize what changed in my repos…",
+      name: "Summarize what changed in my repos",
       schedule: { kind: "cron" },
     });
+  });
+
+  it("repeats weekly on the days picked as chips", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
+    await fillBasics(user);
+    await setZone(user, "Asia/Kolkata");
+    await user.click(screen.getByRole("tab", { name: "Weekly" }));
+    expect(screen.getByRole("button", { name: "Monday" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Wednesday" }));
+    await user.click(screen.getByRole("button", { name: "Friday" }));
+    expect(
+      await screen.findByText("At 09:00, only on Monday, Wednesday, and Friday IST"),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(created()).toHaveLength(1));
+    expect(created()[0]!.body).toMatchObject({ schedule: { kind: "cron", expr: "0 9 * * 1,3,5" } });
+  });
+
+  it("shows a weekday routine's days as pressed chips when editing", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+    await pick(user, "Edit");
+    const pressed = (await screen.findAllByRole("button", { pressed: true })).map((b) =>
+      b.getAttribute("aria-label"),
+    );
+    expect(pressed).toEqual(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
+  });
+
+  it("starts a new routine on the default bot with the prompt focused", async () => {
+    api.get("/bots", () => [
+      helperBot,
+      { ...helperBot, id: "b2", name: "Main Bot", isDefault: true },
+    ]);
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Bot" }).textContent).toContain("Main Bot"),
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText("Prompt"));
+  });
+
+  it("opens the editor when the routine's name is clicked", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+    await user.click(await screen.findByRole("button", { name: "Edit morning-digest" }));
+    expect(await screen.findByRole("heading", { name: /Edit schedule/ })).toBeTruthy();
   });
 });

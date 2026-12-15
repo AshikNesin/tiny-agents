@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   atFromLocalInput,
+  canonicalTimeZone,
+  friendlySchedule,
   isValidCron,
   localInputFromAt,
   nextOccurrence,
@@ -86,5 +88,22 @@ describe("isValidCron", () => {
     expect(isValidCron("0 9 * *")).toBe(false);
     expect(isValidCron("99 9 * * *")).toBe(false);
     expect(isValidCron("")).toBe(false);
+  });
+});
+
+describe("friendly schedule sentence", () => {
+  it("names a daily time with the zone's short name, once", () => {
+    const now = new Date("2026-10-20T10:00:00Z");
+    expect(friendlySchedule({ kind: "cron", expr: "0 9 * * *" }, IST, now)).toBe(
+      "Every day at 09:00 IST",
+    );
+    expect(friendlySchedule({ kind: "cron", expr: "30 18 * * 1-5" }, IST, now)).toBe(
+      "At 18:30, Monday through Friday IST",
+    );
+  });
+
+  it("spells an old zone alias the way the zone picker does", () => {
+    expect(canonicalTimeZone("Asia/Calcutta")).toBe("Asia/Kolkata");
+    expect(canonicalTimeZone("Europe/London")).toBe("Europe/London");
   });
 });

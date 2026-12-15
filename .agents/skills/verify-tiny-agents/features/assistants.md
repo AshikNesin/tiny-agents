@@ -1,6 +1,6 @@
 # Assistants
 
-An outside assistant (any MCP client) connects to `/mcp` and uses one bot's tools. The owner picks that bot and answers waiting approvals in Settings → MCP → Assistants. ADR 0081 has the reasons.
+An outside assistant (any MCP client) connects to `/mcp` and uses one bot's tools. The owner picks that bot and answers waiting approvals in Settings → Use from other apps → Assistants. ADR 0081 has the reasons.
 
 ## Sub-features
 
@@ -11,7 +11,7 @@ An outside assistant (any MCP client) connects to `/mcp` and uses one bot's tool
 
 ## How to get to it (user POV)
 
-- Settings → `MCP`. The `Assistants` card is first; `API keys` below it makes a key for a client.
+- Settings → `Use from other apps` (`/settings/mcp`). The `Assistants` card is first; `API keys` below it makes a key for a client.
 
 ## Driving it with ta-verify
 

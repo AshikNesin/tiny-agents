@@ -12,7 +12,7 @@ import { OptionFields } from "./OptionFields";
 import { SETTINGS_ROW, SettingsGroup, SettingsRow } from "./SettingsRows";
 
 const PROBLEMS: Record<T3CodeProblem, string> = {
-  not_set_up: "Not set up. Enter the server URL below, then sign in.",
+  not_set_up: "Not connected. Enter the server URL below, then sign in.",
   no_orchestrator: "No orchestrator thread is set.",
   sign_in: "The sign-in ran out. Sign in to T3 Code again.",
   unreachable: "The T3 Code server did not answer.",
@@ -79,7 +79,10 @@ export function T3CodeSettings() {
             <>
               <span
                 role="status"
-                className={cn("block", latest && !latest.ready && "text-destructive")}
+                className={cn(
+                  "block",
+                  latest && !latest.ready && latest.problem !== "not_set_up" && "text-destructive",
+                )}
               >
                 {latest
                   ? statusText(latest)

@@ -6,6 +6,7 @@ import { reachBot, setBotReach } from "./bot-reach";
 import { assertBotNameFree, requireBot } from "./bots.identity";
 import { getAgentRuntime } from "./bots.runtime";
 import { releaseBot } from "./bot-resources";
+import { ownerToolPermissions, setOwnerToolPermissions } from "./tool-permissions";
 import {
   findBotRow,
   startBotConversation,
@@ -44,6 +45,18 @@ export type BotAgentRuntime = Pick<
 
 function runtime(): BotAgentRuntime {
   return getAgentRuntime();
+}
+
+export function everyBotTools() {
+  return ownerToolPermissions();
+}
+
+export async function forgetEveryBotTool(tool: string, rt: BotAgentRuntime = runtime()) {
+  const { [tool]: _forgotten, ...rest } = await ownerToolPermissions();
+  await setOwnerToolPermissions(rest);
+  const rows = await db.select({ id: bots.id }).from(bots);
+  for (const row of rows) await reconcileBotConversation(row.id, rt);
+  return rest;
 }
 
 export async function listBots(rt: BotAgentRuntime = runtime(), viewer: Viewer) {

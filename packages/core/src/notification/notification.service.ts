@@ -60,7 +60,7 @@ export const CORE_EVENTS: NotificationEventDef[] = [
     label: "App started",
     description: "A silent ping when the server boots in production.",
     category: "system",
-    defaultEnabled: true,
+    defaultEnabled: false,
   },
 ];
 

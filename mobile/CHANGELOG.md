@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.7
+
+### Patch Changes
+
+- The App started notification is now off unless you turn it on.
+
 ## 0.33.6
 
 ### Patch Changes

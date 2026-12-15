@@ -12,8 +12,8 @@ import { SETTINGS_ROW, SettingsGroup } from "../../../components/SettingsRows";
 
 function fallbackLabel(options: ModelPickerOption[], modelId: string | null): string {
   const option = modelId ? options.find((o) => o.id === modelId) : undefined;
-  if (!option) return modelId ? "Default (fallback)" : "None";
-  return `${option.group ? `${option.group} / ` : ""}${option.label} (fallback)`;
+  if (!option) return modelId ? "Default" : "None";
+  return `${option.group ? `${option.group} / ` : ""}${option.label}`;
 }
 
 export function DefaultModels({ accounts, roles }: { accounts: Account[]; roles: Roles | null }) {

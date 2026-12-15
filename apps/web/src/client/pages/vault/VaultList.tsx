@@ -4,6 +4,12 @@ import { toast } from "sonner";
 import { KeyRound, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@groot/ui/dropdown-menu";
+import {
   Dialog,
   DialogBody,
   DialogContent,
@@ -109,7 +115,7 @@ function BackendRow({
   );
 }
 
-function ItemRows({ items }: { items: VaultItem[] }) {
+function ItemRows({ items, showBackend }: { items: VaultItem[]; showBackend: boolean }) {
   return (
     <ul role="list" className={rowsClass}>
       {items.map((item) => (
@@ -125,9 +131,11 @@ function ItemRows({ items }: { items: VaultItem[] }) {
               </p>
             </div>
             {item.disabled && <StatusDot tone="neutral">Off</StatusDot>}
-            <span className="hidden shrink-0 text-xs text-muted-foreground/70 sm:inline">
-              {BACKEND_LABEL[item.backend]}
-            </span>
+            {showBackend && (
+              <span className="hidden shrink-0 text-xs text-muted-foreground/70 sm:inline">
+                {BACKEND_LABEL[item.backend]}
+              </span>
+            )}
           </Link>
         </li>
       ))}
@@ -207,7 +215,28 @@ function LinkDialog({
   );
 }
 
-function AppItemsSection({ items }: { items: VaultItem[] }) {
+const NEW_ITEM_ORDER: VaultKind[] = ["api_key", "login", "card", "identity"];
+
+function NewItemMenu({ disabled = false }: { disabled?: boolean }) {
+  const navigate = useNavigate();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button size="sm" disabled={disabled} />}>
+        <Plus />
+        New item
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {NEW_ITEM_ORDER.map((kind) => (
+          <DropdownMenuItem key={kind} onSelect={() => void navigate(`/vault/new/${kind}`)}>
+            {KIND_LABEL[kind]}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function AppItemsSection({ items, showBackend }: { items: VaultItem[]; showBackend: boolean }) {
   const appItems = items.filter((item) => item.audience === "app");
   if (appItems.length === 0) return null;
   return (
@@ -218,7 +247,7 @@ function AppItemsSection({ items }: { items: VaultItem[] }) {
         <SettingsLinkedText text="Keys the server uses itself, such as model providers'. Bots never see them; change them in Settings → Models." />
       }
     >
-      <ItemRows items={appItems} />
+      <ItemRows items={appItems} showBackend={showBackend} />
     </Section>
   );
 }
@@ -228,7 +257,6 @@ export function VaultList() {
   const resource = useVaultOverview();
   const { reload } = resource;
   const overview = resource.latest ?? null;
-  const [picker, setPicker] = useState(false);
   const [linking, setLinking] = useState<UnlinkedItem | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -247,6 +275,12 @@ export function VaultList() {
     primary?.read.state !== "ready" || primary?.write?.state !== "ready"
       ? (primary?.read.detail ?? primary?.write?.detail)
       : undefined;
+
+  const configured = overview?.backends.filter((backend) => backend.configured) ?? [];
+  const manyBackends = configured.length > 1;
+  const backendTrouble = configured.some((backend) =>
+    [backend.read.state, backend.write?.state].some((state) => state && state !== "ready"),
+  );
 
   const byKind = useMemo(() => {
     const groups: Record<VaultKind, VaultItem[]> = {
@@ -283,10 +317,7 @@ export function VaultList() {
                 : `${createBlockedWhy ?? "The vault backend isn't ready."} New items are disabled until it is.`
             }
           >
-            <Button size="sm" onClick={() => setPicker(true)} disabled={!canCreate}>
-              <Plus />
-              New item
-            </Button>
+            <NewItemMenu disabled={!canCreate} />
           </span>
         </>
       }
@@ -310,25 +341,19 @@ export function VaultList() {
               icon={KeyRound}
               title="No vault items yet"
               description="Add a login, card or API key. Bots use it by its handle and never see the value."
-              action={
-                canCreate && (
-                  <Button size="sm" onClick={() => setPicker(true)}>
-                    New item
-                  </Button>
-                )
-              }
+              action={canCreate && <NewItemMenu />}
             />
           )}
 
           {SECTIONS.map(({ kind, title }) =>
             byKind[kind].length > 0 ? (
               <Section key={kind} title={title} meta={String(byKind[kind].length)}>
-                <ItemRows items={byKind[kind]} />
+                <ItemRows items={byKind[kind]} showBackend={manyBackends} />
               </Section>
             ) : null,
           )}
 
-          <AppItemsSection items={overview.items} />
+          <AppItemsSection items={overview.items} showBackend={manyBackends} />
 
           {overview.unlinked.length > 0 && (
             <Section
@@ -370,52 +395,23 @@ export function VaultList() {
             </Section>
           )}
 
-          <Section title="Backends">
-            <ul role="list" className={rowsClass}>
-              {overview.backends.map((backend) => (
-                <BackendRow
-                  key={backend.name}
-                  backend={backend}
-                  {...(backend.name === "onepassword"
-                    ? { movable: overview.movableToOnePassword, onMoved: () => void reload(true) }
-                    : {})}
-                />
-              ))}
-            </ul>
-          </Section>
+          {(manyBackends || backendTrouble) && (
+            <Section title="Backends">
+              <ul role="list" className={rowsClass}>
+                {overview.backends.map((backend) => (
+                  <BackendRow
+                    key={backend.name}
+                    backend={backend}
+                    {...(backend.name === "onepassword"
+                      ? { movable: overview.movableToOnePassword, onMoved: () => void reload(true) }
+                      : {})}
+                  />
+                ))}
+              </ul>
+            </Section>
+          )}
         </>
       )}
-
-      <Dialog open={picker} onOpenChange={setPicker}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>New item</DialogTitle>
-            <DialogDescription>
-              Saved in {overview ? BACKEND_LABEL[overview.primaryBackend] : "the vault"}.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody className="flex flex-col gap-0.5">
-            {SECTIONS.map(({ kind }) => (
-              <Button
-                key={kind}
-                variant="ghost"
-                className="justify-start"
-                onClick={() => {
-                  setPicker(false);
-                  void navigate(`/vault/new/${kind}`);
-                }}
-              >
-                {KIND_LABEL[kind]}
-              </Button>
-            ))}
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPicker(false)}>
-              Cancel
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <LinkDialog
         candidate={linking}

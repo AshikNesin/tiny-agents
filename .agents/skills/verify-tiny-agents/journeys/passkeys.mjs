@@ -40,14 +40,9 @@ await journey("passkeys", async ({ page, context, step, proof, cleanup, api, sta
       if (p.canDelete) await api.delete(`/passkey/${p.id}`);
     }
   });
-  await step("open Settings → Security from the gear", async () => {
+  await step("open Settings → Account (passkeys) from the gear", async () => {
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/account$/);
-    await page
-      .getByRole("navigation", { name: "Settings sections" })
-      .getByRole("link", { name: "Security" })
-      .click();
-    await expect(page).toHaveURL(/\/settings\/security$/);
     await expect(page.getByRole("heading", { name: "Add a passkey" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Your passkeys" })).toBeVisible();
   });
@@ -125,7 +120,7 @@ await journey("passkeys", async ({ page, context, step, proof, cleanup, api, sta
     expect((await me.json()).data.email).toBe("demo@example.com");
   });
   await step("the passkey now shows Last used", async () => {
-    await page.goto("/settings/security");
+    await page.goto("/settings/account");
     await expect(item(second)).toContainText(/Last used /);
     const used = (await ours()).find((p) => p.credentialName === second);
     expect(used.lastUsedAt).toBeTruthy();

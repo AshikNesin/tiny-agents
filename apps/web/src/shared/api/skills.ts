@@ -39,7 +39,7 @@ export interface SkillRevisionData {
 
 export type SkillRevision = Jsonified<SkillRevisionData>;
 
-export type SkillSummary = Pick<Skill, "id" | "name" | "description">;
+export type SkillSummary = Pick<Skill, "id" | "name" | "description" | "allBots">;
 
 export interface ParsedSkill {
   name: string;

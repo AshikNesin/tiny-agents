@@ -46,10 +46,15 @@ export function MemoryPage() {
   const setMemoryEnabled = useSetMemoryEnabled();
   const mutations = useMemoryPageMutations();
   const [query, setQuery] = useState("");
-  const shownBot = useSearchParams()[0].get("bot");
+  const [showQuiet, setShowQuiet] = useState(false);
+  const focusBot = useSearchParams()[0].get("bot");
+  const loaded = data !== null;
   useEffect(() => {
-    if (shownBot && bots) document.getElementById(`memory-bot-${shownBot}`)?.scrollIntoView();
-  }, [shownBot, bots]);
+    if (!loaded || !focusBot) return;
+    document
+      .getElementById(`memory-bot-${focusBot}`)
+      ?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }, [loaded, focusBot]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [historyPage, setHistoryPage] = useState<MemoryPageRecord | null>(null);
   const [newTopic, setNewTopic] = useState<{
@@ -160,11 +165,19 @@ export function MemoryPage() {
               .filter((p) => p.path !== "USER.md")
               .filter((p) => matchesQuery(p, query));
             const showOwnerCore = !searching || matchesQuery(userPage, query);
-            const visibleBots = ready.bots.filter((bot) => {
-              if (!searching) return true;
-              const pages = botPages[bot.id] ?? [];
-              return pages.some((p) => matchesQuery(p, query));
-            });
+            const remembers = (bot: BotListEntry) =>
+              (botPages[bot.id] ?? []).some((p) => p.content.trim() !== "");
+            const rank = (bot: BotListEntry) => (bot.isDefault ? 0 : remembers(bot) ? 1 : 2);
+            const visibleBots = ready.bots
+              .filter((bot) => {
+                if (!searching) return true;
+                const pages = botPages[bot.id] ?? [];
+                return pages.some((p) => matchesQuery(p, query));
+              })
+              .toSorted((a, b) => rank(a) - rank(b));
+            const quiet = visibleBots.filter((bot) => rank(bot) === 2 && bot.id !== focusBot);
+            const quietBots = searching || showQuiet || quiet.length < 2 ? [] : quiet;
+            const shownBots = visibleBots.filter((bot) => !quietBots.includes(bot));
             const nothingFound =
               searching && !showOwnerCore && sharedTopics.length === 0 && visibleBots.length === 0;
 
@@ -210,6 +223,7 @@ export function MemoryPage() {
                       {showOwnerCore && (
                         <MemoryRow
                           path="USER.md"
+                          title="About you"
                           scope="owner"
                           botId={null}
                           page={userPage}
@@ -242,7 +256,7 @@ export function MemoryPage() {
                     description="Each bot keeps its own MEMORY.md and topic pages here."
                   />
                 ) : (
-                  visibleBots.map((bot) => {
+                  shownBots.map((bot) => {
                     const pages = botPages[bot.id] ?? [];
                     const memoryMd = pages.find((p) => p.path === "MEMORY.md") ?? null;
                     const topics = pages
@@ -255,10 +269,11 @@ export function MemoryPage() {
                         key={bot.id}
                         id={`memory-bot-${bot.id}`}
                         aria-label={`${bot.name} memory`}
+                        className="scroll-mt-16"
                       >
                         <SectionBar title={bot.name} meta={topicCount(topics.length)}>
                           <label className="mr-1 flex items-center gap-2 text-xs text-muted-foreground">
-                            <span aria-hidden className="max-sm:hidden">
+                            <span aria-hidden>
                               {learning ? "Learns from chats" : "Not learning"}
                             </span>
                             <Switch
@@ -303,6 +318,8 @@ export function MemoryPage() {
                           {showCore && (
                             <MemoryRow
                               path="MEMORY.md"
+                              title={`What ${bot.name} remembers`}
+                              defaultOpen={bot.id === focusBot}
                               scope="bot"
                               botId={bot.id}
                               page={memoryMd}
@@ -328,6 +345,16 @@ export function MemoryPage() {
                       </section>
                     );
                   })
+                )}
+                {quietBots.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowQuiet(true)}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm text-muted-foreground outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/70" />
+                    {`${quietBots.length} bots remember nothing yet`}
+                  </button>
                 )}
               </div>
             );
@@ -385,6 +412,8 @@ function SectionBar({
 
 function MemoryRow({
   path,
+  title,
+  defaultOpen = false,
   scope,
   botId,
   page,
@@ -397,6 +426,8 @@ function MemoryRow({
   onDelete,
 }: {
   path: string;
+  title?: string;
+  defaultOpen?: boolean;
   scope: MemoryPageScope;
   botId: string | null;
   page: MemoryPageRecord | null;
@@ -410,7 +441,7 @@ function MemoryRow({
 }) {
   const saved = page?.content ?? "";
   const currentKey = `${page?.id ?? "none"}:${page?.revision ?? 0}`;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState(saved);
   const [loadedKey, setLoadedKey] = useState(currentKey);
@@ -467,16 +498,26 @@ function MemoryRow({
             )}
           />
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-mono text-[13px] text-foreground">{path}</span>
+            <span
+              className={cn(
+                "block truncate text-foreground",
+                title ? "text-sm" : "font-mono text-[13px]",
+              )}
+            >
+              {title ?? path}
+            </span>
             <span className="block truncate text-xs text-muted-foreground">
               {page
                 ? [
+                    title ? path : "",
                     page.summary,
                     `${SOURCE_LABELS[page.lastSource]} ${formatRelativeTime(page.updatedAt)}`,
                   ]
                     .filter(Boolean)
                     .join(" · ")
-                : "Empty"}
+                : title
+                  ? `${path} · Empty`
+                  : "Empty"}
             </span>
           </span>
           <span

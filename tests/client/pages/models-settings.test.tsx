@@ -111,6 +111,11 @@ describe("Settings → Models", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Endpoint")).toHaveValue("https://api.anthropic.com");
     await user.type(within(dialog).getByLabelText("API key"), "sk-ant-api-test");
+    await user.click(
+      within(dialog).getByRole("checkbox", {
+        name: "Add every model it lists, and the ones it adds later",
+      }),
+    );
     await user.click(within(dialog).getByRole("button", { name: "Check models" }));
 
     await user.click(await within(dialog).findByRole("checkbox", { name: "Claude Haiku 4.5" }));
@@ -168,8 +173,8 @@ describe("Settings → Models", () => {
     );
   });
 
-  it("checks the models with Enter in the API key field", async () => {
-    discovers([found("claude-sonnet-4-6", "Claude Sonnet 4.6")]);
+  it("starts at the key for a known provider, links where to get one, and connects every model with Enter", async () => {
+    api.post("/models/providers", () => ({ ...account([]), id: "a1" }));
     const user = userEvent.setup();
     render(
       <AppQueryProvider>
@@ -178,15 +183,46 @@ describe("Settings → Models", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Anthropic" }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("API key"), "sk-ant-api-test{Enter}");
-    await waitFor(() => expect(api.sent("POST", "/models/discover")).toHaveLength(1));
-    expect(api.sent("POST", "/models/discover")[0]!.body).toEqual(
-      expect.objectContaining({ kind: "anthropic", apiKey: "sk-ant-api-test" }),
+    const key = within(dialog).getByLabelText("API key");
+    expect(key).toHaveFocus();
+    expect(within(dialog).getByRole("link", { name: "Get a key ↗" })).toHaveAttribute(
+      "href",
+      "https://console.anthropic.com/settings/keys",
     );
-    expect(
-      await within(dialog).findByRole("checkbox", { name: "Claude Sonnet 4.6" }),
-    ).toBeChecked();
-    expect(api.sent("POST", "/models/providers")).toEqual([]);
+    expect(within(dialog).getByLabelText("Endpoint")).not.toBeVisible();
+    await user.keyboard("sk-ant-api-test{Enter}");
+    await waitFor(() => expect(api.sent("POST", "/models/providers")).toHaveLength(1));
+    expect(api.sent("POST", "/models/providers")[0]!.body).toEqual(
+      expect.objectContaining({
+        kind: "anthropic",
+        apiKey: "sk-ant-api-test",
+        discovery: "follow",
+      }),
+    );
+  });
+
+  it("says under the key why checking the models failed", async () => {
+    api.post("/models/discover", () => {
+      throw new ApiFailure(400, "The provider rejected the key");
+    });
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <ModelsSettings />
+      </AppQueryProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Anthropic" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("checkbox", {
+        name: "Add every model it lists, and the ones it adds later",
+      }),
+    );
+    await user.type(within(dialog).getByLabelText("API key"), "bad{Enter}");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "The provider rejected the key",
+    );
+    expect(within(dialog).getByLabelText("API key")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("saves a new key with Enter in the edit dialog", async () => {

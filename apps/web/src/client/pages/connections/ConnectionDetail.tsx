@@ -13,8 +13,31 @@ import { BotsUsingSection } from "../../components/BotsUsingSection";
 import { onConnectionChange, useBotsStore } from "../../store/bots";
 import {
   ConnectionStatusBadge,
+  connectionProblem,
   errorMessage,
 } from "../../components/connections/connection-status";
+import { AddConnectionDialog } from "../../components/connections/AddConnectionDialog";
+import { connectionsApi } from "../../lib/connections-api";
+import type { ConnectionStatus } from "../../../shared/api/connections";
+
+const SETTLE_MS = 20_000;
+
+const toolCount = (count: number) => (count === 1 ? "1 tool" : `${count} tools`);
+
+function settledStatus(id: string): Promise<ConnectionStatus> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      off();
+      resolve("connecting");
+    }, SETTLE_MS);
+    const off = onConnectionChange((change) => {
+      if (change.id !== id || change.status === "connecting") return;
+      clearTimeout(timer);
+      off();
+      resolve(change.status as ConnectionStatus);
+    });
+  });
+}
 import { ConnectionStatusCard } from "./detail/ConnectionStatusCard";
 import { ConnectionToolsSection } from "./detail/ConnectionToolsSection";
 import { removeConnectionWarning } from "./detail/RemoveConnection";
@@ -29,6 +52,7 @@ export function ConnectionDetail({ id }: { id: string }) {
   const bots = useBotsStore((s) => (s.loading && s.bots.length === 0 ? null : s.bots));
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const { run } = useStepUp();
   const confirm = useConfirm();
 
@@ -53,13 +77,38 @@ export function ConnectionDetail({ id }: { id: string }) {
   const reconnect = async () => {
     setBusy(true);
     try {
-      setConnection(await mutations.reconnect.mutateAsync(id));
-      toast.success("Reconnect started");
+      const settled = settledStatus(id);
+      const started = await mutations.reconnect.mutateAsync(id);
+      setConnection(started);
+      const status = started.status === "connecting" ? await settled : started.status;
+      const fresh = await connectionsApi.get({ params: { id } });
+      setConnection(fresh);
+      const problem = connectionProblem(fresh);
+      if (problem) toast.error(problem.title);
+      else if (status === "connecting") toast("Still connecting…");
+      else toast.success(`Connected · ${toolCount(fresh.tools.length)}`);
     } catch (error) {
       toast.error(errorMessage(error, "Failed to reconnect"));
     } finally {
       setBusy(false);
     }
+  };
+
+  const switchToSignIn = async () => {
+    setBusy(true);
+    try {
+      const saved = await run(() =>
+        mutations.update.mutateAsync({ id, input: { authType: "oauth" } }),
+      );
+      if (!saved) return;
+      setConnection(saved);
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to switch to sign-in"));
+      return;
+    } finally {
+      setBusy(false);
+    }
+    signIn();
   };
 
   const signIn = () => {
@@ -174,7 +223,19 @@ export function ConnectionDetail({ id }: { id: string }) {
         connection={connection}
         busy={busy}
         onSignIn={signIn}
+        onUseSignIn={() => void switchToSignIn()}
         onReconnect={() => void reconnect()}
+        onEdit={() => setEditing(true)}
+      />
+      <AddConnectionDialog
+        open={editing}
+        onOpenChange={setEditing}
+        connection={connection}
+        onCreated={(saved) => {
+          setEditing(false);
+          setConnection(saved);
+          void refresh();
+        }}
       />
 
       <ConnectionToolsSection

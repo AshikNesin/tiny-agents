@@ -18,6 +18,7 @@ import { AddConnectionDialog } from "../../components/connections/AddConnectionD
 import { useOpenNewFromUrl } from "../../lib/open-from-url";
 import {
   ConnectionStatusBadge,
+  connectionProblem,
   needsAttention,
 } from "../../components/connections/connection-status";
 
@@ -33,30 +34,39 @@ function signIn(connection: Connection) {
 function ConnectionRows({ connections }: { connections: Connection[] }) {
   return (
     <ul role="list" className={rowsClass}>
-      {connections.map((connection) => (
-        <li key={connection.id} className="flex items-center gap-2">
-          <Link to={`/connections/${connection.id}`} className={cn(rowClass, "min-w-0 flex-1")}>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-foreground">{connection.name}</p>
-              <p className="truncate font-mono text-xs text-muted-foreground">{connection.url}</p>
-            </div>
-            <span className="hidden shrink-0 text-xs text-muted-foreground/70 sm:inline">
-              {connection.tools.length === 1 ? "1 tool" : `${connection.tools.length} tools`}
-            </span>
-            <ConnectionStatusBadge status={connection.status} />
-          </Link>
-          {connection.status === "needs_auth" && (
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={`Sign in to ${connection.name}`}
-              onClick={() => signIn(connection)}
-            >
-              Sign in
-            </Button>
-          )}
-        </li>
-      ))}
+      {connections.map((connection) => {
+        const problem = connectionProblem(connection);
+        return (
+          <li key={connection.id} className="flex items-center gap-2">
+            <Link to={`/connections/${connection.id}`} className={cn(rowClass, "min-w-0 flex-1")}>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm text-foreground">{connection.name}</p>
+                {problem ? (
+                  <p className="truncate text-xs text-muted-foreground">{problem.title}</p>
+                ) : (
+                  <p className="truncate font-mono text-xs text-muted-foreground">
+                    {connection.url}
+                  </p>
+                )}
+              </div>
+              <span className="hidden shrink-0 text-xs text-muted-foreground/70 sm:inline">
+                {connection.tools.length === 1 ? "1 tool" : `${connection.tools.length} tools`}
+              </span>
+              <ConnectionStatusBadge status={connection.status} />
+            </Link>
+            {connection.status === "needs_auth" && (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Sign in to ${connection.name}`}
+                onClick={() => signIn(connection)}
+              >
+                Sign in
+              </Button>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

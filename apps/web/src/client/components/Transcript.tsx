@@ -10,7 +10,6 @@ import type { TimelineItem } from "../lib/chat-timeline";
 import { formatDayDivider } from "../lib/day-divider";
 import { OwnerActionsProvider, type OwnerActions } from "../lib/owner-actions";
 import { useToolLabels } from "../lib/use-tool-labels";
-import { readingKeeper, useScrollMemory } from "../lib/scroll-memory";
 import { ChatMessageView } from "./ChatMessageView";
 import { RoutineRuns } from "./RoutineRuns";
 import {
@@ -113,13 +112,11 @@ export function Transcript({
   const toolLabels = useToolLabels();
   const sentinel = useOlderPages(pages, timeline);
   const { hasMore, loadingOlder } = pages;
-  const viewport = useRef<HTMLDivElement>(null);
-  useScrollMemory(viewport, "transcript", readingKeeper);
 
   return (
     <OwnerActionsProvider actions={actions}>
       <MessageScroller className="h-full">
-        <MessageScrollerViewport ref={viewport} className="px-4 pt-7 pb-6">
+        <MessageScrollerViewport className="px-4 pt-7 pb-6">
           <MessageScrollerContent
             className="mx-auto w-full max-w-[46rem] gap-[18px]"
             data-testid={contentTestId}

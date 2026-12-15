@@ -5,7 +5,8 @@ await journey("settings", async ({ page, step, proof, cleanup, stamp }) => {
   const key = `verify.setting.${stamp}`;
 
   await step("create a setting", async () => {
-    await page.goto("/settings/configuration");
+    await page.goto("/settings/server");
+    await page.getByText("Advanced: app-wide configuration").click();
     await page.getByRole("button", { name: /add setting/i }).click();
     await page.getByPlaceholder(/featureflags/i).fill(key);
     await page.getByRole("button", { name: /^create$/i }).click();
@@ -25,6 +26,7 @@ await journey("settings", async ({ page, step, proof, cleanup, stamp }) => {
   });
   await step("reload: values come back from the server", async () => {
     await page.reload();
+    await page.getByText("Advanced: app-wide configuration").click();
     await page.getByRole("button", { name: key }).click();
     await expect(page.getByLabel("Description")).toHaveValue(`made by verify ${stamp}`);
     await expect(page.locator(".cm-content")).toContainText('"enabled": true');

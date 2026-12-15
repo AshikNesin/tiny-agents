@@ -762,6 +762,21 @@ describe("Bots API routes", () => {
       expect(JSON.parse((await findBot(bot.id))!.toolPermissions)).toEqual({});
       expect(lastPermissions(bot)).toEqual({ send_email: "allow" });
     });
+
+    it("lists what every bot runs without asking, and forgetting one asks first on every bot", async () => {
+      await setOwnerToolPermissions({ send_email: "allow", web_search: "allow" });
+      const bot = await createBot();
+
+      const listed = await call("/api/v1/tool-permissions");
+      expect(listed.status).toBe(200);
+      expect(listed.body.data).toEqual({ send_email: "allow", web_search: "allow" });
+
+      const forgot = await call("/api/v1/tool-permissions/send_email", { method: "DELETE" });
+      expect(forgot.status).toBe(200);
+      expect(forgot.body.data).toEqual({ web_search: "allow" });
+      expect(await ownerToolPermissions()).toEqual({ web_search: "allow" });
+      expect(lastPermissions(bot)).toEqual({ web_search: "allow" });
+    });
   });
 
   it("answers or dismisses a bot's questions", async () => {

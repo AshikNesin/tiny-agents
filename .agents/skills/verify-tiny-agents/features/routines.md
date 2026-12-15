@@ -37,7 +37,7 @@ Preconditions:
 
 ## Gotchas
 
-- Every row has its own switch, an `Actions for <name>` menu (`Run now`, `Edit`, `Delete`) and a status paragraph: always scope to one row, or a leftover routine makes the locator ambiguous.
+- Every row has its own switch, a name button `Edit <name>` that opens the editor, an `Actions for <name>` menu (`Run now`, `Edit`, `Delete`) and a status paragraph: always scope to one row, or a leftover routine makes the locator ambiguous.
 - Run-time labels (preview, card, `Recent runs`) use the routine's zone with its abbreviation; chat cards and message times use the viewer's zone.
 - Chromium reports India's zone as `Asia/Calcutta`, so a browser pinned to `Asia/Kolkata` prefills `Asia/Calcutta`. Type the zone when a journey needs `Asia/Kolkata` exactly.
 - Saving an enabled routine from the editor makes it due for the next one-minute `routines-tick`; a fire can race assertions. Create paused (or `manual`) through the API when the editor isn't what's under test.

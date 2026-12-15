@@ -13,7 +13,7 @@ Before a vault write or reveal, `Confirm it's you` also offers `Use a passkey`: 
 ## How to get to it (user POV)
 
 - Any vault write or reveal (e.g. an item's `Reveal` on `/vault/items/<handle>`) after a full page load → dialog `Confirm it's you` → `Use a passkey`.
-- Passkeys are added under account menu → `Settings` → `Security` (`/settings/security`; a guest's Settings has only Appearance and Security).
+- Passkeys are added under account menu → `Settings` → `Account` (`/settings/account`; a guest's Settings has only Account).
 
 ## Driving it with ta-verify
 
@@ -24,7 +24,7 @@ Preconditions:
 
 - **Someone else.** `/vault/items/<handle>` → `Reveal` → `Use a passkey`: the owner has no passkeys, so the browser offers the guest's. Step-up calls `options` 200, `step-up` 403; toast; dialog open, URL unchanged, `GET /api/v1/auth/me` is the owner; `Escape` closes the dialog on the item.
 - **Leftover (regression check for #174).** Remove the guest (`DELETE /api/v1/people/<id>`; its passkeys go with it) and repeat: `step-up` is 401 `Passkey not found` (toast) and the owner stays on the item. Runs before the owner registers a passkey (afterwards the browser offers only the owner's).
-- **Register.** Swap in a fresh authenticator; `Settings` → `Security` → `Name (optional)` `vault-pk-<stamp>` → `Add passkey` → toast; `GET /api/v1/passkey/list` has only it.
+- **Register.** Swap in a fresh authenticator; `Settings` → `Account` → `Name (optional)` `vault-pk-<stamp>` → `Add passkey` → toast; `GET /api/v1/passkey/list` has only it.
 - **Confirm with it.** Reload the item, `Reveal` → `Use a passkey`: `options` 200 + `step-up` 200 (keep the token), dialog gone, the value shows in row `Key`; the passkey's `lastUsedAt` is set.
 - **Same window.** `Hide`, `Edit` → `New value` → `Save`: `PUT` 200, `Key saved`, no step-up call; `POST /vault/items/<handle>/reveal` with the passkey's token returns the new value.
 - **Other device.** Swap in an empty authenticator, reload, `Reveal` → `Use a passkey`: only `options` was called; the browser's not-allowed toast; dialog open, still signed in.

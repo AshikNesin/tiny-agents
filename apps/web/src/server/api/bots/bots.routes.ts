@@ -277,6 +277,15 @@ router.on(E.setDefault, "signedIn", async (c) => {
   return reply(c, await botsService.setDefault(id, payload.isDefault));
 });
 
+router.on(E.everyBotTools, async (c) => {
+  return reply(c, await botsService.everyBotTools());
+});
+
+router.on(E.forgetEveryBotTool, "signedIn", async (c) => {
+  const tool = parseStringParam(c.req.param("tool"), "tool");
+  return reply(c, await botsService.forgetEveryBotTool(tool));
+});
+
 router.on(E.setYolo, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, yoloSchema);

@@ -33,6 +33,7 @@ await journey("models", async ({ page, step, proof, cleanup, api }) => {
   await step("add a single model on a local endpoint through the dialog", async () => {
     await page.getByRole("button", { name: "Add models" }).click();
     const dialog = page.getByRole("dialog", { name: "Add models" });
+    await dialog.getByText("Advanced", { exact: true }).click();
     await dialog.getByLabel("Kind").click();
     await page.getByRole("option", { name: "OpenAI Chat" }).click();
     await dialog.getByRole("combobox", { name: "Endpoint" }).fill("http://127.0.0.1:9/v1");

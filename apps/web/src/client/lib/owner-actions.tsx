@@ -12,6 +12,7 @@ export interface OwnerActions {
     options?: { alwaysAllow?: string; grant?: boolean; everyBot?: boolean },
   ): Promise<unknown>;
   answerQuestions(taskId: number, answers: OwnerAnswer[] | null): Promise<unknown>;
+  forgetAlwaysAllow?(tool: string, everyBot: boolean): Promise<unknown>;
   approvalIntent?(taskId: number): Promise<{ intent: string | null }>;
   handBackComputer?(): Promise<unknown>;
   skipHint?: string;
@@ -41,6 +42,12 @@ function httpOwnerActions(botId: string): OwnerActions {
         body: answers ? { answers } : { dismissed: true },
       }),
     approvalIntent: (taskId) => botsApi.approvalIntent({ params: { id: botId, taskId } }),
+    forgetAlwaysAllow: async (tool, everyBot) => {
+      if (everyBot) return botsApi.forgetEveryBotTool({ params: { tool } });
+      const bot = await botsApi.get({ params: { id: botId } });
+      const { [tool]: _forgotten, ...toolPermissions } = bot.toolPermissions;
+      return botsApi.update({ params: { id: botId }, body: { toolPermissions } });
+    },
     handBackComputer: () =>
       computerBotApi.driver({ params: { id: botId }, body: { driver: "agent" } }),
   };

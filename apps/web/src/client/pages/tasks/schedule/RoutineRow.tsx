@@ -10,7 +10,7 @@ import {
 import { cn } from "@groot/ui/lib/utils";
 import { Switch } from "@groot/ui/switch";
 import type { Routine } from "../../../../shared/api/routines";
-import { formatIn } from "../../../../shared/routines-schedule";
+import { formatIn, friendlySchedule } from "../../../../shared/routines-schedule";
 import { ROUTINE_NEEDS_ATTENTION, routineState } from "../../../../shared/machines/routine";
 import { ROW } from "../task-ui";
 
@@ -48,11 +48,18 @@ export function RoutineRow({
   const state = routineState(routine);
   const autoPaused = state === "auto_paused";
   return (
-    <li className={ROW}>
+    <li className={cn(ROW, "relative")}>
       <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm">
-            <span className="truncate">{routine.name}</span>
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={`Edit ${routine.name}`}
+              className="truncate text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
+            >
+              {routine.name}
+            </button>
             {ROUTINE_NEEDS_ATTENTION.has(state) && (
               <span className="bg-warning/15 text-warning inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium">
                 Needs attention
@@ -60,7 +67,7 @@ export function RoutineRow({
             )}
           </p>
           <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
-            {routine.botName} · {routine.scheduleDescription}
+            {routine.botName} · {friendlySchedule(routine.schedule, routine.timeZone)}
           </p>
           {routine.check && (
             <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
@@ -89,6 +96,7 @@ export function RoutineRow({
         </p>
       </div>
       <Switch
+        className="relative z-10"
         checked={routine.enabled}
         disabled={busy || routine.done}
         onCheckedChange={onToggle}
@@ -100,7 +108,7 @@ export function RoutineRow({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground"
+              className="relative z-10 text-muted-foreground"
               aria-label={`Actions for ${routine.name}`}
             />
           }

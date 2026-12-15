@@ -31,10 +31,6 @@ interface UiState {
   setMobileOpen: (open: boolean) => void;
   needsYou: number;
   setNeedsYou: (count: number) => void;
-  settingsReturn: string;
-  setSettingsReturn: (path: string) => void;
-  homeCursor: string | null;
-  setHomeCursor: (key: string | null) => void;
 
   botDialogOpen: boolean;
   editingBot: Bot | null;
@@ -68,10 +64,6 @@ export const useUiStore = create<UiState>((set) => ({
   setMobileOpen: (mobileOpen) => set({ mobileOpen }),
   needsYou: 0,
   setNeedsYou: (needsYou) => set({ needsYou }),
-  settingsReturn: "/",
-  setSettingsReturn: (settingsReturn) => set({ settingsReturn }),
-  homeCursor: null,
-  setHomeCursor: (homeCursor) => set({ homeCursor }),
 
   botDialogOpen: false,
   editingBot: null,
@@ -92,8 +84,4 @@ export function openSidebar(): void {
     typeof window.matchMedia === "function" && window.matchMedia(DESKTOP_QUERY).matches;
   if (desktop) useUiStore.getState().setCollapsed(false);
   else useUiStore.getState().setMobileOpen(true);
-}
-
-export function useHomeCursor(): [string | null, (key: string | null) => void] {
-  return [useUiStore((s) => s.homeCursor), useUiStore((s) => s.setHomeCursor)];
 }

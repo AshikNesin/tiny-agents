@@ -148,7 +148,7 @@ describe("MemoryPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    const sharedRow = await screen.findByRole("button", { name: /^USER\.md/ });
+    const sharedRow = await screen.findByRole("button", { name: /^About you/ });
     expect(sharedRow).toHaveTextContent("18 / 1,800");
     expect(screen.getByRole("heading", { name: "Shared" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Helper Bot" })).toBeInTheDocument();
@@ -157,7 +157,7 @@ describe("MemoryPage", () => {
     expect(screen.queryByDisplayValue("- Lives in Chennai")).not.toBeInTheDocument();
 
     await user.click(sharedRow);
-    await user.click(screen.getByRole("button", { name: /^MEMORY\.md/ }));
+    await user.click(screen.getByRole("button", { name: /^What Helper Bot remembers/ }));
     expect(screen.getByDisplayValue("- Lives in Chennai")).toBeInTheDocument();
     expect(screen.getByDisplayValue("- Uses pnpm")).toBeInTheDocument();
 
@@ -206,7 +206,7 @@ describe("MemoryPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: /^USER\.md/ }));
+    await user.click(await screen.findByRole("button", { name: /^About you/ }));
     expect(screen.getByDisplayValue("- New note")).toBeInTheDocument();
     await user.click(screen.getByLabelText("History for USER.md"));
 
@@ -282,7 +282,7 @@ describe("MemoryPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    const row = await screen.findByRole("button", { name: /^USER\.md/ });
+    const row = await screen.findByRole("button", { name: /^About you/ });
     await user.click(row);
     const box = screen.getByLabelText("USER.md");
     expect(box).toHaveFocus();
@@ -350,6 +350,101 @@ describe("MemoryPage", () => {
     expect(within(section).getByRole("button", { name: "Tidy up" })).toHaveAttribute(
       "title",
       "Turn on learning to tidy up",
+    );
+  });
+
+  it("puts the default bot and bots that remember something first, and folds the rest", async () => {
+    const remembers = page({ id: "p-b2", scope: "bot", botId: "b2", path: "MEMORY.md" });
+    api.get("/bots", () => [
+      listed("b1", "Quiet One"),
+      listed("b2", "Notes Bot"),
+      listed("b3", "Quiet Two"),
+      { ...listed("b4", "Chief"), isDefault: true },
+    ]);
+    api.get("/bots/:id", (request) => bot(request.params.id!, "x"));
+    api.get("/memory/pages", (): MemoryPagesResponse => ({
+      ownerPages: [],
+      botPages: { b2: [remembers] },
+      limits: LIMITS,
+    }));
+    const user = userEvent.setup();
+    renderPage();
+
+    const fold = await screen.findByRole("button", { name: /2 bots remember nothing yet/ });
+    expect(
+      screen
+        .getAllByRole("region")
+        .map((region) => region.getAttribute("aria-label"))
+        .filter((label) => label?.endsWith(" memory")),
+    ).toEqual(["Shared memory", "Chief memory", "Notes Bot memory"]);
+    await user.click(fold);
+    expect(screen.getByRole("region", { name: "Quiet One memory" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Quiet Two memory" })).toBeInTheDocument();
+  });
+
+  it("opens a bot's memory from its menu link, even when it remembers nothing", async () => {
+    api.get("/bots", () => [
+      listed("b1", "Quiet One"),
+      listed("b2", "Quiet Two"),
+      listed("b3", "Quiet Three"),
+    ]);
+    api.get("/bots/:id", (request) => bot(request.params.id!, "x"));
+    api.get("/memory/pages", (): MemoryPagesResponse => ({
+      ownerPages: [],
+      botPages: {},
+      limits: LIMITS,
+    }));
+    render(
+      <AppQueryProvider>
+        <GrootUIProvider>
+          <MemoryRouter initialEntries={["/memory?bot=b2"]}>
+            <MemoryPage />
+          </MemoryRouter>
+        </GrootUIProvider>
+      </AppQueryProvider>,
+    );
+    const section = await screen.findByRole("region", { name: "Quiet Two memory" });
+    expect(within(section).getByLabelText("MEMORY.md")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /2 bots remember nothing yet/ })).toBeInTheDocument();
+  });
+
+  it("restores any version from the history, not only the latest", async () => {
+    const userMd = page({ id: "p-user", path: "USER.md", content: "- Newest", revision: 3 });
+    api.get("/bots", () => []);
+    api.get("/memory/pages", (): MemoryPagesResponse => ({
+      ownerPages: [userMd],
+      botPages: {},
+      limits: LIMITS,
+    }));
+    const revision = (n: number, content: string) => ({
+      id: `rev-${n}`,
+      pageId: "p-user",
+      revision: n,
+      source: "user" as const,
+      reason: "",
+      previousContent: "",
+      content,
+      previousSummary: "",
+      summary: "",
+      createdAt: FIXED_NOW,
+    });
+    api.get("/memory/pages/p-user/revisions", (): MemoryPageRevisionsResponse => ({
+      revisions: [revision(3, "- Newest"), revision(2, "- Middle"), revision(1, "- Oldest")],
+    }));
+    api.put("/memory/pages", (req): MemoryPageSaveResult => ({
+      page: { ...userMd, content: (req.body as { content: string }).content, revision: 4 },
+      redacted: false,
+    }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "History for USER.md" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("button", { name: "Restore version 3" })).toBeNull();
+    await user.click(await within(dialog).findByRole("button", { name: "Restore version 1" }));
+    await waitFor(() =>
+      expect(api.sent("PUT", "/memory/pages").map((request) => request.body)).toEqual([
+        expect.objectContaining({ path: "USER.md", content: "- Oldest", expectedRevision: 3 }),
+      ]),
     );
   });
 });

@@ -1,4 +1,5 @@
-import { ChevronDown, Settings2 } from "lucide-react";
+import { Brain, ChevronDown, Settings2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +16,7 @@ interface BotMenuProps {
 }
 
 export function BotMenu({ bot, onEditBot }: BotMenuProps) {
+  const navigate = useNavigate();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -46,6 +48,10 @@ export function BotMenu({ bot, onEditBot }: BotMenuProps) {
         <DropdownMenuItem onSelect={onEditBot}>
           <Settings2 />
           Bot settings
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate(`/memory?bot=${encodeURIComponent(bot.id)}`)}>
+          <Brain />
+          Memory
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

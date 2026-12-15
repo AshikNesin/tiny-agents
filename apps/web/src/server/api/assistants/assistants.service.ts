@@ -117,7 +117,7 @@ async function recordCall(
 function stillRunningText(name: string, needsApproval: boolean): string {
   return needsApproval
     ? `${name} has not run yet: it is waiting for the owner's approval in tiny-agents ` +
-        `(Settings → MCP). Ask them to approve it there, then call ${name} again with exactly ` +
+        `(Settings → Use from other apps). Ask them to approve it there, then call ${name} again with exactly ` +
         `the same arguments to get its result. Do not change the arguments, or it starts over.`
     : `${name} is still running. Call ${name} again with exactly the same arguments to get ` +
         `its result. Do not change the arguments, or it starts over.`;

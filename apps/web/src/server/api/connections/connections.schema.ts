@@ -29,6 +29,7 @@ export const createConnectionSchema = z
 export const updateConnectionSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   url: url.optional(),
+  authType: z.enum(["none", "oauth"]).optional(),
   headerName: headerName.optional(),
   secret: secret.optional(),
   secretRef: z

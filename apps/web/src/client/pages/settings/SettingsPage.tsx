@@ -4,7 +4,11 @@ import { McpSettings } from "@groot/shell/components/McpSettings";
 import { NotificationSettings } from "@groot/shell/components/NotificationSettings";
 import { PasskeyManager } from "@groot/shell/components/PasskeyManager";
 import { ThemeSettings } from "@groot/shell/components/ThemeSettings";
-import { Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
+import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
+import { MoreOptions } from "../../components/MoreOptions";
+import { rowClass, rowsClass, sectionLabelClass } from "../../components/library";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { AccountSection } from "../../components/AccountSection";
 import { AssistantsSettings } from "../../components/AssistantsSettings";
@@ -17,12 +21,21 @@ import { BackupSettings } from "../../components/BackupSettings";
 import { T3CodeSettings } from "../../components/T3CodeSettings";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { ModelsSettings } from "./models/ModelsSettings";
-import { settingsSectionsFor, type SettingsSectionId } from "./sections";
+import {
+  mergedSectionFor,
+  settingsNavFor,
+  settingsSectionsFor,
+  type SettingsSectionId,
+} from "./sections";
 
 const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
-  account: <AccountSection />,
-  appearance: <ThemeSettings />,
-  security: <PasskeyManager />,
+  account: (
+    <div className="space-y-8">
+      <AccountSection />
+      <ThemeSettings />
+      <PasskeyManager />
+    </div>
+  ),
   mcp: (
     <div className="space-y-6">
       <AssistantsSettings />
@@ -38,26 +51,60 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
     />
   ),
   people: <PeopleSettings />,
-  configuration: <AppSettings />,
-  backup: <BackupSettings />,
-  updates: <UpdatesSettings />,
+  server: (
+    <div className="space-y-8">
+      <BackupSettings />
+      <UpdatesSettings />
+      <MoreOptions label="Advanced: app-wide configuration">
+        <AppSettings />
+      </MoreOptions>
+    </div>
+  ),
   t3code: <T3CodeSettings />,
 };
+
+function SectionList({ guest }: { guest: boolean }) {
+  return (
+    <PageLayout title="Settings">
+      <nav aria-label="All settings" className="space-y-6">
+        {settingsNavFor(guest).map((group) => (
+          <section key={group.label} aria-label={group.label}>
+            <h2 className={sectionLabelClass}>{group.label}</h2>
+            <ul className={rowsClass}>
+              {group.items.map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} className={rowClass}>
+                    <item.icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
+                    <ChevronRight aria-hidden className="size-4 text-muted-foreground/60" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </nav>
+    </PageLayout>
+  );
+}
 
 export function SettingsPage() {
   const role = viewerRole(useViewer());
   const restricted = role !== "owner";
   const splat = (useParams()["*"] ?? "").split("/").filter(Boolean);
+  const desktop = useMediaQuery(DESKTOP_QUERY);
   if (role === "loading" || role === "unknown") return null;
   const sections = settingsSectionsFor(restricted);
   const first = sections[0];
   if (!first) return null;
-  const active = sections.find((section) => section.id === splat[0]);
-  if (!active || splat.length > 1) {
+  if (splat.length === 0 && !desktop) return <SectionList guest={restricted} />;
+  const merged = splat[0] ? mergedSectionFor(splat[0]) : undefined;
+  const active = sections.find((section) => section.id === (merged ?? splat[0]));
+  if (!active || splat.length > 1 || merged) {
     return <Navigate to={`/settings/${(active ?? first).id}`} replace />;
   }
   return (
-    <PageLayout title={active.label} maxWidth={active.wide ? "5xl" : "3xl"}>
+    <PageLayout title={active.label} maxWidth="3xl">
       {ELEMENTS[active.id]}
     </PageLayout>
   );

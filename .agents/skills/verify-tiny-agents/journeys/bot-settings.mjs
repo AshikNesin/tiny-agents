@@ -126,16 +126,15 @@ await journey("bot-settings", async ({ page, step, proof, cleanup, api, stamp })
     await expect(dialog.getByLabel("Description")).toHaveValue(description);
   });
 
-  await step("delete: inline confirmation, then the bot is gone", async () => {
+  await step("delete: gone at once with Undo, then deleted on the server", async () => {
     const dialog = page.getByRole("dialog", { name: `Edit ${renamed}` });
-    await dialog.getByRole("button", { name: "Delete bot" }).click();
-    await expect(dialog.getByText(`Delete ${renamed}? This cannot be undone.`)).toBeVisible();
-    await proof("delete-confirm");
     await dialog.getByRole("button", { name: "Delete bot" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(rowOf(renamed)).toHaveCount(0);
+    await expect(page.getByText(`Deleted ${renamed}`)).toBeVisible();
+    await proof("delete-undo");
     await expect(page).not.toHaveURL(new RegExp(botId));
-    expect(await read(botId)).toBeUndefined();
+    await expect.poll(() => read(botId), { timeout: 15_000 }).toBeUndefined();
   });
   await proof("deleted");
 });

@@ -169,7 +169,9 @@ export async function update(id: string, data: UpdateConnectionDTO): Promise<Con
   const current = await get(id);
   if (data.url) checkUrl(data.url);
   if (data.secret) requireSecretsKey();
+  if (data.authType !== undefined && data.authType !== "none") requireSecretsKey();
   const reconnect =
+    data.authType !== undefined ||
     data.url !== undefined ||
     data.secret !== undefined ||
     data.headerName !== undefined ||
@@ -188,6 +190,7 @@ export async function update(id: string, data: UpdateConnectionDTO): Promise<Con
   const dropRef = dropSecret && typeof data.secretRef !== "string";
   const writesSecret = data.secret !== undefined && current.authType === "header";
   const changes = {
+    ...(data.authType !== undefined ? { authType: data.authType, headerName: null } : {}),
     ...(data.name !== undefined ? { name: data.name } : {}),
     ...(data.url !== undefined ? { url: data.url } : {}),
     ...(data.headerName !== undefined && current.authType === "header"

@@ -3,12 +3,11 @@ import { isDialogOpen, isEditable } from "@groot/ui/hotkeys";
 import type { InboxRow, InboxSection } from "../../lib/task-inbox";
 import { markKeyboardDriving, type KeyCommand } from "../../components/keys";
 import { useBotsStore } from "../../store/bots";
-import { useHomeCursor } from "../../store/ui";
 
 export const spotOf = (section: InboxSection, row: InboxRow) => `${section.state}/${row.key}`;
 
 export function useInboxCursor<Row extends { spot: string }>(rows: Row[]) {
-  const [key, setKey] = useHomeCursor();
+  const [key, setKey] = useState<string | null>(null);
   const lastIndex = useRef(-1);
   const found = rows.findIndex((row) => row.spot === key);
   const cursor =

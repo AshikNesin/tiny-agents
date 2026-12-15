@@ -81,7 +81,7 @@ OpenAI-compatible host or Cloudflare AI Gateway.
 ## Run it for good
 
 - **On your laptop:** `pnpm local` runs the production build and updates
-  itself from **Settings → Updates**
+  itself from **Settings → Server**
   ([guide](docs/guides/local-updates.md)).
 - **On a server:** `DOMAIN=your.host docker compose --profile https up -d` with the
   [`compose.yaml`](compose.yaml) here. Basic chat needs about 512 MB of RAM.

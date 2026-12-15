@@ -21,7 +21,7 @@ export function settingsCommandGroup(
         keywords: s.keywords,
         onSelect: () => navigate(`/settings/${s.id}`),
       })),
-      ...(sections.some((s) => s.id === "updates")
+      ...(sections.some((s) => s.id === "server")
         ? [
             {
               id: "settings-check-updates",
@@ -34,7 +34,7 @@ export function settingsCommandGroup(
                   .catch((error: unknown) =>
                     toast.error(errorMessage(error, "Could not check for updates.")),
                   )
-                  .finally(() => navigate("/settings/updates"));
+                  .finally(() => navigate("/settings/server"));
               },
             },
           ]

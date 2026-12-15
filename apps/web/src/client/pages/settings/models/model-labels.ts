@@ -43,19 +43,20 @@ export const ROLE_LABEL: Record<ModelRole, { title: string; description: string 
   },
   memory_capture: {
     title: "Memory capture",
-    description: "Unset: the bot's own model on pi, else the default.",
+    description: "Picks what to remember from chats. If none is set, each bot uses its own model.",
   },
   chat_title: {
     title: "Past chat titles",
-    description: "Unset: the bot's own model on pi, else the default.",
+    description: "Names past chats. If none is set, each bot uses its own model.",
   },
   vision: {
     title: "Image transcription",
-    description: "For bots whose model can't see images. Unset: the first that can.",
+    description:
+      "Describes images for bots whose model can't see them. If none is set, the first model that can.",
   },
   classifier: {
     title: "Auto-review",
-    description: "A classifier model. Unset: auto-review asks you every time.",
+    description: "Checks risky steps for you. If none is set, you're asked every time.",
   },
 };
 
