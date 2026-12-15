@@ -16,5 +16,8 @@ export async function login(page: Page): Promise<void> {
   ).not.toBe(429);
   await expect(page).toHaveURL(/\/tasks$/);
   await page.goto("/chats");
-  await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
+  const listed = (await (await page.request.get("/api/v1/bots")).json()) as { data?: unknown[] };
+  const desktop = (page.viewportSize()?.width ?? 0) >= 768;
+  const lands = desktop && (listed.data?.length ?? 0) > 0;
+  await expect(page).toHaveURL(lands ? /\/chats\/[^/]+$/ : /\/chats$/);
 }
