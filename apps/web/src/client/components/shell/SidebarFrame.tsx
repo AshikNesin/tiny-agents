@@ -86,6 +86,10 @@ export function NavRow({ icon: Icon, label, active, trail, ...rest }: NavRowProp
   );
 }
 
-export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="text-muted-foreground/80 font-sans text-[11px]">{children}</kbd>;
+export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <kbd className={cn("text-muted-foreground/80 font-sans text-[11px]", className)}>
+      {children}
+    </kbd>
+  );
 }

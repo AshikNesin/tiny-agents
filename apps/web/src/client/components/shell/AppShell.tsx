@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { matchPath, useLocation, useNavigate } from "react-router-dom";
+import { matchPath, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Bot,
   CalendarClock,
@@ -12,9 +12,10 @@ import {
   Settings,
   Sun,
 } from "lucide-react";
-import { Layout } from "@groot/shell/components/Layout";
 import type { CommandGroupEntry } from "@groot/shell/components/CommandPalette";
 import { useTheme } from "@groot/shell/lib/theme";
+import { useHotkey } from "@groot/ui/hotkeys";
+import { cn } from "@groot/ui/lib/utils";
 import { useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
 import { ShortcutsDialog, useKeyCommands } from "../keys";
@@ -22,6 +23,7 @@ import { useSignOut } from "./sign-out";
 import type { Bot as BotRow } from "../../../shared/api/bots";
 import { BotDialog } from "../BotDialog";
 import { AppSidebar } from "./AppSidebar";
+import { CommandPalette } from "./CommandPalette";
 import { SettingsSidebar } from "./SettingsSidebar";
 import { isSettingsPath } from "../../pages/settings/sections";
 import { APP_NAV, featureNav, guestNav } from "./nav";
@@ -65,7 +67,8 @@ export function AppShell() {
     useMemo(() => searchable.map((bot) => bot.id), [searchable]),
     paletteOpen,
   );
-  const searchGroups = useSearchCommandGroups(paletteOpen && !restricted, navigate);
+  const search = useSearchCommandGroups(paletteOpen && !restricted, navigate, bots);
+  useHotkey("mod+,", () => navigate("/settings"));
   useEffect(() => {
     void loadBots();
     void loadModels();
@@ -122,6 +125,7 @@ export function AppShell() {
         : [];
     const navItems = featureNav(restricted ? guestNav(APP_NAV) : APP_NAV, features);
     return [
+      ...search.needsYou,
       {
         heading: "Actions",
         items: [
@@ -137,7 +141,7 @@ export function AppShell() {
       },
       ...chatActions,
       ...botGroup,
-      ...searchGroups,
+      ...search.rest,
       ...pastChatGroup(searchable, pastChats, navigate),
       {
         heading: "Navigation",
@@ -206,7 +210,7 @@ export function AppShell() {
     restricted,
     searchable,
     pastChats,
-    searchGroups,
+    search,
   ]);
 
   const onSaved = (bot: BotRow) => {
@@ -235,14 +239,12 @@ export function AppShell() {
     >
       {inSettings ? <SettingsSidebar /> : <AppSidebar />}
       <div className="h-dvh min-w-0 flex-1 overflow-y-auto">
-        <Layout
-          chrome={false}
-          commandGroups={commandGroups}
-          commandBuiltIns={false}
-          padded={false}
-          className="bg-background"
-          mainClassName={inChats ? "h-dvh overflow-hidden" : "min-h-dvh"}
-        />
+        <div className="bg-background text-foreground min-h-dvh">
+          <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
+          <main className={cn("w-full", inChats ? "h-dvh overflow-hidden" : "min-h-dvh")}>
+            <Outlet />
+          </main>
+        </div>
       </div>
       <ShortcutsDialog />
       <BotDialog

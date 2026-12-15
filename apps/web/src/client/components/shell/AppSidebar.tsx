@@ -111,7 +111,9 @@ export function AppSidebar() {
         <NavRow
           icon={Search}
           label="Search"
-          trail={<Kbd>{formatShortcut("mod+k", mac).join(mac ? "" : " ")}</Kbd>}
+          trail={
+            <Kbd className="max-md:hidden">{formatShortcut("mod+k", mac).join(mac ? "" : " ")}</Kbd>
+          }
           onClick={() => {
             closeDrawer();
             toggleCommandPalette();

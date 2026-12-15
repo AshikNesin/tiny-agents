@@ -1,0 +1,291 @@
+import React from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { ConfirmProvider } from "@groot/ui/primitives";
+import { GrootUIProvider } from "@groot/ui/provider";
+import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
+import { AppShell } from "@/components/shell/AppShell";
+import { useBotsStore } from "@/store/bots";
+import type { BotListEntry } from "../../../../apps/web/src/shared/api/bots";
+import type { Task, TaskHandOver } from "../../../../apps/web/src/shared/api/tasks";
+import { fakeApi } from "../../fakes/api";
+import { signedInAs } from "../../fakes/viewer";
+import { AppQueryProvider } from "../../query-provider";
+
+vi.mock("@/lib/sse", async () => (await import("../../fakes/sse")).sseModule);
+
+const TRAVEL_BOT = {
+  id: "bot-travel",
+  name: "Travel Planner",
+  pinned: false,
+  approvals: 0,
+  questions: 0,
+  lastActivityAt: "2026-10-01T00:00:00.000Z",
+} as unknown as BotListEntry;
+
+const CODE_BOT = {
+  id: "bot-code",
+  name: "Code Assistant",
+  pinned: false,
+  approvals: 0,
+  questions: 0,
+  lastActivityAt: "2026-10-01T00:00:00.000Z",
+} as unknown as BotListEntry;
+
+const NEEDS_YOU_TASK: Task = {
+  id: "t-urgent",
+  title: "Approve production deploy",
+  description: "",
+  status: "in_progress",
+  priority: "high",
+  dueAt: null,
+  completedAt: null,
+  createdAt: "2026-10-01T00:00:00.000Z",
+  updatedAt: "2026-10-02T00:00:00.000Z",
+  bot: { id: "bot-code", name: "Code Assistant" },
+  conversationId: "task-urgent",
+  origin: "you",
+  state: "needs_you",
+  result: null,
+  trouble: null,
+  waitingFor: null,
+  closeProposed: false,
+  waits: { approvals: 1, questions: 0 },
+  code: [],
+};
+
+const OPEN_TASK: Task = {
+  ...NEEDS_YOU_TASK,
+  id: "t-open",
+  title: "Draft Q4 roadmap",
+  state: "todo",
+  bot: null,
+  updatedAt: "2026-10-01T12:00:00.000Z",
+  waits: { approvals: 0, questions: 0 },
+};
+
+let api: ReturnType<typeof fakeApi>;
+
+function Where() {
+  const { pathname } = useLocation();
+  return <output data-testid="where">{pathname}</output>;
+}
+
+function renderShell(role: "owner" | "guest" = "owner") {
+  signedInAs(api, role);
+  render(
+    <GrootUIProvider>
+      <ConfirmProvider>
+        <MemoryRouter initialEntries={["/chats"]}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="*" element={<Where />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ConfirmProvider>
+    </GrootUIProvider>,
+    { wrapper: AppQueryProvider },
+  );
+}
+
+beforeEach(() => {
+  api = fakeApi();
+  api.get("/bots", () => [TRAVEL_BOT, CODE_BOT]);
+  api.get("/code/status", () => ({ harnesses: [] }));
+  api.get("/models", () => ({ models: [], defaultModelId: null }));
+  api.get("/tasks", () => [OPEN_TASK, NEEDS_YOU_TASK]);
+  api.get("/artifacts", () => []);
+  api.get("/bots/bot-travel/chats", () => ({ chats: [] }));
+  api.get("/bots/bot-code/chats", () => ({ chats: [] }));
+  api.post("/tasks", (req) => {
+    const body = req.body as { title: string; priority?: Task["priority"]; dueAt?: string };
+    return {
+      ...OPEN_TASK,
+      id: "t-created",
+      title: body.title,
+      priority: body.priority ?? "medium",
+      dueAt: body.dueAt ?? null,
+    };
+  });
+  api.post("/tasks/hand-over", (req): TaskHandOver => {
+    const body = req.body as { text: string; botId?: string };
+    const bot =
+      body.botId === "bot-travel"
+        ? { id: "bot-travel", name: "Travel Planner" }
+        : { id: "bot-code", name: "Code Assistant" };
+    return {
+      task: {
+        ...OPEN_TASK,
+        id: "t-handed",
+        title: body.text,
+        bot,
+        state: "working",
+      },
+      routed: body.botId ? "chosen" : "matched",
+      alternative: null,
+    };
+  });
+  useBotsStore.setState({ bots: [TRAVEL_BOT, CODE_BOT] });
+});
+
+afterEach(() => useCommandPaletteStore.setState({ open: false }));
+
+describe("global command palette", () => {
+  it("opens with ⌘K, puts Needs you items first, and jumps to a task", async () => {
+    const user = userEvent.setup();
+    renderShell("owner");
+    await screen.findByTestId("where");
+
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+    });
+
+    const listbox = await screen.findByRole("listbox");
+    const urgentOption = await within(listbox).findByRole("option", {
+      name: /Approve production deploy/,
+    });
+    const options = await within(listbox).findAllByRole("option");
+    expect(options[0]).toBe(urgentOption);
+    expect(urgentOption).toHaveTextContent("Code Assistant · Needs you");
+
+    await user.click(urgentOption);
+    expect(screen.getByTestId("where")).toHaveTextContent("/tasks/t-urgent");
+  });
+
+  it("filters bots and pages and navigates on selection", async () => {
+    const user = userEvent.setup();
+    renderShell("owner");
+    await screen.findByTestId("where");
+
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    });
+
+    const input = await screen.findByPlaceholderText("Type a command or search…");
+    await user.click(input);
+    await user.paste("travel");
+
+    const listbox = await screen.findByRole("listbox");
+    const botOption = await within(listbox).findByRole("option", {
+      name: /Chat with Travel Planner/,
+    });
+    await user.click(botOption);
+    expect(screen.getByTestId("where")).toHaveTextContent("/chats/bot-travel");
+
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+    });
+    const inputAgain = await screen.findByPlaceholderText("Type a command or search…");
+    await user.click(inputAgain);
+    await user.paste("vault");
+
+    const vaultOption = await within(await screen.findByRole("listbox")).findByRole("option", {
+      name: /^Vault$/,
+    });
+    await user.click(vaultOption);
+    expect(screen.getByTestId("where")).toHaveTextContent("/vault");
+  });
+
+  it("shows live parsed due date and priority pills and creates a quick to-do", async () => {
+    const user = userEvent.setup();
+    renderShell("owner");
+    await screen.findByTestId("where");
+
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+    });
+
+    const input = await screen.findByPlaceholderText("Type a command or search…");
+    await user.click(input);
+    await user.paste("Book dentist tomorrow 5pm !high");
+
+    const listbox = await screen.findByRole("listbox");
+    const addOption = await within(listbox).findByRole("option", { name: /Add to-do/ });
+    expect(addOption).toHaveTextContent("Book dentist");
+    expect(addOption).toHaveTextContent("Tomorrow");
+    expect(addOption).toHaveTextContent("High");
+
+    await user.click(addOption);
+
+    await waitFor(() => expect(api.sent("POST", "/tasks")).toHaveLength(1));
+    const payload = api.sent("POST", "/tasks")[0]!.body as {
+      title: string;
+      priority?: string;
+      dueAt?: string;
+    };
+    expect(payload.title).toBe("Book dentist");
+    expect(payload.priority).toBe("high");
+    expect(payload.dueAt).toBeTruthy();
+  });
+
+  it("hands over free text automatically and lets the owner pick a specific bot", async () => {
+    const user = userEvent.setup();
+    renderShell("owner");
+    await screen.findByTestId("where");
+
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+    });
+
+    const input = await screen.findByPlaceholderText("Type a command or search…");
+    await user.click(input);
+    await user.paste("Check server health logs");
+
+    const handOverOption = await within(await screen.findByRole("listbox")).findByRole("option", {
+      name: /Hand over.*Check server health logs/,
+    });
+    await user.click(handOverOption);
+
+    await waitFor(() => expect(api.sent("POST", "/tasks/hand-over")).toHaveLength(1));
+    expect(api.sent("POST", "/tasks/hand-over")[0]!.body).toEqual({
+      text: "Check server health logs",
+    });
+
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+    });
+
+    const secondInput = await screen.findByPlaceholderText("Type a command or search…");
+    await user.click(secondInput);
+    await user.paste("Plan Tokyo itinerary");
+
+    const pickBotOption = await within(await screen.findByRole("listbox")).findByRole("option", {
+      name: /Hand over to a specific bot/,
+    });
+    await user.click(pickBotOption);
+
+    const botFilterInput = await screen.findByPlaceholderText("Filter bots…");
+    expect(botFilterInput).toBeInTheDocument();
+    const travelChoice = await within(await screen.findByRole("listbox")).findByRole("option", {
+      name: /Travel Planner/,
+    });
+    await user.click(travelChoice);
+
+    await waitFor(() => expect(api.sent("POST", "/tasks/hand-over")).toHaveLength(2));
+    expect(api.sent("POST", "/tasks/hand-over")[1]!.body).toEqual({
+      text: "Plan Tokyo itinerary",
+      botId: "bot-travel",
+    });
+  });
+
+  it("does not show quick task actions to guests", async () => {
+    const user = userEvent.setup();
+    renderShell("guest");
+    await screen.findByTestId("where");
+
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+    });
+
+    const input = await screen.findByPlaceholderText("Type a command or search…");
+    await user.click(input);
+    await user.paste("Book dentist tomorrow !high");
+
+    expect(await screen.findByText("No results found.")).toBeInTheDocument();
+    expect(api.sent("POST", "/tasks")).toHaveLength(0);
+    expect(api.sent("POST", "/tasks/hand-over")).toHaveLength(0);
+  });
+});
