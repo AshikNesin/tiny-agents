@@ -198,6 +198,11 @@ export const botEndpoints = {
   ),
   pin: endpoint<Bot, PinBody>()("post", "/bots/:id/pin"),
   setDefault: endpoint<Bot, DefaultBotBody>()("put", "/bots/:id/default"),
+  everyBotTools: endpoint<Record<string, ToolPermission>>()("get", "/tool-permissions"),
+  forgetEveryBotTool: endpoint<Record<string, ToolPermission>>()(
+    "delete",
+    "/tool-permissions/:tool",
+  ),
   setYolo: endpoint<YoloState, YoloBody>()("put", "/bots/:id/yolo"),
   read: endpoint<Bot>()("post", "/bots/:id/read"),
 };

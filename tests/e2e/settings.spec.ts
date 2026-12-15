@@ -10,7 +10,8 @@ test.describe("App settings (authenticated)", () => {
   });
 
   test("create, edit, and persist a setting through the full round trip", async ({ page }) => {
-    await page.goto("/settings/configuration");
+    await page.goto("/settings/server");
+    await page.getByText("Advanced: app-wide configuration").click();
     const key = `e2e.setting.${Date.now()}`;
 
     await page.getByRole("button", { name: /add setting/i }).click();
@@ -27,6 +28,7 @@ test.describe("App settings (authenticated)", () => {
     await expect(page.getByText(/updated successfully/i)).toBeVisible();
 
     await page.reload();
+    await page.getByText("Advanced: app-wide configuration").click();
     await page.getByRole("button", { name: key }).click();
     await expect(page.getByLabel("Description")).toHaveValue("created by e2e test");
     await expect(page.locator(".cm-content")).toContainText('"enabled": true');

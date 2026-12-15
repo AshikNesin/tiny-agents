@@ -109,6 +109,10 @@
   },
   {
     "method": "DELETE",
+    "path": "/api/v1/tool-permissions/:tool"
+  },
+  {
+    "method": "DELETE",
     "path": "/api/v1/uploads/:id"
   },
   {
@@ -450,6 +454,10 @@
   {
     "method": "GET",
     "path": "/api/v1/terminal/sessions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tool-permissions"
   },
   {
     "method": "GET",

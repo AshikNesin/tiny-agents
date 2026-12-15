@@ -14,7 +14,11 @@ import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
-import type { Connection, ConnectionTestResult } from "../../../shared/api/connections";
+import type {
+  Connection,
+  ConnectionTestResult,
+  ConnectionUpdateBody,
+} from "../../../shared/api/connections";
 import { connectionAuth } from "../../lib/connection-auth";
 import { useConnectionMutations } from "../../queries/connections";
 import { useStepUp } from "../vault/StepUp";
@@ -51,16 +55,45 @@ function isValidConnectionUrl(value: string): boolean {
   }
 }
 
+function formOf(connection: Connection | null | undefined): typeof EMPTY_FORM {
+  if (!connection) return EMPTY_FORM;
+  return {
+    ...EMPTY_FORM,
+    name: connection.name,
+    url: connection.url,
+    authType: connection.authType as AuthType,
+    headerName: connection.headerName ?? EMPTY_FORM.headerName,
+  };
+}
+
+function editBody(connection: Connection, form: typeof EMPTY_FORM): ConnectionUpdateBody {
+  const name = form.name.trim();
+  const url = form.url.trim();
+  const headerName = form.headerName.trim() || "x-api-key";
+  const header = form.authType === "header";
+  const authType = form.authType === "header" ? undefined : form.authType;
+  return {
+    ...(name !== connection.name ? { name } : {}),
+    ...(url !== connection.url ? { url } : {}),
+    ...(authType && authType !== connection.authType ? { authType } : {}),
+    ...(header && headerName !== connection.headerName ? { headerName } : {}),
+    ...(header && form.secret ? { secret: form.secret } : {}),
+  };
+}
+
 export function AddConnectionDialog({
   open,
   onOpenChange,
   onCreated,
+  connection,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (connection: Connection) => void;
+  connection?: Connection | null;
 }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+  const editing = connection ?? null;
+  const [form, setForm] = useState(() => formOf(editing));
   const [touched, setTouched] = useState({ name: false, url: false, secret: false });
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
@@ -72,7 +105,7 @@ export function AddConnectionDialog({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setForm(EMPTY_FORM);
+      setForm(formOf(editing));
       setTouched({ name: false, url: false, secret: false });
       setTestResult(null);
       setTestError(null);
@@ -92,7 +125,8 @@ export function AddConnectionDialog({
 
   const nameValid = form.name.trim().length > 0;
   const urlValid = isValidConnectionUrl(form.url.trim());
-  const secretValid = form.authType !== "header" || form.secret.length > 0;
+  const keepsKey = editing?.authType === "header" && editing.hasSecret;
+  const secretValid = form.authType !== "header" || form.secret.length > 0 || keepsKey;
   const showNameError = touched.name && !nameValid;
   const showUrlError = touched.url && !urlValid;
   const showSecretError = touched.secret && !secretValid;
@@ -123,6 +157,26 @@ export function AddConnectionDialog({
   };
 
   const { run } = useStepUp();
+  const saveEdit = async (current: Connection) => {
+    const body = editBody(current, form);
+    const gated = body.url !== undefined || body.authType !== undefined;
+    const update = () => mutations.update.mutateAsync({ id: current.id, input: body });
+    try {
+      const saved = gated ? await run(update) : await update();
+      if (!saved) return;
+      if (body.authType === "oauth") {
+        const outcome = await connectionAuth.signIn(saved.id);
+        if (outcome.status !== "opened") toast.warning("Saved. Sign in from the connection page");
+      } else {
+        toast.success("Connection saved");
+      }
+      onCreated(saved);
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to save connection"));
+    } finally {
+      setSaving(false);
+    }
+  };
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (!canSave) {
@@ -130,6 +184,10 @@ export function AddConnectionDialog({
       return;
     }
     setSaving(true);
+    if (editing) {
+      void saveEdit(editing);
+      return;
+    }
     const created = run(() =>
       mutations.create.mutateAsync({
         name: form.name.trim(),
@@ -175,8 +233,12 @@ export function AddConnectionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add connection</DialogTitle>
-          <DialogDescription>Connect a remote MCP server for your bots.</DialogDescription>
+          <DialogTitle>{editing ? `Edit ${editing.name}` : "Add connection"}</DialogTitle>
+          <DialogDescription>
+            {editing
+              ? "Fix the address or how it signs in. It reconnects when you save."
+              : "Connect a remote MCP server for your bots."}
+          </DialogDescription>
         </DialogHeader>
         <form noValidate className="contents" onSubmit={save}>
           <DialogBody>
@@ -220,7 +282,10 @@ export function AddConnectionDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper" className="max-h-72">
-                    {AUTH_OPTIONS.map((option) => (
+                    {AUTH_OPTIONS.filter(
+                      (option) =>
+                        !editing || option.value !== "header" || editing.authType === "header",
+                    ).map((option) => (
                       <SelectItem key={option.value} value={option.value}>
                         {option.label}
                       </SelectItem>
@@ -248,6 +313,7 @@ export function AddConnectionDialog({
                       value={form.secret}
                       maxLength={8000}
                       autoComplete="new-password"
+                      placeholder={keepsKey ? "Leave blank to keep the saved key" : undefined}
                       aria-invalid={showSecretError}
                       onBlur={touch("secret")}
                       onChange={(e) => setField("secret", e.target.value)}
@@ -258,7 +324,7 @@ export function AddConnectionDialog({
                   </div>
                 </>
               )}
-              {form.authType === "oauth" && (
+              {form.authType === "oauth" && !editing && (
                 <>
                   <div className="space-y-1.5">
                     <Label htmlFor="connection-client-id">Client ID</Label>

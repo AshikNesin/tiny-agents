@@ -157,8 +157,28 @@ export function RevisionHistoryDialog({
   onUndone: () => Promise<void>;
 }) {
   const { data, isLoading } = useMemoryPageRevisions(page?.id ?? null);
-  const { undoPage } = useMemoryPageMutations();
+  const { undoPage, savePage } = useMemoryPageMutations();
   const [undoing, setUndoing] = useState(false);
+
+  const restore = async (content: string, revision: number) => {
+    if (!page) return;
+    setUndoing(true);
+    try {
+      await savePage.mutateAsync({
+        scope: page.scope,
+        botId: page.botId,
+        path: page.path,
+        content,
+        expectedRevision: page.revision,
+      });
+      toast.success(`Restored v${revision} of ${page.path}`);
+      await onUndone();
+    } catch (error) {
+      toast.error(errorMessage(error, "Couldn't restore that version"));
+    } finally {
+      setUndoing(false);
+    }
+  };
 
   const undo = async () => {
     if (!page) return;
@@ -182,7 +202,7 @@ export function RevisionHistoryDialog({
         <DialogHeader>
           <DialogTitle>History of {page?.path}</DialogTitle>
           <DialogDescription>
-            Every change is recorded, so you can undo the latest one.
+            Every change is recorded. Restore any version, or undo the latest change.
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-80 overflow-y-auto">
@@ -204,6 +224,17 @@ export function RevisionHistoryDialog({
                   </div>
                   {rev.reason && <p className="text-xs text-muted-foreground">{rev.reason}</p>}
                   <pre className={cn(codeBlockClass, "max-h-32")}>{rev.content || "(empty)"}</pre>
+                  {page && rev.content !== page.content && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={undoing}
+                      onClick={() => void restore(rev.content, rev.revision)}
+                      aria-label={`Restore version ${rev.revision}`}
+                    >
+                      Restore this version
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

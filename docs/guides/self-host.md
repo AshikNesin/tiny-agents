@@ -136,7 +136,7 @@ Open **Settings → Features**. Each switch shows its own settings:
 
 ## Back up
 
-**Settings → Backup → Download backup** saves all of it as one zip, after
+**Settings → Server → Download backup** saves all of it as one zip, after
 you confirm it's you. To restore, stop the app, unzip the file into the
 `/data` volume and start it again.
 

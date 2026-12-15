@@ -212,7 +212,7 @@ describe("a call that outlasts the assistant's patience", () => {
     expect(first.isError).toBe(true);
     expect(first.text).toBe(
       "artifact_write has not run yet: it is waiting for the owner's approval in tiny-agents " +
-        "(Settings → MCP). Ask them to approve it there, then call artifact_write again with " +
+        "(Settings → Use from other apps). Ask them to approve it there, then call artifact_write again with " +
         "exactly the same arguments to get its result. Do not change the arguments, or it starts over.",
     );
 

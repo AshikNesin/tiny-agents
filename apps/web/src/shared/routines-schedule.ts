@@ -108,6 +108,31 @@ export function describeSchedule(schedule: Schedule, timeZone: string): string {
   }
 }
 
+const ZONE_ALIASES: Record<string, string> = {
+  "Asia/Calcutta": "Asia/Kolkata",
+  "Asia/Katmandu": "Asia/Kathmandu",
+  "Asia/Rangoon": "Asia/Yangon",
+  "Asia/Saigon": "Asia/Ho_Chi_Minh",
+  "Europe/Kiev": "Europe/Kyiv",
+  "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
+  "Pacific/Truk": "Pacific/Chuuk",
+};
+
+export function canonicalTimeZone(zone: string): string {
+  return ZONE_ALIASES[zone] ?? zone;
+}
+
+export function friendlySchedule(schedule: Schedule, timeZone: string, now = new Date()): string {
+  if (schedule.kind !== "cron") return describeSchedule(schedule, timeZone);
+  const zone = zoneName(now, timeZone);
+  const daily = schedule.expr.match(/^(\d+) (\d+) \* \* \*$/);
+  if (daily) {
+    const time = `${daily[2]!.padStart(2, "0")}:${daily[1]!.padStart(2, "0")}`;
+    return `Every day at ${time} ${zone}`;
+  }
+  return `${cronstrue.toString(schedule.expr, { use24HourTimeFormat: true })} ${zone}`;
+}
+
 export function isClockSchedule(schedule: Schedule): schedule is ClockSchedule {
   return schedule.kind !== "manual";
 }

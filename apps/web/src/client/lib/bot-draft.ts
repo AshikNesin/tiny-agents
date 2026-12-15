@@ -15,7 +15,8 @@ export interface BotDraft {
   guestIds: number[];
 }
 
-export type BotPayload = BotDraft;
+export type BotPayload = Omit<BotDraft, "skillIds" | "connectionIds"> &
+  Partial<Pick<BotDraft, "skillIds" | "connectionIds">>;
 
 export function fallbackModelId(
   defaultModelId: string | undefined,
@@ -57,8 +58,18 @@ export function canSaveDraft(draft: BotDraft): boolean {
   return draftProblem(draft) === undefined;
 }
 
-export function draftPayload(draft: BotDraft): BotPayload {
-  return { ...draft, name: draft.name.trim(), description: draft.description.trim() };
+export function draftPayload(
+  draft: BotDraft,
+  known: { connections: boolean; skills: boolean } = { connections: true, skills: true },
+): BotPayload {
+  const { connectionIds, skillIds, ...rest } = draft;
+  return {
+    ...rest,
+    name: draft.name.trim(),
+    description: draft.description.trim(),
+    ...(known.skills ? { skillIds } : {}),
+    ...(known.connections ? { connectionIds } : {}),
+  };
 }
 
 export function toggleId(ids: readonly string[], id: string, on: boolean): string[] {

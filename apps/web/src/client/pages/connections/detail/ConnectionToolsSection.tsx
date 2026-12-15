@@ -18,7 +18,7 @@ function toolsEmptyDescription(connection: Connection): string {
     case "needs_auth":
       return "Sign in to load this server's tools.";
     case "error":
-      return "Tools couldn't be loaded. Try reconnecting.";
+      return "Tools appear once it connects.";
     default:
       return "This server exposes no tools.";
   }

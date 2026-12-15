@@ -14,6 +14,7 @@ import { ChatMessageView } from "@/components/ChatMessageView";
 import type { ChatMessage, ChatToolCall } from "@/lib/chat-types";
 import { OwnerActionsProvider, type OwnerActions } from "@/lib/owner-actions";
 import { NO_TOOL_LABELS, toolAskLabel } from "@/lib/tool-call-text";
+import { Toaster } from "@groot/ui/sonner";
 
 vi.mock("streamdown", () => ({
   Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -207,6 +208,18 @@ describe("approval cards act through the owner actions", () => {
     expect(decideApproval.mock.calls).toEqual([
       [7, "approved", { alwaysAllow: "delete_task", everyBot: true }],
     ]);
+  });
+
+  it("says what Always allow changed, and Undo takes it back", async () => {
+    const forgetAlwaysAllow = vi.fn().mockResolvedValue(undefined);
+    render(<Toaster />);
+    card("delete_task", {}, { owner: { ...actions, forgetAlwaysAllow } });
+    await user.click(screen.getByRole("button", { name: "Allow for every bot" }));
+    expect(
+      await screen.findByText("Every bot can now delete a task without asking"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(forgetAlwaysAllow.mock.calls).toEqual([["delete_task", true]]);
   });
 
   it("grants a vault item for the rest of the chat", async () => {

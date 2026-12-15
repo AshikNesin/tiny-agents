@@ -45,5 +45,15 @@ answered a question the task now answers, so the owner asked for them to go.
 - Lost with the Code app: the GitHub review-request inbox, review diffs with
   line comments, the Files and terminal panes and their shortcuts.
 - Stored per-tool permissions, YOLO defaults and auto-review values stay in
-  the database and still apply; nothing in the UI sets them now.
+  the database and still apply. The only thing that sets one is "Always
+  allow" on an approval card.
+- Amended 2026-12-15: "Always allow" was a one-way door, so the bot dialog
+  gained a read-and-revoke list, **Runs without asking**
+  (`bot-dialog/AllowedToolsSection.tsx`). It shows the tools this bot and
+  every bot run without asking, and each chip's ✕ puts the tool back to
+  asking first. Every-bot entries are read and revoked through
+  `GET /tool-permissions` and `DELETE /tool-permissions/:tool`
+  (`botsEndpoints` in `shared/api/bots.ts`). Nothing there adds a
+  permission, so the per-tool settings screen stays gone. The toast after
+  "Always allow" has Undo and says where the list lives.
 - The Android app has no past-chat search.

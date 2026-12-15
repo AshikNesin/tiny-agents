@@ -17,6 +17,7 @@ import type { Task } from "../../../apps/web/src/shared/api/tasks";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
 import { AppQueryProvider } from "../query-provider";
+import { Toaster } from "@groot/ui/sonner";
 
 let api: ReturnType<typeof fakeApi>;
 
@@ -80,6 +81,7 @@ async function renderSection(bots: BotListEntry[], activeId: string | null = nul
   render(
     <MemoryRouter>
       <StoreBots activeId={activeId} />
+      <Toaster />
     </MemoryRouter>,
     { wrapper: AppQueryProvider },
   );
@@ -230,6 +232,61 @@ describe("BotsSection", () => {
     ).toBeNull();
     await user.click(screen.getByRole("button", { name: "Bot b actions" }));
     expect(await screen.findByRole("menuitem", { name: "Remove as default" })).toBeInTheDocument();
+  });
+
+  it("says who the default is after Make default, and Undo puts the old one back", async () => {
+    api.put("/bots/b/default", () => ({ ...stored("b", null), isDefault: true }));
+    api.put("/bots/a/default", () => ({ ...stored("a", null), isDefault: true }));
+    await renderSection([bot("a", { isDefault: true }), bot("b")]);
+    await user.click(screen.getByRole("button", { name: "Bot b actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Make default" }));
+
+    expect(await screen.findByText("Bot b is your default")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(api.sent("PUT", "/bots/a/default").map((request) => request.body)).toEqual([
+        { isDefault: true },
+      ]),
+    );
+    expect(useBotsStore.getState().bots.find((entry) => entry.isDefault)?.id).toBe("a");
+  });
+
+  it("marks pinned bots with a pin", async () => {
+    await renderSection([bot("a", { pinnedAt: "2026-01-05T00:00:00.000Z" }), bot("b")]);
+    expect(
+      within(screen.getByRole("link", { name: "Bot a" })).getByLabelText("Pinned"),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: "Bot b" })).queryByLabelText("Pinned"),
+    ).toBeNull();
+  });
+
+  it("deletes a bot from the row menu at once, and Undo brings it back unsent", async () => {
+    api.get("/bots", () => [bot("a"), bot("b")]);
+    await renderSection([bot("a"), bot("b")]);
+    await user.click(screen.getByRole("button", { name: "Bot a actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+
+    expect(await screen.findByText("Deleted Bot a")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Bot a" })).toBeNull();
+    expect(api.sent("DELETE", "/bots/a")).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("link", { name: "Bot a" })).toBeInTheDocument();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(api.sent("DELETE", "/bots/a")).toHaveLength(0);
+  });
+
+  it("sends a pending delete when the page goes away, so leaving never loses it", async () => {
+    api.get("/bots", () => [bot("b")]);
+    api.delete("/bots/a", () => stored("a", null));
+    await renderSection([bot("a"), bot("b")]);
+    await user.click(screen.getByRole("button", { name: "Bot a actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    expect(api.sent("DELETE", "/bots/a")).toHaveLength(0);
+
+    window.dispatchEvent(new Event("pagehide"));
+    await waitFor(() => expect(api.sent("DELETE", "/bots/a")).toHaveLength(1));
   });
 
   it("rolls the pin back when the server refuses", async () => {

@@ -20,7 +20,7 @@ import { useRoutineMutations } from "../../../queries/routines";
 import {
   MAX_NAME_CHARS,
   MAX_PROMPT_CHARS,
-  describeSchedule,
+  friendlySchedule,
   formatIn,
   previewFireTimes,
   MAX_PROGRESS_CHARS,
@@ -59,7 +59,7 @@ export function RoutineEditor({
   if (bots !== botsSeen) {
     setBotsSeen(bots);
     if (open && bots) {
-      const pick = landingBotId(bots);
+      const pick = bots.find((bot) => bot.isDefault)?.id ?? landingBotId(bots);
       if (pick && !form.botId) setForm({ ...form, botId: pick });
     }
   }
@@ -83,7 +83,7 @@ export function RoutineEditor({
     try {
       const count = compiled.schedule.kind === "once" ? 1 : 3;
       return {
-        sentence: describeSchedule(compiled.schedule, timeZone),
+        sentence: friendlySchedule(compiled.schedule, timeZone),
         times: previewFireTimes(compiled.schedule, new Date(), timeZone, count).map((time) =>
           formatIn(time, timeZone),
         ),
@@ -183,6 +183,7 @@ export function RoutineEditor({
                 </Label>
                 <Textarea
                   id="routine-prompt"
+                  autoFocus={!routine}
                   rows={4}
                   className="min-h-24"
                   value={form.prompt}
@@ -243,11 +244,10 @@ export function RoutineEditor({
                     maxLength={MAX_PROGRESS_CHARS}
                     onChange={(e) => set("progress", e.target.value)}
                     onKeyDown={submitOnModEnter}
-                    placeholder="Empty. A run can keep notes here for the next run."
+                    placeholder="Empty for now."
                   />
                   <p className="text-xs text-muted-foreground">
-                    Each run writes this with save_routine_progress, and the next run reads it.
-                    Clear it to start over.
+                    Each run can leave a note for the next one. Clear it to start over.
                   </p>
                 </div>
               )}

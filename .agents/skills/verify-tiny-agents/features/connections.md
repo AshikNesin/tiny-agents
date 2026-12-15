@@ -4,7 +4,7 @@ A user connects remote MCP servers on `/connections` so bots get their tools. Th
 
 ## Sub-features
 
-- `connections-list` groups rows under `Needs attention` (Error / Needs sign-in) and `Connected`, each with URL, `N tools · used by N bot(s)` and a status badge; empty state `No connections yet`.
+- `connections-list` groups rows under `Needs attention` (Error / Needs sign-in, with the reason in plain words in place of the URL) and `Connected`, each with URL, `N tools · used by N bot(s)` and a status badge; empty state `No connections yet`.
 - `connections-test` (`Test connection` in dialog `Add connection`): a wrong secret shows alert `Test failed` with the reason; a working server shows `Streamable HTTP · N tools found` and the tool names (`· read-only` when hinted).
 - `connections-add` saves with auth `None`, `API key or header` (Header name, default `x-api-key`, and a masked `Secret`) or `Sign in (OAuth)`; toast `Connection added`, opens the detail page.
 - `connections-auth-secret` is write-only: the API only says `hasSecret`; the value never appears in API reads or the page. It is stored as the connection's own vault item `mcp-<slug>` ("MCP connection: <name>" under Vault → API keys), deleted with the connection. Another vault API key can supply the header instead (`secretRef`, API only, no UI yet).
@@ -12,7 +12,8 @@ A user connects remote MCP servers on `/connections` so bots get their tools. Th
 - `connections-bots` links bots via checkbox `Use <connection> tools in <bot>`, or switch `Enable <connection>` under `What it can reach` in the bot's `Edit <bot>` dialog.
 - `connections-tool-page` (`/connections/:id/tools/:tool`): description, server and bot-facing names, behavior badges, input/output schema, switch `Available to bots` (alert `Off for every bot` when off).
 - `connections-playground` runs the tool on the live server (`Run tool` → `Success` + content). Tools without a read-only hint ask first (dialog `Run <tool>?` → `Run`); off-for-bots tools still run here.
-- `connections-reconnect` (`Reconnect`, toast `Reconnect started`) and `connections-remove` (dialog `Remove connection?`, `N bot will lose these tools`, toast `Connection removed`).
+- `connections-fix`: a broken connection says why in plain words (`This server wants you to sign in` → `Use sign-in`; `Can't reach <host>. Check the address` → `Edit`), the raw error below. `Edit` opens dialog `Edit <name>` (name, URL, auth); changing the URL or auth asks to confirm it's you, as before.
+- `connections-reconnect` (`Reconnect` waits for the outcome: toast `Connected · N tools`, or the problem in plain words) and `connections-remove` (dialog `Remove connection?`, `N bot will lose these tools`, toast `Connection removed`).
 
 ## How to get to it (user POV)
 

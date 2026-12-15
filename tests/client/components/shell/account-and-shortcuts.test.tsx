@@ -80,10 +80,11 @@ describe("Settings → Account", () => {
     expect(api.sent("POST", "/auth/logout")).toHaveLength(1);
   });
 
-  it("links to Appearance", async () => {
-    renderShell("/settings/account");
-    const change = await screen.findByRole("link", { name: "Change" });
-    expect(change).toHaveAttribute("href", "/settings/appearance");
+  it("holds the theme and passkeys on the one Account page, and old links land there", async () => {
+    renderShell("/settings/appearance");
+    expect(await screen.findByRole("heading", { name: "Account", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByText("Theme")).toBeInTheDocument();
+    expect(await screen.findByText("Your passkeys")).toBeInTheDocument();
   });
 });
 

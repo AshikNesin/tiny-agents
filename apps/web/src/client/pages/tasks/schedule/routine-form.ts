@@ -6,6 +6,7 @@ import {
   MIN_CHECKED_INTERVAL_MINUTES,
   MIN_INTERVAL_MINUTES,
   atFromLocalInput,
+  canonicalTimeZone,
   isTimeZone,
   isValidCron,
   localInputFromAt,
@@ -16,7 +17,7 @@ export type ScheduleKind = "once" | "daily" | "weekly" | "interval" | "cron" | "
 const DEFAULT_TIME = "09:00";
 
 export function browserTimeZone(): string {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = canonicalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? "");
   return zone && isTimeZone(zone) ? zone : DEFAULT_TIME_ZONE;
 }
 
@@ -35,7 +36,7 @@ export interface EditorForm {
   kind: ScheduleKind;
   onceAt: string;
   dailyTime: string;
-  weeklyDay: string;
+  weeklyDays: string[];
   weeklyTime: string;
   intervalMinutes: string;
   cronExpr: string;
@@ -55,7 +56,7 @@ export function formFromRoutine(routine: Routine): EditorForm {
   let kind: ScheduleKind = "cron";
   let onceAt = defaultOnceInput(zone);
   let dailyTime = DEFAULT_TIME;
-  let weeklyDay = "1";
+  let weeklyDays = ["1"];
   let weeklyTime = DEFAULT_TIME;
   let intervalMinutes = "60";
   let cronExpr = "";
@@ -75,10 +76,11 @@ export function formFromRoutine(routine: Routine): EditorForm {
       kind = "daily";
       dailyTime = `${daily[2].padStart(2, "0")}:${daily[1].padStart(2, "0")}`;
     }
-    const weekly = schedule.expr.match(/^(\d+) (\d+) \* \* (\d)$/);
-    if (weekly) {
+    const weekly = schedule.expr.match(/^(\d+) (\d+) \* \* ([0-7](?:[-,][0-7])*)$/);
+    const days = weekly ? daysOf(weekly[3]) : null;
+    if (weekly && days) {
       kind = "weekly";
-      weeklyDay = weekly[4];
+      weeklyDays = days;
       weeklyTime = `${weekly[2].padStart(2, "0")}:${weekly[1].padStart(2, "0")}`;
     }
   }
@@ -90,7 +92,7 @@ export function formFromRoutine(routine: Routine): EditorForm {
     kind,
     onceAt,
     dailyTime,
-    weeklyDay,
+    weeklyDays,
     weeklyTime,
     intervalMinutes,
     cronExpr,
@@ -117,7 +119,9 @@ export function compileSchedule(
     }
     case "weekly": {
       const [hour, minute] = form.weeklyTime.split(":").map(Number);
-      return { schedule: { kind: "cron", expr: `${minute} ${hour} * * ${form.weeklyDay}` } };
+      if (form.weeklyDays.length === 0) return { error: "Pick at least one day" };
+      const days = [...form.weeklyDays].sort((a, b) => Number(a) - Number(b)).join(",");
+      return { schedule: { kind: "cron", expr: `${minute} ${hour} * * ${days}` } };
     }
     case "interval": {
       const minutes = Number(form.intervalMinutes);
@@ -155,7 +159,7 @@ export function defaultForm(timeZone: string = browserTimeZone()): EditorForm {
     kind: "daily",
     onceAt: defaultOnceInput(timeZone),
     dailyTime: DEFAULT_TIME,
-    weeklyDay: "1",
+    weeklyDays: ["1"],
     weeklyTime: DEFAULT_TIME,
     intervalMinutes: "60",
     cronExpr: "",
@@ -165,10 +169,20 @@ export function defaultForm(timeZone: string = browserTimeZone()): EditorForm {
   };
 }
 
+function daysOf(field: string): string[] | null {
+  const days = new Set<string>();
+  for (const part of field.split(",")) {
+    const [from, to = from] = part.split("-").map(Number);
+    if (from === undefined || to < from) return null;
+    for (let day = from; day <= to; day++) days.add(String(day % 7));
+  }
+  return [...days];
+}
+
 export function nameFromPrompt(prompt: string): string {
-  const line = prompt.trim().split("\n")[0] ?? "";
+  const line = (prompt.trim().split("\n")[0] ?? "").replace(/[.!?:;,]+$/, "");
   if (line.length <= 40) return line;
   const cut = line.slice(0, 40);
   const space = cut.lastIndexOf(" ");
-  return `${space > 20 ? cut.slice(0, space) : cut}…`;
+  return (space > 20 ? cut.slice(0, space) : cut).replace(/[\s.,;:–-]+$/, "");
 }

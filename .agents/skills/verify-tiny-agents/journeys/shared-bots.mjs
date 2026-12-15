@@ -162,13 +162,13 @@ await journey("shared-bots", async ({ page, step, proof, cleanup, api, stamp }) 
       await expect(guestPage).toHaveURL(/\/chats(\/[^/]+)?$/, { timeout: 15_000 });
     }
     await guestPage.goto("/settings");
-    // A guest's settings are Appearance and Security only; /settings/people is not theirs.
+    // A guest's settings are Account only; /settings/people is not theirs.
     const sections = guestPage.getByRole("navigation", { name: "Settings sections" });
-    await expect(sections.getByRole("link")).toHaveText(["Appearance", "Security"], {
+    await expect(sections.getByRole("link")).toHaveText(["Account"], {
       timeout: 15_000,
     });
     await guestPage.goto("/settings/people");
-    await expect(guestPage).toHaveURL(/\/settings\/appearance$/);
+    await expect(guestPage).toHaveURL(/\/settings\/account$/);
   });
   await step("the server refuses a guest's owner-only and unshared routes", async () => {
     expect(await guestApi("GET", "/tasks")).toBe(403);

@@ -1,7 +1,7 @@
 // Feature: memory (features/memory.md). The /memory page of Markdown pages: a bot's
 // MEMORY.md written and saved, a topic page, revision history and undo, search, the
 // per-bot "learns from chats" switch, and deleting a topic page.
-import { journey, expect, openSettingsItem } from "../scripts/lib.mjs";
+import { journey, expect } from "../scripts/lib.mjs";
 
 await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Memory Bot ${stamp}`;
@@ -13,7 +13,9 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
   const core = section.getByRole("textbox", { name: "MEMORY.md" });
   // Every page is a collapsed row; its toggle opens the editor.
   const toggle = (path) =>
-    section.getByRole("button", { name: new RegExp(`^${path.replace(/\./g, "\\.")} `) });
+    section.getByRole("button", {
+      name: new RegExp(`(^|remembers )${path.replace(/\./g, "\\.")} `),
+    });
   const openRow = async (path) => {
     const row = toggle(path);
     if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
@@ -33,13 +35,14 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
     });
   });
 
-  await step("open Memory from Settings", async () => {
+  await step("open Memory from the chat's bot menu", async () => {
     await page.goto(`/chats/${botId}`);
     await expect(page.getByRole("textbox", { name: `Message ${name}` })).toBeVisible({
       timeout: 15_000,
     });
-    await openSettingsItem(page, "Memory");
-    await expect(page).toHaveURL(/\/memory$/);
+    await page.getByRole("button", { name: `${name} menu` }).click();
+    await page.getByRole("menuitem", { name: "Memory" }).click();
+    await expect(page).toHaveURL(new RegExp(`/memory\\?bot=${botId}$`));
     await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
     await expect(page.getByRole("region", { name: "Shared memory" })).toBeVisible();
   });
@@ -72,7 +75,7 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(dialog.getByRole("button", { name: "Create" })).toBeDisabled();
     await dialog.getByLabel("Topic name").fill(`Tea ${stamp}`);
     await expect(dialog.getByText(topicPath)).toBeVisible();
-    await dialog.getByLabel("Notes (Markdown)").fill(topicNote);
+    await dialog.getByLabel(/^Notes/).fill(topicNote);
     await dialog.getByRole("button", { name: "Create" }).click();
     await expect(page.getByText(`Created ${topicPath}`)).toBeVisible();
     await expect(section.getByText("1 topic", { exact: true })).toBeVisible();
@@ -142,12 +145,9 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
 
   await step(
-    "delete the topic page after confirming: gone from the page and the list",
+    "delete the topic page at once, with Undo in the toast: gone from the page and the list",
     async () => {
       await section.getByRole("button", { name: `Delete ${topicPath}` }).click();
-      const confirm = page.getByRole("alertdialog", { name: `Delete ${topicPath}?` });
-      await expect(confirm).toBeVisible();
-      await confirm.getByRole("button", { name: "Delete", exact: true }).click();
       await expect(page.getByText(`Deleted ${topicPath}`)).toBeVisible();
       await expect(topicRows).toHaveCount(0);
       expect(await pageAt(topicPath)).toBeUndefined();

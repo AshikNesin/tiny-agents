@@ -58,7 +58,6 @@ export function selectAuthStatus(state: Pick<AuthState, "user" | "hasCheckedAuth
 }
 
 let generationChangedAt = 0;
-let checking: { generation: number; done: Promise<void> } | undefined;
 
 export const useAuthStore = create<AuthState>((set, get) => {
   const change = (user: SessionUser | null) => {
@@ -111,22 +110,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
       change(null);
     },
 
-    checkAuth: () => {
+    checkAuth: async () => {
       const startedAt = get().generation;
-      if (checking?.generation === startedAt) return checking.done;
-      const done = (async () => {
-        let user: SessionUser | null = null;
-        try {
-          user = await apiClient.get<SessionUser>("/auth/me");
-        } catch {}
-        if (get().generation !== startedAt) return;
-        change(user);
-      })();
-      checking = { generation: startedAt, done };
-      void done.finally(() => {
-        if (checking?.done === done) checking = undefined;
-      });
-      return done;
+      let user: SessionUser | null = null;
+      try {
+        user = await apiClient.get<SessionUser>("/auth/me");
+      } catch {}
+      if (get().generation !== startedAt) return;
+      change(user);
     },
 
     clearAuth: () => change(null),

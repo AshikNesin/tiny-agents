@@ -93,13 +93,13 @@ describe("notifications routes", () => {
       events.filter((e) => e.defaultEnabled === on).map((e) => e.event);
 
     expect(names(false)).toEqual([
+      "system.started",
       "bot.message",
       "routine.succeeded",
       "run.long_done",
       "code.update",
     ]);
     expect(names(true)).toEqual([
-      "system.started",
       "approval.requested",
       "question.asked",
       "credential.requested",

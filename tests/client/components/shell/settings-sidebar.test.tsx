@@ -68,8 +68,6 @@ describe("the settings sidebar", () => {
         label: "You",
         links: [
           ["Account", "/settings/account"],
-          ["Appearance", "/settings/appearance"],
-          ["Security", "/settings/security"],
           ["Notifications", "/settings/notifications"],
         ],
       },
@@ -87,17 +85,17 @@ describe("the settings sidebar", () => {
       {
         label: "System",
         links: [
-          ["MCP", "/settings/mcp"],
           ["Features", "/settings/features"],
-          ["Configuration", "/settings/configuration"],
-          ["Backup", "/settings/backup"],
-          ["Updates", "/settings/updates"],
+          ["Use from other apps", "/settings/mcp"],
           ["T3 Code", "/settings/t3code"],
+          ["Server", "/settings/server"],
         ],
       },
     ]);
-    expect(within(nav).getByRole("link", { name: "Appearance" }).getAttribute("aria-current")).toBe(
-      "page",
+    await waitFor(() =>
+      expect(within(nav).getByRole("link", { name: "Account" }).getAttribute("aria-current")).toBe(
+        "page",
+      ),
     );
     expect(screen.getByRole("complementary", { name: "Settings" })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
@@ -105,9 +103,9 @@ describe("the settings sidebar", () => {
   });
 
   it("puts the open section's name in the page bar", async () => {
-    renderShell("owner", "/settings/appearance");
+    renderShell("owner", "/settings/backup");
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Appearance" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Server" })).toBeTruthy();
     expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
@@ -145,16 +143,20 @@ describe("the settings sidebar", () => {
   it("shows a guest only their own sections", async () => {
     renderShell("guest", "/settings/models");
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Appearance" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Account" })).toBeTruthy();
     expect(groupLinks(await sections())).toEqual([
-      {
-        label: "You",
-        links: [
-          ["Appearance", "/settings/appearance"],
-          ["Security", "/settings/security"],
-        ],
-      },
+      { label: "You", links: [["Account", "/settings/account"]] },
     ]);
+  });
+
+  it("lists the sections on a phone instead of opening the first one", async () => {
+    renderShell("owner", "/settings");
+
+    const list = await screen.findByRole("navigation", { name: "All settings" });
+    expect(within(list).getByRole("link", { name: "Server" }).getAttribute("href")).toBe(
+      "/settings/server",
+    );
+    expect(screen.queryByRole("heading", { level: 1, name: "Account" })).toBeNull();
   });
 
   it("sends an unknown section to the first one", async () => {
@@ -162,22 +164,5 @@ describe("the settings sidebar", () => {
     renderShell("owner", "/settings/nope");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Account" })).toBeTruthy();
-  });
-
-  it("puts focus on the open section, moves between sections with the arrows, and leaves on Esc", async () => {
-    renderShell("owner", "/artifacts");
-    const user = userEvent.setup();
-    expect((await screen.findByTestId("where")).textContent).toBe("/artifacts");
-
-    await user.keyboard("{Control>},{/Control}");
-    const account = await screen.findByRole("link", { name: "Account" });
-    await waitFor(() => expect(document.activeElement).toBe(account));
-
-    await user.keyboard("{ArrowDown}");
-    expect(await screen.findByRole("heading", { level: 1, name: "Appearance" })).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Appearance" }));
-
-    await user.keyboard("{Escape}");
-    expect((await screen.findByTestId("where")).textContent).toBe("/artifacts");
   });
 });

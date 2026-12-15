@@ -315,7 +315,7 @@ await journey("connections", async ({ page, step, proof, cleanup, api, stamp }) 
     await expect(page).toHaveURL(new RegExp(`/connections/${id}$`));
     const before = mcp.seen.keys.length;
     await page.getByRole("button", { name: "Reconnect" }).click();
-    await expect(page.getByText("Reconnect started")).toBeVisible();
+    await expect(page.getByText(/^Connected · \d+ tools?$/)).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await conn()).status, { timeout: 30_000 }).toBe("connected");
     expect(mcp.seen.keys.length).toBeGreaterThan(before);
   });

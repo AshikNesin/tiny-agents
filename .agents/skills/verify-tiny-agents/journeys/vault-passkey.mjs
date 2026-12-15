@@ -186,8 +186,8 @@ await journey(
         options: AUTHENTICATOR,
       });
       await signInForm(guestPage, guest);
-      // A guest's Settings has two sections: Appearance and Security.
-      await guestPage.goto("/settings/security");
+      // A guest's Settings has one section, Account; the old Security link lands there.
+      await guestPage.goto("/settings/account");
       await expect(guestPage.getByRole("heading", { name: "Add a passkey" })).toBeVisible();
       await guestPage.getByLabel("Name (optional)").fill(guestPasskey);
       await guestPage.getByRole("button", { name: "Add passkey" }).click();
@@ -255,10 +255,10 @@ await journey(
     }
 
     await step(
-      "register the owner's own passkey on their device (Settings → Security)",
+      "register the owner's own passkey on their device (Settings → Account)",
       async () => {
         shared = await swapAuthenticator(shared);
-        await page.goto("/settings/security");
+        await page.goto("/settings/account");
         await page.getByLabel("Name (optional)").fill(ownerPasskey);
         await page.getByRole("button", { name: "Add passkey" }).click();
         await expect(page.getByText("Passkey added successfully")).toBeVisible();

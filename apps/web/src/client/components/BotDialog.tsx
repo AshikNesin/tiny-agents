@@ -12,8 +12,6 @@ import type { CatalogModel } from "../../shared/api/models";
 import { toast } from "sonner";
 import { ApiError } from "@groot/shell/lib/api";
 import { botsApi } from "../lib/bots-api";
-import { useBotsStore } from "../store/bots";
-import { useUiStore } from "../store/ui";
 import { errorMessage } from "../lib/errors";
 import {
   canSaveDraft,
@@ -31,8 +29,10 @@ import { ProfileSection } from "./bot-dialog/ProfileSection";
 import { SharingSection } from "./bot-dialog/SharingSection";
 import { SkillsSection } from "./bot-dialog/SkillsSection";
 import { sectionLabelClass } from "./library";
-import { useBotDialogLists } from "./bot-dialog/use-bot-dialog-lists";
+import { everyBotIds, useBotDialogLists } from "./bot-dialog/use-bot-dialog-lists";
 import { DefaultBotRow } from "./bot-dialog/DefaultBotRow";
+import { AllowedToolsSection } from "./bot-dialog/AllowedToolsSection";
+import { useDeleteBot } from "../lib/use-delete-bot";
 
 interface BotDialogProps {
   open: boolean;
@@ -41,7 +41,6 @@ interface BotDialogProps {
   defaultModelId?: string;
   bot?: Bot | null;
   onSaved: (bot: Bot) => void;
-  onDeleted?: (bot: Bot) => void;
 }
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -60,29 +59,54 @@ export function BotDialog({
   defaultModelId,
   bot,
   onSaved,
-  onDeleted,
 }: BotDialogProps) {
   const modelId = draftModelId(bot, models, fallbackModelId(defaultModelId, models));
   const [draft, setDraft] = useState<BotDraft>(() => draftFrom(bot, modelId));
+  const [start, setStart] = useState<BotDraft>(draft);
   const edit = <K extends keyof BotDraft>(key: K, value: BotDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
   const [nameError, setNameError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const [seeded, setSeeded] = useState({ connections: false, skills: false });
+  const deleteBot = useDeleteBot();
 
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setDraft(draftFrom(bot, modelId));
+      const fresh = draftFrom(bot, modelId);
+      setDraft(fresh);
+      setStart(fresh);
       setNameError(null);
+      setConfirmingDiscard(false);
+      setSeeded({ connections: false, skills: false });
     }
   }
-  if (open && !draft.modelId && modelId) setDraft((current) => ({ ...current, modelId }));
+  if (open && !draft.modelId && modelId) {
+    setDraft((current) => ({ ...current, modelId }));
+    setStart((current) => ({ ...current, modelId }));
+  }
 
-  const { connections, skills, guests } = useBotDialogLists(open);
+  const { connections, skills, guests, connectionsLoaded, skillsLoaded } = useBotDialogLists(open);
+  if (open && !bot && connectionsLoaded && !seeded.connections) {
+    const connectionIds = everyBotIds(connections);
+    setSeeded((current) => ({ ...current, connections: true }));
+    setDraft((current) => ({ ...current, connectionIds }));
+    setStart((current) => ({ ...current, connectionIds }));
+  }
+  if (open && !bot && skillsLoaded && !seeded.skills) {
+    const skillIds = everyBotIds(skills);
+    setSeeded((current) => ({ ...current, skills: true }));
+    setDraft((current) => ({ ...current, skillIds }));
+    setStart((current) => ({ ...current, skillIds }));
+  }
+  const dirty = JSON.stringify(draft) !== JSON.stringify(start);
+  const close = () => {
+    if (dirty) setConfirmingDiscard(true);
+    else onOpenChange(false);
+  };
 
   const save = async () => {
     const problem = draftProblem(draft);
@@ -90,15 +114,18 @@ export function BotDialog({
       toast.error(problem);
       return;
     }
-    if (bot) {
-      void saveEdit(bot);
-      return;
-    }
     setSaving(true);
     try {
-      const payload = draftPayload(draft);
-      onSaved(await botsApi.create({ body: payload }));
+      const payload = draftPayload(draft, {
+        connections: Boolean(bot) || seeded.connections,
+        skills: Boolean(bot) || seeded.skills,
+      });
+      const saved = bot
+        ? await botsApi.update({ params: { id: bot.id }, body: payload })
+        : await botsApi.create({ body: payload });
+      onSaved(saved);
       onOpenChange(false);
+      if (bot) toast.success("Bot updated");
     } catch (error) {
       const message = errorMessage(error, "Failed to save bot");
       if (error instanceof ApiError && error.status === 409) setNameError(message);
@@ -108,56 +135,21 @@ export function BotDialog({
     }
   };
 
-  const saveEdit = async (editing: Bot) => {
-    const payload = draftPayload(draft);
-    const key = payload.name.toLowerCase();
-    const taken = useBotsStore
-      .getState()
-      .bots.find((other) => other.id !== editing.id && other.name.trim().toLowerCase() === key);
-    if (taken) {
-      setNameError(`A bot named "${taken.name}" already exists`);
-      return;
-    }
-    const rollBack = useBotsStore.getState().previewName(editing.id, payload.name);
-    onOpenChange(false);
-    try {
-      onSaved(await botsApi.update({ params: { id: editing.id }, body: payload }));
-      toast.success("Bot updated");
-    } catch (error) {
-      rollBack();
-      toast.error(errorMessage(error, "Failed to save bot"), {
-        action: {
-          label: "Edit",
-          onClick: () => void useUiStore.getState().openEditBot(editing.id),
-        },
-      });
-    }
-  };
-
-  const remove = async () => {
+  const remove = () => {
     if (!bot) return;
-    setDeleting(true);
-    try {
-      await botsApi.remove({ params: { id: bot.id } });
-      setConfirmingDelete(false);
-      onOpenChange(false);
-      onDeleted?.(bot);
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to delete bot"));
-    } finally {
-      setDeleting(false);
-    }
+    onOpenChange(false);
+    deleteBot(bot);
   };
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) setConfirmingDelete(false);
-        onOpenChange(next);
+        if (next) onOpenChange(true);
+        else close();
       }}
     >
-      <DialogContent className="h-[min(85dvh,760px)] sm:max-w-xl">
+      <DialogContent className="h-[min(85dvh,760px)] sm:max-w-xl" dismissOnOutsideClick={!dirty}>
         <DialogHeader>
           <DialogTitle>{bot ? `Edit ${bot.name}` : "New bot"}</DialogTitle>
           <DialogDescription className="sr-only">
@@ -202,6 +194,11 @@ export function BotDialog({
               onLeave={() => onOpenChange(false)}
             />
           </Part>
+          {bot && (
+            <Part title="Runs without asking">
+              <AllowedToolsSection key={bot.id} bot={bot} />
+            </Part>
+          )}
           <Part title="Sharing">
             <SharingSection
               guests={guests}
@@ -219,15 +216,17 @@ export function BotDialog({
 
         <BotDialogFooter
           bot={bot}
-          confirmingDelete={confirmingDelete}
-          deleting={deleting}
+          confirmingDiscard={confirmingDiscard}
           saving={saving}
           canSave={canSaveDraft(draft)}
           noModel={!draft.modelId}
-          onAskDelete={() => setConfirmingDelete(true)}
-          onCancelDelete={() => setConfirmingDelete(false)}
           onDelete={remove}
-          onCancel={() => onOpenChange(false)}
+          onKeepEditing={() => setConfirmingDiscard(false)}
+          onDiscard={() => {
+            setConfirmingDiscard(false);
+            onOpenChange(false);
+          }}
+          onCancel={close}
           onSave={save}
         />
       </DialogContent>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { render as renderPlain, screen, waitFor } from "@testing-library/react";
+import { render as renderPlain, screen, waitFor, within } from "@testing-library/react";
 import { AppQueryProvider } from "../query-provider";
 import userEvent from "@testing-library/user-event";
 import React from "react";
@@ -11,6 +11,13 @@ import type { GuestList } from "../../../apps/web/src/shared/api/people";
 import type { Skill } from "../../../apps/web/src/shared/api/skills";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
+import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import { useBotsStore } from "@/store/bots";
+
+const connection = (fields: Partial<Connection>): Connection =>
+  ({ status: "connected", tools: [], botIds: [], ...fields }) as Connection;
+const skill = (fields: Partial<Skill>): Skill =>
+  ({ description: "", botIds: [], ...fields }) as Skill;
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
   <MemoryRouter>
@@ -26,6 +33,8 @@ beforeEach(() => {
   api.get("/skills", (): Skill[] => []);
   api.get("/connections", (): Connection[] => []);
   api.get("/people", (): GuestList => ({ guests: [] }));
+  api.get("/tool-permissions", () => ({}));
+  api.get("/capabilities", () => ({ capabilities: [] }));
 });
 
 const models: CatalogModel[] = [
@@ -52,7 +61,7 @@ const editing = {
   description: "",
   systemPrompt: "",
   modelId: "test-model",
-  toolPermissions: { "tasks.add": "allow" },
+  toolPermissions: {},
   skillIds: [],
   connectionIds: [],
   autonomy: "prepare",
@@ -208,39 +217,124 @@ describe("BotDialog", () => {
     expect(body).toMatchObject({ name: "Ada", modelId: "test-model", autonomy: "prepare" });
   });
 
-  it("deletes an edited bot after an inline confirmation", async () => {
-    const bot = {
-      id: "b1",
-      name: "Ada",
-      description: "",
-      systemPrompt: "",
-      modelId: "test-model",
-      toolPermissions: {},
-      skillIds: [],
-      connectionIds: [],
-    } as unknown as Bot;
-    api.delete("/bots/b1", () => undefined);
-    const onDeleted = vi.fn();
+  it("deletes an edited bot at once from the footer: no confirm, and the server waits for Undo", async () => {
+    const bot = { ...editing, isDefault: false } as Bot;
+    const onOpenChange = vi.fn();
+    useBotsStore.setState({ bots: [{ id: "b1", name: "Ada" } as BotListEntry] });
+    render(
+      <BotDialog open onOpenChange={onOpenChange} models={models} bot={bot} onSaved={() => {}} />,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Delete bot" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(useBotsStore.getState().bots).toEqual([]);
+    expect(api.sent("DELETE", "/bots/b1")).toHaveLength(0);
+  });
+
+  it("starts a new bot with every connection and skill marked for every bot", async () => {
+    api.get("/connections", () => [
+      connection({ id: "c-all", name: "GitHub", allBots: true }),
+      connection({ id: "c-some", name: "Linear", allBots: false }),
+    ]);
+    api.get("/skills", () => [skill({ id: "s-all", name: "Deploy", allBots: true })]);
+    api.post("/bots", (request) => ({ ...editing, ...(request.body as object), id: "b2" }));
+    const onSaved = vi.fn();
+    render(
+      <BotDialog
+        open
+        onOpenChange={() => {}}
+        models={models}
+        defaultModelId="test-model"
+        bot={null}
+        onSaved={onSaved}
+      />,
+    );
+    expect(await screen.findByRole("switch", { name: "Enable GitHub" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Enable Linear" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Assign Deploy" })).toBeChecked();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Name"), "Scout{Enter}");
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(api.sent("POST", "/bots").map((request) => request.body)).toEqual([
+      expect.objectContaining({ connectionIds: ["c-all"], skillIds: ["s-all"] }),
+    ]);
+  });
+
+  it("keeps typed changes on an outside click, and asks before Cancel throws them away", async () => {
     const onOpenChange = vi.fn();
     render(
       <BotDialog
         open
         onOpenChange={onOpenChange}
         models={models}
-        bot={bot}
+        defaultModelId="test-model"
+        bot={editing}
         onSaved={() => {}}
-        onDeleted={onDeleted}
       />,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Delete bot" }));
-    expect(screen.getByText("Delete Ada? This cannot be undone.")).toBeTruthy();
-    expect(api.sent("DELETE", "/bots/b1")).toHaveLength(0);
+    await user.click(screen.getByLabelText("Instructions"));
+    await user.paste("Be brief.");
+    await user.click(document.querySelector('[data-slot="dialog-overlay"]')!);
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
 
-    await user.click(screen.getByRole("button", { name: "Delete bot" }));
-    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(bot));
-    expect(api.sent("DELETE", "/bots/b1")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Discard your changes?")).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByLabelText("Instructions")).toHaveValue("Be brief.");
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("closes an untouched dialog on Cancel without asking", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <BotDialog
+        open
+        onOpenChange={onOpenChange}
+        models={models}
+        defaultModelId="test-model"
+        bot={editing}
+        onSaved={() => {}}
+      />,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("lists what runs without asking, and the cross asks first again", async () => {
+    api.get("/tool-permissions", () => ({ web_search: "allow" }));
+    api.get("/capabilities", () => ({ capabilities: [] }));
+    api.patch("/bots/b1", (request) => ({ ...editing, ...(request.body as object) }));
+    render(
+      <BotDialog
+        open
+        onOpenChange={() => {}}
+        models={models}
+        defaultModelId="test-model"
+        bot={{ ...editing, toolPermissions: { tasks_add: "allow", exec: "ask" } }}
+        onSaved={() => {}}
+      />,
+    );
+    const own = screen.getByRole("list", { name: "Ada runs without asking" });
+    expect(
+      within(own)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["tasks add"]);
+    const shared = await screen.findByRole("list", { name: "Every bot runs without asking" });
+    expect(within(shared).getByText("web search")).toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Ask before: tasks add" }));
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/bots/b1").map((request) => request.body)).toEqual([
+        { toolPermissions: { exec: "ask" } },
+      ]),
+    );
+    expect(screen.queryByRole("list", { name: "Ada runs without asking" })).toBeNull();
   });
 
   it("keeps the owner's edits when the model catalog arrives after the dialog opened", async () => {

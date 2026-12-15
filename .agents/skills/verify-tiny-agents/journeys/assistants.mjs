@@ -1,5 +1,5 @@
 // Feature: assistants (features/assistants.md). An outside MCP client connects with an
-// API key, the owner gives it a bot in Settings → MCP, and a tool set to ask waits for
+// API key, the owner gives it a bot in Settings → Use from other apps, and a tool set to ask waits for
 // the owner's Approve on that page.
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { journey, expect } from "../scripts/lib.mjs";
@@ -37,7 +37,7 @@ await journey("assistants", async ({ page, step, proof, cleanup, api, stamp }) =
     expect(await names(client)).toEqual(["whoami"]);
   });
 
-  await step("Settings → MCP lists it with no bot", async () => {
+  await step("Settings → Use from other apps lists it with no bot", async () => {
     await page.goto("/settings/mcp");
     await expect(row()).toBeVisible();
     await expect(row().getByText("No bot: it can only see who you are")).toBeVisible();

@@ -54,29 +54,31 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
   const newItem = async (kindButton, heading) => {
     await toVault();
     await page.getByRole("button", { name: "New item" }).first().click();
-    const picker = page.getByRole("dialog", { name: "New item" });
-    await expect(picker).toContainText("Saved in Local");
-    await picker.getByRole("button", { name: kindButton, exact: true }).click();
+    await page.getByRole("menuitem", { name: kindButton, exact: true }).click();
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   };
+  const moreOptions = async () => {
+    await page.getByText("More options", { exact: true }).click();
+  };
 
-  await step("open Vault from Settings: Local ready", async () => {
+  await step("open Vault from Settings: one backend, so no backend names", async () => {
     await openSettingsItem(page, "Vault");
     await expect(page).toHaveURL(/\/vault$/);
     await expect(page.getByRole("heading", { name: "Vault", exact: true })).toBeVisible();
-    await expect(page.getByText("Encrypted on this server")).toBeVisible();
+    await expect(page.getByText("Encrypted on this server")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "New item" }).first()).toBeEnabled();
   });
   await proof("backends");
 
   await step("new API key: masked input, handle suggested from the name", async () => {
-    await newItem("API key", "New api key");
+    await newItem("API key", "New API key");
     await expect(page).toHaveURL(/\/vault\/new\/api_key$/);
     await page.getByLabel("Name", { exact: true }).fill(keyTitle);
-    await expect(page.getByLabel("Handle")).toHaveValue(keyHandle);
     await page.getByLabel("Key", { exact: true }).fill(secret);
     await expect(page.getByLabel("Key", { exact: true })).toHaveAttribute("type", "password");
-    await page.getByLabel("Sent only to").fill("api.example.com");
+    await page.getByLabel("Website or API host").fill("api.example.com");
+    await moreOptions();
+    await expect(page.getByLabel("Handle")).toHaveValue(keyHandle);
   });
 
   await step("Save stores the item without asking for a password and opens it", async () => {
@@ -87,7 +89,7 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
     token = (await res.json()).data.token;
     await page.getByRole("button", { name: "Save", exact: true }).click();
     cleanup(purge(keyHandle));
-    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(page.getByText(`Saved ${keyTitle}`, { exact: true })).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/vault/items/${keyHandle}$`));
     await expect(page.getByRole("heading", { name: keyTitle })).toBeVisible();
@@ -213,6 +215,7 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
     await page.getByLabel("Expiry").fill("12/2030");
     await page.getByLabel("Security code").fill("123");
     await page.getByLabel("Name on card").fill("Verify Holder");
+    await moreOptions();
     await expect(page.getByText("Cards always ask, every time.")).toBeVisible();
     await expect(page.getByRole("switch", { name: "Use in schedules" })).toBeDisabled();
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -259,7 +262,7 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
       await expect(page.getByText("Unlinked", { exact: true })).toBeVisible();
       await expect(page).toHaveURL(/\/vault$/);
       await expect(page.getByRole("heading", { name: "Not linked yet" })).toBeVisible();
-      const row = page.getByRole("listitem").filter({ hasText: loginTitle });
+      const row = page.getByRole("main").getByRole("listitem").filter({ hasText: loginTitle });
       await expect(row).toContainText("Login");
       await proof("unlinked");
       await row.getByRole("button", { name: "Link" }).click();

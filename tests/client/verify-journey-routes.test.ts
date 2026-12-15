@@ -30,7 +30,7 @@ const sectionIds = new Set(
 
 describe("verify journeys name real pages", () => {
   it("finds the settings sections to check against", () => {
-    expect([...sectionIds]).toEqual(expect.arrayContaining(["account", "models", "security"]));
+    expect([...sectionIds]).toEqual(expect.arrayContaining(["account", "models", "server"]));
   });
 
   it("every page.goto() path matches an app route", () => {

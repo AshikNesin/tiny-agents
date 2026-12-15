@@ -4,10 +4,13 @@ import { Button } from "@groot/ui/button";
 import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import { gatedCall } from "@tiny-agents/agent/wire";
+import { toast } from "sonner";
+import { errorMessage } from "../../lib/errors";
 import type { ChatToolCall } from "../../lib/chat-types";
 import {
   approvalText,
   credentialRequestText,
+  toolAskLabel,
   vaultApprovalText,
   type ToolLabelCatalog,
 } from "../../lib/tool-call-text";
@@ -134,14 +137,33 @@ export function ApprovalDecision({
     alwaysAllow?: string,
     everyBot?: boolean,
   ) =>
-    run(
-      () =>
-        actions.decideApproval(call.taskId, decision, {
-          alwaysAllow,
-          ...(everyBot ? { everyBot } : {}),
-        }),
-      key,
+    run(async () => {
+      await actions.decideApproval(call.taskId, decision, {
+        alwaysAllow,
+        ...(everyBot ? { everyBot } : {}),
+      });
+      if (alwaysAllow) allowedToast(alwaysAllow, everyBot === true);
+    }, key);
+  const allowedToast = (tool: string, everyBot: boolean) => {
+    const forget = actions.forgetAlwaysAllow;
+    toast(
+      `${everyBot ? "Every bot" : botName} can now ${toolAskLabel(labels, tool)} without asking`,
+      {
+        description: "Take it back in the bot’s settings, under Runs without asking.",
+        ...(forget
+          ? {
+              action: {
+                label: "Undo",
+                onClick: () =>
+                  void forget(tool, everyBot).catch((error: unknown) =>
+                    toast.error(errorMessage(error, "Failed to undo")),
+                  ),
+              },
+            }
+          : {}),
+      },
     );
+  };
   const keyed = useApprovalCardKeys(
     call.taskId,
     () => void decide("approve", "approved"),

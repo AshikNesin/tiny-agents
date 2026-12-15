@@ -1,10 +1,21 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { MoreHorizontal, Pencil, Pin, PinOff, Plus, Star, StarOff } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  Brain,
+  MoreHorizontal,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  Star,
+  StarOff,
+  Trash2,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@groot/ui/dropdown-menu";
 import { cn } from "@groot/ui/lib/utils";
@@ -21,6 +32,7 @@ import { useBotsStore } from "../../store/bots";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { useWorkingBotIds } from "../../queries/tasks";
 import { useUiStore } from "../../store/ui";
+import { useDeleteBot } from "../../lib/use-delete-bot";
 import { NEW_BOT_KEYS, useShortcutText } from "../keys";
 import { BotAvatar } from "../BotAvatar";
 import { DefaultBotMark } from "../DefaultBotMark";
@@ -78,6 +90,8 @@ function BotRow({
   const togglePin = useBotsStore((s) => s.togglePin);
   const setDefault = useBotsStore((s) => s.setDefault);
   const openEditBot = useUiStore((s) => s.openEditBot);
+  const deleteBot = useDeleteBot();
+  const navigate = useNavigate();
   const owner = viewerRole(useViewer()) === "owner";
   const pinned = bot.pinnedAt !== null;
   const preview = bot.lastMessagePreview ? previewLine(bot.lastMessagePreview) : "";
@@ -100,6 +114,9 @@ function BotRow({
         <span className="flex min-w-0 flex-1 items-center gap-1">
           <span className="truncate">{bot.name}</span>
           {bot.isDefault && <DefaultBotMark />}
+          {pinned && (
+            <Pin aria-label="Pinned" className="text-muted-foreground/60 size-3 shrink-0" />
+          )}
         </span>
         {preview && (
           <span id={previewId} className="sr-only">
@@ -139,6 +156,15 @@ function BotRow({
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void openEditBot(bot.id)}>
               <Pencil className="size-4" /> Edit bot
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => navigate(`/memory?bot=${encodeURIComponent(bot.id)}`)}
+            >
+              <Brain className="size-4" /> Memory
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={() => deleteBot(bot)}>
+              <Trash2 className="size-4" /> Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

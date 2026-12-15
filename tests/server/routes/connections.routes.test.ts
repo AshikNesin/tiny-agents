@@ -230,11 +230,24 @@ describe("MCP connections (header auth, streamable http)", () => {
     await call(app, path, 200, { method: "PATCH", json: { name: "Renamed" }, stepUp: false });
     await call(app, path, 200, { method: "PATCH", json: { secret: "other" }, stepUp: false });
     await call(app, path, 200, { method: "PATCH", json: { headerName: "x-key" }, stepUp: false });
-    for (const change of [{ url: mcpServer.url }, { secretRef: null }]) {
+    for (const change of [{ url: mcpServer.url }, { secretRef: null }, { authType: "oauth" }]) {
       await call(app, path, 403, { method: "PATCH", json: change, stepUp: false });
     }
     await call(app, path, 403, { method: "DELETE", stepUp: false });
     await call(app, path, 200, { method: "DELETE" });
+  });
+
+  it("switches a connection to sign-in, so a server that answers 401 can be fixed in place", async () => {
+    const app = buildApp();
+    const { data } = await call(app, "/api/v1/connections", 201, {
+      method: "POST",
+      json: { name: "Plain", url: mcpServer.url },
+    });
+    const { data: switched } = await call(app, `/api/v1/connections/${data.id}`, 200, {
+      method: "PATCH",
+      json: { authType: "oauth" },
+    });
+    expect(switched).toMatchObject({ authType: "oauth", headerName: null });
   });
 
   it("refuses a header secret when SECRETS_KEY is too weak to seal it, naming the variable", async () => {

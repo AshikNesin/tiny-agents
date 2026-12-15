@@ -303,17 +303,6 @@ describe("bots store — full bots", () => {
 
     expect(health()).toBe("reconnecting");
   });
-
-  it("forgets a bot that is gone: its rows, its chat, and the list refreshes", async () => {
-    useBotsStore.getState().adoptBot(row("7"));
-    openChat("bye");
-    useBotsStore.getState().forgetBot("b1");
-    expect(useBotsStore.getState().fullBots).toEqual({});
-    expect(useBotsStore.getState().bots).toEqual([]);
-    expect(chatSessions.store.getState().sessions.b1).toBeUndefined();
-    await listsLanded();
-    expect(listRequests()).toHaveLength(2);
-  });
 });
 
 describe("bots store — loadBots resolves with the landed list (issue #119)", () => {
@@ -346,18 +335,6 @@ describe("bots store — loadBots resolves with the landed list (issue #119)", (
     await expect(useBotsStore.getState().loadBots()).rejects.toThrow("network down");
     answerFirst([]);
     await expect(pageLoad).rejects.toThrow("network down");
-  });
-
-  it("joins a load already on its way instead of asking the server twice", async () => {
-    const answer = deferredList();
-    const shell = useBotsStore.getState().loadBots({ join: true });
-    const again = useBotsStore.getState().loadBots({ join: true });
-    const list = [listEntry("b1", "7")];
-    answer(list);
-
-    await expect(shell).resolves.toEqual(list);
-    await expect(again).resolves.toEqual(list);
-    expect(listRequests()).toHaveLength(1);
   });
 
   it("resolves the page's load across three overlapping generations (prod repro)", async () => {

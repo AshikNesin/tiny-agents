@@ -7,7 +7,7 @@ The frame around every signed-in page: a sidebar with the account button (initia
 - `shell-account-menu` lists Light, Dark, System (radio items), Send feedback, Keyboard shortcuts, Log out. The set-up pages are links in the Settings sidebar; the open page is `aria-current="page"` there; the tab title follows the page (`Memory · tiny-agents`).
 - `shell-feedback` opens the FeedbackBee panel `Tell us more` (or toasts `Feedback isn't available right now` when the embed did not load).
 - `shell-palette` opens with Ctrl/⌘+K or `Search`, filters, navigates and closes.
-- `shell-theme` switches Light/Dark/System from Settings → Appearance (`/settings/appearance`, `aria-pressed`) or the palette's Theme group (`Dark ✓`); persists across reload (`localStorage["groot.theme"]`, `dark` class on `<html>`).
+- `shell-theme` switches Light/Dark/System from Settings → Account (`/settings/account`, `aria-pressed`) or the palette's Theme group (`Dark ✓`); persists across reload (`localStorage["groot.theme"]`, `dark` class on `<html>`).
 - `shell-collapse` hides the sidebar (button `Hide sidebar`, palette `Toggle sidebar` or Ctrl+B), persisted across reload; `Open menu` or Ctrl+B shows it again.
 - `shell-settings-sections` lists the Settings sections (navigation `Settings sections`).
 - `shell-people` adds a guest (Settings → People) and removes it after confirming.
@@ -17,7 +17,7 @@ The frame around every signed-in page: a sidebar with the account button (initia
 
 - Account menu: the `Account` button at the bottom of the sidebar. Settings: the `Settings` link beside it.
 - Palette: `Search` (top of the app sidebar; Settings pages have none) or Ctrl+K / ⌘K.
-- Settings sections, grouped You, Bots, System: `Account`, `Appearance`, `Security`, `Notifications`; `Models`, `People`, `Skills`, `Memory`, `Connections`, `Vault`; `MCP`, `Features`, `Configuration`, `Backup`, `Updates`, `T3 Code`. The bare `/settings` opens Account.
+- Settings sections, grouped You, Bots, System: `Account` (name, theme, passkeys, sign out), `Notifications`; `Models`, `People`, `Skills`, `Memory`, `Connections`, `Vault`; `Features`, `Use from other apps`, `T3 Code`, `Server` (backup, updates, and the app-wide configuration under `Advanced`). Old links to Appearance, Security, Backup, Updates and Configuration land on the merged section. The bare `/settings` opens Account on a desktop and lists the sections on a phone.
 - Phone: `Open menu` at the top of each page; detail pages (vault item, new vault item, skill, connection, credential request) show `Back` instead.
 
 ## Driving it with ta-verify
@@ -30,13 +30,13 @@ Preconditions:
 - **Set-up pages.** Sidebar link `Settings` → `/settings/account`; navigation `Settings sections` has links `Skills`, `Memory`, `Connections`, `Vault`. `Memory` → `/memory`, title `Memory · tiny-agents`; its link is the one `aria-current="page"`. Link `Back` → `/tasks` with the app sidebar.
 - **Feedback.** Menu → `Send feedback` → dialog `Tell us more` with textbox `Your feedback`; `Close` (never send). Without the embed: the toast.
 - **Palette.** Ctrl+K → dialog `Command palette`; type `Home`; option `Home` → `/tasks`, palette closed. Expected exactly one `Home` option.
-- **Theme.** `/settings/appearance`, group `Theme` → `Light`: `aria-pressed=true`, no `dark` class, stored `light`; reload keeps it. Ctrl+K → option `Dark` → `dark` class, stored `dark`, Settings shows `Dark` pressed; reopen palette: option `Dark ✓`.
+- **Theme.** `/settings/account`, group `Theme` → `Light`: `aria-pressed=true`, no `dark` class, stored `light`; reload keeps it. Ctrl+K → option `Dark` → `dark` class, stored `dark`, Settings shows `Dark` pressed; reopen palette: option `Dark ✓`.
 - **Collapse.** Back on `/tasks` (Settings has no app sidebar): palette `Toggle sidebar` → complementary `Sidebar` hidden, `Open menu` shown; reload: still hidden; Ctrl+B restores it (link `Home`, button `Hide sidebar`).
 - **Settings sections.** `/settings` → `/settings/account`; navigation `Settings sections` links are exactly the ones above, in that order.
 - **People.** Link `People` → `/settings/people`: `Name`, `Email`, `Password` (exact; the feedback embed has its own `Email (optional)`) → `Add guest`; toast `Guest added`; `guest-row` with the email and `No bots shared`. `Remove <name>` → alertdialog `Remove` → row gone; `GET /api/v1/people` no longer has it.
-- **Phone.** Viewport 390x844, `/tasks`: complementary `Sidebar` out of viewport; `Open menu` → in viewport with links Home and Artifacts and no `Terminal` or `Skills` (Skills is in Settings). Link `Artifacts` → `/artifacts`, drawer closed. `Open menu` → link `Settings` → `/settings/account`, drawer closed; `Open menu` → complementary `Settings` in viewport → link `Skills` → `/skills`, drawer closed. `/vault/new/login`: no `Open menu`; `Back` (exact) → `/vault`, `Open menu` back. `/settings`: `Open menu` → section link `People`, then the same for `Account`; each opens its page (level-1 heading) and closes the drawer.
+- **Phone.** Viewport 390x844, `/tasks`: complementary `Sidebar` out of viewport; `Open menu` → in viewport with links Home and Artifacts and no `Terminal` or `Skills` (Skills is in Settings). Link `Artifacts` → `/artifacts`, drawer closed. `Open menu` → link `Settings` → `/settings`, which lists every section (navigation `All settings`), drawer closed; `Open menu` → complementary `Settings` in viewport → link `Skills` → `/skills`, drawer closed. `/vault/new/login`: no `Open menu`; `Back` (exact) → `/vault`, `Open menu` back. `/settings`: `Open menu` → section link `People`, then the same for `Account`; each opens its page (level-1 heading) and closes the drawer.
 - **Proof.** `ta-verify drive $S/journeys/account-shell.mjs` → `account-shell/account-menu`, `settings-pages`, `feedback-panel`, `theme-light`, `theme-dark`, `sidebar-hidden`, `settings-sections`, `guest-added`, `phone-drawer`, `phone-back`, `phone-settings`.
-- **Phone pages and Settings links.** `ta-verify drive $S/journeys/app-phone.mjs` (iPhone 13): `/vault`, `/memory` and `/skills` each show exactly one `Open menu`; `/settings/notifications` opened directly stays on Notifications instead of falling to Appearance while the role loads; a watch's page (`/tasks/<id>`, with its status under the title, the webhook button, the `More task actions` menu and Mark done) keeps its title at least 180px wide → `app-phone/one-menu`, `settings-link`, `watch-header`.
+- **Phone pages and Settings links.** `ta-verify drive $S/journeys/app-phone.mjs` (iPhone 13): `/vault`, `/memory` and `/skills` each show exactly one `Open menu`; `/settings/notifications` opened directly stays on Notifications instead of falling to Account while the role loads; a watch's page (`/tasks/<id>`, with its status under the title, the webhook button, the `More task actions` menu and Mark done) keeps its title at least 180px wide → `app-phone/one-menu`, `settings-link`, `watch-header`.
 
 ## Gotchas
 

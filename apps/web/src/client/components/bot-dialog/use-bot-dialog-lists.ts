@@ -12,19 +12,37 @@ export function useBotDialogLists(open: boolean) {
 
   const guests = useMemo(() => allGuests ?? [], [allGuests]);
   const skills = useMemo<SkillSummary[]>(
-    () => (allSkills ?? []).map(({ id, name, description }) => ({ id, name, description })),
+    () =>
+      (allSkills ?? []).map(({ id, name, description, allBots }) => ({
+        id,
+        name,
+        description,
+        allBots,
+      })),
     [allSkills],
   );
   const connections = useMemo<ConnectionSummary[]>(
     () =>
-      (allConnections ?? []).map(({ id, name, status, tools }) => ({
+      (allConnections ?? []).map(({ id, name, status, error, allBots, tools }) => ({
         id,
         name,
         status,
+        error,
+        allBots,
         toolCount: tools.filter((tool) => tool.enabled).length,
       })),
     [allConnections],
   );
 
-  return { connections, skills, guests };
+  return {
+    connections,
+    skills,
+    guests,
+    connectionsLoaded: allConnections !== undefined,
+    skillsLoaded: allSkills !== undefined,
+  };
+}
+
+export function everyBotIds(items: readonly { id: string; allBots: boolean }[]): string[] {
+  return items.filter((item) => item.allBots).map((item) => item.id);
 }

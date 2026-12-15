@@ -19,7 +19,10 @@ function ModelsSettingsBody() {
   const [adding, setAdding] = useState<{ template?: ProviderTemplate } | null>(null);
   const [editing, setEditing] = useState<Account | null>(null);
 
-  const real = useMemo(() => (accounts ?? []).filter((a) => a.kind !== "faux"), [accounts]);
+  const connected = useMemo(
+    () => (accounts ?? []).some((a) => a.enabled && a.status === "ok"),
+    [accounts],
+  );
 
   return (
     <>
@@ -43,10 +46,12 @@ function ModelsSettingsBody() {
             ))}
           </div>
         )}
-        {accounts !== null && real.length === 0 && (
+        {accounts !== null && !connected && (
           <div className="space-y-3 pt-6">
             <div>
-              <p className="text-sm font-medium">No model is set up</p>
+              <p className="text-sm font-medium">
+                {accounts.length === 0 ? "No model is set up" : "No provider is connected"}
+              </p>
               <p className="text-muted-foreground text-sm">
                 Connect a provider to give your bots a model. Keys are kept in the vault, used by
                 the app only.

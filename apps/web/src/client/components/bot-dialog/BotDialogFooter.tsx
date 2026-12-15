@@ -5,38 +5,38 @@ import type { Bot } from "../../../shared/api/bots";
 
 export function BotDialogFooter({
   bot,
-  confirmingDelete,
-  deleting,
+  confirmingDiscard,
   saving,
   canSave,
   noModel,
-  onAskDelete,
-  onCancelDelete,
   onDelete,
+  onKeepEditing,
+  onDiscard,
   onCancel,
   onSave,
 }: {
   bot: Bot | null | undefined;
-  confirmingDelete: boolean;
-  deleting: boolean;
+  confirmingDiscard: boolean;
   saving: boolean;
   canSave: boolean;
   noModel: boolean;
-  onAskDelete: () => void;
-  onCancelDelete: () => void;
   onDelete: () => void;
+  onKeepEditing: () => void;
+  onDiscard: () => void;
   onCancel: () => void;
   onSave: () => void;
 }) {
-  return confirmingDelete && bot ? (
+  return confirmingDiscard ? (
     <DialogFooter className="items-center sm:justify-between">
-      <p className="text-destructive text-sm">Delete {bot.name}? This cannot be undone.</p>
+      <p role="status" className="text-sm text-foreground">
+        Discard your changes?
+      </p>
       <div className="flex flex-col-reverse gap-2 sm:flex-row">
-        <Button variant="outline" onClick={onCancelDelete} disabled={deleting}>
-          Cancel
+        <Button variant="outline" onClick={onDiscard}>
+          Discard
         </Button>
-        <Button variant="destructive" onClick={onDelete} disabled={deleting}>
-          {deleting ? "Deleting…" : "Delete bot"}
+        <Button autoFocus onClick={onKeepEditing}>
+          Keep editing
         </Button>
       </div>
     </DialogFooter>
@@ -58,7 +58,7 @@ export function BotDialogFooter({
         <Button
           variant="ghost"
           className="text-destructive hover:text-destructive sm:-ml-2"
-          onClick={onAskDelete}
+          onClick={onDelete}
           disabled={saving}
         >
           Delete bot

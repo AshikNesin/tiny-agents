@@ -11,17 +11,13 @@ describe("the ⌘K Settings group", () => {
     expect(group.heading).toBe("Settings");
     expect(group.items.map((i) => i.label)).toEqual([
       "Account",
-      "Appearance",
-      "Security",
-      "MCP",
-      "Models",
-      "Features",
       "Notifications",
+      "Models",
       "People",
-      "Configuration",
-      "Backup",
-      "Updates",
+      "Features",
+      "Use from other apps",
       "T3 Code",
+      "Server",
       "Check for updates",
     ]);
     group.items.find((i) => i.label === "Notifications")!.onSelect();
@@ -37,12 +33,12 @@ describe("the ⌘K Settings group", () => {
     expect(opened).toEqual(["/settings/t3code"]);
   });
 
-  it("gives a guest only Appearance and Security, with no update check", () => {
+  it("gives a guest only Account, with no update check", () => {
     const group = settingsCommandGroup(true, () => undefined);
-    expect(group.items.map((i) => i.label)).toEqual(["Appearance", "Security"]);
+    expect(group.items.map((i) => i.label)).toEqual(["Account"]);
   });
 
-  it("checks for updates, then opens Updates even when the server refuses", async () => {
+  it("checks for updates, then opens Server even when the server refuses", async () => {
     const api = fakeApi();
     api.post("/system/update/check", () => {
       throw new ApiFailure(409, "An update is already running", "CONFLICT");
@@ -52,6 +48,6 @@ describe("the ⌘K Settings group", () => {
     group.items.find((i) => i.label === "Check for updates")!.onSelect();
     await flush();
     expect(api.sent("POST", "/system/update/check")).toHaveLength(1);
-    expect(opened).toEqual(["/settings/updates"]);
+    expect(opened).toEqual(["/settings/server"]);
   });
 });

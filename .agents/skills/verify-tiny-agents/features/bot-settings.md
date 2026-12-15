@@ -1,6 +1,6 @@
 # Bot settings
 
-A user manages a bot from its chat header or its sidebar row. The `Edit <bot>` dialog is one form: name, description and Instructions, the autonomy dial (`Works on its own`), what it can reach (connections and skills) and sharing. A name another bot already has is refused under the Name field. The sidebar row's actions menu pins and unpins the bot, and opens the same editor. Deleting the bot asks for an inline confirmation and removes it from the sidebar.
+A user manages a bot from its chat header or its sidebar row. The `Edit <bot>` dialog is one form: name, description and Instructions, the autonomy dial (`Works on its own`), what it can reach (connections and skills) and sharing. A name another bot already has is refused under the Name field. The sidebar row's actions menu pins and unpins the bot, and opens the same editor. Deleting the bot (from the dialog or the row's menu) removes it from the sidebar at once with an Undo toast; the server deletes it when the toast goes, or at once if the page closes.
 
 ## Sub-features
 
@@ -10,7 +10,7 @@ A user manages a bot from its chat header or its sidebar row. The `Edit <bot>` d
 - `bot-edit-persist` the saved values come back in the dialog after a reload and in `GET /api/v1/bots/<id>`.
 - `bot-pin` row menu `Pin`: the bot moves above every unpinned bot (`pinnedAt` set; the list has no `Pinned` heading); `Unpin` moves it back.
 - `bot-row-edit` row menu `Edit bot` opens the same dialog.
-- `bot-delete` `Delete bot` → inline `Delete <bot>? This cannot be undone.` → `Delete bot`: dialog closes, the row is gone, the URL leaves the bot, the API no longer lists it.
+- `bot-delete` `Delete bot`: dialog closes, the row is gone, toast `Deleted <bot>` with `Undo`, the URL leaves the bot; about six seconds later the API no longer lists it.
 
 ## How to get to it (user POV)
 
@@ -30,7 +30,7 @@ Preconditions:
 - **Pin/Unpin.** Of the two bots, take the one lower in the Bots region. Hover its row, `<bot> actions` → `Pin`: its row is now above the other's and `pinnedAt` is set. Again → `Unpin`: the order is back, `pinnedAt` null.
 - **Edit from the row.** `<bot> actions` → `Edit bot`: the dialog shows the saved description.
 - **Delete.** `Delete bot`, check the confirmation text, `Delete bot`. The row is gone, URL no longer has the id, not in `GET /api/v1/bots`.
-- **Proof.** `ta-verify drive $S/journeys/bot-settings.mjs` → `bot-settings/edit-open`, `name-taken`, `saved`, `pinned`, `delete-confirm`, `deleted`.
+- **Proof.** `ta-verify drive $S/journeys/bot-settings.mjs` → `bot-settings/edit-open`, `name-taken`, `saved`, `pinned`, `delete-undo`, `deleted`.
 
 ## Gotchas
 

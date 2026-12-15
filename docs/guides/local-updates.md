@@ -3,7 +3,7 @@
 On a machine that can't use a hosted deploy, such as a work laptop, run
 tiny-agents with `pnpm local` instead of `pnpm build` and `pnpm start`. It
 keeps the server running, checks git for new commits, and builds them while
-the old version keeps serving. You update from **Settings → Updates** with
+the old version keeps serving. You update from **Settings → Server** with
 one click and the page reloads on the new version. You no longer pull,
 build, stop and start by hand.
 
@@ -27,7 +27,7 @@ pnpm local  (supervisor, scripts/local.ts; cwd = this checkout)
   ▼
 node ~/.tiny-agents/releases/<sha>/dist/server/bundle.js
   ├─ reads .env and data/ from this checkout, as `pnpm start` does
-  └─ Settings → Updates  ⇄  /api/v1/system/update  ⇄  IPC  ⇄  supervisor
+  └─ Settings → Server  ⇄  /api/v1/system/update  ⇄  IPC  ⇄  supervisor
 ```
 
 1. **Check.** One check runs 10 seconds after start, then one every hour, and
@@ -45,7 +45,7 @@ node ~/.tiny-agents/releases/<sha>/dist/server/bundle.js
    agent store is durable.
 4. **Roll back.** If the new server exits, or neither reports ready nor
    answers `/ready` within 5 minutes, the previous release starts again and
-   Settings → Updates shows why.
+   Settings → Server shows why.
 5. **Keep two.** After a successful update, only the new release and the one
    before it are kept. `~/.tiny-agents/releases/current` names the release
    that runs.
@@ -75,7 +75,7 @@ or `SIGTERM`. A second Ctrl+C exits immediately.
 
 The [local sandbox](./local-sandbox.md) container runs on its own under
 Docker (`restart: unless-stopped`), so an update does not touch it. When an
-update changes `docker/sandbox/`, Settings → Updates says so. Run
+update changes `docker/sandbox/`, Settings → Server says so. Run
 `pnpm sandbox:up` from this checkout after updating to rebuild the image.
 
 ## Notes
@@ -90,4 +90,4 @@ update changes `docker/sandbox/`, Settings → Updates says so. Run
   Migrations here add columns and tables, so that usually works. If it does
   not, fix forward.
 - **`pnpm start` still works.** A server started any other way shows how to
-  turn updates on in Settings → Updates, and the update API answers `409`.
+  turn updates on in Settings → Server, and the update API answers `409`.

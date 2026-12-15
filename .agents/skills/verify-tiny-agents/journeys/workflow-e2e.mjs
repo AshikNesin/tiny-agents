@@ -213,12 +213,12 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     await nav("Vault");
     await expect(page).toHaveURL(/\/vault$/);
     await page.getByRole("button", { name: "New item" }).first().click();
-    const picker = page.getByRole("dialog", { name: "New item" });
-    await expect(picker).toContainText("Saved in Local");
-    await picker.getByRole("button", { name: "API key", exact: true }).click();
+    await page.getByRole("menuitem", { name: "API key", exact: true }).click();
     await page.getByLabel("Name", { exact: true }).fill(keyTitle);
-    await expect(page.getByLabel("Handle")).toHaveValue(handle);
     await page.getByLabel("Key", { exact: true }).fill(vaultSecret);
+    await page.getByLabel("Website or API host").fill("127.0.0.1");
+    await page.getByText("More options", { exact: true }).click();
+    await expect(page.getByLabel("Handle")).toHaveValue(handle);
     await page.getByRole("button", { name: "Save", exact: true }).click();
     cleanup(purgeVault);
     await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toHaveCount(0);
@@ -274,7 +274,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
       expect((await res.json()).data.secretRef).toBe(handle);
       await page.reload();
       await page.getByRole("button", { name: "Reconnect" }).click();
-      await expect(page.getByText("Reconnect started")).toBeVisible();
+      await expect(page.getByText(/^Connected · \d+ tools?$/)).toBeVisible({ timeout: 30_000 });
       await expect.poll(async () => (await conn()).status, { timeout: 30_000 }).toBe("connected");
       expect(mcp.seen.keys).toContain(vaultSecret);
       const row = await conn();
