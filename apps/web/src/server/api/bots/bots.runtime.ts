@@ -171,6 +171,9 @@ export async function openAgentRuntime(options: OpenOptions): Promise<AgentRunti
     approvalTracker: app().ownerWaits,
     isOwnerTurn: (conversation) => isOwnerTurn(conversation, () => opened!),
     capabilities: builtinCapabilities(appVars),
+    ...(appVars.CODEMODE_INLINE_TOKENS !== undefined
+      ? { codemodeInlineBudget: appVars.CODEMODE_INLINE_TOKENS }
+      : {}),
     hooks: hooks ?? (() => pluginHooks()),
   });
   opened = instance;
