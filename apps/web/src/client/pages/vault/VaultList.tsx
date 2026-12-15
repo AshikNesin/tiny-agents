@@ -29,6 +29,7 @@ import { useVaultMutations, useVaultOverview } from "../../queries/vault";
 import { defaultPolicy, PolicyForm, suggestHandle } from "../../components/vault/PolicyForm";
 import { useStepUp } from "../../components/vault/StepUp";
 import { StatusDot, rowClass, rowsClass } from "../../components/library";
+import { SettingsLinkedText } from "../../components/SettingsLinkedText";
 
 const SECTIONS: { kind: VaultKind; title: string }[] = [
   { kind: "login", title: "Logins" },
@@ -213,7 +214,9 @@ function AppItemsSection({ items }: { items: VaultItem[] }) {
     <Section
       title="Used by the app"
       meta={String(appItems.length)}
-      description="Keys the server uses itself, such as model providers'. Bots never see them; change them in Settings → Models."
+      description={
+        <SettingsLinkedText text="Keys the server uses itself, such as model providers'. Bots never see them; change them in Settings → Models." />
+      }
     >
       <ItemRows items={appItems} />
     </Section>

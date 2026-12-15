@@ -14,12 +14,14 @@ import { SkillsPage } from "@/pages/skills/Skills";
 import { SkillDetail } from "@/pages/skills/SkillDetail";
 import { ConnectionDetail } from "@/pages/connections/ConnectionDetail";
 import { VaultItemDetail } from "@/pages/vault/VaultItemDetail";
+import { VaultList } from "@/pages/vault/VaultList";
 import { StepUpProvider } from "@/components/vault/StepUp";
 import { StagedAttachment } from "@/components/Attachments";
 import { useBotsStore } from "@/store/bots";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Skill } from "../../../apps/web/src/shared/api/skills";
 import type { Connection } from "../../../apps/web/src/shared/api/connections";
+import type { VaultItem, VaultOverview } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
@@ -223,6 +225,62 @@ describe("vault item page", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await settle();
     expect(api.sent("GET", "/vault/items/github").length).toBe(before + 1);
+  });
+});
+
+describe("vault list", () => {
+  it("links the Settings → Models hint on keys the app uses", async () => {
+    const appKey: VaultItem = {
+      id: "v1",
+      handle: "anthropic-key",
+      kind: "api_key",
+      backend: "local",
+      audience: "app",
+      label: "Anthropic",
+      username: null,
+      origins: [],
+      hosts: [],
+      inject: null,
+      tools: [],
+      effectiveTools: [],
+      bots: null,
+      approval: "allowed",
+      effectiveApproval: "allowed",
+      allowUnattended: false,
+      whenToUse: null,
+      card: null,
+      hasTotp: false,
+      disabled: false,
+      field: null,
+      lastUsedAt: null,
+      lastUsedBy: null,
+      createdAt: FIXED_NOW,
+      updatedAt: FIXED_NOW,
+    };
+    api.get("/vault", (): VaultOverview => ({
+      backends: [],
+      primaryBackend: "local",
+      items: [appKey],
+      unlinked: [],
+      kindDefaults: { login: [], card: [], identity: [], api_key: [] },
+      movableToOnePassword: 0,
+    }));
+    render(
+      <AppQueryProvider>
+        <MemoryRouter>
+          <GrootUIProvider>
+            <StepUpProvider>
+              <VaultList />
+            </StepUpProvider>
+          </GrootUIProvider>
+        </MemoryRouter>
+      </AppQueryProvider>,
+    );
+
+    expect(await screen.findByRole("link", { name: "Settings → Models" })).toHaveAttribute(
+      "href",
+      "/settings/models",
+    );
   });
 });
 

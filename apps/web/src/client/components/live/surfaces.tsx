@@ -11,6 +11,7 @@ import { DESKTOP_SHORTCUTS } from "../../lib/desktop-keys";
 import { browserBotApi, browserPageApi, computerBotApi, computerPageApi } from "../../lib/live-api";
 import type { Driver } from "../../lib/live-view";
 import type { LiveSurface } from "./surface";
+import { SettingsLinkedText } from "../SettingsLinkedText";
 
 const byBot = (api: Pick<typeof computerBotApi, "driver" | "start" | "reset">) => ({
   driver: (id: string, driver: Driver) => api.driver({ params: { id }, body: { driver } }),
@@ -91,10 +92,9 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     headless: {
       title: "No live view for this browser.",
       note: (bot) => (
-        <>
-          {bot} is using a headless browser on this server. Turn on Sandbox in Settings → Features
-          to watch it and take control.
-        </>
+        <SettingsLinkedText
+          text={`${bot} is using a headless browser on this server. Turn on Sandbox in Settings → Features to watch it and take control.`}
+        />
       ),
     },
     off: {

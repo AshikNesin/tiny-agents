@@ -27,7 +27,7 @@ import type {
 } from "../../../apps/web/src/shared/api/models";
 import type { StepUpToken } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
-import { fakeApi } from "../fakes/api";
+import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
 const TEMPLATES: ProviderTemplate[] = [
@@ -306,21 +306,30 @@ describe("Settings → Models · delete", () => {
     expect(deletions()).toEqual([]);
   });
 
-  it("warns which bots use a model before deleting it", async () => {
+  it("goes straight to picking a replacement when a bot uses the model", async () => {
     accountsAre([
       account([
-        { id: "m1", upstreamId: "claude-haiku-5-5", name: "Claude Haiku 5.5", usedBy: 2 },
+        { id: "m1", upstreamId: "claude-haiku-5-5", name: "Claude Haiku 5.5", usedBy: 1 },
         { id: "m2", upstreamId: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
       ]),
     ]);
+    api.delete("/models/:id", (req): Deleted => {
+      if (!req.query.has("moveTo")) {
+        throw new ApiFailure(409, "Model in use", "CONFLICT", {
+          in_use: { bots: [{ name: "Helper" }] },
+        });
+      }
+      return { deleted: true };
+    });
     const user = userEvent.setup();
     await openModels(user);
     await user.click(await screen.findByRole("button", { name: "Delete Claude Haiku 5.5" }));
 
-    const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText(/^2 bots use it\./)).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Claude Haiku 5.5 is in use" });
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/Used by 1 bot \(Helper\)\./)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(deletions()).toEqual([]);
+    expect(api.sent("DELETE", "/models/m1").filter((r) => r.query.has("moveTo"))).toEqual([]);
   });
 });
 

@@ -96,12 +96,15 @@ export function AccountCard({
   };
 
   const remove = async () => {
-    const ok = await confirm({
-      title: `Delete ${account.name}?`,
-      description: "Its models go too, and its key is removed from the vault.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
+    const inUse = account.models.some((m) => m.usedBy > 0);
+    const ok =
+      inUse ||
+      (await confirm({
+        title: `Delete ${account.name}?`,
+        description: "Its models go too, and its key is removed from the vault.",
+        confirmLabel: "Delete",
+        destructive: true,
+      }));
     if (ok) {
       await deleteOrMove(
         account.name,
@@ -112,14 +115,14 @@ export function AccountCard({
   };
 
   const removeModel = async (model: AccountModel) => {
-    const ok = await confirm({
-      title: `Delete ${model.name}?`,
-      description: model.usedBy
-        ? `${model.usedBy} bot${model.usedBy === 1 ? "" : "s"} use${model.usedBy === 1 ? "s" : ""} it. You'll pick the model that takes over.`
-        : "You'll pick a replacement if anything still uses it.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
+    const ok =
+      model.usedBy > 0 ||
+      (await confirm({
+        title: `Delete ${model.name}?`,
+        description: "You'll pick a replacement if anything still uses it.",
+        confirmLabel: "Delete",
+        destructive: true,
+      }));
     if (ok) {
       await deleteOrMove(
         model.name,
