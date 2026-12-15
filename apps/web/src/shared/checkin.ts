@@ -1,3 +1,10 @@
+import dayjs from "dayjs";
+import timezone from "dayjs/plugin/timezone";
+import utc from "dayjs/plugin/utc";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
 export type CheckinOutcome =
   | "unchanged"
   | "nothing"
@@ -48,26 +55,11 @@ export function isNothingNew(reply: string): boolean {
   return /^\W*nothing new\W*$/i.test(reply.trim());
 }
 
-function localClock(now: Date, timeZone: string): { hour: number; intoHourMs: number } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  return {
-    hour: part("hour"),
-    intoHourMs: (part("minute") * 60 + part("second")) * 1000 + now.getMilliseconds(),
-  };
-}
-
 export function latestSlot(now: Date, timeZone: string): Date | null {
-  const { hour, intoHourMs } = localClock(now, timeZone);
-  const slot = CHECKIN_HOURS.findLast((start) => start <= hour);
+  const local = dayjs(now).tz(timeZone);
+  const slot = CHECKIN_HOURS.findLast((start) => start <= local.hour());
   if (slot === undefined) return null;
-  return new Date(now.getTime() - (hour - slot) * 3_600_000 - intoHourMs);
+  return local.hour(slot).minute(0).second(0).millisecond(0).toDate();
 }
 
 export function checkinDue(now: Date, last: Date | null, timeZone: string): boolean {
@@ -77,8 +69,7 @@ export function checkinDue(now: Date, last: Date | null, timeZone: string): bool
 }
 
 export function startOfLocalDay(now: Date, timeZone: string): Date {
-  const { hour, intoHourMs } = localClock(now, timeZone);
-  return new Date(now.getTime() - hour * 3_600_000 - intoHourMs);
+  return dayjs(now).tz(timeZone).startOf("day").toDate();
 }
 
 export type Verdict =

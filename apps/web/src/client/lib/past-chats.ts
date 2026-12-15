@@ -1,9 +1,10 @@
+import dayjs from "dayjs";
 import type { PastChat } from "../../shared/api/bots";
 
 function day(iso: string, now: number): string {
-  const date = new Date(iso);
-  const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return date.toLocaleDateString(undefined, {
+  const date = dayjs(iso);
+  const sameYear = date.isSame(dayjs(now), "year");
+  return date.toDate().toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
     ...(sameYear ? {} : { year: "numeric" }),

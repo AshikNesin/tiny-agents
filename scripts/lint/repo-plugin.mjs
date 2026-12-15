@@ -140,6 +140,46 @@ const JOURNEY_CLOCK_MESSAGE =
 const OWN_TABLIST_MESSAGE =
   "R31: a strip of view tabs is drawn by PaneTabs (apps/web/src/client/components/PaneTabs.tsx), so a tab looks and behaves the same on every page. The task page once built its own and drifted from the Code workspace's. Render <PaneTabs label tabs value onChange />, inside <PaneBar> for a pane header.";
 
+const MANUAL_DATE_OPS_MESSAGE =
+  "R32: use dayjs for date and time manipulation, calendar arithmetic, and part extraction (add, subtract, startOf, endOf, diff, format, tz) instead of raw Date mutators, component getters, multi-arg new Date(y, m, ...), or Date.UTC(). Plain Date.now(), new Date(), toISOString(), and DB/wire Date values are fine.";
+
+const MANUAL_DATE_METHODS = new Set([
+  "setFullYear",
+  "setMonth",
+  "setDate",
+  "setHours",
+  "setMinutes",
+  "setSeconds",
+  "setMilliseconds",
+  "setTime",
+  "setYear",
+  "setUTCFullYear",
+  "setUTCMonth",
+  "setUTCDate",
+  "setUTCHours",
+  "setUTCMinutes",
+  "setUTCSeconds",
+  "setUTCMilliseconds",
+  "getFullYear",
+  "getMonth",
+  "getDate",
+  "getDay",
+  "getHours",
+  "getMinutes",
+  "getSeconds",
+  "getMilliseconds",
+  "getYear",
+  "getTimezoneOffset",
+  "getUTCFullYear",
+  "getUTCMonth",
+  "getUTCDate",
+  "getUTCDay",
+  "getUTCHours",
+  "getUTCMinutes",
+  "getUTCSeconds",
+  "getUTCMilliseconds",
+]);
+
 const ENV_UNQUOTE_MESSAGE =
   "R25: appEnv() in apps/web/src/server/env.ts already strips the quotes an env file wraps around a value, for every key. Read `appEnv().KEY` as it is. A second unquote helper is how a quoted AGENT_DB_PATH once put agent.db off the data volume: one path read through it and another did not.";
 
@@ -974,6 +1014,37 @@ export default {
                   "R5b: BreadcrumbSeparator renders an <li>, so inside BreadcrumbItem it nests an <li> in an <li> (40a8092, e017985). Make it a sibling of the items: <BreadcrumbItem>...</BreadcrumbItem><BreadcrumbSeparator />.",
               });
               return;
+            }
+          },
+        };
+      },
+    },
+    "no-manual-date-ops": {
+      create(context) {
+        return {
+          NewExpression(node) {
+            if (
+              node.callee.type === "Identifier" &&
+              node.callee.name === "Date" &&
+              node.arguments.length >= 2
+            ) {
+              context.report({ node, message: MANUAL_DATE_OPS_MESSAGE });
+            }
+          },
+          CallExpression(node) {
+            const callee = node.callee;
+            if (callee.type !== "MemberExpression" || callee.computed) return;
+            if (callee.property.type !== "Identifier") return;
+            if (
+              callee.object.type === "Identifier" &&
+              callee.object.name === "Date" &&
+              callee.property.name === "UTC"
+            ) {
+              context.report({ node, message: MANUAL_DATE_OPS_MESSAGE });
+              return;
+            }
+            if (MANUAL_DATE_METHODS.has(callee.property.name)) {
+              context.report({ node, message: MANUAL_DATE_OPS_MESSAGE });
             }
           },
         };

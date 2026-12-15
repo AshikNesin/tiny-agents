@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import dayjs from "dayjs";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@groot/ui/lib/utils";
 import { Check, Copy } from "lucide-react";
@@ -6,12 +7,13 @@ import { toast } from "sonner";
 import type { ChatMessage } from "../../lib/chat-types";
 
 function messageTime(at: number, now = Date.now()): { short: string; full: string } {
-  const date = new Date(at);
+  const d = dayjs(at);
+  const date = d.toDate();
   const time = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   const full = date.toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" });
-  const sameDay = new Date(now).toDateString() === date.toDateString();
-  if (sameDay) return { short: time, full };
-  if (now - at < 6 * 24 * 60 * 60_000) {
+  const current = dayjs(now);
+  if (d.isSame(current, "day")) return { short: time, full };
+  if (current.diff(d, "day") < 6) {
     return { short: `${date.toLocaleDateString(undefined, { weekday: "short" })} ${time}`, full };
   }
   const day = date.toLocaleDateString(undefined, { day: "numeric", month: "short" });

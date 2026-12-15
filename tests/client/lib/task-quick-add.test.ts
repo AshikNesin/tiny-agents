@@ -31,4 +31,81 @@ describe("parseQuickTask", () => {
   it("keeps the words when nothing but shorthand was typed", () => {
     expect(parseQuickTask("tomorrow", now)).toEqual({ title: "tomorrow" });
   });
+
+  it("parses comma-separated date, time, and natural-language priority cleanly", () => {
+    expect(
+      parseQuickTask("E2E parser test: reply nothing, tomorrow at 5pm, high priority", now),
+    ).toEqual({
+      title: "E2E parser test: reply nothing",
+      due: new Date(2026, 9, 31, 17, 0),
+      priority: "high",
+    });
+
+    expect(parseQuickTask("Call the bank friday 9am, low priority", now)).toEqual({
+      title: "Call the bank",
+      due: new Date(2026, 10, 6, 9, 0),
+      priority: "low",
+    });
+
+    expect(parseQuickTask("Review doc, medium priority", now)).toEqual({
+      title: "Review doc",
+      priority: "medium",
+    });
+  });
+
+  it("handles urgent priority and leaves plain tasks untouched", () => {
+    expect(parseQuickTask("Buy milk urgent tomorrow 8am", now)).toEqual({
+      title: "Buy milk",
+      due: new Date(2026, 9, 31, 8, 0),
+      priority: "high",
+    });
+
+    expect(parseQuickTask("Take out the trash", now)).toEqual({
+      title: "Take out the trash",
+    });
+  });
+
+  it("supports common time and date phrasings", () => {
+    expect(parseQuickTask("Ship release tomorrow at 5 pm", now)).toEqual({
+      title: "Ship release",
+      due: new Date(2026, 9, 31, 17, 0),
+    });
+
+    expect(parseQuickTask("Ship release at 5pm tomorrow", now)).toEqual({
+      title: "Ship release",
+      due: new Date(2026, 9, 31, 17, 0),
+    });
+
+    expect(parseQuickTask("Dentist next friday 9am", now)).toEqual({
+      title: "Dentist",
+      due: new Date(2026, 10, 6, 9, 0),
+    });
+
+    expect(parseQuickTask("Check oven in 2 hours", now)).toEqual({
+      title: "Check oven",
+      due: new Date(2026, 9, 30, 12, 0),
+    });
+
+    expect(parseQuickTask("Walk dog today 6pm", now)).toEqual({
+      title: "Walk dog",
+      due: new Date(2026, 9, 30, 18, 0),
+    });
+
+    expect(parseQuickTask("Holiday prep dec 20 at noon", now)).toEqual({
+      title: "Holiday prep",
+      due: new Date(2026, 11, 20, 12, 0),
+    });
+  });
+
+  it("rolls past month/day dates to next year and tidies leading separators", () => {
+    expect(parseQuickTask("Renew passport jan 5 at 9am", now)).toEqual({
+      title: "Renew passport",
+      due: new Date(2027, 0, 5, 9, 0),
+    });
+
+    expect(parseQuickTask("Tomorrow at 5pm, send invoice", now)).toEqual({
+      title: "send invoice",
+      due: new Date(2026, 9, 31, 17, 0),
+    });
+  });
 });
