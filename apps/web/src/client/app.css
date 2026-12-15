@@ -290,7 +290,7 @@ html {
   }
 }
 .shimmer-text,
-[data-slot="trace-line"][data-status="running"] > [data-slot="trace-title"] {
+[data-slot="trace-line"][data-status="running"] [data-slot="trace-title"] {
   color: transparent;
   background: linear-gradient(
     90deg,
@@ -303,11 +303,16 @@ html {
   background-size: 300% 100%;
   background-clip: text;
   -webkit-background-clip: text;
-  animation: fluid-shimmer 1.5s ease-in-out infinite;
+  animation: fluid-shimmer 1.8s ease-in-out infinite;
+}
+[data-slot="trace-line"][data-status="running"] [data-slot="trace-title"] > * {
+  color: inherit;
 }
 @media (prefers-reduced-motion: reduce) {
   .shimmer-text,
-  [data-slot="trace-line"][data-status="running"] > [data-slot="trace-title"] {
+  [data-slot="trace-line"][data-status="running"] [data-slot="trace-title"] {
+    color: var(--muted-foreground);
+    background: none;
     animation: none;
   }
 }

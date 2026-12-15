@@ -8,10 +8,7 @@ function Trace({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="trace"
-      className={cn(
-        "flex w-full min-w-0 flex-col gap-2 *:has-[>[data-slot=trace-line]]:flex *:has-[>[data-slot=trace-line]]:w-fit *:has-[>[data-slot=trace-line]]:max-w-full *:has-[>[data-slot=trace-line]]:min-w-0 *:has-[>[data-slot=trace-line]]:rounded-md *:has-[>[data-slot=trace-line]]:text-left *:has-[>[data-slot=trace-line]]:outline-none *:has-[>[data-slot=trace-line]]:focus-visible:ring-3 *:has-[>[data-slot=trace-line]]:focus-visible:ring-ring/50",
-        className,
-      )}
+      className={cn("flex w-full min-w-0 flex-col gap-0.5", className)}
       {...props}
     />
   );
@@ -31,7 +28,7 @@ function TraceLine({
       data-slot="trace-line"
       data-status={status}
       className={cn(
-        "flex min-h-6 w-fit max-w-full min-w-0 items-center gap-2 text-[13px] text-muted-foreground in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-foreground data-[status=error]:*:data-[slot=trace-icon]:text-destructive",
+        "flex min-h-6 w-full min-w-0 flex-1 items-center gap-1.5 text-[13px] leading-relaxed text-muted-foreground in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-foreground data-[status=error]:*:data-[slot=trace-icon]:text-destructive",
         className,
       )}
       {...props}
@@ -45,7 +42,7 @@ function TraceIcon({ className, ...props }: React.ComponentProps<"span">) {
       data-slot="trace-icon"
       aria-hidden="true"
       className={cn(
-        "flex size-4 shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [[data-slot=trace-title]~&]:-ml-1",
+        "flex size-5 shrink-0 items-center justify-center text-muted-foreground/80 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       {...props}
@@ -54,14 +51,19 @@ function TraceIcon({ className, ...props }: React.ComponentProps<"span">) {
 }
 
 function TraceTitle({ className, ...props }: React.ComponentProps<"span">) {
-  return <span data-slot="trace-title" className={cn("min-w-0 truncate", className)} {...props} />;
+  return (
+    <span data-slot="trace-title" className={cn("min-w-0 flex-1 truncate", className)} {...props} />
+  );
 }
 
 function TraceDescription({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="trace-description"
-      className={cn("shrink-0 text-muted-foreground/70 tabular-nums", className)}
+      className={cn(
+        "shrink-0 text-xs text-muted-foreground/70 tabular-nums whitespace-nowrap",
+        className,
+      )}
       {...props}
     />
   );
@@ -83,7 +85,7 @@ function TraceCollapsible({
   return (
     <Collapsible
       data-slot="trace-collapsible"
-      className={cn("flex w-full min-w-0 flex-col", className)}
+      className={cn("group/trace-collapsible flex w-full min-w-0 flex-col", className)}
       {...props}
     />
   );
@@ -98,15 +100,18 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group/trace-collapsible-trigger flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-0.5 py-0.5 text-left text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
         className,
       )}
       {...props}
     >
       {children}
-      <TraceIcon className="text-muted-foreground/70 transition-transform group-aria-expanded/trace-collapsible-trigger:rotate-90 [&_svg]:size-3.5">
-        <ChevronRightIcon />
-      </TraceIcon>
+      <span
+        aria-hidden="true"
+        className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/60 opacity-70 transition-opacity duration-200 group-hover/trace-collapsible-trigger:opacity-100 group-focus-visible/trace-collapsible-trigger:opacity-100 group-aria-expanded/trace-collapsible-trigger:opacity-100"
+      >
+        <ChevronRightIcon className="size-3 shrink-0 transition-transform duration-200 group-aria-expanded/trace-collapsible-trigger:rotate-90" />
+      </span>
     </CollapsibleTrigger>
   );
 }
@@ -125,7 +130,7 @@ function TraceCollapsibleContent({
       <div
         data-slot="trace-collapsible-content-inner"
         className={cn(
-          "mt-1 mb-1 ml-[calc(--spacing(2)-1px)] min-w-0 border-l border-border pr-1 pl-3.5 text-[13px] leading-relaxed wrap-break-word text-muted-foreground",
+          "min-w-0 pt-1 pb-2 ps-6.5 text-[13px] leading-relaxed wrap-break-word text-muted-foreground",
           className,
         )}
       >

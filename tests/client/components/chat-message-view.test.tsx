@@ -172,6 +172,76 @@ describe("a reply's work line", () => {
     expect(screen.queryByTestId("work-steps")).not.toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "thinking…" })).not.toBeInTheDocument();
   });
+
+  it("renders a reasoning-only turn as one flat collapsible thinking row without nesting", () => {
+    render(
+      <ChatMessageView
+        message={
+          {
+            ...msg({
+              text: "Ready.",
+              reasoning: "First line of thought.\nSecond line of thought.",
+              createdAt: 4000,
+            }),
+            startedAt: 1000,
+          } as TimelineMessage
+        }
+        {...base}
+      />,
+    );
+
+    const work = screen.getByTestId("reply-work");
+    const trigger = screen.getByRole("button", { name: /Thought/ });
+    expect(work).toHaveTextContent("Thought");
+    expect(work).toHaveTextContent("First line of thought. Second line of thought.");
+    expect(work).toHaveTextContent("3.0s");
+    expect(screen.queryByTestId("work-steps")).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    const body = screen.getByTestId("work-steps");
+    expect(body).toHaveTextContent("First line of thought.");
+    expect(body).toHaveTextContent("Second line of thought.");
+    expect(screen.getAllByRole("button", { name: /Thought/ })).toHaveLength(1);
+  });
+
+  it("renders flat key-value arguments, formatted JSON output, and exit code when a step opens", () => {
+    render(
+      <ChatMessageView
+        message={msg({
+          toolCalls: [
+            {
+              id: "t1",
+              name: "call_tool",
+              args: {
+                name: "read_thread",
+                arguments: { limit: 5, view: "messages", includeMeta: true },
+              },
+              status: "error",
+              output: '{"ok":false,"reason":"missing"}',
+              exitCode: 2,
+              approval: "auto",
+              durationMs: 420,
+            },
+          ],
+        })}
+        {...base}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /read thread/ }));
+    const stepButton = screen.getAllByRole("button", { name: /read thread/ })[1];
+    expect(stepButton).toHaveTextContent("auto-approved");
+    expect(stepButton).toHaveTextContent("420ms");
+
+    fireEvent.click(stepButton);
+    expect(document.querySelector('[data-slot="code-block"]')).not.toBeInTheDocument();
+    expect(screen.getByText("limit")).toBeInTheDocument();
+    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(screen.getByText("messages")).toBeInTheDocument();
+    expect(screen.getByText("true")).toBeInTheDocument();
+    expect(screen.getByText('{"ok":false,"reason":"missing"}')).toBeInTheDocument();
+    expect(screen.getByText("exit 2")).toBeInTheDocument();
+  });
 });
 
 describe("a step's screenshot", () => {

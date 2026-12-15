@@ -226,8 +226,39 @@ describe("approval cards act through the owner actions", () => {
         },
       },
     );
+    expect(
+      screen.getByRole("group", { name: "E2E Test wants to fill GitHub login on github.com" }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "For this chat" }));
     expect(decideApproval).toHaveBeenCalledWith(7, "approved", { grant: true });
+  });
+
+  it("renders an accessible group and command surface for vault exec approvals", async () => {
+    card(
+      "exec",
+      {},
+      {
+        extra: {
+          vault: {
+            tool: "exec",
+            handle: "vault:gh",
+            label: "GitHub token",
+            kind: "api_key",
+            target: "gh pr list --limit 5",
+            env: ["GH_TOKEN"],
+            hosts: ["api.github.com"],
+            grantable: false,
+          },
+        },
+      },
+    );
+    const group = screen.getByRole("group", {
+      name: "E2E Test wants to run a command with GitHub token",
+    });
+    expect(group.querySelector("pre")).toHaveTextContent("gh pr list --limit 5");
+    expect(screen.queryByRole("button", { name: "For this chat" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Approve once" }));
+    expect(decideApproval).toHaveBeenCalledWith(7, "approved", { grant: undefined });
   });
 });
 
