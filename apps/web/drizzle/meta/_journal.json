@@ -442,6 +442,13 @@
       "when": 1797277157490,
       "tag": "0062_t3code_only",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1797290000000,
+      "tag": "0063_default_bot",
+      "breakpoints": true
     }
   ]
 }

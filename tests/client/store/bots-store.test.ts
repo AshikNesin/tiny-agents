@@ -29,6 +29,7 @@ function listEntry(id: string, conversationId: string, overrides: Partial<BotLis
     approvals: 0,
     questions: 0,
     pinnedAt: null,
+    isDefault: false,
     ...overrides,
   } satisfies BotListEntry;
 }
@@ -51,6 +52,7 @@ function bot(conversationId: string, overrides: Partial<Bot> = {}): Bot {
     yoloByDefault: false,
     memoryCapturedThrough: null,
     pinnedAt: null,
+    isDefault: false,
     browserProfile: "shared",
     createdAt: FIXED_NOW,
     updatedAt: FIXED_NOW,

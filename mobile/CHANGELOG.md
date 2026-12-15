@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.4
+
+### Patch Changes
+
+- A hand-over that matched no bot now says it went to your default bot, or to the bot you hand the most work to; no "Home" bot is made
+
 ## 0.33.3
 
 ### Patch Changes

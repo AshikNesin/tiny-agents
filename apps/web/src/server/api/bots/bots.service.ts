@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { AgentRuntime } from "@tiny-agents/agent";
 import { db, bots, promptRevisions } from "../../db";
@@ -160,6 +160,15 @@ export async function setPinned(id: string, pinned: boolean) {
   const row = await findBotRow(id);
   const pinnedAt = pinned ? (row.pinnedAt ?? new Date()) : null;
   await updateBotRow(id, { pinnedAt });
+  return getBot(id);
+}
+
+export async function setDefault(id: string, isDefault: boolean) {
+  await findBotRow(id);
+  db.transaction((tx) => {
+    if (isDefault) tx.update(bots).set({ isDefault: false }).where(ne(bots.id, id)).run();
+    tx.update(bots).set({ isDefault }).where(eq(bots.id, id)).run();
+  });
   return getBot(id);
 }
 

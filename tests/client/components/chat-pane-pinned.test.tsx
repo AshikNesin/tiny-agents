@@ -94,6 +94,7 @@ const HOST: Bot = {
   yoloByDefault: false,
   browserProfile: "shared",
   pinnedAt: null,
+  isDefault: false,
   guestIds: [],
   chatStartedAt: NOW,
   memoryCapturedThrough: null,

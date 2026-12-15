@@ -376,8 +376,9 @@ class WireFixturesTest {
 
         val IGNORED: Map<String, Set<String>> = mapOf(
             "get-auth-me" to setOf("$.createdAt", "$.isAdmin"),
+            "get-bots" to setOf("$[].isDefault"),
             "get-bots-id" to setOf(
-                "$.home", "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
+                "$.isDefault", "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
                 "$.memoryCapturedThrough", "$.memoryTidiedAt", "$.updatedAt",
                 "$.autoReview", "$.yoloByDefault", "$.toolPermissions",
             ),

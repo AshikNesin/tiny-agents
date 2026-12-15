@@ -266,13 +266,12 @@ export async function tickCheckins(
       modelId: bots.modelId,
       conversationId: bots.conversationId,
       autonomy: bots.autonomy,
-      home: bots.home,
     })
     .from(bots)
     .where(isNotNull(bots.modelId));
   for (const row of rows) {
     try {
-      if (row.home || row.autonomy === "ask") {
+      if (row.autonomy === "ask") {
         if (latestSlot(now, timeZone) !== null) {
           await followThrough(host, row, now, startOfLocalDay(now, timeZone));
         }

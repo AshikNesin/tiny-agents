@@ -2,7 +2,8 @@
 
 - Status: **accepted** (builds on [0090](0090-bots-check-in-and-suggest-work.md),
   [0091](0091-home-is-the-one-list-of-open-work.md) and
-  [0092](0092-a-watch-is-a-task-that-keeps-looking.md))
+  [0092](0092-a-watch-is-a-task-that-keeps-looking.md); the fallback-bot
+  parts are superseded by [0103](0103-no-fallback-bot-the-owner-picks-a-default.md))
 - Date: 2026-12-13
 
 ## Context
@@ -34,11 +35,13 @@ the phone was pushed for work that did not need the owner.
   found nothing (`QUIET_AFTER` in `shared/checkin.ts`), the bot is not
   asked again that day. A suggestion resets the count.
 - **Every bot follows up.** `tickCheckins` runs the follow-up on stale
-  waiting tasks for the fallback bot and for bots set to work only when
-  asked; those bots still suggest nothing.
+  waiting tasks for bots set to work only when asked; those bots still
+  suggest nothing. (The fallback bot is gone, ADR 0103.)
 - **Code that waits on the owner makes its task Need you.** A code run
   whose thread has `attention` set counts as a wait (`viewTasks`).
-- **The fallback bot is a flag, not a name** (`bots.home`).
+- ~~**The fallback bot is a flag, not a name** (`bots.home`).~~ Superseded
+  by ADR 0103: there is no fallback bot; the column is now
+  `bots.is_default`, the owner's default bot.
 - **The origin of a task is shown** on its page (`originLine`).
 - **Home has a Scheduled tab** that lists what bots do on a schedule;
   each row opens the Routines page.

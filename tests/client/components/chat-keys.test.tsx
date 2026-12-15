@@ -59,6 +59,7 @@ const HOST: Bot = {
   yoloByDefault: false,
   browserProfile: "shared",
   pinnedAt: null,
+  isDefault: false,
   guestIds: [],
   chatStartedAt: new Date().toISOString(),
   memoryCapturedThrough: null,
@@ -77,6 +78,7 @@ const entry = (id: string, extra: Record<string, unknown> = {}) => ({
   approvals: 0,
   questions: 0,
   pinnedAt: null,
+  isDefault: false,
   lastActivityAt: "2026-11-01T00:00:00.000Z",
   ...extra,
 });

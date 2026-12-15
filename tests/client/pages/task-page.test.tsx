@@ -55,6 +55,7 @@ function bot(id: string, name: string): BotListEntry {
     approvals: 0,
     questions: 0,
     pinnedAt: null,
+    isDefault: false,
   };
 }
 

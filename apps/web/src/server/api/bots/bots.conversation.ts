@@ -41,6 +41,7 @@ export interface BotRow {
   yoloByDefault: boolean;
   memoryCapturedThrough: Date | null;
   pinnedAt: Date | null;
+  isDefault: boolean;
   browserProfile: BrowserProfile;
   createdAt: Date;
   updatedAt: Date;

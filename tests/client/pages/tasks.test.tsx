@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-route
 import { GrootUIProvider } from "@groot/ui";
 import { Tasks } from "@/pages/tasks/Tasks";
 import { useBotsStore } from "@/store/bots";
+import { useUiStore } from "@/store/ui";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Routine } from "../../../apps/web/src/shared/api/routines";
 import type {
@@ -74,6 +75,7 @@ function bot(id: string, name: string, overrides: Partial<BotListEntry> = {}): B
     approvals: 0,
     questions: 0,
     pinnedAt: null,
+    isDefault: false,
     ...overrides,
   };
 }
@@ -155,21 +157,70 @@ describe("Tasks page", () => {
     expect(api.sent("POST", "/tasks/hand-over")).toEqual([]);
   });
 
-  it("says plainly who took the work when the fallback bot is the only bot", async () => {
-    useBotsStore.setState({ bots: [] });
+  it("starts the picker on the default bot, listed first and marked", async () => {
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Chief", { isDefault: true })] });
     tasksAre([]);
     api.post("/tasks/hand-over", () => ({
-      task: handed({ bot: { id: "home", name: "Home" } }),
-      routed: "fallback",
+      task: handed({ bot: { id: "b2", name: "Chief" } }),
+      routed: "chosen",
       alternative: null,
     }));
     const user = userEvent.setup();
     mount();
 
+    expect(await screen.findByRole("combobox", { name: "Who takes it" })).toHaveTextContent(
+      "Chief",
+    );
+    await user.type(screen.getByLabelText("What do you want done?"), "Plan my week{Enter}");
+
+    await waitFor(() =>
+      expect(
+        api.sent<TaskHandOverBody>("POST", "/tasks/hand-over").map((request) => request.body),
+      ).toEqual([{ text: "Plan my week", botId: "b2" }]),
+    );
+    expect(await screen.findByText("Handed to Chief")).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Who takes it" }));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Auto, pick a bot for me",
+      "Chief",
+      "Travel",
+    ]);
+    expect(within(options[1]!).getByLabelText("Default bot")).toBeInTheDocument();
+  });
+
+  it("names the default bot when Auto finds no bot whose area fits", async () => {
+    tasksAre([]);
+    api.post("/tasks/hand-over", () => ({
+      task: handed({}),
+      routed: "default",
+      alternative: null,
+    }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.type(
+      await screen.findByLabelText("What do you want done?"),
+      "Find a plumber{Enter}",
+    );
+
+    expect(await screen.findByText("Handed to Travel, your default bot")).toBeInTheDocument();
+  });
+
+  it("asks for a first bot instead of handing over while there are none", async () => {
+    useBotsStore.setState({ bots: [], botsLoaded: true });
+    useUiStore.setState({ botDialogOpen: false });
+    tasksAre([]);
+    const user = userEvent.setup();
+    mount();
+
     await user.type(await screen.findByLabelText("What do you want done?"), "Plan a trip{Enter}");
 
-    expect(await screen.findByText("Handed to Home")).toBeInTheDocument();
-    expect(screen.queryByText(/No bot matched/)).toBeNull();
+    expect(screen.getByText(/You have no bots yet/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hand over" })).toBeDisabled();
+    expect(api.sent("POST", "/tasks/hand-over")).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Create your first bot" }));
+    expect(useUiStore.getState().botDialogOpen).toBe(true);
   });
 
   it("points to Settings → Models on Home when no model can run", async () => {

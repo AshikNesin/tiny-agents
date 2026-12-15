@@ -37,6 +37,7 @@ const bot = (id: string, name: string, description: string): BotListEntry => ({
   approvals: 0,
   questions: 0,
   pinnedAt: null,
+  isDefault: false,
 });
 const BOTS = [bot("b1", "Helper Bot", "Helps"), bot("b2", "Journal Bot", "")];
 

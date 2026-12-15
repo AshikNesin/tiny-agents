@@ -58,6 +58,7 @@ const HOST: Bot = {
   yoloByDefault: false,
   browserProfile: "shared",
   pinnedAt: null,
+  isDefault: false,
   guestIds: [],
   chatStartedAt: new Date().toISOString(),
   memoryCapturedThrough: null,
@@ -80,6 +81,7 @@ function seedStore(bots: Array<{ id: string; name: string; description: string }
       approvals: 0,
       questions: 0,
       pinnedAt: null,
+      isDefault: false,
     })),
     canAnswer: true,
   });

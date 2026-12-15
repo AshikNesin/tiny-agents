@@ -62,6 +62,7 @@ function bot(id: string, name: string): Bot {
     yoloByDefault: false,
     memoryCapturedThrough: null,
     pinnedAt: null,
+    isDefault: false,
     browserProfile: "shared",
     createdAt: FIXED_NOW,
     updatedAt: FIXED_NOW,
@@ -88,6 +89,7 @@ function listed(id: string, name: string): BotListEntry {
     approvals: 0,
     questions: 0,
     pinnedAt: null,
+    isDefault: false,
   };
 }
 

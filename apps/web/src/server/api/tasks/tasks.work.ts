@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { createId } from "@groot/core/utils/id.utils";
@@ -24,7 +24,7 @@ import { taskReportRequestId, taskReportText } from "../../../shared/task-report
 import { onOwnerWait, withdrawFromConversation } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
-import { createBot, getBot } from "../bots/bots.service";
+import { getBot } from "../bots/bots.service";
 import { rememberApproval, withPickedTools, type ApprovalChoice } from "../bots/chats.service";
 import { ownerUserId } from "../people/people.service";
 import type { SideCaller } from "../bots/side-call";
@@ -78,8 +78,6 @@ export function tasksHost(): TasksHost {
   return host;
 }
 
-const HOME_BOT_NAME = "Home";
-const HOME_BOT_DESCRIPTION = "Takes anything that no other bot covers.";
 const TITLE_CHARS = 120;
 const DESCRIPTION_CHARS = 2_000;
 const REPORT_CHARS = 600;
@@ -109,50 +107,52 @@ function taskTitle(text: string): string {
   return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS - 1).trimEnd()}…` : line;
 }
 
-async function candidates(): Promise<RouteCandidate[]> {
-  const rows = await db
+interface Candidate extends RouteCandidate {
+  isDefault: boolean;
+}
+
+async function candidates(): Promise<Candidate[]> {
+  return db
     .select({
       id: bots.id,
       name: bots.name,
       description: bots.description,
+      isDefault: bots.isDefault,
     })
     .from(bots)
-    .where(eq(bots.home, false));
-  return rows;
+    .orderBy(desc(bots.lastActivityAt));
 }
 
 const RECENT_ROUTED = 8;
 
-async function recentTasks(options: readonly RouteCandidate[]): Promise<RecentTask[]> {
+function handedByYou(rows: readonly TaskRow[], options: readonly Candidate[]): TaskRow[] {
+  const known = new Set(options.map((option) => option.id));
+  return rows
+    .filter((row) => row.origin === "you" && row.botId !== null && known.has(row.botId))
+    .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}
+
+function recentTasks(handed: readonly TaskRow[], options: readonly Candidate[]): RecentTask[] {
   const names = new Map(options.map((option) => [option.id, option.name]));
-  return (await listTasks())
-    .filter((row) => row.origin === "you" && row.botId !== null && names.has(row.botId))
-    .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+  return handed
     .slice(0, RECENT_ROUTED)
     .map((row) => ({ title: row.title, bot: names.get(row.botId ?? "") ?? "" }));
 }
 
-async function homeBot(rt: TaskWorkRuntime): Promise<string> {
-  const existing = await db.query.bots.findFirst({
-    where: eq(bots.home, true),
-    columns: { id: true },
-  });
-  if (existing) return existing.id;
-  const model = rt.catalog.forRole("bot_default");
-  if (!model) {
-    throw Boom.badRequest("No model is set up yet. Add one in Settings → Models, then try again.");
-  }
-  const taken = new Set((await db.select({ name: bots.name }).from(bots)).map((row) => row.name));
-  let name = HOME_BOT_NAME;
-  for (let n = 2; taken.has(name); n += 1) name = `${HOME_BOT_NAME} ${n}`;
-  const bot = await createBot({
-    name,
-    description: HOME_BOT_DESCRIPTION,
-    systemPrompt: "",
-    modelId: model.id,
-  });
-  await db.update(bots).set({ home: true }).where(eq(bots.id, bot.id));
-  return bot.id;
+const NO_BOTS_MESSAGE = "You have no bots yet. Create one, then hand work over.";
+
+function defaultOrMostUsed(
+  options: readonly Candidate[],
+  handed: readonly TaskRow[],
+): { botId: string; routed: "default" | "usual" } {
+  const chosen = options.find((option) => option.isDefault);
+  if (chosen) return { botId: chosen.id, routed: "default" };
+  const counts = new Map<string, number>();
+  for (const row of handed) counts.set(row.botId ?? "", (counts.get(row.botId ?? "") ?? 0) + 1);
+  const most = options.reduce((best, option) =>
+    (counts.get(option.id) ?? 0) > (counts.get(best.id) ?? 0) ? option : best,
+  );
+  return { botId: most.id, routed: "usual" };
 }
 
 async function start(host: TasksHost, row: TaskRow, botId: string, text: string): Promise<void> {
@@ -194,11 +194,17 @@ export async function handOver(
     if (!chosen) throw Boom.notFound("Bot not found");
   } else {
     const options = await candidates();
-    const route = await routeRequest(text, options, host.sideCaller, await recentTasks(options));
-    routed = route ? "matched" : "fallback";
-    botId = route?.botId ?? (await homeBot(host.runtime));
-    const other = options.find((option) => option.id === route?.alternativeId);
-    if (other) alternative = { id: other.id, name: other.name };
+    if (options.length === 0) throw Boom.conflict(NO_BOTS_MESSAGE);
+    const handed = handedByYou(await listTasks(), options);
+    const route = await routeRequest(text, options, host.sideCaller, recentTasks(handed, options));
+    if (route) {
+      routed = "matched";
+      botId = route.botId;
+      const other = options.find((option) => option.id === route.alternativeId);
+      if (other) alternative = { id: other.id, name: other.name };
+    } else {
+      ({ botId, routed } = defaultOrMostUsed(options, handed));
+    }
   }
   const title = taskTitle(text);
   const row = await createTask({

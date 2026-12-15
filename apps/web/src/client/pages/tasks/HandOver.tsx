@@ -12,6 +12,8 @@ import { isMac } from "../../lib/platform";
 import { parseQuickTask } from "../../lib/task-quick-add";
 import { useTaskMutations } from "../../queries/tasks";
 import { useBotsStore } from "../../store/bots";
+import { useUiStore } from "../../store/ui";
+import { DefaultBotMark, defaultFirst } from "../../components/DefaultBotMark";
 import { QUIET_SELECT } from "./task-ui";
 
 const ANY_BOT = "any";
@@ -19,8 +21,9 @@ const ANY_BOT = "any";
 const ROUTED_TEXT: Record<TaskHandOver["routed"], (bot: string, botCount: number) => string> = {
   chosen: (bot) => `Handed to ${bot}`,
   matched: (bot) => `Handed to ${bot}, the closest match`,
-  fallback: (bot, botCount) =>
-    botCount > 1 ? `No bot matched, so ${bot} took it` : `Handed to ${bot}`,
+  default: (bot) => `Handed to ${bot}, your default bot`,
+  usual: (bot, botCount) =>
+    botCount > 1 ? `Handed to ${bot}, who takes most of your work` : `Handed to ${bot}`,
 };
 
 const QUIET_BUTTON = "text-muted-foreground h-7 rounded-lg px-2 text-[13px] font-normal";
@@ -30,17 +33,24 @@ export function HandOver({
   only,
   onChanged,
 }: {
-  bots: readonly { id: string; name: string }[];
+  bots: readonly { id: string; name: string; isDefault: boolean }[];
   only: string | null;
   onChanged: () => Promise<unknown>;
 }) {
   const navigate = useNavigate();
   const mutations = useTaskMutations();
   const [text, setText] = useState("");
-  const [botId, setBotId] = useState(ANY_BOT);
+  const [botId, setBotId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
-  const picked = only ?? botId;
+  const defaultBot = bots.find((bot) => bot.isDefault);
+  const picked =
+    only ??
+    (botId && (botId === ANY_BOT || bots.some((bot) => bot.id === botId)) ? botId : null) ??
+    defaultBot?.id ??
+    ANY_BOT;
+  const noBots = useBotsStore((s) => s.botsLoaded && s.bots.length === 0);
+  const openCreateBot = useUiStore((s) => s.openCreateBot);
   const noModel = useBotsStore((s) => s.modelsLoaded && !s.canAnswer);
   const anyProvider = useBotsStore((s) => s.providers.some((provider) => provider.enabled));
   const empty = !text.trim();
@@ -57,7 +67,7 @@ export function HandOver({
 
   const handOver = async () => {
     const request = text.trim();
-    if (!request || busy) return;
+    if (!request || busy || noBots) return;
     setBusy(true);
     try {
       const { task, routed, alternative } = await mutations.handOver.mutateAsync({
@@ -141,9 +151,10 @@ export function HandOver({
             </SelectTrigger>
             <SelectContent position="popper" className="max-h-72">
               <SelectItem value={ANY_BOT}>Auto, pick a bot for me</SelectItem>
-              {bots.map((bot) => (
+              {defaultFirst(bots).map((bot) => (
                 <SelectItem key={bot.id} value={bot.id}>
                   {bot.name}
+                  {bot.isDefault && <DefaultBotMark />}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -178,13 +189,25 @@ export function HandOver({
             className="ml-auto rounded-full"
             aria-label={watching ? "Start watching" : "Hand over"}
             title={watching ? "Start watching" : "Hand over"}
-            disabled={empty || busy}
+            disabled={empty || busy || noBots}
           >
             <ArrowUp />
           </Button>
         </div>
       </form>
-      {noModel && (
+      {noBots && (
+        <p role="status" className="text-muted-foreground mt-3 px-2 text-[13px]">
+          You have no bots yet, so there is no one to hand work to.{" "}
+          <button
+            type="button"
+            onClick={openCreateBot}
+            className="text-foreground underline underline-offset-4"
+          >
+            Create your first bot
+          </button>
+        </p>
+      )}
+      {noModel && !noBots && (
         <p role="status" className="text-muted-foreground mt-3 px-2 text-[13px]">
           {anyProvider ? "No model can run right now" : "No model is set up yet"}, so bots
           can&apos;t start work.{" "}

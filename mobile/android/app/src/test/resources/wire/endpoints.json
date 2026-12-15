@@ -933,6 +933,10 @@
   },
   {
     "method": "PUT",
+    "path": "/api/v1/bots/:id/default"
+  },
+  {
+    "method": "PUT",
     "path": "/api/v1/bots/:id/yolo"
   },
   {

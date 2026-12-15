@@ -16,6 +16,7 @@ interface ConnectionLive {
 
 interface BotsState {
   bots: BotListEntry[];
+  botsLoaded: boolean;
   loading: boolean;
   error: string | null;
   canAnswer: boolean;
@@ -31,6 +32,7 @@ interface BotsState {
   refreshBotsInBackground: () => void;
   markRead: (botId: string) => void;
   togglePin: (botId: string) => Promise<void>;
+  setDefault: (botId: string, isDefault: boolean) => Promise<void>;
   loadBot: (botId: string, options?: { fresh?: boolean }) => Promise<Bot>;
   adoptBot: (bot: Bot) => void;
   forgetBot: (botId: string) => void;
@@ -65,7 +67,7 @@ export function onTasksChanged(listener: () => void): () => void {
 }
 
 export const useBotsStore = create<BotsState>((set, get) => {
-  const list = latestList<BotListEntry>((bots) => set({ bots, loading: false }));
+  const list = latestList<BotListEntry>((bots) => set({ bots, botsLoaded: true, loading: false }));
   const patchBots = (apply: (bot: BotListEntry) => BotListEntry) => {
     list.patch(apply);
     set((state) => ({ bots: state.bots.map(apply) }));
@@ -92,6 +94,7 @@ export const useBotsStore = create<BotsState>((set, get) => {
 
   return {
     bots: [],
+    botsLoaded: false,
     loading: false,
     error: null,
     canAnswer: false,
@@ -138,6 +141,28 @@ export const useBotsStore = create<BotsState>((set, get) => {
       } catch (error) {
         patchBot(botId, { pinnedAt: current.pinnedAt });
         toast.error(errorMessage(error, "Failed to update pin"));
+      }
+    },
+
+    setDefault: async (botId, isDefault) => {
+      const before = get().bots.find((bot) => bot.isDefault)?.id ?? null;
+      const mark = (defaultId: string | null) => {
+        patchBots((bot) => ({ ...bot, isDefault: bot.id === defaultId }));
+        set((state) => ({
+          fullBots: Object.fromEntries(
+            Object.entries(state.fullBots).map(([id, bot]) => [
+              id,
+              { ...bot, isDefault: id === defaultId },
+            ]),
+          ),
+        }));
+      };
+      mark(isDefault ? botId : before === botId ? null : before);
+      try {
+        storeRow(await botsApi.setDefault({ params: { id: botId }, body: { isDefault } }));
+      } catch (error) {
+        mark(before);
+        toast.error(errorMessage(error, "Failed to change the default bot"));
       }
     },
 

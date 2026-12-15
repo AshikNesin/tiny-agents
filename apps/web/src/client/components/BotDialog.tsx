@@ -30,6 +30,7 @@ import { SharingSection } from "./bot-dialog/SharingSection";
 import { SkillsSection } from "./bot-dialog/SkillsSection";
 import { sectionLabelClass } from "./library";
 import { useBotDialogLists } from "./bot-dialog/use-bot-dialog-lists";
+import { DefaultBotRow } from "./bot-dialog/DefaultBotRow";
 
 interface BotDialogProps {
   open: boolean;
@@ -156,6 +157,11 @@ export function BotDialog({
           <Part title="Sharing">
             <SharingSection guests={guests} draft={draft} setDraft={setDraft} />
           </Part>
+          {bot && (
+            <Part title="Hand-overs">
+              <DefaultBotRow bot={bot} />
+            </Part>
+          )}
         </DialogBody>
 
         <BotDialogFooter

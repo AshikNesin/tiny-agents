@@ -33,6 +33,7 @@ export interface BotData {
   yoloByDefault: boolean;
   memoryCapturedThrough: Date | null;
   pinnedAt: Date | null;
+  isDefault: boolean;
   browserProfile: BrowserProfile;
   createdAt: Date;
   updatedAt: Date;
@@ -89,6 +90,10 @@ export type AnswerQuestionsBody = { answers: OwnerAnswer[] } | { dismissed: true
 
 export interface PinBody {
   pinned: boolean;
+}
+
+export interface DefaultBotBody {
+  isDefault: boolean;
 }
 
 export interface YoloBody {
@@ -187,6 +192,7 @@ export const botEndpoints = {
     "/bots/:id/questions/:taskId",
   ),
   pin: endpoint<Bot, PinBody>()("post", "/bots/:id/pin"),
+  setDefault: endpoint<Bot, DefaultBotBody>()("put", "/bots/:id/default"),
   setYolo: endpoint<YoloState, YoloBody>()("put", "/bots/:id/yolo"),
   read: endpoint<Bot>()("post", "/bots/:id/read"),
 };
