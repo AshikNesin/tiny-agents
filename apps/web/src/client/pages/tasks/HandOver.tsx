@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowUp, Eye } from "lucide-react";
 import { Button } from "@groot/ui/button";
@@ -8,16 +8,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@groot/ui/lib/utils";
 import type { TaskHandOver } from "../../../shared/api/tasks";
 import { errorMessage } from "../../lib/errors";
+import { isMac } from "../../lib/platform";
 import { parseQuickTask } from "../../lib/task-quick-add";
 import { useTaskMutations } from "../../queries/tasks";
+import { useBotsStore } from "../../store/bots";
 import { QUIET_SELECT } from "./task-ui";
 
 const ANY_BOT = "any";
 
-const ROUTED_TEXT: Record<TaskHandOver["routed"], (bot: string) => string> = {
+const ROUTED_TEXT: Record<TaskHandOver["routed"], (bot: string, botCount: number) => string> = {
   chosen: (bot) => `Handed to ${bot}`,
   matched: (bot) => `Handed to ${bot}, the closest match`,
-  fallback: (bot) => `No bot matched, so ${bot} took it`,
+  fallback: (bot, botCount) =>
+    botCount > 1 ? `No bot matched, so ${bot} took it` : `Handed to ${bot}`,
 };
 
 const QUIET_BUTTON = "text-muted-foreground h-7 rounded-lg px-2 text-[13px] font-normal";
@@ -38,6 +41,8 @@ export function HandOver({
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
   const picked = only ?? botId;
+  const noModel = useBotsStore((s) => s.modelsLoaded && !s.canAnswer);
+  const anyProvider = useBotsStore((s) => s.providers.some((provider) => provider.enabled));
   const empty = !text.trim();
 
   const moveTo = async (id: string, to: string, name: string) => {
@@ -63,7 +68,7 @@ export function HandOver({
       setText("");
       setWatching(false);
       await onChanged();
-      toast.success(ROUTED_TEXT[routed](task.bot?.name ?? "a bot"), {
+      toast.success(ROUTED_TEXT[routed](task.bot?.name ?? "a bot", bots.length), {
         description: task.title,
         action: { label: "Open", onClick: () => navigate(`/tasks/${task.id}`) },
         ...(alternative
@@ -102,81 +107,92 @@ export function HandOver({
   };
 
   return (
-    <form
-      className="border-input bg-composer focus-within:border-ring rounded-[18px] border shadow-xs"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void handOver();
-      }}
-    >
-      <Textarea
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            void handOver();
-          }
+    <>
+      <form
+        className="border-input bg-composer focus-within:border-ring rounded-[18px] border shadow-xs"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handOver();
         }}
-        rows={1}
-        maxLength={8000}
-        placeholder={watching ? "What should a bot keep an eye on?" : "What do you want done?"}
-        aria-label="What do you want done?"
-        className="max-h-60 min-h-13 resize-none rounded-none border-0 bg-transparent px-4 pt-3.5 pb-1.5 text-[15px] leading-6 shadow-none focus-visible:ring-0 md:text-[15px] dark:bg-transparent"
-      />
-      <div className="flex items-center gap-0.5 px-2 pt-1 pb-2">
-        <Select value={picked} onValueChange={setBotId} disabled={only !== null}>
-          <SelectTrigger aria-label="Who takes it" size="sm" className={QUIET_SELECT}>
-            <SelectValue>
-              {picked === ANY_BOT
-                ? "Auto"
-                : (bots.find((bot) => bot.id === picked)?.name ?? "Auto")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent position="popper" className="max-h-72">
-            <SelectItem value={ANY_BOT}>Auto, pick a bot for me</SelectItem>
-            {bots.map((bot) => (
-              <SelectItem key={bot.id} value={bot.id}>
-                {bot.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-pressed={watching}
-          title="The bot looks a few times a day and tells you only what is new"
-          className={cn(QUIET_BUTTON, watching && "bg-muted text-foreground")}
-          onClick={() => setWatching((on) => !on)}
-        >
-          <Eye /> Watch
-        </Button>
-        {!watching && (
+      >
+        <Textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if ((event.metaKey || event.ctrlKey) && !watching) void addOwn();
+            else void handOver();
+          }}
+          rows={1}
+          maxLength={8000}
+          placeholder={watching ? "What should a bot keep an eye on?" : "What do you want done?"}
+          aria-label="What do you want done?"
+          className="max-h-60 min-h-13 resize-none rounded-none border-0 bg-transparent px-4 pt-3.5 pb-1.5 text-[15px] leading-6 shadow-none focus-visible:ring-0 md:text-[15px] dark:bg-transparent"
+        />
+        <div className="flex items-center gap-0.5 px-2 pt-1 pb-2">
+          <Select value={picked} onValueChange={setBotId} disabled={only !== null}>
+            <SelectTrigger aria-label="Who takes it" size="sm" className={QUIET_SELECT}>
+              <SelectValue>
+                {picked === ANY_BOT
+                  ? "Auto"
+                  : (bots.find((bot) => bot.id === picked)?.name ?? "Auto")}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-h-72">
+              <SelectItem value={ANY_BOT}>Auto, pick a bot for me</SelectItem>
+              {bots.map((bot) => (
+                <SelectItem key={bot.id} value={bot.id}>
+                  {bot.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            title="Keep it as your own to-do"
-            className={QUIET_BUTTON}
-            disabled={empty || busy}
-            onClick={() => void addOwn()}
+            aria-pressed={watching}
+            title="The bot looks a few times a day and tells you only what is new"
+            className={cn(QUIET_BUTTON, watching && "bg-muted text-foreground")}
+            onClick={() => setWatching((on) => !on)}
           >
-            Just a to-do
+            <Eye /> Watch
           </Button>
-        )}
-        <Button
-          type="submit"
-          size="icon-sm"
-          className="ml-auto rounded-full"
-          aria-label={watching ? "Start watching" : "Hand over"}
-          title={watching ? "Start watching" : "Hand over"}
-          disabled={empty || busy}
-        >
-          <ArrowUp />
-        </Button>
-      </div>
-    </form>
+          {!watching && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              title={`Keep it as your own to-do (${isMac() ? "⌘↵" : "Ctrl+↵"})`}
+              className={QUIET_BUTTON}
+              disabled={empty || busy}
+              onClick={() => void addOwn()}
+            >
+              Just a to-do
+            </Button>
+          )}
+          <Button
+            type="submit"
+            size="icon-sm"
+            className="ml-auto rounded-full"
+            aria-label={watching ? "Start watching" : "Hand over"}
+            title={watching ? "Start watching" : "Hand over"}
+            disabled={empty || busy}
+          >
+            <ArrowUp />
+          </Button>
+        </div>
+      </form>
+      {noModel && (
+        <p role="status" className="text-muted-foreground mt-3 px-2 text-[13px]">
+          {anyProvider ? "No model can run right now" : "No model is set up yet"}, so bots
+          can&apos;t start work.{" "}
+          <Link to="/settings/models" className="text-foreground underline underline-offset-4">
+            Add a model
+          </Link>
+        </p>
+      )}
+    </>
   );
 }

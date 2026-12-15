@@ -335,6 +335,7 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
       {held.length > 0 && (
         <QueuedMessages
           held={held}
+          waitingOnYou={parked}
           onWithdraw={(requestId) => void withdrawQueued(requestId)}
           onEdit={(item) => void editQueued(item)}
         />

@@ -28,7 +28,7 @@ import { PaneTabs } from "../../components/PaneTabs";
 import { HandOver } from "./HandOver";
 import { TaskEditor } from "./TaskEditor";
 import { TaskScheduled, useScheduled } from "./TaskScheduled";
-import { TaskWaitsInPlace } from "./TaskWaits";
+import { BotWaitsInPlace, TaskWaitsInPlace } from "./TaskWaits";
 import { formatDue } from "./task-dates";
 import {
   QUIET_SELECT,
@@ -352,6 +352,7 @@ function InboxItem({
             <ArrowUpRight className="size-3.5" aria-hidden />
           </span>
         </Link>
+        {row.kind === "bot" && <BotWaitsInPlace botId={row.bot.id} botName={row.bot.name} />}
       </TriageCard>
     );
   }
@@ -568,7 +569,7 @@ function TaskRow({
             </span>
           )}
         </button>
-        {(flagged || task.bot || (task.state === "review" && task.closeProposed)) && (
+        {(flagged || task.bot || task.state === "review") && (
           <span className="text-muted-foreground/70 flex shrink-0 items-center gap-2 text-xs">
             {flagged && (
               <span
@@ -581,14 +582,16 @@ function TaskRow({
               </span>
             )}
             {task.bot && <span className="max-w-32 truncate">{task.bot.name}</span>}
-            {task.state === "review" && task.closeProposed && (
+            {task.state === "review" && (
               <Button
                 size="sm"
-                variant="outline"
-                aria-label={`Close "${task.title}"`}
+                variant={task.closeProposed ? "outline" : "ghost"}
+                aria-label={`Mark "${task.title}" done`}
+                title={task.closeProposed ? "The bot says this is finished" : "Mark done"}
                 onClick={() => void onToggle(task)}
               >
-                Close
+                <Check aria-hidden />
+                Done
               </Button>
             )}
           </span>

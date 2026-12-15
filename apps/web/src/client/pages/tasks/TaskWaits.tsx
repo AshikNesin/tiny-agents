@@ -1,4 +1,5 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { useStore } from "zustand";
 import { ChevronRight, KeyRound, MessageCircleQuestion, Shield } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
@@ -6,7 +7,13 @@ import { cn } from "@groot/ui/lib/utils";
 import { gatedCall, MAX_ANSWER_TEXT } from "@tiny-agents/agent/wire";
 import type { Task } from "../../../shared/api/tasks";
 import type { ChatToolCall, OwnerAnswer, OwnerQuestion } from "../../lib/chat-types";
-import { OwnerActionsProvider, type OwnerActions, useOwnerDecision } from "../../lib/owner-actions";
+import {
+  OwnerActionsProvider,
+  type OwnerActions,
+  useHttpOwnerActions,
+  useOwnerDecision,
+} from "../../lib/owner-actions";
+import { chatSessions } from "../../store/chats";
 import { approvalText, vaultApprovalText, type ToolLabelCatalog } from "../../lib/tool-call-text";
 import { viewOf } from "../../lib/tool-call-view";
 import { useToolLabels } from "../../lib/use-tool-labels";
@@ -437,7 +444,6 @@ export function TaskWaitsInPlace({
     () => ({ ...taskActions, skipHint: "Or open the task and reply to skip these questions." }),
     [taskActions],
   );
-  const labels = useToolLabels();
   const open = (thread.latest?.messages ?? []).flatMap((message) =>
     (message.toolCalls ?? []).filter(
       (call) =>
@@ -463,11 +469,63 @@ export function TaskWaitsInPlace({
     return null;
   }
 
-  const botName = task.bot?.name ?? "The bot";
+  return (
+    <WaitCards
+      calls={open}
+      handoffs={openHandoffs}
+      actions={actions}
+      botName={task.bot?.name ?? "The bot"}
+    />
+  );
+}
+
+export function BotWaitsInPlace({ botId, botName }: { botId: string; botName: string }) {
+  const session = useStore(chatSessions.store, (s) => s.sessions[botId]);
+  useEffect(() => {
+    chatSessions.open(botId, null);
+    return () => chatSessions.close(botId);
+  }, [botId]);
+  const http = useHttpOwnerActions(botId);
+  const actions = useMemo(
+    () => ({ ...http, skipHint: "Or open the chat and reply to skip these questions." }),
+    [http],
+  );
+  const open = (session?.messages ?? []).flatMap((message) =>
+    (message.toolCalls ?? []).filter(
+      (call) => WAITING.has(call.status) && call.taskId !== undefined,
+    ),
+  );
+  if (!session?.loaded) {
+    return (
+      <div
+        aria-hidden="true"
+        className="flex flex-col gap-2 border-t border-border/60 bg-muted/20 px-3.5 py-2.5"
+      >
+        <div className="h-3.5 w-2/3 animate-pulse rounded bg-muted" />
+        <div className="h-7 w-40 animate-pulse rounded-md bg-muted" />
+      </div>
+    );
+  }
+  return <WaitCards calls={open} handoffs={[]} actions={actions} botName={botName} />;
+}
+
+function WaitCards({
+  calls,
+  handoffs,
+  actions,
+  botName,
+}: {
+  calls: ChatToolCall[];
+  handoffs: Task["code"];
+  actions: OwnerActions;
+  botName: string;
+}) {
+  const labels = useToolLabels();
+  if (calls.length === 0 && handoffs.length === 0) return null;
   return (
     <OwnerActionsProvider actions={actions}>
       <div className="flex flex-col divide-y divide-border/60 border-t border-border/60 bg-muted/20">
-        {open.map((call) => {
+        {calls.map((call) => {
           const view = viewOf(call, { readOnly: false });
           return (
             <div key={call.id} data-waiting={view.anchor} className="min-w-0 px-3.5 py-2.5">
@@ -496,7 +554,7 @@ export function TaskWaitsInPlace({
             </div>
           );
         })}
-        {openHandoffs.map((handoff) => (
+        {handoffs.map((handoff) => (
           <div key={handoff.id} className="min-w-0 px-3.5 py-2.5">
             <HandoffSummary handoff={handoff} actions compact />
           </div>

@@ -19,6 +19,7 @@ interface BotsState {
   loading: boolean;
   error: string | null;
   canAnswer: boolean;
+  modelsLoaded: boolean;
   providers: ProviderSummary[];
   defaultModel?: string;
   models: CatalogModel[];
@@ -94,6 +95,7 @@ export const useBotsStore = create<BotsState>((set, get) => {
     loading: false,
     error: null,
     canAnswer: false,
+    modelsLoaded: false,
     providers: [],
     defaultModel: undefined,
     models: [],
@@ -115,6 +117,7 @@ export const useBotsStore = create<BotsState>((set, get) => {
         const { models, defaultModelId, canAnswer, providers } = await botsApi.models();
         set({
           canAnswer,
+          modelsLoaded: true,
           providers,
           models,
           defaultModel: defaultModelId ?? undefined,

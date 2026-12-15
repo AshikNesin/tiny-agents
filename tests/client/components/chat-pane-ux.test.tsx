@@ -295,6 +295,39 @@ describe("ChatPane composer — one action button", () => {
     expect(sends()[0]!.body).toMatchObject({ text: "then do this", whenBusy: "followUp" });
   });
 
+  it("says a message sent while an approval waits goes out once you answer, not that it steers", async () => {
+    seedStore();
+    await renderPane();
+    botStream("host").send({
+      type: "snapshot",
+      state: {
+        messages: [
+          {
+            id: "e1",
+            role: "assistant",
+            text: "",
+            status: "streaming",
+            createdAt: 1_000,
+            toolCalls: [
+              {
+                id: "c1",
+                name: "pay_invoice",
+                args: { amount: 120 },
+                status: "awaiting_approval",
+                taskId: 3,
+              },
+            ],
+          },
+        ],
+        busy: true,
+        queued: [{ requestId: "req-s1", mode: "steer", text: "use the work card" }],
+      },
+    });
+    const row = await screen.findByTestId("queued-bubble");
+    expect(row).toHaveTextContent("After you answeruse the work card");
+    expect(row).not.toHaveTextContent("Steering");
+  });
+
   it("takes a queued message back into the composer to edit it", async () => {
     const composer = await renderBusy(true);
     botStream("host").send({
