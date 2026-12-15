@@ -1,5 +1,6 @@
 import { Button } from "@groot/ui/button";
 import { DialogFooter } from "@groot/ui/dialog";
+import { Link } from "react-router-dom";
 import type { Bot } from "../../../shared/api/bots";
 
 export function BotDialogFooter({
@@ -8,6 +9,7 @@ export function BotDialogFooter({
   deleting,
   saving,
   canSave,
+  noModel,
   onAskDelete,
   onCancelDelete,
   onDelete,
@@ -19,6 +21,7 @@ export function BotDialogFooter({
   deleting: boolean;
   saving: boolean;
   canSave: boolean;
+  noModel: boolean;
   onAskDelete: () => void;
   onCancelDelete: () => void;
   onDelete: () => void;
@@ -38,7 +41,19 @@ export function BotDialogFooter({
       </div>
     </DialogFooter>
   ) : (
-    <DialogFooter className={bot ? "sm:justify-between" : undefined}>
+    <DialogFooter className={bot || noModel ? "sm:items-center sm:justify-between" : undefined}>
+      {noModel && !bot && (
+        <p role="status" className="text-muted-foreground text-sm">
+          No model yet.{" "}
+          <Link
+            to="/settings/models"
+            onClick={onCancel}
+            className="text-foreground underline underline-offset-4"
+          >
+            Add a model
+          </Link>
+        </p>
+      )}
       {bot && (
         <Button
           variant="ghost"

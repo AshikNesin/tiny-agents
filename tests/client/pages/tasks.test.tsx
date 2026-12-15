@@ -236,6 +236,25 @@ describe("Tasks page", () => {
     await waitFor(() => expect(screen.queryByRole("link", { name: "Add a model" })).toBeNull());
   });
 
+  it("sends a first-time owner to add a model before a bot, since a bot can't be made without one", async () => {
+    useBotsStore.setState({ bots: [], botsLoaded: true, modelsLoaded: true, canAnswer: false });
+    tasksAre([]);
+    mount();
+
+    expect(await screen.findByRole("link", { name: "Add a model" })).toHaveAttribute(
+      "href",
+      "/settings/models",
+    );
+    expect(screen.queryByRole("button", { name: "Create your first bot" })).toBeNull();
+  });
+
+  it("is ready to type on Home without a click", async () => {
+    tasksAre([]);
+    mount();
+
+    await waitFor(() => expect(screen.getByLabelText("What do you want done?")).toHaveFocus());
+  });
+
   it("keeps what you typed as your own to-do, with its date and priority read out of it", async () => {
     tasksAre([]);
     api.post("/tasks", () => task({}));
@@ -822,6 +841,16 @@ describe("Tasks page", () => {
 
     expect(await screen.findByLabelText("Brief")).toHaveTextContent(
       "1 needs you · 1 ready for review · 1 waiting on someone else",
+    );
+  });
+
+  it("counts a bot's own chat that waits on you in the brief, as Needs you does", async () => {
+    tasksAre([handed({ id: "t2", state: "review", result: "Booked" })]);
+    useBotsStore.setState({ bots: [bot("b2", "Inbox", { questions: 1 })] });
+    mount();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("Brief")).toHaveTextContent("1 needs you · 1 ready for review"),
     );
   });
 

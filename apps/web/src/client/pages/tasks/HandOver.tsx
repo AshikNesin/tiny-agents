@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowUp, Eye } from "lucide-react";
@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@groot/ui/lib/utils";
 import type { TaskHandOver } from "../../../shared/api/tasks";
 import { errorMessage } from "../../lib/errors";
+import { prefersCoarsePointer } from "../../lib/composer-browser";
 import { isMac } from "../../lib/platform";
 import { parseQuickTask } from "../../lib/task-quick-add";
 import { useTaskMutations } from "../../queries/tasks";
@@ -40,6 +41,10 @@ export function HandOver({
   const navigate = useNavigate();
   const mutations = useTaskMutations();
   const [text, setText] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!prefersCoarsePointer()) field.current?.focus({ preventScroll: true });
+  }, []);
   const [botId, setBotId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
@@ -126,6 +131,7 @@ export function HandOver({
         }}
       >
         <Textarea
+          ref={field}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -195,26 +201,28 @@ export function HandOver({
           </Button>
         </div>
       </form>
-      {noBots && (
+      {noModel ? (
         <p role="status" className="text-muted-foreground mt-3 px-2 text-[13px]">
-          You have no bots yet, so there is no one to hand work to.{" "}
-          <button
-            type="button"
-            onClick={openCreateBot}
-            className="text-foreground underline underline-offset-4"
-          >
-            Create your first bot
-          </button>
-        </p>
-      )}
-      {noModel && !noBots && (
-        <p role="status" className="text-muted-foreground mt-3 px-2 text-[13px]">
-          {anyProvider ? "No model can run right now" : "No model is set up yet"}, so bots
-          can&apos;t start work.{" "}
+          {anyProvider ? "No model can run right now" : "No model is set up yet"}, so{" "}
+          {noBots ? "a bot has nothing to think with" : "bots can't start work"}.{" "}
           <Link to="/settings/models" className="text-foreground underline underline-offset-4">
             Add a model
           </Link>
+          {noBots && " first."}
         </p>
+      ) : (
+        noBots && (
+          <p role="status" className="text-muted-foreground mt-3 px-2 text-[13px]">
+            You have no bots yet, so there is no one to hand work to.{" "}
+            <button
+              type="button"
+              onClick={openCreateBot}
+              className="text-foreground underline underline-offset-4"
+            >
+              Create your first bot
+            </button>
+          </p>
+        )
       )}
     </>
   );

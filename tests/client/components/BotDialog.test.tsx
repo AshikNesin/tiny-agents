@@ -3,6 +3,7 @@ import { render as renderPlain, screen, waitFor } from "@testing-library/react";
 import { AppQueryProvider } from "../query-provider";
 import userEvent from "@testing-library/user-event";
 import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import { BotDialog } from "@/components/BotDialog";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { Connection } from "../../../apps/web/src/shared/api/connections";
@@ -11,7 +12,12 @@ import type { Skill } from "../../../apps/web/src/shared/api/skills";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 
-const render = (ui: React.ReactElement) => renderPlain(ui, { wrapper: AppQueryProvider });
+const Wrapper = ({ children }: { children: React.ReactNode }) => (
+  <MemoryRouter>
+    <AppQueryProvider>{children}</AppQueryProvider>
+  </MemoryRouter>
+);
+const render = (ui: React.ReactElement) => renderPlain(ui, { wrapper: Wrapper });
 
 let api: ReturnType<typeof fakeApi>;
 
@@ -117,6 +123,66 @@ describe("BotDialog", () => {
         guestIds: [],
       },
     ]);
+  });
+
+  it("creates a bot with Enter in the Name field, no reach for the mouse", async () => {
+    api.post("/bots", (request) => ({ ...editing, ...(request.body as object), id: "b2" }));
+    const onSaved = vi.fn();
+    render(
+      <BotDialog
+        open
+        onOpenChange={() => {}}
+        models={models}
+        defaultModelId="test-model"
+        bot={null}
+        onSaved={onSaved}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Name"));
+    await user.keyboard("Scout{Enter}");
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(
+      api.sent("POST", "/bots").map((request) => (request.body as { name: string }).name),
+    ).toEqual(["Scout"]);
+  });
+
+  it("links to Settings when there are no skills or guests to pick, and closes on the way", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <BotDialog
+        open
+        onOpenChange={onOpenChange}
+        models={models}
+        defaultModelId="test-model"
+        bot={null}
+        onSaved={() => {}}
+      />,
+    );
+    const skills = await screen.findByRole("link", { name: "Create or import one" });
+    expect(skills).toHaveAttribute("href", "/skills");
+    expect(screen.getByRole("link", { name: "Connect an app" })).toHaveAttribute(
+      "href",
+      "/connections",
+    );
+    expect(screen.getByRole("link", { name: "Add a guest" })).toHaveAttribute(
+      "href",
+      "/settings/people",
+    );
+    await userEvent.setup().click(skills);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("says why Create is off when there is no model, with the way to add one", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <BotDialog open onOpenChange={onOpenChange} models={[]} bot={null} onSaved={() => {}} />,
+    );
+    await userEvent.setup().type(screen.getByLabelText("Name"), "Scout");
+    expect(screen.getByRole("button", { name: /create bot/i })).toBeDisabled();
+    const link = screen.getByRole("link", { name: "Add a model" });
+    expect(link).toHaveAttribute("href", "/settings/models");
   });
 
   it("leaves tool permissions, YOLO and auto-review as stored when an edit is saved", async () => {
