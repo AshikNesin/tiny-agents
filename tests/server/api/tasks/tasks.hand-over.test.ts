@@ -117,16 +117,62 @@ describe("handing a task over", () => {
     );
   });
 
-  it("falls back to a Home bot when no bot's area covers the request", async () => {
+  it("gives the owner's default bot a request no bot's area covers, and makes no new bot", async () => {
     await open({ reply: () => "On it." }, "0");
+    const chief = await bot("Chief", "Runs my day");
     await bot("Website", "Maintains the site");
+    const marked = await call<{ isDefault: boolean }>(`/bots/${chief.id}/default`, {
+      method: "PUT",
+      json: { isDefault: true },
+    });
+    expect(marked.body.data).toMatchObject({ isDefault: true });
 
     const handed = await call<TaskHandOver>("/tasks/hand-over", {
       method: "POST",
       json: { text: "Find a plumber" },
     });
 
-    expect(handed.body.data).toMatchObject({ routed: "fallback", task: { bot: { name: "Home" } } });
+    expect(handed.status).toBe(201);
+    expect(handed.body.data).toMatchObject({
+      routed: "default",
+      alternative: null,
+      task: { bot: { id: chief.id, name: "Chief" } },
+    });
+    expect((await db.select({ name: bots.name }).from(bots)).map((row) => row.name).sort()).toEqual(
+      ["Chief", "Website"],
+    );
+  });
+
+  it("without a default, gives an unmatched request to the bot handed the most work", async () => {
+    await open({ reply: () => "On it." }, "0");
+    await bot("Website", "Maintains the site");
+    const travel = await bot("Travel", "Books trips and hotels");
+    for (const text of ["Book Lisbon", "Book Porto"]) {
+      await call("/tasks/hand-over", { method: "POST", json: { text, botId: travel.id } });
+    }
+    await bot("Garden", "Looks after the plants");
+
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Find a plumber" },
+    });
+
+    expect(handed.body.data).toMatchObject({ routed: "usual", task: { bot: { name: "Travel" } } });
+  });
+
+  it("refuses a hand-over with a clear message while the owner has no bot", async () => {
+    await open({ reply: () => "On it." }, "1");
+
+    const handed = await call("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Find a plumber" },
+    });
+
+    expect(handed.status).toBe(409);
+    expect(JSON.stringify(handed.body)).toContain(
+      "You have no bots yet. Create one, then hand work over.",
+    );
+    expect(await db.select({ id: bots.id }).from(bots)).toEqual([]);
   });
 
   it("uses the bot the owner chose without asking the router", async () => {
@@ -484,21 +530,25 @@ describe("handing a task over", () => {
     ).toBe(404);
   });
 
-  it("keeps the fallback bot apart from a bot the owner happens to call Home", async () => {
-    await open({ reply: () => "On it." }, "0");
-    const mine = await bot("Home", "Looks after the house");
+  it("keeps one default bot at a time, and lets the owner clear it", async () => {
+    await open({});
+    const chief = await bot("Chief");
+    const ops = await bot("Ops");
+    const flagged = async () =>
+      (await db.select({ id: bots.id }).from(bots).where(eq(bots.isDefault, true))).map(
+        (row) => row.id,
+      );
 
-    const handed = await call<TaskHandOver>("/tasks/hand-over", {
-      method: "POST",
-      json: { text: "File my taxes" },
-    });
-
-    expect(handed.status).toBe(201);
-    const fallback = handed.body.data!.task.bot!;
-    expect(fallback).toEqual({ id: fallback.id, name: "Home 2" });
-    expect(fallback.id).not.toBe(mine.id);
-    const flagged = await db.select({ id: bots.id }).from(bots).where(eq(bots.home, true));
-    expect(flagged).toEqual([{ id: fallback.id }]);
+    await call(`/bots/${chief.id}/default`, { method: "PUT", json: { isDefault: true } });
+    expect(await flagged()).toEqual([chief.id]);
+    await call(`/bots/${ops.id}/default`, { method: "PUT", json: { isDefault: true } });
+    expect(await flagged()).toEqual([ops.id]);
+    const listed = await call<{ id: string; isDefault: boolean }[]>("/bots");
+    expect(
+      Object.fromEntries(listed.body.data!.map((entry) => [entry.id, entry.isDefault])),
+    ).toEqual({ [chief.id]: false, [ops.id]: true });
+    await call(`/bots/${ops.id}/default`, { method: "PUT", json: { isDefault: false } });
+    expect(await flagged()).toEqual([]);
   });
 
   it("marks a finished task as proposed to close, until the owner replies on it", async () => {

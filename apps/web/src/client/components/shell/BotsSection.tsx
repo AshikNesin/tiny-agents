@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { MoreHorizontal, Pencil, Pin, PinOff, Plus } from "lucide-react";
+import { MoreHorizontal, Pencil, Pin, PinOff, Plus, Star, StarOff } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +22,7 @@ import { useViewer, viewerRole } from "../../queries/viewer";
 import { useWorkingBotIds } from "../../queries/tasks";
 import { useUiStore } from "../../store/ui";
 import { BotAvatar } from "../BotAvatar";
+import { DefaultBotMark } from "../DefaultBotMark";
 import { MoreRow, SidebarSection } from "./SidebarSection";
 import { SIDEBAR_ICON_BUTTON, SIDEBAR_ROW } from "./SidebarFrame";
 
@@ -74,6 +75,7 @@ function BotRow({
   onNavigate: () => void;
 }) {
   const togglePin = useBotsStore((s) => s.togglePin);
+  const setDefault = useBotsStore((s) => s.setDefault);
   const openEditBot = useUiStore((s) => s.openEditBot);
   const owner = viewerRole(useViewer()) === "owner";
   const pinned = bot.pinnedAt !== null;
@@ -94,7 +96,10 @@ function BotRow({
         className={SIDEBAR_ROW}
       >
         <BotAvatar name={bot.name} className="size-4.5 text-[10px]" />
-        <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <span className="truncate">{bot.name}</span>
+          {bot.isDefault && <DefaultBotMark />}
+        </span>
         {preview && (
           <span id={previewId} className="sr-only">
             {preview}
@@ -126,6 +131,10 @@ function BotRow({
             <DropdownMenuItem onSelect={() => void togglePin(bot.id)}>
               {pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
               {pinned ? "Unpin" : "Pin"}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void setDefault(bot.id, !bot.isDefault)}>
+              {bot.isDefault ? <StarOff className="size-4" /> : <Star className="size-4" />}
+              {bot.isDefault ? "Remove as default" : "Make default"}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void openEditBot(bot.id)}>
               <Pencil className="size-4" /> Edit bot

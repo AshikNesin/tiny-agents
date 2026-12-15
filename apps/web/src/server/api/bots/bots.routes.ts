@@ -29,6 +29,7 @@ import {
   approvalSchema,
   chatHistorySchema,
   createBotSchema,
+  defaultBotSchema,
   pinBotSchema,
   rewindChatSchema,
   yoloSchema,
@@ -262,6 +263,12 @@ router.on(E.pin, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, pinBotSchema);
   return reply(c, await botsService.setPinned(id, payload.pinned));
+});
+
+router.on(E.setDefault, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const payload = await parseBody(c, defaultBotSchema);
+  return reply(c, await botsService.setDefault(id, payload.isDefault));
 });
 
 router.on(E.setYolo, "signedIn", async (c) => {

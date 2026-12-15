@@ -43,6 +43,7 @@ const bot: Bot = {
   approvals: 0,
   questions: 0,
   pinnedAt: null,
+  isDefault: false,
   unread: false,
   replying: false,
 } as unknown as Bot;

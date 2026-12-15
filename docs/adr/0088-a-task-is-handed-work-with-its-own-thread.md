@@ -1,6 +1,6 @@
 # ADR 0088: A task is handed work with its own thread
 
-- Status: **accepted**, the Native worker and the code thread parts are removed by the move to T3 Code only ([Code](../features/code.md)) (amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): "Always allow" and vault grants work on a task; amended by [0100](0100-code-work-goes-to-t3-code-by-default.md): code work goes to T3 Code by default, not only complex work)
+- Status: **accepted**, the Native worker and the code thread parts are removed by the move to T3 Code only ([Code](../features/code.md)) (amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): "Always allow" and vault grants work on a task; amended by [0100](0100-code-work-goes-to-t3-code-by-default.md): code work goes to T3 Code by default, not only complex work; the Home bot is superseded by [0103](0103-no-fallback-bot-the-owner-picks-a-default.md): no bot is ever created, and unmatched work goes to the owner's default bot)
 - Date: 2026-12-13
 
 ## Context
@@ -36,7 +36,8 @@ for one place to hand work over and one list of what needs them.
   the text and an optional bot. With no bot, `routeRequest` in
   `tasks.router.ts` asks a small model call which bot's area covers the
   request. When none does, or no model answers, the task goes to the
-  Home bot, which the app creates on first use. The routing is a guess
+  owner's default bot, else the bot handed the most work (superseded by
+  ADR 0103; the app no longer creates a Home bot). The routing is a guess
   the owner can override by choosing the bot.
 - **A bot says who it waits for in its last line.** A reply that ends
   with a line starting with `WAITING_MARK` marks the task as waiting on

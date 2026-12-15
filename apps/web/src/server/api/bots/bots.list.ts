@@ -43,6 +43,7 @@ function toListEntry(
     replying,
     ...waiting,
     pinnedAt: bot.pinnedAt,
+    isDefault: bot.isDefault,
   };
 }
 

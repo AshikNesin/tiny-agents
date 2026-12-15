@@ -271,6 +271,39 @@ describe("global command palette", () => {
     });
   });
 
+  it("lists the default bot first, marked, when picking a bot", async () => {
+    const chief = { ...CODE_BOT, isDefault: true };
+    api.get("/bots", () => [TRAVEL_BOT, chief]);
+    useBotsStore.setState({ bots: [TRAVEL_BOT, chief] });
+    const user = userEvent.setup();
+    renderShell("owner");
+    await screen.findByTestId("where");
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+    });
+    await user.click(await screen.findByPlaceholderText("Type a command or search…"));
+    await user.paste("Plan my week");
+    await user.click(
+      await within(await screen.findByRole("listbox")).findByRole("option", {
+        name: /Hand over to a specific bot/,
+      }),
+    );
+
+    const options = await within(await screen.findByRole("listbox")).findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      expect.stringMatching(/^Code Assistant.*Default bot/),
+      expect.stringMatching(/^Auto/),
+      expect.stringMatching(/^Travel Planner/),
+    ]);
+    await user.click(options[0]!);
+
+    await waitFor(() => expect(api.sent("POST", "/tasks/hand-over")).toHaveLength(1));
+    expect(api.sent("POST", "/tasks/hand-over")[0]!.body).toEqual({
+      text: "Plan my week",
+      botId: "bot-code",
+    });
+  });
+
   it("does not show quick task actions to guests", async () => {
     const user = userEvent.setup();
     renderShell("guest");

@@ -38,6 +38,7 @@ function stored(id: string, pinnedAt: string | null): Bot {
     yoloByDefault: false,
     memoryCapturedThrough: null,
     pinnedAt,
+    isDefault: false,
     browserProfile: "shared",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -64,6 +65,7 @@ function bot(id: string, overrides: Partial<BotListEntry> = {}): BotListEntry {
     approvals: 0,
     questions: 0,
     pinnedAt: null,
+    isDefault: false,
     ...overrides,
   };
 }
@@ -199,6 +201,35 @@ describe("BotsSection", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Bot a actions" }));
     expect(await screen.findByRole("menuitem", { name: "Unpin" })).toBeInTheDocument();
+  });
+
+  it("makes a bot the one default from the row menu, and marks it in the list", async () => {
+    api.put("/bots/b/default", () => ({ ...stored("b", null), isDefault: true }));
+    await renderSection([bot("a", { isDefault: true }), bot("b")]);
+    expect(
+      within(screen.getByRole("link", { name: "Bot a" })).getByLabelText("Default bot"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Bot b actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Make default" }));
+
+    await waitFor(() =>
+      expect(api.sent("PUT", "/bots/b/default").map((request) => request.body)).toEqual([
+        { isDefault: true },
+      ]),
+    );
+    expect(useBotsStore.getState().bots.map((entry) => [entry.id, entry.isDefault])).toEqual([
+      ["a", false],
+      ["b", true],
+    ]);
+    expect(
+      within(screen.getByRole("link", { name: "Bot b" })).getByLabelText("Default bot"),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: "Bot a" })).queryByLabelText("Default bot"),
+    ).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Bot b actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Remove as default" })).toBeInTheDocument();
   });
 
   it("rolls the pin back when the server refuses", async () => {

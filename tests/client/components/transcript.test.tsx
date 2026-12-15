@@ -131,6 +131,7 @@ describe("Past chat transcript", () => {
     yoloByDefault: false,
     browserProfile: "shared",
     pinnedAt: null,
+    isDefault: false,
     guestIds: [],
     chatStartedAt: "2026-10-30T00:00:00.000Z",
     memoryCapturedThrough: null,

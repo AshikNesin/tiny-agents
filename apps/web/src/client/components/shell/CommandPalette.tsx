@@ -2,7 +2,16 @@ import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "r
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowUpRight, Bot, Calendar, CheckSquare, Sparkles, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Bot,
+  Calendar,
+  CheckSquare,
+  Sparkles,
+  Star,
+  Users,
+} from "lucide-react";
 import type { CommandGroupEntry } from "@groot/shell/components/CommandPalette";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import {
@@ -25,6 +34,7 @@ import { errorMessage } from "../../lib/errors";
 import { parseQuickTask, type QuickTask } from "../../lib/task-quick-add";
 import { TASKS_KEY } from "../../lib/tasks-api";
 import { formatDue } from "../../pages/tasks/task-dates";
+import { DEFAULT_BOT_HINT, defaultFirst } from "../DefaultBotMark";
 import { useTaskMutations } from "../../queries/tasks";
 
 const ALL_TAB = "all";
@@ -36,7 +46,8 @@ const QUICK_ADD_TODO = `${QUICK_PREFIX}add-todo`;
 const HAND_OVER_TOAST: Record<TaskHandOver["routed"], (bot: string) => string> = {
   chosen: (bot) => `Handed to ${bot}`,
   matched: (bot) => `Handed to ${bot}, the closest match`,
-  fallback: (bot) => `No bot matched, so ${bot} took it`,
+  default: (bot) => `Handed to ${bot}, your default bot`,
+  usual: (bot) => `Handed to ${bot}, who takes most of your work`,
 };
 
 const PRIORITY_STYLE: Record<
@@ -237,33 +248,35 @@ export function CommandPalette({
 
   const botPickerItems = useMemo<CommandMenuItemData[]>(() => {
     if (handOverDraft === null) return [];
-    return [
-      {
-        value: "pick-bot::auto",
-        label: "Auto",
-        description: "Pick the best bot automatically",
-        action: "Hand over",
-        icon: Sparkles,
-        keywords: ["auto", "best", "match"],
-        group: "Hand over to",
-        disabled: busy,
-        onSelect: () => {
-          void runHandOver(handOverDraft);
-        },
+    const auto: CommandMenuItemData = {
+      value: "pick-bot::auto",
+      label: "Auto",
+      description: "Pick the best bot automatically",
+      action: "Hand over",
+      icon: Sparkles,
+      keywords: ["auto", "best", "match"],
+      group: "Hand over to",
+      disabled: busy,
+      onSelect: () => {
+        void runHandOver(handOverDraft);
       },
-      ...bots.map((bot) => ({
-        value: `pick-bot::${bot.id}`,
-        label: bot.name,
-        action: `Hand over to ${bot.name}`,
-        icon: Bot,
-        keywords: [bot.name],
-        group: "Hand over to",
-        disabled: busy,
-        onSelect: () => {
-          void runHandOver(handOverDraft, bot.id);
-        },
-      })),
-    ];
+    };
+    const picks = defaultFirst(bots).map((bot): CommandMenuItemData => ({
+      value: `pick-bot::${bot.id}`,
+      label: bot.name,
+      ...(bot.isDefault ? { description: DEFAULT_BOT_HINT } : {}),
+      action: `Hand over to ${bot.name}`,
+      icon: bot.isDefault ? Star : Bot,
+      keywords: [bot.name, ...(bot.isDefault ? ["default"] : [])],
+      group: "Hand over to",
+      disabled: busy,
+      onSelect: () => {
+        void runHandOver(handOverDraft, bot.id);
+      },
+    }));
+    if (!bots.some((bot) => bot.isDefault)) return [auto, ...picks];
+    const [chosen, ...rest] = picks;
+    return chosen ? [chosen, auto, ...rest] : [auto];
   }, [handOverDraft, bots, busy, runHandOver]);
 
   const visibleItems = useMemo(() => {

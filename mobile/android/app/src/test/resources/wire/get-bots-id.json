@@ -14,7 +14,7 @@
   "autoReview": false,
   "yoloByDefault": false,
   "autonomy": "prepare",
-  "home": false,
+  "isDefault": false,
   "memoryCapturedThrough": null,
   "memoryTidiedAt": null,
   "pinnedAt": null,

@@ -22,7 +22,7 @@
         "autoReview": false,
         "yoloByDefault": false,
         "autonomy": "prepare",
-        "home": false,
+        "isDefault": false,
         "memoryCapturedThrough": null,
         "memoryTidiedAt": null,
         "pinnedAt": null,
@@ -120,7 +120,7 @@
         "autoReview": false,
         "yoloByDefault": false,
         "autonomy": "prepare",
-        "home": false,
+        "isDefault": false,
         "memoryCapturedThrough": null,
         "memoryTidiedAt": null,
         "pinnedAt": null,
@@ -167,7 +167,8 @@
           "replying": false,
           "approvals": 0,
           "questions": 0,
-          "pinnedAt": null
+          "pinnedAt": null,
+          "isDefault": false
         }
       ]
     }
@@ -195,7 +196,7 @@
         "autoReview": false,
         "yoloByDefault": false,
         "autonomy": "prepare",
-        "home": false,
+        "isDefault": false,
         "memoryCapturedThrough": null,
         "memoryTidiedAt": null,
         "pinnedAt": null,

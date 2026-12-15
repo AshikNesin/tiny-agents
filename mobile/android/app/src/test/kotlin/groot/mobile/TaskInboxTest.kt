@@ -161,7 +161,8 @@ class TaskInboxTest {
         assertEquals("Started by a schedule", from("schedule"))
         assertEquals("Handed to Travel", handedLine("Travel", "chosen"))
         assertEquals("Handed to Travel, the closest match", handedLine("Travel", "matched"))
-        assertEquals("No bot matched, so Home took it", handedLine("Home", "fallback"))
+        assertEquals("Handed to Chief, your default bot", handedLine("Chief", "default"))
+        assertEquals("Handed to Chief, who takes most of your work", handedLine("Chief", "usual"))
     }
 
     @Test

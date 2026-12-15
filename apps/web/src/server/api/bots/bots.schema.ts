@@ -49,6 +49,8 @@ export const chatHistorySchema = z.object({
 
 export const pinBotSchema = z.object({ pinned: z.boolean() });
 
+export const defaultBotSchema = z.object({ isDefault: z.boolean() });
+
 export const yoloSchema = z.object({ on: z.boolean() });
 
 export const rewindChatSchema = z.object({ at: z.string().trim().min(1).max(64) });

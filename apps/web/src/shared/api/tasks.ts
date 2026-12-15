@@ -50,7 +50,7 @@ export interface TaskHandOverBody {
 
 export interface TaskHandOverData {
   task: TaskData;
-  routed: "chosen" | "matched" | "fallback";
+  routed: "chosen" | "matched" | "default" | "usual";
   alternative: TaskBotRef | null;
 }
 

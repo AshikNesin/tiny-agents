@@ -56,7 +56,8 @@ fun handedLine(botName: String?, routed: String): String {
     val bot = botName ?: "a bot"
     return when (routed) {
         "matched" -> "Handed to $bot, the closest match"
-        "fallback" -> "No bot matched, so $bot took it"
+        "default" -> "Handed to $bot, your default bot"
+        "usual" -> "Handed to $bot, who takes most of your work"
         else -> "Handed to $bot"
     }
 }
