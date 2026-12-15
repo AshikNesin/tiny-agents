@@ -26,6 +26,17 @@ function browsed(message: ChatMessage): boolean {
   );
 }
 
+export function latestBrowserTurnKey(messages: readonly ChatMessage[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (!browsed(messages[i]!)) continue;
+    for (let j = i - 1; j >= 0; j--) {
+      if (messages[j]!.role === "user") return messages[j]!.id;
+    }
+    return "turn:initial";
+  }
+  return null;
+}
+
 export function browserUsedThisTurn(messages: ChatMessage[], busy: boolean): boolean {
   let turnsBack = 0;
   let replied = false;

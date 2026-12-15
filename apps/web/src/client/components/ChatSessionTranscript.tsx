@@ -77,7 +77,7 @@ export function ChatSessionTranscript({ bot, chatId, chat, mode }: ChatSessionTr
 
   return (
     <ToolImageContext.Provider value={imageUrl}>
-      <div className="relative min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         {mode.streamHealth && (!online || reconnecting) && (
           <div
             role="status"
@@ -96,33 +96,33 @@ export function ChatSessionTranscript({ bot, chatId, chat, mode }: ChatSessionTr
             )}
           </div>
         )}
+        <LiveBrowserSlot />
         {showLoading && (
           <div className="text-muted-foreground absolute inset-0 flex items-center justify-center">
             <Spinner className="size-4" />
           </div>
         )}
-        <Transcript
-          botName={bot.name}
-          pages={pages}
-          timeline={chat.timeline}
-          actions={mode.ownerActions ? ownerActions : undefined}
-          unreadDividerId={mode.unreadDivider ? chat.unreadDividerId : undefined}
-          scrollAnchor={mode.scrollAnchors ? (i) => anchoring && chat.isRead(i) : undefined}
-          tail={
-            <>
-              <LiveBrowserSlot />
-              {mode.typing && chat.typing && (
+        <div className="min-h-0 flex-1">
+          <Transcript
+            botName={bot.name}
+            pages={pages}
+            timeline={chat.timeline}
+            actions={mode.ownerActions ? ownerActions : undefined}
+            unreadDividerId={mode.unreadDivider ? chat.unreadDividerId : undefined}
+            scrollAnchor={mode.scrollAnchors ? (i) => anchoring && chat.isRead(i) : undefined}
+            tail={
+              mode.typing && chat.typing ? (
                 <MessageScrollerItem messageId="typing">
                   <Message>
                     <TypingIndicator label={`${bot.name} is typing`} />
                   </Message>
                 </MessageScrollerItem>
-              )}
-            </>
-          }
-          contentTestId={mode.contentTestId}
-          highlightId={highlightId}
-        />
+              ) : undefined
+            }
+            contentTestId={mode.contentTestId}
+            highlightId={highlightId}
+          />
+        </div>
       </div>
     </ToolImageContext.Provider>
   );

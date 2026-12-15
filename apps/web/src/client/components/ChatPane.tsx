@@ -37,7 +37,7 @@ import { groupBots } from "../lib/bot-groups";
 import { lastTurn, type LastTurn } from "../lib/chat-history";
 import { LastTurnContext } from "./chat-message/last-turn";
 import { LiveBrowserContext } from "./chat-message/LiveBrowserCard";
-import { browserUsedThisTurn } from "../lib/browser-panel";
+import { browserUsedThisTurn, latestBrowserTurnKey } from "../lib/browser-panel";
 import { EditingBanner } from "./chat-pane/ChatPaneNotices";
 
 interface ChatPaneProps {
@@ -90,8 +90,21 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
     held.length === 0 &&
     !chat.typing;
   const live = useLiveViews(bot, messages);
-  const liveBrowser =
-    owner && !live.showBrowser && browserUsedThisTurn(messages, busy) ? bot.id : null;
+  const [dismissedBrowserTurn, setDismissedBrowserTurn] = useState<string | null>(null);
+  const browserTurnKey = latestBrowserTurnKey(messages);
+  const showFloatingBrowser =
+    owner &&
+    !live.showBrowser &&
+    browserUsedThisTurn(messages, busy) &&
+    browserTurnKey !== null &&
+    browserTurnKey !== dismissedBrowserTurn;
+  const liveBrowser = useMemo(
+    () =>
+      showFloatingBrowser && browserTurnKey
+        ? { botId: bot.id, onDismiss: () => setDismissedBrowserTurn(browserTurnKey) }
+        : null,
+    [showFloatingBrowser, browserTurnKey, bot.id],
+  );
   useArtifactFollow(messages, chat.health !== "loading");
   useArtifactUrl();
   const artifactOpen = useArtifactPanel((s) => s.open !== null);

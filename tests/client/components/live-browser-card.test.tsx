@@ -264,4 +264,17 @@ describe("inline live browser card", () => {
     );
     expect(screen.queryByTestId("live-browser-card")).toBeNull();
   });
+
+  it("floats outside the scrolling message list and can be dismissed for the current turn", async () => {
+    await renderPane([browsing]);
+    const card = await screen.findByTestId("live-browser-card");
+    expect(card.closest('[data-slot="message-scroller-content"]')).toBeNull();
+
+    await user.click(within(card).getByRole("button", { name: "Hide browser preview" }));
+    expect(screen.queryByTestId("live-browser-card")).toBeNull();
+
+    snapshot([browsing, asked], false);
+    snapshot([browsing, asked, { ...browsing, id: "a6", createdAt: 4 }], true);
+    expect(await screen.findByTestId("live-browser-card")).toBeInTheDocument();
+  });
 });
