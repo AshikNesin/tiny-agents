@@ -30,19 +30,45 @@ function useNow(ticking: boolean): number {
   return now;
 }
 
-function ThoughtRow({ text, running }: { text: string; running: boolean }) {
+function thoughtPreview(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function ThoughtRow({
+  text,
+  running,
+  duration,
+  testId,
+}: {
+  text: string;
+  running: boolean;
+  duration?: string;
+  testId?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const preview = thoughtPreview(text);
+  const heading = running ? "Thinking…" : "Thought";
   return (
-    <TraceCollapsible>
+    <TraceCollapsible open={open} onOpenChange={setOpen} data-testid={testId}>
       <TraceCollapsibleTrigger>
         <TraceLine status={running ? "running" : undefined}>
           <TraceIcon>
             <Brain />
           </TraceIcon>
-          <TraceTitle>{running ? "Thinking…" : "Thought"}</TraceTitle>
+          <TraceTitle>
+            <span>{heading}</span>
+            {!open && preview && <span className="text-muted-foreground/70"> {preview}</span>}
+          </TraceTitle>
+          {duration && <TraceDescription>{duration}</TraceDescription>}
         </TraceLine>
       </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="ml-0 border-l-0 pl-6">
-        <p className="whitespace-pre-wrap">{text}</p>
+      <TraceCollapsibleContent className="pt-0.5 pb-1.5">
+        <div
+          data-testid={testId ? "work-steps" : undefined}
+          className="max-h-96 overflow-auto overscroll-contain text-[13px] leading-relaxed whitespace-pre-wrap wrap-anywhere text-muted-foreground select-text [scrollbar-width:thin]"
+        >
+          {text}
+        </div>
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );
@@ -63,21 +89,31 @@ function WorkTrace({
   labels: ToolLabelCatalog;
   botName: string;
 }) {
+  if (steps.length === 0 && reasoning) {
+    return (
+      <ThoughtRow
+        text={reasoning}
+        running={line.live}
+        duration={line.duration}
+        testId="reply-work"
+      />
+    );
+  }
   const lastShot = steps.findLast((call) => call.image);
   return (
     <TraceCollapsible data-testid="reply-work">
-      <TraceCollapsibleTrigger>
+      <TraceCollapsibleTrigger className="aria-expanded:mb-1 aria-expanded:rounded-none aria-expanded:border-b aria-expanded:border-border/50 aria-expanded:pb-1.5">
         <TraceLine status={line.live ? "running" : undefined}>
           <TraceTitle>{line.title}</TraceTitle>
           {line.failed && (
             <TraceDescription className="text-destructive">{line.failed}</TraceDescription>
           )}
-          {line.duration && <TraceDescription>· {line.duration}</TraceDescription>}
+          {line.duration && <TraceDescription>{line.duration}</TraceDescription>}
           {lastShot && <ToolShot callId={lastShot.id} />}
         </TraceLine>
       </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>
-        <div data-testid="work-steps" className="flex flex-col">
+      <TraceCollapsibleContent className="ps-0 pt-0.5 pb-1">
+        <div data-testid="work-steps" className="flex flex-col gap-0.5">
           {reasoning && <ThoughtRow text={reasoning} running={running} />}
           {steps.map((call, i) => (
             <ToolRow

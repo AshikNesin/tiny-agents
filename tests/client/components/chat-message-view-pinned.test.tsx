@@ -393,12 +393,11 @@ describe("ChatMessageView, pinned", () => {
 
   it("a failed tool row opens to a destructive output", async () => {
     const user = userEvent.setup();
-    const { container } = mount(CASES.find(([n]) => n === "tool: error")![1]);
+    mount(CASES.find(([n]) => n === "tool: error")![1]);
     await user.click(screen.getByRole("button", { name: /Opened a page/ }));
     await user.click(within(screen.getByTestId("work-steps")).getByRole("button"));
-    await waitFor(() =>
-      expect(container.querySelectorAll("[style*='--shiki-light']").length).toBeGreaterThan(0),
-    );
+    const output = screen.getByText("boom");
+    expect(output).toHaveClass("text-destructive");
   });
 
   it("copy swaps its icon", async () => {
