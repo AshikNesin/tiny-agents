@@ -60,6 +60,7 @@ const appEnvSchema = z.object({
   OP_VAULT_ID: z.string().optional(),
   TINY_AGENTS_FAUX: z.string().optional(),
   CODEMODE_INLINE_TOKENS: z.coerce.number().int().min(0).optional(),
+  SELF_INSTRUCTIONS_ONCE: z.string().optional(),
   TINY_AGENTS_FIXED_NOW: z.string().optional(),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().optional(),
   ANDROID_APP_CERT_SHA256: z.string().optional(),

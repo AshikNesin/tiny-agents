@@ -62,7 +62,9 @@ function builtinCapabilities(env: AppEnv): Capability[] {
   setScrubber((text) => secretRedactor.scrub(text));
   const vault = createVaultBroker(getAgentRuntime);
   return [
-    createSelfImproveCapability(createInstructionsStore()),
+    createSelfImproveCapability(createInstructionsStore(), {
+      repeatInstructions: env.SELF_INSTRUCTIONS_ONCE !== "1",
+    }),
     createBotBuilderCapability(createBotCreationStore()),
     createVaultToolkit({ broker: vault }),
     todayCapability(env),
