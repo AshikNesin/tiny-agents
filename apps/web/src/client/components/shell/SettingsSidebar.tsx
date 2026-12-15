@@ -6,6 +6,7 @@ import { useUiStore } from "../../store/ui";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { settingsNavFor } from "../../pages/settings/sections";
 import { NavRow, SIDEBAR_ROW, SidebarFrame, SidebarLabel } from "./SidebarFrame";
+import { cn } from "@groot/ui/lib/utils";
 
 const OPEN_POPUP = '[role="menu"], [role="listbox"]';
 
@@ -63,7 +64,7 @@ export function SettingsSidebar() {
   return (
     <SidebarFrame label="Settings">
       <div className="flex h-12 shrink-0 items-center px-2">
-        <Link to={back} onClick={closeDrawer} className={`${SIDEBAR_ROW} text-muted-foreground`}>
+        <Link to={back} onClick={closeDrawer} className={cn(SIDEBAR_ROW, "text-muted-foreground")}>
           <ArrowLeft className="size-4 shrink-0" aria-hidden />
           Back
         </Link>

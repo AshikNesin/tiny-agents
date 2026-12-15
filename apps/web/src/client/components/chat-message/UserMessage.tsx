@@ -8,6 +8,7 @@ import { MessageEnter, MessageMeta, isFresh } from "./message-chrome";
 import { Wrench } from "lucide-react";
 import { splitToolPicks } from "../../../shared/tool-picks";
 import { sentToolName } from "../../lib/slash-menu";
+import { cn } from "@groot/ui/lib/utils";
 
 export function UserMessage({
   message,
@@ -27,7 +28,7 @@ export function UserMessage({
       <MessageEnter
         fresh={isFresh(message)}
         align={align}
-        className={`flex max-w-[80%] min-w-0 flex-col gap-1 ${other ? "items-start" : "items-end"}`}
+        className={cn("flex max-w-4/5 min-w-0 flex-col gap-1", other ? "items-start" : "items-end")}
       >
         {other && <p className="text-muted-foreground px-1 text-xs">{message.author!.name}</p>}
         {message.attachments && message.attachments.length > 0 && (
@@ -36,7 +37,7 @@ export function UserMessage({
         {tools.length > 0 && (
           <ul
             aria-label="Tools asked for"
-            className={`flex flex-wrap gap-1 px-1 ${other ? "justify-start" : "justify-end"}`}
+            className={cn("flex flex-wrap gap-1 px-1", other ? "justify-start" : "justify-end")}
           >
             {tools.map((name) => (
               <li
@@ -55,7 +56,7 @@ export function UserMessage({
           </div>
         )}
         {failed && (
-          <p className={`text-destructive text-xs ${other ? "" : "text-right"}`}>{message.error}</p>
+          <p className={cn("text-destructive text-xs", !other && "text-right")}>{message.error}</p>
         )}
         {text && (
           <MessageMeta

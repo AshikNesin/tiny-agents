@@ -1059,6 +1059,7 @@ export interface CommandMenuItemProps extends Omit<HTMLAttributes<HTMLDivElement
   label?: string;
   description?: string;
   icon?: IconComponent;
+  iconClassName?: string;
   shortcut?: string;
   disabled?: boolean;
   onSelect?: () => void;
@@ -1096,6 +1097,7 @@ const CommandMenuItem = memo(
         label,
         description,
         icon,
+        iconClassName,
         shortcut,
         disabled,
         onSelect,
@@ -1170,7 +1172,7 @@ const CommandMenuItem = memo(
             <Icon
               size={sizeClasses.icon}
               strokeWidth={isActive ? 2 : 1.5}
-              className="shrink-0 transition-[color,stroke-width] duration-80"
+              className={cn("shrink-0 transition-[color,stroke-width] duration-80", iconClassName)}
             />
           )}
           {children ?? (

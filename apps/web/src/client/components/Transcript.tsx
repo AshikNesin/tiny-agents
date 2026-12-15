@@ -132,7 +132,7 @@ export function Transcript({
       <MessageScroller className="h-full">
         <MessageScrollerViewport ref={viewport} className="px-4 pt-7 pb-6">
           <MessageScrollerContent
-            className="mx-auto w-full max-w-[46rem] gap-[18px]"
+            className="mx-auto w-full max-w-184 gap-4.5"
             data-testid={contentTestId}
           >
             {hasMore && (

@@ -1,12 +1,16 @@
 import { Button, EmptyState, ErrorState } from "@groot/ui";
 import type { PageItem, PageOffCopy } from "./surface";
+import { cn } from "@groot/ui/lib/utils";
 
 export const SURFACE_STATE = "absolute inset-0";
 
 export function SurfaceLoading({ text }: { text: string }) {
   return (
     <p
-      className={`${SURFACE_STATE} flex items-center justify-center text-sm text-muted-foreground`}
+      className={cn(
+        SURFACE_STATE,
+        "flex items-center justify-center text-sm text-muted-foreground",
+      )}
       aria-live="polite"
     >
       <span className="shimmer-text">{text}</span>

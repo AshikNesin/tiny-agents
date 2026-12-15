@@ -15,7 +15,7 @@ export function JobDataEditor({
 }) {
   return (
     <div className="overflow-hidden rounded-lg border border-input">
-      <Suspense fallback={<div className="h-[200px]" />}>
+      <Suspense fallback={<div className="h-50" />}>
         <CodeMirrorEditor value={value} height="200px" onChange={onChange} />
       </Suspense>
     </div>

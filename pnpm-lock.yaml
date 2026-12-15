@@ -268,6 +268,9 @@ importers:
       nuqs:
         specifier: ^2.10.2
         version: 2.10.2(react-router-dom@7.18.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-router@7.18.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      outtrue:
+        specifier: 0.10.0
+        version: 0.10.0
       oxc-parser:
         specifier: 0.155.0
         version: 0.155.0
@@ -5587,6 +5590,22 @@ packages:
   ora@8.2.0:
     resolution: {integrity: sha512-weP+BZ8MVNnlCm8c0Qdc1WSWq4Qn7I+9CJGm7Qali6g44e/PUzbjNqJX5NJ9ljlNMosfJvg1fKEGILklK9cwnw==}
     engines: {node: '>=18'}
+
+  outtrue@0.10.0:
+    resolution: {integrity: sha512-cGK+q1KwoaVkQy8D2paGFRDuqwAtGXIbWUD20dK3NMyQ7uuKW1U964UKR5NW861BKOGrR4YDJ7HfVkZvr7cUjA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    hasBin: true
+    peerDependencies:
+      '@typescript-eslint/parser': '>=8.40.0'
+      eslint: '>=9.30.0'
+      oxlint: '>=1.92.0 <2'
+    peerDependenciesMeta:
+      '@typescript-eslint/parser':
+        optional: true
+      eslint:
+        optional: true
+      oxlint:
+        optional: true
 
   oxc-parser@0.152.0:
     resolution: {integrity: sha512-ZztsZgaCWmPeKYMdoTT5e0oV/oxD1NeLWNR3kAtr/G707cUPYaaozRlVDHLCGnszHJRszN9mJwmPNpqgwloC0A==}
@@ -11115,6 +11134,8 @@ snapshots:
       stdin-discarder: 0.2.2
       string-width: 7.2.0
       strip-ansi: 7.2.0
+
+  outtrue@0.10.0: {}
 
   oxc-parser@0.152.0:
     dependencies:

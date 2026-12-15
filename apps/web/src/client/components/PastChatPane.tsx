@@ -21,6 +21,7 @@ import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTransc
 import { messageCountLabel, pastChatRange, pastChatTitle } from "../lib/past-chats";
 import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import { errorMessage } from "../lib/errors";
+import { cn } from "@groot/ui/lib/utils";
 
 interface PastChatPaneProps {
   bot: Bot;
@@ -90,7 +91,10 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
           <>
             <BotAvatar name={bot.name} className="size-5 shrink-0" />
             <span
-              className={`truncate ${chat ? "text-muted-foreground hidden font-normal sm:inline" : ""}`}
+              className={cn(
+                "truncate",
+                chat && "text-muted-foreground hidden font-normal sm:inline",
+              )}
             >
               {bot.name}
             </span>
@@ -136,7 +140,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
 
       <footer className="border-border shrink-0 border-t px-4 py-3">
         <div
-          className="mx-auto flex w-full max-w-[46rem] flex-col gap-3 sm:flex-row sm:items-center"
+          className="mx-auto flex w-full max-w-184 flex-col gap-3 sm:flex-row sm:items-center"
           data-testid="past-chat-footer"
         >
           <div className="min-w-0 flex-1">
