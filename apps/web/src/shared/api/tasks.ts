@@ -1,4 +1,4 @@
-import type { ChatMessage, OwnerAnswer, OwnerQuestion } from "@tiny-agents/agent";
+import type { ChatMessage, OwnerAnswer, OwnerQuestion, QueuedMessage } from "@tiny-agents/agent";
 import type { Jsonified } from "../json";
 import type { TaskStatus } from "../machines/task";
 import type { DismissReason } from "../checkin";
@@ -77,6 +77,7 @@ export interface TaskThread {
   messages: TaskThreadMessage[];
   waits: TaskWait[];
   busy: boolean;
+  queued: QueuedMessage[];
 }
 
 export interface TaskReplyBody {
@@ -136,6 +137,7 @@ export const taskEndpoints = {
   handOver: endpoint<TaskHandOver, TaskHandOverBody>()("post", "/tasks/hand-over"),
   thread: endpoint<TaskThread>()("get", "/tasks/:id/thread"),
   reply: endpoint<Task, TaskReplyBody>()("post", "/tasks/:id/reply"),
+  withdraw: endpoint<{ withdrawn: true }>()("delete", "/tasks/:id/messages/:requestId"),
   stop: endpoint<{ stopped: true }>()("post", "/tasks/:id/stop"),
   start: endpoint<Task>()("post", "/tasks/:id/start"),
   dismiss: endpoint<Deleted, TaskDismissBody>()("post", "/tasks/:id/dismiss"),

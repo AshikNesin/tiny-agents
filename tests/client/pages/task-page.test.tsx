@@ -102,7 +102,8 @@ function said(
   return { id, role, text, status: "done", createdAt: 1, failed: false, tools: [], ...extra };
 }
 
-const threadIs = (thread: TaskThread) => api.get("/tasks/:id/thread", () => thread);
+const threadIs = (thread: Omit<TaskThread, "queued"> & { queued?: TaskThread["queued"] }) =>
+  api.get("/tasks/:id/thread", () => ({ queued: [], ...thread }));
 
 function mount(path = "/tasks/t9") {
   return render(
@@ -303,6 +304,40 @@ describe("a task's page", () => {
         { text: "Make it the 11am", whenBusy: "steer" },
       ]),
     );
+  });
+
+  it("shows a reply held while the bot works, and cancels or edits it", async () => {
+    api.get("/tasks", () => [handed({ state: "working" })]);
+    threadIs({
+      messages: [said("user", "m1", "Book my flight")],
+      waits: [],
+      busy: true,
+      queued: [
+        { requestId: "task:t9:q1", mode: "followUp", text: "Window seat please" },
+        { requestId: "task:t9:q2", mode: "steer", text: "Under 400 euros" },
+      ],
+    });
+    api.delete("/tasks/:id/messages/:requestId", () => ({ withdrawn: true }));
+    const user = userEvent.setup();
+    mount();
+
+    const rows = await screen.findAllByTestId("queued-bubble");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "QueuedWindow seat please",
+      "SteeringUnder 400 euros",
+    ]);
+    expect(screen.getByRole("button", { name: "Stop generating" })).toBeInTheDocument();
+
+    await user.click(within(rows[1]!).getByRole("button", { name: "Cancel this message" }));
+    await waitFor(() =>
+      expect(api.sent("DELETE", "/tasks/t9/messages/task%3At9%3Aq2")).toHaveLength(1),
+    );
+
+    await user.click(within(rows[0]!).getByRole("button", { name: "Edit queued message" }));
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText("Reply to this task")).toHaveValue("Window seat please"),
+    );
+    expect(api.sent("DELETE", "/tasks/t9/messages/task%3At9%3Aq1")).toHaveLength(1);
   });
 
   it("offers files, not a mention, from the reply box's + button", async () => {

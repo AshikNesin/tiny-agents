@@ -8,7 +8,7 @@ import { chatSessions, pastChatKey, type OwnerSendOutcome, type OwnerSubmission 
 export interface ChatHandle extends ChatView {
   send(submission: OwnerSubmission): Promise<OwnerSendOutcome>;
   stop(): Promise<void>;
-  withdraw(requestId: string): Promise<void>;
+  withdraw(requestId: string): Promise<boolean>;
   loadOlder(): Promise<void>;
 }
 

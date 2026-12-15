@@ -21,7 +21,7 @@ import { useArtifactPanel } from "../store/artifacts";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTranscript";
 import { LIVE_CHAT } from "../lib/chat-mode";
-import { isEcho } from "../lib/chat-session";
+import { isEcho, type OutboxEntry } from "../lib/chat-session";
 import { waitsOnOwner } from "../lib/tool-call-view";
 import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
@@ -138,6 +138,10 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
   const cancelEdit = () => {
     setEditing(null);
     composerRef.current?.setText("");
+  };
+  const editQueued = async (item: OutboxEntry) => {
+    const withdrawn = await chat.withdraw(item.requestId);
+    if (withdrawn) composerRef.current?.restoreText(item.text);
   };
   const lastTurnActions = useMemo(
     () => (turn ? { at: turn.at, edit: editLast, retry: retryLast } : null),
@@ -285,7 +289,11 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
           </div>
 
           {held.length > 0 && (
-            <QueuedMessages held={held} onWithdraw={(requestId) => void chat.withdraw(requestId)} />
+            <QueuedMessages
+              held={held}
+              onWithdraw={(requestId) => void chat.withdraw(requestId)}
+              onEdit={(item) => void editQueued(item)}
+            />
           )}
 
           {editing && <EditingBanner onCancel={cancelEdit} />}
