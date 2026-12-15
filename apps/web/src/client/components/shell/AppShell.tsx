@@ -294,7 +294,7 @@ function Shell() {
     <ShellProvider config={shellConfig}>
       <div
         data-sidebar={collapsed ? "collapsed" : "open"}
-        className="main-surface md:sidebar-surface flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:py-2 md:pr-2 md:data-[sidebar=collapsed]:pl-2"
+        className="bg-background md:sidebar-surface flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:py-2 md:pr-2 md:data-[sidebar=collapsed]:pl-2"
       >
         <a
           href="#main"
@@ -305,7 +305,7 @@ function Shell() {
         {inSettings ? <SettingsSidebar /> : <AppSidebar />}
         <div
           ref={scroller}
-          className="main-surface md:border-border h-full min-w-0 flex-1 overflow-y-auto md:rounded-xl md:border"
+          className="bg-background md:border-border h-full min-w-0 flex-1 overflow-y-auto md:rounded-xl md:border"
         >
           <div className={cn("text-foreground min-h-full", inChats && "h-full")}>
             <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />

@@ -508,14 +508,6 @@
   background-attachment: fixed;
 }
 
-@utility main-surface {
-  background-color: var(--background);
-  background-image:
-    radial-gradient(70% 60% at 0% 0%, var(--main-glow-top, transparent), transparent 70%),
-    radial-gradient(70% 60% at 100% 100%, var(--main-glow-bottom, transparent), transparent 70%);
-  background-attachment: fixed;
-}
-
 @layer base {
   * {
     @apply border-border outline-ring;
