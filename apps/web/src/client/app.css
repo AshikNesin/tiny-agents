@@ -33,6 +33,8 @@
   --sidebar-ring: oklch(0.556 0 0);
   --sidebar-glow-top: oklch(0.88 0.06 210 / 65%);
   --sidebar-glow-bottom: oklch(0.92 0.05 80 / 70%);
+  --main-glow-top: oklch(0.9 0.05 210 / 25%);
+  --main-glow-bottom: oklch(0.93 0.05 80 / 30%);
 
   --bubble: oklch(0.965 0 0);
   --bubble-user: oklch(0.955 0 0);
@@ -77,6 +79,8 @@
   --sidebar-ring: oklch(0.708 0 0);
   --sidebar-glow-top: oklch(0.45 0.07 230 / 35%);
   --sidebar-glow-bottom: oklch(0.45 0.05 70 / 28%);
+  --main-glow-top: oklch(0.42 0.06 230 / 14%);
+  --main-glow-bottom: oklch(0.42 0.05 70 / 12%);
 
   --bubble: oklch(0.24 0.004 84.6);
   --bubble-user: oklch(0.281 0.0039 84.6);

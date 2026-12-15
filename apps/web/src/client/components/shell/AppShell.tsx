@@ -305,9 +305,9 @@ function Shell() {
         {inSettings ? <SettingsSidebar /> : <AppSidebar />}
         <div
           ref={scroller}
-          className="bg-background md:border-border h-full min-w-0 flex-1 overflow-y-auto md:rounded-xl md:border"
+          className="main-surface md:border-border h-full min-w-0 flex-1 overflow-y-auto md:rounded-xl md:border"
         >
-          <div className={cn("bg-background text-foreground min-h-full", inChats && "h-full")}>
+          <div className={cn("text-foreground min-h-full", inChats && "h-full")}>
             <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
             <main
               id="main"
