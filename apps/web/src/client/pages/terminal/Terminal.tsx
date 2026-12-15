@@ -269,8 +269,10 @@ export function TerminalPage() {
     <div
       ref={regionRef}
       className={cn(
-        "flex h-dvh flex-col overflow-hidden bg-background",
-        fullscreen && "fixed inset-0 z-40",
+        "flex flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom)]",
+        fullscreen
+          ? "fixed inset-0 z-40 h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
+          : "h-[calc(100dvh-env(safe-area-inset-top))]",
       )}
       data-testid="terminal-region"
     >

@@ -84,7 +84,7 @@ export function ChatWorkspace() {
             <h1 className="text-sm font-medium">Chats</h1>
           </header>
           {!noBots && (
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 md:hidden">
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
               <BotsSection bots={bots} activeId={null} />
             </div>
           )}

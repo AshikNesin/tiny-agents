@@ -37,6 +37,7 @@ import { sidebarCommand } from "./sidebar-command";
 import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BADGED_FAVICON, documentTitle, waitingCount } from "../../lib/attention";
+import { syncThemeColor } from "../../lib/pwa";
 
 export function AppShell() {
   const { pathname } = useLocation();
@@ -55,7 +56,7 @@ export function AppShell() {
   const setMobileOpen = useUiStore((s) => s.setMobileOpen);
   const signOut = useSignOut();
   const openShortcuts = useKeyCommands((s) => s.setHelp);
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
 
   const keyCommands = useKeyCommands((s) => s.commands);
   const features = useFeatureFlags();
@@ -87,6 +88,10 @@ export function AppShell() {
     icon.href = waiting > 0 ? BADGED_FAVICON : "/favicon.svg";
     return () => void (icon.href = "/favicon.svg");
   }, [waiting]);
+
+  useEffect(() => {
+    syncThemeColor(resolvedTheme);
+  }, [resolvedTheme]);
 
   useEffect(() => setMobileOpen(false), [pathname, setMobileOpen]);
 
@@ -235,13 +240,13 @@ export function AppShell() {
   return (
     <div
       data-sidebar={collapsed ? "collapsed" : "open"}
-      className="bg-background flex h-dvh overflow-hidden"
+      className="bg-background flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
     >
       {inSettings ? <SettingsSidebar /> : <AppSidebar />}
-      <div className="h-dvh min-w-0 flex-1 overflow-y-auto">
-        <div className="bg-background text-foreground min-h-dvh">
+      <div className="h-full min-w-0 flex-1 overflow-y-auto">
+        <div className="bg-background text-foreground min-h-full">
           <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
-          <main className={cn("w-full", inChats ? "h-dvh overflow-hidden" : "min-h-dvh")}>
+          <main className={cn("w-full", inChats ? "h-full overflow-hidden" : "min-h-full")}>
             <Outlet />
           </main>
         </div>
