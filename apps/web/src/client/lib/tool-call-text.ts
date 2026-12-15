@@ -44,33 +44,62 @@ export function toolAskLabel(labels: ToolLabelCatalog, name: string): string {
   return labels.ask[name] ?? `use ${toolLabel(labels, name)}`;
 }
 
-const SUMMARY_LENGTH = 60;
+const SUMMARY_CAP = 300;
 
-export function argSummary(call: ChatToolCall): string {
+const APPROVAL_SUMMARY_CAP = 80;
+
+const CODE_KEYS = new Set(["command", "cmd", "code", "script"]);
+
+function oneLine(value: string, cap = SUMMARY_CAP): string {
+  const lines = value.trim().split(/\r?\n/);
+  let text = lines[0].replace(/\s+/g, " ").trim();
+  let cut = lines.length > 1;
+  if (text.length > cap) {
+    text = text.slice(0, cap).trimEnd();
+    cut = true;
+  }
+  return cut ? `${text}…` : text;
+}
+
+interface ArgSummary {
+  text: string;
+  code: boolean;
+}
+
+function argSummaryParts(call: ChatToolCall, cap = SUMMARY_CAP): ArgSummary {
   const args = call.args ?? {};
   for (const key of ["title", "query", "url", "name", "id", "to", "text"]) {
     const value = args[key];
-    if (typeof value === "string" && value.trim()) {
-      return value.trim().slice(0, SUMMARY_LENGTH);
-    }
+    if (typeof value === "string" && value.trim())
+      return { text: oneLine(value, cap), code: false };
   }
-  const first = Object.values(args)[0];
-  return typeof first === "string" ? first.slice(0, SUMMARY_LENGTH) : "";
+  const [key, first] = Object.entries(args)[0] ?? [];
+  return typeof first === "string" && first.trim()
+    ? { text: oneLine(first, cap), code: CODE_KEYS.has(key!) }
+    : { text: "", code: false };
 }
 
-export function stepParts(
-  call: ChatToolCall,
-  labels: ToolLabelCatalog,
-): { label: string; detail: string } {
+export function argSummary(call: ChatToolCall): string {
+  return argSummaryParts(call).text;
+}
+
+export interface StepParts {
+  name: string;
+  label: string;
+  detail: string;
+  code: boolean;
+}
+
+export function stepParts(call: ChatToolCall, labels: ToolLabelCatalog): StepParts {
   call = { ...call, ...gatedCall(call) };
-  const detail = argSummary(call);
-  if (call.name === "load_skill") return { label: "Loaded a skill", detail };
-  return { label: toolLabel(labels, call.name), detail };
+  const { text: detail, code } = argSummaryParts(call);
+  const label = call.name === "load_skill" ? "Loaded a skill" : toolLabel(labels, call.name);
+  return { name: call.name, label, detail, code };
 }
 
 export function stepTitle(call: ChatToolCall, labels: ToolLabelCatalog): string {
   const { label, detail } = stepParts(call, labels);
-  return `${label}${detail ? ` “${detail}”` : ""}`;
+  return detail ? `${label} ${detail}` : label;
 }
 
 const PAYLOAD_FOLD = 120;
@@ -119,7 +148,7 @@ export function approvalText(
 ): ApprovalText {
   call = { ...call, ...gatedCall(call) };
   const ask = toolAskLabel(labels, call.name);
-  const summary = argSummary(call);
+  const summary = argSummaryParts(call, APPROVAL_SUMMARY_CAP).text;
   const payload = approvalPayload(call);
   return {
     title: `${botName} wants to ${ask}${summary ? `: “${summary}”` : ""}`,
@@ -284,6 +313,7 @@ export interface WorkInput {
 
 export interface WorkLine {
   title: string;
+  step?: StepParts;
   live: boolean;
   failed?: string;
   duration?: string;
@@ -302,6 +332,7 @@ export function workLine(
     const active = calls.findLast(isActive);
     return {
       title: active ? stepTitle(active, labels) : "Thinking…",
+      ...(active ? { step: stepParts(active, labels) } : {}),
       live: true,
       ...failedText,
       duration: formatDuration(Math.max(0, now - work.startedAt), { precision: "seconds" }),
@@ -317,6 +348,7 @@ export function workLine(
         : workSummary(calls, labels);
   return {
     title,
+    ...(calls.length === 1 ? { step: stepParts(calls[0], labels) } : {}),
     live: false,
     ...failedText,
     ...(elapsed > 0 ? { duration: formatDuration(elapsed) } : {}),

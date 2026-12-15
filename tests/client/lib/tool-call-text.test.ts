@@ -6,6 +6,7 @@ import {
   approvalText,
   argSummary,
   credentialRequestText,
+  stepParts,
   durationText,
   expiryText,
   NO_TOOL_LABELS,
@@ -69,29 +70,57 @@ describe("labels", () => {
 });
 
 describe("argument summary and step titles", () => {
-  it("takes the first telling argument, trimmed, at most 60 characters", () => {
+  it("takes the first telling argument, trimmed, on one line", () => {
     expect(argSummary(call("x", { args: { text: "b", title: "  Fix SSE  " } }))).toBe("Fix SSE");
     expect(argSummary(call("x", { args: { title: " ", query: "q" } }))).toBe("q");
-    expect(argSummary(call("x", { args: { url: "u".repeat(80) } }))).toHaveLength(60);
     expect(argSummary(call("x", { args: { foo: "first" } }))).toBe("first");
     expect(argSummary(call("x", { args: { foo: 3 } }))).toBe("");
+    expect(argSummary(call("x", { args: { foo: "a   b\tc" } }))).toBe("a b c");
   });
 
-  it("titles a row by label and summary, and a skill by name", () => {
+  it("leaves a long command whole for the row to truncate, instead of cutting it mid-word", () => {
+    const command =
+      "cd /home/exedev/tiny-agents-code/AshikNesin--tiny-agents/checkouts/main && pnpm test";
+    expect(argSummary(call("exec", { args: { command } }))).toBe(command);
+  });
+
+  it("marks any cut with an ellipsis: a script past its first line, or a value past 300 characters", () => {
+    expect(
+      argSummary(
+        call("codemode", { args: { code: "const r = await tools.code_read({});\nreturn r;" } }),
+      ),
+    ).toBe("const r = await tools.code_read({});…");
+    const long = argSummary(call("x", { args: { url: "u".repeat(400) } }));
+    expect(long).toBe(`${"u".repeat(300)}…`);
+  });
+
+  it("titles a row by label and summary, with no quotes, and a skill by name", () => {
     expect(stepTitle(call("browser_navigate", { args: { url: "https://a.b" } }), labels)).toBe(
-      "Opened a page “https://a.b”",
+      "Opened a page https://a.b",
     );
     expect(stepTitle(call("web_search"), labels)).toBe("Searched the web");
     expect(stepTitle(call("load_skill", { args: { name: "pdf" } }), labels)).toBe(
-      "Loaded a skill “pdf”",
+      "Loaded a skill pdf",
     );
+  });
+
+  it("flags a command or script summary as code, and a query as prose", () => {
+    const exec = stepParts(call("exec", { args: { command: "ls -la\npwd" } }), labels);
+    expect(exec).toMatchObject({ detail: "ls -la…", code: true });
+    expect(stepTitle(call("exec", { args: { command: "ls -la\npwd" } }), labels)).not.toMatch(
+      /[“”]/,
+    );
+    expect(stepParts(call("web_search", { args: { query: "cats" } }), labels)).toMatchObject({
+      detail: "cats",
+      code: false,
+    });
   });
 
   it("titles a call made through call_tool by the tool it called, as its approval card does", () => {
     const viaCatalog = call("call_tool", {
       args: { name: "browser_navigate", arguments: { url: "https://a.b" } },
     });
-    expect(stepTitle(viaCatalog, labels)).toBe("Opened a page “https://a.b”");
+    expect(stepTitle(viaCatalog, labels)).toBe("Opened a page https://a.b");
   });
 });
 
@@ -119,7 +148,9 @@ describe("approval cards", () => {
       "Engineer",
       { done: {}, ask: { update_instructions: "update own instructions" }, toolkit: {} },
     );
-    expect(text.title).toBe(`Engineer wants to update own instructions: “${long.slice(0, 60)}”`);
+    expect(text.title).toBe(
+      `Engineer wants to update own instructions: “${long.slice(0, 80).trimEnd()}…”`,
+    );
     expect(text.foldedPayload).toBe(long);
   });
 
@@ -351,7 +382,12 @@ describe("the one work line above a reply", () => {
   it("titles one action by its step, uses tool time when the turn was one message, and says Thought for reasoning only", () => {
     expect(
       workLine(work([call("web_search", { args: { query: "cats" }, durationMs: 800 })]), labels),
-    ).toEqual({ title: "Searched the web “cats”", live: false, duration: "800ms" });
+    ).toEqual({
+      title: "Searched the web cats",
+      step: { name: "web_search", label: "Searched the web", detail: "cats", code: false },
+      live: false,
+      duration: "800ms",
+    });
     expect(workLine(work([], { reasoning: "hmm" }), labels)).toEqual({
       title: "Thought",
       live: false,
@@ -363,7 +399,17 @@ describe("the one work line above a reply", () => {
     const running = call("browser_navigate", { status: "running", args: { url: "app.bonus.ly" } });
     expect(
       workLine(work([call("web_search"), running], { status: "streaming" }), labels, 83_000),
-    ).toEqual({ title: "Opened a page “app.bonus.ly”", live: true, duration: "1m 22s" });
+    ).toEqual({
+      title: "Opened a page app.bonus.ly",
+      step: {
+        name: "browser_navigate",
+        label: "Opened a page",
+        detail: "app.bonus.ly",
+        code: false,
+      },
+      live: true,
+      duration: "1m 22s",
+    });
     expect(
       workLine(work([call("web_search")], { status: "streaming", reasoning: "x" }), labels, 6_000),
     ).toEqual({ title: "Thinking…", live: true, duration: "5s" });

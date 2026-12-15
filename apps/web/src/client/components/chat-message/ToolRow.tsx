@@ -22,6 +22,7 @@ import {
   approvalNote,
   durationText,
   stepParts,
+  type StepParts,
   type ToolLabelCatalog,
 } from "../../lib/tool-call-text";
 import { useOwnerActions } from "../../lib/owner-actions";
@@ -56,8 +57,24 @@ const STEP_ICONS: [RegExp, ReactNode][] = [
   [/file|attachment|note|artifact|skill/, <FileText key="file" />],
 ];
 
-function stepIcon(name: string): ReactNode {
+export function stepIcon(name: string): ReactNode {
   return STEP_ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? <Wrench />;
+}
+
+export function StepTitle({ step }: { step: StepParts }) {
+  return (
+    <TraceTitle title={step.detail ? `${step.label} ${step.detail}` : undefined}>
+      <span>{step.label}</span>
+      {step.detail && (
+        <>
+          {" "}
+          <span className={cn("text-foreground/90", step.code && "font-mono text-xs")}>
+            {step.detail}
+          </span>
+        </>
+      )}
+    </TraceTitle>
+  );
 }
 
 function notJsonText(): null {
@@ -301,7 +318,7 @@ export function ToolRow({
       return <ArtifactCard call={{ ...call, artifact: call.artifact! }} />;
   }
 
-  const { label, detail: summary } = stepParts(call, labels);
+  const step = stepParts(call, labels);
   const note = approvalNote(view.note, call.approval);
   const duration = durationText(call);
   const line = (
@@ -309,10 +326,7 @@ export function ToolRow({
       <TraceIcon className={view.icon === "clock" ? "text-warning" : undefined}>
         {view.icon ? STATUS_ICONS[view.icon] : stepIcon(effective.name)}
       </TraceIcon>
-      <TraceTitle>
-        <span>{label}</span>
-        {summary && <span className="text-foreground/90"> {summary}</span>}
-      </TraceTitle>
+      <StepTitle step={step} />
       {note !== undefined && (
         <TraceDescription className={view.phase === "failed" ? "text-destructive" : undefined}>
           {note}
