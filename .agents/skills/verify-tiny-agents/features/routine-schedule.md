@@ -11,7 +11,7 @@ A routine saved in the editor runs by itself when its time comes: nobody presses
 - `routine-schedule-recent`: in `Recent runs`, a list item with the name, `sent you a message`, the `schedule` badge (not `manual`) and the output.
 - `routine-edit`: the card's `Edit` opens dialog `Edit schedule` with the stored values. Changing the name, the prompt, the `Time zone` and the schedule (`Daily`, `Time` 07:45, preview `At 07:45 (<zone>)` + three `07:45 <abbr>` times) and pressing `Save` sends `PATCH /routines/<id>` and shows the toast `Schedule saved`; `nextRunAt` moves to the new time.
 - `routine-toggle`: switch `Pause <name>` / `Resume <name>` on the card. It sends `PATCH { enabled }`: pausing shows `Paused` and clears `nextRunAt`; resuming shows `Next run …` and sets `nextRunAt` to the next slot.
-- `routine-delete`: `Delete` opens alertdialog `Delete "<name>"?` (`permanently deleted`) → `Delete`, then the toast `Schedule deleted`. The card is gone and `GET /routines/<id>` returns 404.
+- `routine-delete`: `Delete` removes the card at once (no dialog) and shows the toast `Deleted` with `<name>` and `Undo`. The DELETE is held for 6 s (sent at once with keepalive if the page closes); `Undo` puts the card back and nothing is sent. After the 6 s, `GET /routines/<id>` returns 404.
 
 ## How to get to it (user POV)
 

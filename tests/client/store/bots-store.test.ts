@@ -348,6 +348,18 @@ describe("bots store — loadBots resolves with the landed list (issue #119)", (
     await expect(pageLoad).rejects.toThrow("network down");
   });
 
+  it("joins a load already on its way instead of asking the server twice", async () => {
+    const answer = deferredList();
+    const shell = useBotsStore.getState().loadBots({ join: true });
+    const again = useBotsStore.getState().loadBots({ join: true });
+    const list = [listEntry("b1", "7")];
+    answer(list);
+
+    await expect(shell).resolves.toEqual(list);
+    await expect(again).resolves.toEqual(list);
+    expect(listRequests()).toHaveLength(1);
+  });
+
   it("resolves the page's load across three overlapping generations (prod repro)", async () => {
     const answerGen1 = deferredList();
     const answerGen2 = deferredList();

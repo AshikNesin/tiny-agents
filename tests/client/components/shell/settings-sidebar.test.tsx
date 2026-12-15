@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -162,5 +162,22 @@ describe("the settings sidebar", () => {
     renderShell("owner", "/settings/nope");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Account" })).toBeTruthy();
+  });
+
+  it("puts focus on the open section, moves between sections with the arrows, and leaves on Esc", async () => {
+    renderShell("owner", "/artifacts");
+    const user = userEvent.setup();
+    expect((await screen.findByTestId("where")).textContent).toBe("/artifacts");
+
+    await user.keyboard("{Control>},{/Control}");
+    const account = await screen.findByRole("link", { name: "Account" });
+    await waitFor(() => expect(document.activeElement).toBe(account));
+
+    await user.keyboard("{ArrowDown}");
+    expect(await screen.findByRole("heading", { level: 1, name: "Appearance" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Appearance" }));
+
+    await user.keyboard("{Escape}");
+    expect((await screen.findByTestId("where")).textContent).toBe("/artifacts");
   });
 });

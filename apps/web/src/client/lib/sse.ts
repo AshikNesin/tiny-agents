@@ -53,23 +53,49 @@ const frameSchema = z.union([
   z.object({ stream: z.number().int(), refused: z.number().int() }),
 ]);
 
-const subscribers: Subscriber[] = [];
-let shared: SseConnection | undefined;
-let regrouping = false;
+const SHRINK_SETTLE_MS = 250;
 
-function regroup(): void {
-  shared?.close();
-  shared = undefined;
-  if (regrouping) return;
-  regrouping = true;
+interface Lane {
+  subscribers: Subscriber[];
+  connected: Subscriber[];
+  shared: SseConnection | undefined;
+  regrouping: boolean;
+  shrinkTimer: ReturnType<typeof setTimeout> | undefined;
+}
+
+const newLane = (): Lane => ({
+  subscribers: [],
+  connected: [],
+  shared: undefined,
+  regrouping: false,
+  shrinkTimer: undefined,
+});
+
+const lanes = { app: newLane(), page: newLane() };
+
+function regroup(lane: Lane): void {
+  clearTimeout(lane.shrinkTimer);
+  lane.shrinkTimer = undefined;
+  if (lane.regrouping) return;
+  lane.regrouping = true;
   queueMicrotask(() => {
-    regrouping = false;
+    lane.regrouping = false;
+    const { subscribers } = lane;
+    const same =
+      lane.shared !== undefined &&
+      subscribers.length === lane.connected.length &&
+      subscribers.every((subscriber, index) => lane.connected[index] === subscriber);
+    if (same) return;
+    lane.shared?.close();
+    lane.shared = undefined;
+    lane.connected = [];
     if (subscribers.length === 0) return;
     const group = [...subscribers];
+    lane.connected = group;
     const live = (subscriber: Subscriber | undefined) =>
       subscriber && subscribers.includes(subscriber) ? subscriber : undefined;
     const query = new URLSearchParams(group.map((subscriber) => ["path", subscriber.path]));
-    shared = connect(`${STREAMS_PATH}?${query}`, {
+    lane.shared = connect(`${STREAMS_PATH}?${query}`, {
       onFrame(payload) {
         let frame: z.infer<typeof frameSchema>;
         try {
@@ -95,6 +121,20 @@ function regroup(): void {
   });
 }
 
+function shrink(lane: Lane): void {
+  if (lane.subscribers.length === 0) {
+    lane.shared?.close();
+    lane.shared = undefined;
+    lane.connected = [];
+  }
+  if (lane.subscribers.length === 0 || lane.regrouping) {
+    regroup(lane);
+    return;
+  }
+  clearTimeout(lane.shrinkTimer);
+  lane.shrinkTimer = setTimeout(() => regroup(lane), SHRINK_SETTLE_MS);
+}
+
 type AnyStream = Endpoint<"get", string, EventStream<unknown>>;
 
 export type Subscription<S> =
@@ -107,6 +147,7 @@ export type Subscription<S> =
         onDrop?: () => void;
         onRefused?: (status: number) => void;
         signal?: AbortSignal;
+        forLife?: boolean;
       }
     : never;
 
@@ -117,13 +158,15 @@ interface PlainSubscription {
   onDrop?: () => void;
   onRefused?: (status: number) => void;
   signal?: AbortSignal;
+  forLife?: boolean;
 }
 
 export function subscribeSse<S extends AnyStream>(
   route: S,
   subscription: Subscription<S>,
 ): SseConnection {
-  const { params = {}, signal, ...listeners } = subscription as PlainSubscription;
+  const { params = {}, signal, forLife, ...listeners } = subscription as PlainSubscription;
+  const lane = forLife ? lanes.app : lanes.page;
   const subscriber: Subscriber = {
     path: apiClient.url(fillPath(route.path, params)),
     ...listeners,
@@ -133,13 +176,13 @@ export function subscribeSse<S extends AnyStream>(
     if (closed) return;
     closed = true;
     signal?.removeEventListener("abort", close);
-    subscribers.splice(subscribers.indexOf(subscriber), 1);
-    regroup();
+    lane.subscribers.splice(lane.subscribers.indexOf(subscriber), 1);
+    shrink(lane);
   };
   if (signal?.aborted) return { close };
   signal?.addEventListener("abort", close, { once: true });
-  subscribers.push(subscriber);
-  regroup();
+  lane.subscribers.push(subscriber);
+  regroup(lane);
   return { close };
 }
 

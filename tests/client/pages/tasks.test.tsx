@@ -111,6 +111,7 @@ const section = (name: string) => screen.findByRole("region", { name: new RegExp
 describe("Tasks page", () => {
   beforeEach(() => {
     fireEvent.pointerDown(document.body);
+    useUiStore.setState({ homeCursor: null });
     api = fakeApi();
     useBotsStore.setState({
       bots: [bot("b1", "Travel")],
@@ -860,6 +861,32 @@ describe("Tasks page", () => {
       expect(api.sent("PATCH", "/tasks/t1").map((request) => request.body)).toEqual([
         { status: "done" },
       ]),
+    );
+  });
+
+  it("keeps the highlighted row when the owner leaves Home and comes back", async () => {
+    api.get("/tasks", () => [
+      task({ id: "t1", title: "Water the plants" }),
+      task({ id: "t2", title: "File expenses", updatedAt: "2026-09-01T00:00:00.000Z" }),
+    ]);
+    const user = userEvent.setup();
+    const first = mount();
+    await screen.findByText("File expenses");
+    await user.keyboard("{Escape}jj");
+    expect(screen.getByText("File expenses").closest("li")).toHaveAttribute(
+      "data-highlighted",
+      "true",
+    );
+    first.unmount();
+
+    mount();
+    await screen.findByText("File expenses");
+    expect(screen.getByText("File expenses").closest("li")).toHaveAttribute(
+      "data-highlighted",
+      "true",
+    );
+    expect(screen.getByText("Water the plants").closest("li")).not.toHaveAttribute(
+      "data-highlighted",
     );
   });
 
