@@ -41,7 +41,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "@container border-border bg-background flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4",
+        "@container border-border main-surface flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4",
         sticky && "sticky top-0 z-20",
         phoneOnly &&
           "md:h-0 md:overflow-hidden md:border-b-0 md:in-data-[sidebar=collapsed]:h-12 md:in-data-[sidebar=collapsed]:border-b",

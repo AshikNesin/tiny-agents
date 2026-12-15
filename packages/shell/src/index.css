@@ -503,15 +503,17 @@
 @utility sidebar-surface {
   background-color: var(--sidebar);
   background-image:
-    radial-gradient(130% 65% at 0% 0%, var(--sidebar-glow-top), transparent 70%),
-    radial-gradient(120% 60% at 100% 100%, var(--sidebar-glow-bottom), transparent 70%);
+    radial-gradient(70% 60% at 0% 0%, var(--sidebar-glow-top), transparent 70%),
+    radial-gradient(70% 60% at 100% 100%, var(--sidebar-glow-bottom), transparent 70%);
+  background-attachment: fixed;
 }
 
 @utility main-surface {
   background-color: var(--background);
   background-image:
-    radial-gradient(90% 55% at 100% 0%, var(--main-glow-top, transparent), transparent 70%),
-    radial-gradient(80% 50% at 0% 100%, var(--main-glow-bottom, transparent), transparent 70%);
+    radial-gradient(70% 60% at 0% 0%, var(--main-glow-top, transparent), transparent 70%),
+    radial-gradient(70% 60% at 100% 100%, var(--main-glow-bottom, transparent), transparent 70%);
+  background-attachment: fixed;
 }
 
 @layer base {

@@ -84,7 +84,7 @@ function SidePane({
         aria-label={label}
         data-testid={testId}
         className={cn(
-          "bg-background flex w-full min-w-0 flex-col",
+          "main-surface flex w-full min-w-0 flex-col",
           width === null ? "lg:w-[46%] lg:max-w-2xl" : "lg:w-(--side-pane-width)",
           className,
         )}
