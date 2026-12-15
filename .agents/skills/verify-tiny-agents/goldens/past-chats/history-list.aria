@@ -1,14 +1,15 @@
 # http://localhost:<port>/chats/<id1>
 - region "Notifications alt+T"
-- dialog "Command menu":
-  - heading "Command menu" [level=2]
-  - paragraph: Search for a command to run.
+- dialog "Command palette":
+  - heading "Command palette" [level=2]
+  - paragraph: Search pages, bots, tasks, or run a quick action.
   - combobox "Type a command or search…" [expanded]: "Echo: plan the trip fixed"
   - tablist "Filter results":
     - tab "All" [selected]
     - tab "Actions"
     - tab "Chat actions"
     - tab "Bots"
+    - tab "Bot actions"
     - tab "Past chats"
     - tab "Navigation"
     - tab "Settings"
@@ -18,4 +19,9 @@
     - group "Past chats":
       - text: Past chats
       - option "plan the trip fixed Past Bot fixed · Nov 6" [selected]
+    - group "Quick actions":
+      - text: Quick actions
+      - 'option "Hand over Echo: plan the trip fixed Auto"'
+      - option "Hand over to a specific bot… Pick which bot takes this"
+      - 'option "Add to-do Echo: plan the trip fixed"'
   - text: Select ↑ ↓ Tabs ← → Close Esc plan the trip fixed ↵

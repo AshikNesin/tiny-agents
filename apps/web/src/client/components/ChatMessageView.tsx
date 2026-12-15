@@ -31,7 +31,7 @@ export function ChatMessageView({
       const stamp = message.createdAt > 0 ? resetTime(message.createdAt) : undefined;
       return (
         <div
-          className="text-muted-foreground/75 my-2 flex items-center gap-3 text-[11px] select-none"
+          className="text-muted-foreground/75 my-2 flex items-center gap-3 text-2xs select-none"
           role="separator"
           aria-label={stamp ? `Context reset at ${stamp.short}` : "Context reset"}
           data-testid="context-reset-divider"
@@ -53,10 +53,7 @@ export function ChatMessageView({
       );
     }
     return (
-      <div
-        className="text-muted-foreground/70 flex items-center gap-3 text-[11px]"
-        role="separator"
-      >
+      <div className="text-muted-foreground/70 flex items-center gap-3 text-2xs" role="separator">
         <div className="border-border grow border-t" />
         Earlier messages summarized
         <div className="border-border grow border-t" />

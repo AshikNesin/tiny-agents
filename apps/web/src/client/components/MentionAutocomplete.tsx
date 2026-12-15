@@ -65,7 +65,7 @@ export function MentionAutocomplete({
               )}
             >
               {icon(bot)}
-              <span className="shrink-0 truncate text-[13px]">{bot.name}</span>
+              <span className="shrink-0 truncate text-ui">{bot.name}</span>
               {bot.description && (
                 <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
                   {bot.description}

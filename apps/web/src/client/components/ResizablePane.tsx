@@ -105,7 +105,7 @@ export function ArtifactSidePane({ label, children }: { label: string; children:
       id="artifact-panel"
       label={label}
       testId="artifact-panel"
-      className="fixed inset-0 z-40 min-h-0 lg:static lg:z-auto lg:h-full lg:shrink-0"
+      className="fixed inset-0 z-40 min-h-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:static lg:z-auto lg:h-full lg:shrink-0 lg:p-0"
     >
       {children}
     </SidePane>

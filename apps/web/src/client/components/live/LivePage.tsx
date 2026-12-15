@@ -6,7 +6,7 @@ import { errorMessage } from "../../lib/errors";
 import { connectionOf, useLiveView } from "../../lib/live-view";
 import { VncView } from "../browser/VncView";
 import { FeaturesSettingsLink } from "../FeaturesSettingsLink";
-import { NavButton } from "../shell/NavButton";
+import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import {
   ConnectingOverlay,
   DrivingFrame,
@@ -162,9 +162,7 @@ export function LivePage<S extends PanelStatus, L, I extends PageItem>({
       className="flex h-dvh flex-col overflow-hidden bg-background"
       data-testid={`${kind}-region`}
     >
-      <header className="@container flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
-        <NavButton />
-        <h1 className="shrink-0 text-sm font-medium">{page.title}</h1>
+      <PageHeader title={page.title}>
         {ready && active && item && (
           <StatusChip
             connection={connection}
@@ -190,7 +188,7 @@ export function LivePage<S extends PanelStatus, L, I extends PageItem>({
             onDriver={(driver) => void setDriver(driver)}
           />
         )}
-      </header>
+      </PageHeader>
 
       {ready && items.length > 0 && (
         <LivePageTabs kind={kind} page={page} items={items} profile={profile} onSelect={select} />

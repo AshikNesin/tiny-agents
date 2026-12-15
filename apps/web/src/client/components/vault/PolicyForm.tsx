@@ -7,6 +7,7 @@ import { Textarea } from "@groot/ui/textarea";
 import type { VaultApproval, VaultKind, VaultPolicy } from "../../../shared/api/vault";
 import { useBotsStore } from "../../store/bots";
 import { Switch } from "@groot/ui/switch";
+import { EveryBotSwitch } from "../EveryBotSwitch";
 
 const APPROVAL_LABEL: Record<VaultApproval, string> = {
   every_use: "Ask every time",
@@ -199,16 +200,13 @@ export function PolicyForm({
 
       <Field label="Bots" description="Which bots may use it.">
         <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={value.bots === null}
-              onCheckedChange={(checked) => set("bots", checked === true ? null : [])}
-            />
-            Every bot
-          </label>
+          <EveryBotSwitch
+            checked={value.bots === null}
+            onCheckedChange={(checked) => set("bots", checked ? null : [])}
+          />
           {value.bots !== null &&
             bots.map((bot) => (
-              <label key={bot.id} className="flex items-center gap-2 pl-6 text-sm">
+              <label key={bot.id} className="flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={value.bots?.includes(bot.id) ?? false}
                   onCheckedChange={(checked) =>

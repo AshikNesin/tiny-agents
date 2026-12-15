@@ -21,13 +21,13 @@ export function LoadingSpinner({ className, size = "md" }: LoadingSpinnerProps) 
       )}
       aria-label="Loading"
     >
-      <span className="sr-only">Loading...</span>
+      <span className="sr-only">Loading…</span>
     </output>
   );
 }
 
 export function LoadingState({
-  text = "Loading...",
+  text = "Loading…",
   size = "lg",
   className,
 }: {

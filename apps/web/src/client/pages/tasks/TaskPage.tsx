@@ -23,6 +23,7 @@ import { Transcript } from "../../components/Transcript";
 import { Message } from "../../components/ui/message";
 import { MessageScrollerItem } from "../../components/ui/message-scroller";
 import { Spinner } from "../../components/ui/spinner";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { TypingIndicator } from "../../components/ui/transcript-parts";
 import { TASK_THREAD } from "../../lib/chat-mode";
 import { waitsOnOwner } from "../../lib/tool-call-view";
@@ -64,7 +65,7 @@ export function TaskPage() {
       </BackHeader>
       <div className="flex min-h-0 flex-1 items-center justify-center p-6">
         {resource.status === "loading" ? (
-          <Spinner />
+          <SkeletonList rows={4} secondaryLine className="w-full max-w-3xl self-start" />
         ) : resource.status === "failed" && !resource.latest ? (
           <ErrorState
             title="Couldn't load this task"
@@ -318,7 +319,7 @@ function TaskHandoffs({ task }: { task: Task }) {
       aria-label="Handed to T3 Code"
       className="border-border mx-auto w-full max-w-[46rem] shrink-0 border-b px-4 py-2"
     >
-      <h2 className="text-muted-foreground py-1 text-[13px]">Handed to T3 Code</h2>
+      <h2 className="text-muted-foreground py-1 text-ui">Handed to T3 Code</h2>
       <ul role="list" className="divide-border divide-y">
         {task.code.map((handoff) => (
           <li key={handoff.id} className="py-2">

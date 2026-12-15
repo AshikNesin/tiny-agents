@@ -1,0 +1,40 @@
+# http://localhost:<port>/tasks
+- link "Skip to content":
+  - /url: "#main"
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /
+  - button "Hide sidebar"
+  - navigation "Primary":
+    - button "Search ⌘K"
+    - link "Home":
+      - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - paragraph: No bots yet.
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
+- main:
+  - heading "Home" [level=1]
+  - textbox "What do you want done?": Find a plumber
+  - combobox "Who takes it": Auto
+  - button "Watch"
+  - button "Just a to-do"
+  - button "Hand over" [disabled]
+  - status:
+    - text: You have no bots yet, so there is no one to hand work to.
+    - button "Create your first bot"
+  - tablist "Task filters":
+    - tab "Inbox 0" [selected]
+    - tab "Scheduled 0"
+    - tab "Done 0"
+  - paragraph: All clear
+  - paragraph: Nothing needs you and nothing is running. Hand something over above.
+- region "Notifications alt+T"

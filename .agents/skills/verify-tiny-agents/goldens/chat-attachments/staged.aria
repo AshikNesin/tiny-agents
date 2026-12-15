@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -26,8 +28,7 @@
 - main:
   - heading "Attach Bot fixed menu" [level=1]:
     - button "Attach Bot fixed menu": Attach Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context" [disabled]
   - button "Open live view"
   - heading "Attach Bot fixed" [level=2]
   - img "shot-fixed.png"
@@ -39,3 +40,5 @@
   - button "Voice input"
   - button "Send message"
 - region "Notifications alt+T"
+- menu "Add files":
+  - menuitem "Add files or images paste · drop"

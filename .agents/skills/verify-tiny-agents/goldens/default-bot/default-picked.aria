@@ -1,0 +1,70 @@
+# http://localhost:<port>/tasks
+- link "Skip to content":
+  - /url: "#main"
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /
+  - button "Hide sidebar"
+  - navigation "Primary":
+    - button "Search ⌘K"
+    - link "Home":
+      - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
+      - listitem:
+        - link "Chief fixed, unread":
+          - /url: /chats/<id1>
+          - text: Chief fixed
+          - img "Default bot"
+          - text: "Find a plumber fixed Echo: Find a plumber fixed now"
+          - status "Working on a task"
+        - button "Chief fixed actions"
+      - listitem:
+        - link "Website fixed":
+          - /url: /chats/<id2>
+        - button "Website fixed actions"
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
+- main:
+  - heading "Home" [level=1]
+  - textbox "What do you want done?":
+    - /placeholder: What do you want done? @ picks a bot
+  - combobox "Who takes it": Chief fixed
+  - button "Watch"
+  - button "Just a to-do" [disabled]
+  - button "Hand over" [disabled]
+  - tablist "Task filters":
+    - tab "Inbox 2" [selected]
+    - tab "Scheduled 0"
+    - tab "Done 0"
+  - combobox "Show one bot": All bots
+  - region "Ready for review":
+    - heading "Ready for review" [level=2]
+    - text: "1"
+    - list:
+      - listitem:
+        - 'link "Find a plumber fixed Echo: Find a plumber fixed"':
+          - /url: /tasks/<id3>
+        - text: Chief fixed
+        - button "Mark \"Find a plumber fixed\" done": Done
+  - region "Working":
+    - heading "Working" [level=2]
+    - text: "1"
+    - list:
+      - listitem:
+        - link "Plan my week fixed Chief fixed is working on it":
+          - /url: /tasks/<id4>
+        - text: Chief fixed
+- region "Notifications alt+T":
+  - list:
+    - listitem:
+      - text: Handed to Chief fixed Plan my week fixed
+      - button "Open"

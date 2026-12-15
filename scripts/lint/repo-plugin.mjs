@@ -140,6 +140,9 @@ const JOURNEY_CLOCK_MESSAGE =
 const OWN_TABLIST_MESSAGE =
   "R31: a strip of view tabs is drawn by PaneTabs (apps/web/src/client/components/PaneTabs.tsx), so a tab looks and behaves the same on every page. The task page once built its own and drifted from the Code workspace's. Render <PaneTabs label tabs value onChange />, inside <PaneBar> for a pane header.";
 
+const OWN_PAGE_HEADER_MESSAGE =
+  'R33: a page\'s title bar is drawn by PageHeader (packages/shell/src/components/layout/PageHeader.tsx), which always starts with the menu button and the "N need you" pill. Eight pages once built their own <header> and lost the pill on phones. Render <PageHeader title back actions />; a pane inside a page uses a <div>.';
+
 const MANUAL_DATE_OPS_MESSAGE =
   "R32: use dayjs for date and time manipulation, calendar arithmetic, and part extraction (add, subtract, startOf, endOf, diff, format, tz) instead of raw Date mutators, component getters, multi-arg new Date(y, m, ...), or Date.UTC(). Plain Date.now(), new Date(), toISOString(), and DB/wire Date values are fine.";
 
@@ -825,6 +828,17 @@ export default {
               node.value.value === "tablist"
             ) {
               context.report({ node, message: OWN_TABLIST_MESSAGE });
+            }
+          },
+        };
+      },
+    },
+    "one-page-header": {
+      create(context) {
+        return {
+          JSXOpeningElement(node) {
+            if (node.name.type === "JSXIdentifier" && node.name.name === "header") {
+              context.report({ node, message: OWN_PAGE_HEADER_MESSAGE });
             }
           },
         };

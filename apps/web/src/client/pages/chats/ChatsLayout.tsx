@@ -14,7 +14,8 @@ import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 import { ChatPane } from "../../components/ChatPane";
 import { PastChatPane } from "../../components/PastChatPane";
 import { BotsSection } from "../../components/shell/BotsSection";
-import { NavButton } from "../../components/shell/NavButton";
+import { PageHeader } from "@groot/shell/components/layout/PageHeader";
+import { ChatSkeleton } from "../../components/shell/PageSkeleton";
 
 export function ChatWorkspace() {
   const { botId, chatId } = useParams();
@@ -67,7 +68,9 @@ export function ChatWorkspace() {
 
   return (
     <div className="h-full min-h-0">
-      {fullBot && currentListBot && chatId ? (
+      {(botId || desktop) && !fullBot && (loading || currentListBot) ? (
+        <ChatSkeleton />
+      ) : fullBot && currentListBot && chatId ? (
         <PastChatPane key={`${fullBot.id}-${chatId}`} bot={fullBot} chatId={chatId} />
       ) : fullBot && currentListBot ? (
         <ChatPane
@@ -79,10 +82,7 @@ export function ChatWorkspace() {
         />
       ) : (
         <div className="flex h-full flex-col">
-          <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-3 md:hidden">
-            <NavButton />
-            <h1 className="text-sm font-medium">Chats</h1>
-          </header>
+          <PageHeader title="Chats" phoneOnly />
           {!noBots && (
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
               <BotsSection bots={bots} activeId={null} />

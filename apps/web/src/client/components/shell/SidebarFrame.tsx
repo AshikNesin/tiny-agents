@@ -2,11 +2,12 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@groot/ui/lib/utils";
+import { useBackToClose } from "@groot/ui/use-back-to-close";
 import { useUiStore } from "../../store/ui";
 import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 
 export const SIDEBAR_ROW =
-  "group/nav flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-sidebar-foreground/85 outline-none select-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-foreground";
+  "group/nav flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-ui text-sidebar-foreground/85 outline-none select-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-foreground";
 
 const SIDEBAR_ICON = "text-muted-foreground size-4 shrink-0";
 
@@ -19,6 +20,7 @@ export function SidebarFrame({ label, children }: { label: string; children: Rea
   const setMobileOpen = useUiStore((s) => s.setMobileOpen);
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const offscreen = desktop ? collapsed : !mobileOpen;
+  useBackToClose(mobileOpen && !desktop, () => setMobileOpen(false));
   return (
     <>
       {mobileOpen && (
@@ -88,8 +90,6 @@ export function NavRow({ icon: Icon, label, active, trail, ...rest }: NavRowProp
 
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <kbd className={cn("text-muted-foreground/80 font-sans text-[11px]", className)}>
-      {children}
-    </kbd>
+    <kbd className={cn("text-muted-foreground/80 font-sans text-2xs", className)}>{children}</kbd>
   );
 }

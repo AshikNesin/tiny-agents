@@ -40,7 +40,7 @@ export function PaneTabs<K extends string>({
           aria-label={tab.name}
           title={tab.name}
           className={cn(
-            "flex h-7 max-w-64 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            "flex h-7 max-w-64 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === tab.key
               ? "bg-muted text-foreground font-medium"
               : "text-muted-foreground hover:text-foreground",

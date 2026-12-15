@@ -104,7 +104,7 @@ export function Login() {
           disabled={busyWith !== null}
           aria-busy={busyWith === "password"}
         >
-          {busyWith === "password" ? "Signing in…" : "Sign In"}
+          {busyWith === "password" ? "Signing in…" : "Sign in"}
         </Button>
       </Form>
 

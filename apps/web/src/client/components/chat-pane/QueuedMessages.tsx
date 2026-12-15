@@ -67,7 +67,7 @@ function QueuedMessageView({
     >
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] leading-none font-medium",
+          "inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs leading-none font-medium",
           steering
             ? "bg-info/10 text-info border-info/20"
             : "bg-secondary text-muted-foreground border-border",
@@ -80,7 +80,7 @@ function QueuedMessageView({
         )}
         {steering ? "Steering" : waitingOnYou ? "After you answer" : "Queued"}
       </span>
-      <span className="text-foreground/90 min-w-0 flex-1 truncate text-[13px]" title={item.text}>
+      <span className="text-foreground/90 min-w-0 flex-1 truncate text-ui" title={item.text}>
         {item.text}
       </span>
       {files > 0 && (

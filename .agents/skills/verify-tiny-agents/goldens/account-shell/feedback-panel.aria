@@ -1,4 +1,6 @@
 # http://localhost:<port>/tasks
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -26,6 +28,9 @@
   - button "Watch"
   - button "Just a to-do" [disabled]
   - button "Hand over" [disabled]
+  - status:
+    - text: You have no bots yet, so there is no one to hand work to.
+    - button "Create your first bot"
   - tablist "Task filters":
     - tab "Inbox 0" [selected]
     - tab "Scheduled 0"

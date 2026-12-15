@@ -15,7 +15,7 @@ export interface ModelPickerOption {
 const formTriggerClass =
   "h-9 w-full justify-between gap-1.5 rounded-xl border border-input bg-transparent px-3 text-sm font-normal text-foreground hover:bg-transparent dark:bg-input/30 dark:hover:bg-input/50 aria-expanded:bg-transparent [&_svg:not([class*='size-'])]:size-4";
 
-const plainTriggerClass = "max-w-52 text-[13px] font-normal";
+const plainTriggerClass = "max-w-52 text-ui font-normal";
 
 export function ModelPicker({
   value,

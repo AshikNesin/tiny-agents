@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -28,26 +30,26 @@
 - main:
   - heading "Builder Bot fixed menu" [level=1]:
     - button "Builder Bot fixed menu": Builder Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: /newbot Built Bot fixed
       - button "Copy message"
-      - time: 06:30 AM
-      - 'heading "Builder Bot fixed wants to create a new bot: “Built Bot fixed”" [level=3]'
-      - term: Description
-      - definition: Made by the bot-builder e2e
-      - term: Model
-      - definition: default model
-      - term: Instructions
-      - definition: You help the owner with the bot-builder e2e.
-      - button "Approve"
-      - button "Deny"
-      - button "Always allow"
-      - button "Allow for every bot"
+      - time: 6:30 AM
+      - 'group "Builder Bot fixed wants to create a new bot: “Built Bot fixed”"':
+        - text: "Builder Bot fixed wants to create a new bot: “Built Bot fixed” create_bot"
+        - term: Description
+        - definition: Made by the bot-builder e2e
+        - term: Model
+        - definition: default model
+        - term: Instructions
+        - definition: You help the owner with the bot-builder e2e.
+        - button "Always allow"
+        - button "Allow for every bot"
+        - button "Deny"
+        - button "Approve"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Builder Bot fixed"
   - button "Add files"

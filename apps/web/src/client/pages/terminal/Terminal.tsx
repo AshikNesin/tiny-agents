@@ -32,7 +32,7 @@ import { useFullScreen } from "../../lib/live-view";
 import { TAB_STRIP, TabDot } from "../../components/live/LivePageTabs";
 import { SURFACE_STATE, SurfaceLoading } from "../../components/live/LivePageOffState";
 import { PaneTabs } from "../../components/PaneTabs";
-import { NavButton } from "../../components/shell/NavButton";
+import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import { readStored, writeStored } from "../../lib/browser-storage";
 
 const MOD = isMac() ? "⌘" : "Ctrl";
@@ -276,9 +276,7 @@ export function TerminalPage() {
       )}
       data-testid="terminal-region"
     >
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
-        <NavButton />
-        <h1 className="shrink-0 text-sm font-medium">Terminal</h1>
+      <PageHeader title="Terminal">
         {current && (
           <span
             className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
@@ -351,7 +349,7 @@ export function TerminalPage() {
             </Button>
           </div>
         )}
-      </header>
+      </PageHeader>
 
       {current && sessions && (
         <div className={TAB_STRIP}>

@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -27,33 +29,33 @@
 - main:
   - heading "Verify Bot fixed menu" [level=1]:
     - button "Verify Bot fixed menu": Verify Bot fixed
-  - button "Past chats"
-  - button "New chat"
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: hello fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: hello fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: /trace
       - button "Copy message"
       - button "Edit this message"
       - button "Run this again"
-      - time: 06:30 AM
+      - time: 6:30 AM
+      - button "Thought The owner wants a status check. Their open tasks are the place to start."
       - paragraph: Let me look at your open tasks first.
       - button "Copy message"
-      - time: 06:30 AM
-      - button "Listed tasks “todo”"
-      - button "Thought"
+      - time: 6:30 AM
+      - button "Listed tasks todo <duration>"
+      - button "Thought The tasks are listed. Summarize them in one line."
       - paragraph: "Here is where things stand:"
       - list:
         - listitem: "Tasks: No tasks."
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Verify Bot fixed"
   - button "Add files"

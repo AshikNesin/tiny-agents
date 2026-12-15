@@ -27,6 +27,7 @@ export interface ShellConfig {
   brand?: ShellBrand;
   nav?: NavDestination[];
   openNav?: () => void;
+  navButton?: ReactNode;
 }
 
 const ShellConfigContext = createContext<ShellConfig>({});

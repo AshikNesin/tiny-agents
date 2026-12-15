@@ -2,15 +2,17 @@
 
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { LazyMotion, domAnimation } from "motion/react";
-import * as m from "motion/react-m";
 
 import { cn } from "./lib/utils";
-import { useModalPresence } from "./motion";
 import { Button } from "./button";
 import { XIcon } from "lucide-react";
+import { useBackToClose } from "./use-back-to-close";
 
-const overlayClass = "fixed inset-0 isolate z-50 bg-black/40 dark:bg-black/70";
+export const overlayClass =
+  "fixed inset-0 isolate z-50 bg-black/40 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none dark:bg-black/70";
+
+export const panelTransitionClass =
+  "transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 motion-reduce:transition-none";
 
 const dialogSizes = {
   sm: "max-w-[400px]",
@@ -20,32 +22,25 @@ const dialogSizes = {
 } as const;
 
 const dialogPanelClass =
-  "fixed left-1/2 z-50 flex w-[calc(100%-2rem)] flex-col gap-4 rounded-2xl border border-border bg-popover p-5 text-sm text-popover-foreground shadow-xl outline-none";
+  "fixed left-1/2 z-50 -translate-x-1/2 flex w-[calc(100%-2rem)] flex-col gap-4 rounded-2xl border border-border bg-popover p-5 text-sm text-popover-foreground shadow-xl outline-none";
 
 function panelPlacement(position: "center" | "top") {
   return position === "top"
     ? "top-[12dvh] max-h-[calc(88dvh-1rem)]"
-    : "top-1/2 max-h-[calc(100dvh-2rem)]";
+    : "top-1/2 max-h-[calc(100dvh-2rem)] -translate-y-1/2";
 }
 
-function panelMotion(open: boolean, position: "center" | "top") {
-  const y = position === "top" ? 0 : "-50%";
-  return {
-    initial: { opacity: 0, scale: 0.97, x: "-50%", y },
-    animate: { opacity: open ? 1 : 0, scale: open ? 1 : 0.97, x: "-50%", y },
-  };
-}
-
-const DialogOpenContext = React.createContext(false);
 const DialogPointerDismissContext = React.createContext<{ current: boolean }>({ current: true });
 
 function Dialog({
   open: controlledOpen,
   defaultOpen,
   onOpenChange,
+  closeOnBack = true,
   ...props
 }: Omit<React.ComponentProps<typeof DialogPrimitive.Root>, "onOpenChange"> & {
   onOpenChange?: (open: boolean) => void;
+  closeOnBack?: boolean;
 }) {
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false);
   const open = controlledOpen ?? uncontrolledOpen;
@@ -58,12 +53,15 @@ function Dialog({
     setUncontrolledOpen(next);
     onOpenChange?.(next);
   };
+  const close = React.useCallback(() => {
+    setUncontrolledOpen(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
+  useBackToClose(open && closeOnBack, close);
   return (
-    <DialogOpenContext.Provider value={open}>
-      <DialogPointerDismissContext.Provider value={pointerDismiss}>
-        <DialogPrimitive.Root open={open} onOpenChange={handleOpenChange} {...props} />
-      </DialogPointerDismissContext.Provider>
-    </DialogOpenContext.Provider>
+    <DialogPointerDismissContext.Provider value={pointerDismiss}>
+      <DialogPrimitive.Root open={open} onOpenChange={handleOpenChange} {...props} />
+    </DialogPointerDismissContext.Provider>
   );
 }
 
@@ -86,11 +84,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
-      className={cn(
-        overlayClass,
-        "duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
-        className,
-      )}
+      className={cn(overlayClass, className)}
       {...props}
     />
   );
@@ -111,59 +105,37 @@ function DialogContent({
   size?: keyof typeof dialogSizes;
   position?: "center" | "top";
 }) {
-  const open = React.useContext(DialogOpenContext);
   const pointerDismiss = React.useContext(DialogPointerDismissContext);
-  const { mounted, transition, onExitComplete } = useModalPresence(open);
   React.useEffect(() => {
     pointerDismiss.current = dismissOnOutsideClick;
   }, [pointerDismiss, dismissOnOutsideClick]);
 
-  if (!mounted) return null;
-
   return (
-    <LazyMotion features={domAnimation}>
-      <DialogPortal keepMounted>
-        <DialogPrimitive.Backdrop
-          data-slot="dialog-overlay"
-          render={
-            <m.div
-              className={overlayClass}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: open ? 1 : 0 }}
-              transition={transition}
-            />
-          }
-        />
-        <DialogPrimitive.Popup
-          data-slot="dialog-content"
-          {...props}
-          render={
-            <m.div
-              className={cn(
-                dialogPanelClass,
-                panelPlacement(position),
-                dialogSizes[size],
-                className,
-              )}
-              {...panelMotion(open, position)}
-              transition={transition}
-              onAnimationComplete={onExitComplete}
-            />
-          }
-        >
-          {children}
-          {showCloseButton && (
-            <DialogPrimitive.Close
-              data-slot="dialog-close"
-              render={<Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />}
-            >
-              <XIcon />
-              <span className="sr-only">Close</span>
-            </DialogPrimitive.Close>
-          )}
-        </DialogPrimitive.Popup>
-      </DialogPortal>
-    </LazyMotion>
+    <DialogPortal>
+      <DialogPrimitive.Backdrop data-slot="dialog-overlay" className={overlayClass} />
+      <DialogPrimitive.Popup
+        data-slot="dialog-content"
+        {...props}
+        className={cn(
+          dialogPanelClass,
+          panelTransitionClass,
+          panelPlacement(position),
+          dialogSizes[size],
+          className,
+        )}
+      >
+        {children}
+        {showCloseButton && (
+          <DialogPrimitive.Close
+            data-slot="dialog-close"
+            render={<Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />}
+          >
+            <XIcon />
+            <span className="sr-only">Close</span>
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Popup>
+    </DialogPortal>
   );
 }
 
@@ -187,24 +159,29 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+export const dialogFooterClass =
+  "flex shrink-0 flex-col-reverse gap-2 max-sm:*:w-full sm:flex-row sm:items-center sm:justify-end";
+
 function DialogFooter({
-  className,
+  start,
   showCloseButton = false,
   children,
   ...props
-}: React.ComponentProps<"div"> & {
+}: Omit<React.ComponentProps<"div">, "className"> & {
+  start?: React.ReactNode;
   showCloseButton?: boolean;
 }) {
   return (
-    <div
-      data-slot="dialog-footer"
-      className={cn("flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
-      {...props}
-    >
-      {children}
+    <div data-slot="dialog-footer" className={dialogFooterClass} {...props}>
+      {start && (
+        <div className="flex flex-col gap-2 max-sm:*:w-full sm:mr-auto sm:flex-row sm:items-center">
+          {start}
+        </div>
+      )}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>
       )}
+      {children}
     </div>
   );
 }

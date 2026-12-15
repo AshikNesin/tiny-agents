@@ -1,4 +1,6 @@
-# http://localhost:<port>/settings/security
+# http://localhost:<port>/settings/account
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Settings":
   - link "Back":
     - /url: /
@@ -6,13 +8,23 @@
     - paragraph: You
     - list:
       - listitem:
-        - link "Appearance":
-          - /url: /settings/appearance
-      - listitem:
-        - link "Security":
-          - /url: /settings/security
+        - link "Account":
+          - /url: /settings/account
 - main:
-  - heading "Security" [level=1]
+  - heading "Account" [level=1]
+  - term: Name
+  - definition: Vault Guest fixed
+  - term: Email
+  - definition: vault-guest-fixed@example.com
+  - paragraph: Sign out
+  - paragraph: End this session on this device.
+  - button "Sign out"
+  - paragraph: Theme
+  - paragraph: How the app looks on this device.
+  - group "Theme":
+    - button "Light"
+    - button "Dark" [pressed]
+    - button "System"
   - heading "Your passkeys" [level=2]
   - list:
     - listitem:

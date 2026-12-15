@@ -172,11 +172,11 @@ export function AppSettings() {
                     onClick={() => void selectKey(setting.key)}
                     aria-current={active ? "true" : undefined}
                     className={cn(
-                      "w-full rounded-lg px-2 py-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      "w-full rounded-lg px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       active ? "bg-muted" : "hover:bg-muted/60",
                     )}
                   >
-                    <div className={cn("truncate text-[13px]", active && "font-medium")}>
+                    <div className={cn("truncate text-ui", active && "font-medium")}>
                       {setting.key}
                     </div>
                     {setting.metadata?.description && (

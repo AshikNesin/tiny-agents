@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, MessageSquareReply, MoreHorizontal, Trash2 } from "lucide-react";
+import { MessageSquareReply, MoreHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ import { usePastChat } from "../store/use-chat";
 import { BotAvatar } from "./BotAvatar";
 import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTranscript";
 import { messageCountLabel, pastChatRange, pastChatTitle } from "../lib/past-chats";
-import { NavButton } from "./shell/NavButton";
+import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import { errorMessage } from "../lib/errors";
 
 interface PastChatPaneProps {
@@ -84,35 +84,27 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
-        <NavButton />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="-ml-1 shrink-0"
-          onClick={goToCurrent}
-          aria-label="Back to current chat"
-          title="Back to current chat"
-        >
-          <ArrowLeft />
-        </Button>
-        <h1 className="flex min-w-0 items-center gap-2 text-sm">
-          <BotAvatar name={bot.name} className="size-5 shrink-0" />
-          <span
-            className={`truncate ${chat ? "text-muted-foreground hidden sm:inline" : "font-medium"}`}
-          >
-            {bot.name}
-          </span>
-          {chat && (
-            <>
-              <span className="text-muted-foreground/70 hidden sm:inline" aria-hidden>
-                /
-              </span>
-              <span className="min-w-0 truncate font-medium">{title}</span>
-            </>
-          )}
-        </h1>
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+      <PageHeader
+        back={{ onClick: goToCurrent, label: "Back to current chat" }}
+        title={
+          <>
+            <BotAvatar name={bot.name} className="size-5 shrink-0" />
+            <span
+              className={`truncate ${chat ? "text-muted-foreground hidden font-normal sm:inline" : ""}`}
+            >
+              {bot.name}
+            </span>
+            {chat && (
+              <>
+                <span className="text-muted-foreground/70 hidden sm:inline" aria-hidden>
+                  /
+                </span>
+                <span className="min-w-0 truncate">{title}</span>
+              </>
+            )}
+          </>
+        }
+        actions={
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -137,8 +129,8 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      </header>
+        }
+      />
 
       <ChatSessionTranscript bot={bot} chatId={chatId} chat={session} mode={PAST_CHAT} />
 

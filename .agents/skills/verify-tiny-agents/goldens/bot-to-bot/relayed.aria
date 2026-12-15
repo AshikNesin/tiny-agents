@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -32,18 +34,17 @@
 - main:
   - heading "Relay Host fixed menu" [level=1]:
     - button "Relay Host fixed menu": Relay Host fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: what do you think @Relay Peer fixed ping fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: what do you think @Relay Peer fixed ping fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: Relay Peer fixed reply relayed into this chat
       - paragraph: "Echo: [From the owner, in Relay Host fixed's chat] what do you think @Relay Peer fixed ping fixed"
       - button "Copy message"

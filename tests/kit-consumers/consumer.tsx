@@ -47,6 +47,7 @@ import { FluidHighlight, spring, useModalPresence } from "@groot/ui/motion";
 import { Textarea } from "@groot/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
 import { Text } from "@groot/ui/typography";
+import { useBackToClose } from "@groot/ui/use-back-to-close";
 
 import { Button as ButtonFromBarrel, Toaster as ToasterFromBarrel } from "@groot/ui";
 
@@ -144,6 +145,7 @@ const checks = {
   restoredKit: [Alert, Pagination, Select, Tooltip, addBreadcrumb, logPerformance, copyFile],
   uiBarrel: [ButtonFromBarrel, ToasterFromBarrel, Form, Field],
   uiMotion: [FluidHighlight, spring.slow, useModalPresence],
+  uiBackToClose: useBackToClose,
   uiHotkeys: [formatShortcut, isEditable, useHotkey],
   uiKit: [
     Badge,

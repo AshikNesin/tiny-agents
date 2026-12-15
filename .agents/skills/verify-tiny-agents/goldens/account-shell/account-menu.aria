@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -29,6 +31,7 @@
   - link "Settings":
     - /url: /settings
 - main:
+  - heading "Chats" [level=1]
   - paragraph: No bots yet
   - paragraph: A bot is an AI agent you chat with and hand work to.
   - button "Create your first bot"

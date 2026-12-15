@@ -389,34 +389,35 @@ export function AddConnectionDialog({
             </div>
           </DialogBody>
 
-          <DialogFooter className="sm:justify-between">
-            {canTest ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void test()}
-                disabled={!urlValid || testing || saving}
-              >
-                {testing ? "Testing…" : "Test connection"}
-              </Button>
-            ) : (
-              <span className="text-xs text-muted-foreground">
-                Sign-in (OAuth) is tested after saving
-              </span>
-            )}
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={saving}>
-                Save
-              </Button>
-            </div>
+          <DialogFooter
+            start={
+              canTest ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void test()}
+                  disabled={!urlValid || testing || saving}
+                >
+                  {testing ? "Testing…" : "Test connection"}
+                </Button>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  Sign-in (OAuth) is tested after saving
+                </span>
+              )
+            }
+          >
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={saving}>
+              Save
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

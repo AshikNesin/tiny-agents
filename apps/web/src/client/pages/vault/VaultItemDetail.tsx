@@ -141,7 +141,7 @@ function FieldRow({
     <li className="flex min-h-11 items-center gap-1 px-2 py-2">
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">{FIELD_LABEL[field]}</p>
-        <p className="truncate font-mono text-[13px] text-foreground">
+        <p className="truncate font-mono text-ui text-foreground">
           {value ?? plain ?? (SECRET_FIELDS.has(field) ? "••••••••••" : "hidden")}
         </p>
       </div>
@@ -283,7 +283,7 @@ export function VaultItemDetail({ handle }: { handle: string }) {
       description={
         <span>
           {KIND_LABEL[item.kind]} ·{" "}
-          <span className="font-mono text-[13px] break-all">{item.handle}</span>
+          <span className="font-mono text-ui break-all">{item.handle}</span>
           {item.lastUsedAt
             ? ` · last used ${formatRelativeTime(item.lastUsedAt)}${item.lastUsedBy ? ` by ${item.lastUsedBy}` : ""}`
             : ""}

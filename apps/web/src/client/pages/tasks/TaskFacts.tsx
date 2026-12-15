@@ -21,7 +21,7 @@ import { QUIET_SELECT } from "./task-ui";
 const FACT_LABEL = "text-muted-foreground py-1.5";
 const FACT_VALUE = "flex min-h-8 min-w-0 flex-wrap items-center gap-x-2 py-0.5";
 const QUIET_FIELD =
-  "-mx-2 h-7 rounded-lg px-2 text-[13px] font-normal hover:bg-muted hover:text-foreground";
+  "-mx-2 h-7 rounded-lg px-2 text-ui font-normal hover:bg-muted hover:text-foreground";
 
 const PRIORITIES: { value: TaskPriority; label: string }[] = (
   ["low", "medium", "high", "urgent"] as const
@@ -161,7 +161,7 @@ function DueField({ task, save }: { task: Task; save: (input: TaskUpdateBody) =>
           setUnread(false);
         }}
         onKeyDown={onKeyDown}
-        className="h-8 max-w-72 text-[13px] md:text-[13px]"
+        className="h-8 max-w-72 text-ui md:text-ui"
       />
       {unread && (
         <p role="alert" className="text-destructive text-xs">
@@ -229,7 +229,7 @@ function NotesField({
           event.currentTarget.blur();
         }
       }}
-      className="placeholder:text-muted-foreground hover:bg-muted/60 focus-visible:bg-muted/60 -mx-2 field-sizing-content max-h-72 min-h-7 w-full resize-none rounded-lg bg-transparent px-2 py-1 text-[13px] leading-5 outline-none [overflow-wrap:anywhere]"
+      className="placeholder:text-muted-foreground hover:bg-muted/60 focus-visible:bg-muted/60 -mx-2 field-sizing-content max-h-72 min-h-7 w-full resize-none rounded-lg bg-transparent px-2 py-1 text-ui leading-5 outline-none [overflow-wrap:anywhere]"
     />
   );
 }
@@ -286,7 +286,7 @@ function BotField({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
 export function TaskFacts({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
   const save = useSaveTask(task, onChanged);
   return (
-    <dl className="border-border mx-auto grid w-full max-w-[46rem] shrink-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start border-b px-4 py-2 text-[13px]">
+    <dl className="border-border mx-auto grid w-full max-w-[46rem] shrink-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start border-b px-4 py-2 text-ui">
       <dt className={FACT_LABEL}>Bot</dt>
       <dd className={FACT_VALUE}>
         <BotField task={task} onChanged={onChanged} />

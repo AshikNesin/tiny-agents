@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -28,15 +30,14 @@
 - main:
   - heading "Ask Bot fixed menu" [level=1]:
     - button "Ask Bot fixed menu": Ask Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: /ask fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - text: New messages
       - group "Questions from Ask Bot fixed":
         - text: Ask Bot fixed has 3 questions for you Question 3 of 3

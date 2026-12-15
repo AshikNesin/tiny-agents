@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { matchPath, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import {
   CalendarClock,
@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import type { CommandGroupEntry } from "@groot/shell/components/CommandPalette";
 import { useTheme } from "@groot/shell/lib/theme";
+import { ShellProvider, useShellConfig } from "@groot/shell/lib/shell-config";
+import { NavButton } from "./NavButton";
 import { useHotkey } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
 import { useBotsStore } from "../../store/bots";
@@ -24,6 +26,7 @@ import { BotDialog } from "../BotDialog";
 import { AppSidebar } from "./AppSidebar";
 import { CommandPalette } from "./CommandPalette";
 import { SettingsSidebar } from "./SettingsSidebar";
+import { PageSkeleton } from "./PageSkeleton";
 import { isSettingsPath } from "../../pages/settings/sections";
 import { APP_NAV, featureNav, guestNav } from "./nav";
 import { useFeatureFlags } from "../../queries/options";
@@ -32,6 +35,7 @@ import { useLiveChatCommandGroup } from "./live-chat-commands";
 import { pastChatGroup } from "./past-chat-commands";
 import { useSearchCommandGroups } from "./search-commands";
 import { usePastChatsByBot } from "../../queries/bots";
+import { useTaskInbox } from "../../queries/tasks";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { sidebarCommand } from "./sidebar-command";
 import { botActionGroup, botChatGroup, createCommands, themeSwitchCommand } from "./bot-commands";
@@ -105,6 +109,10 @@ function Shell() {
   const features = useFeatureFlags();
 
   const restricted = viewerRole(useViewer()) !== "owner";
+  const shellConfig = { ...useShellConfig(), navButton: <NavButton /> };
+  const { needsYou } = useTaskInbox(!restricted);
+  const setNeedsYou = useUiStore((s) => s.setNeedsYou);
+  useEffect(() => setNeedsYou(needsYou), [needsYou, setNeedsYou]);
   const paletteOpen = useCommandPaletteStore((s) => s.open);
   const searchable = useMemo(() => (restricted ? [] : bots), [bots, restricted]);
   const pastChats = usePastChatsByBot(searchable, paletteOpen);
@@ -283,28 +291,45 @@ function Shell() {
   const collapsed = useUiStore((s) => s.collapsed);
 
   return (
-    <div
-      data-sidebar={collapsed ? "collapsed" : "open"}
-      className="bg-background flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
-    >
-      {inSettings ? <SettingsSidebar /> : <AppSidebar />}
-      <div ref={scroller} className="h-full min-w-0 flex-1 overflow-y-auto">
-        <div className={cn("bg-background text-foreground min-h-full", inChats && "h-full")}>
-          <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
-          <main className={cn("w-full", inChats ? "h-full overflow-hidden" : "min-h-full")}>
-            <Outlet />
-          </main>
+    <ShellProvider config={shellConfig}>
+      <div
+        data-sidebar={collapsed ? "collapsed" : "open"}
+        className="bg-background flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
+      >
+        <a
+          href="#main"
+          className="bg-background text-foreground focus-visible:ring-ring sr-only z-[60] rounded-lg px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus-visible:ring-2"
+        >
+          Skip to content
+        </a>
+        {inSettings ? <SettingsSidebar /> : <AppSidebar />}
+        <div ref={scroller} className="h-full min-w-0 flex-1 overflow-y-auto">
+          <div className={cn("bg-background text-foreground min-h-full", inChats && "h-full")}>
+            <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
+            <main
+              id="main"
+              tabIndex={-1}
+              className={cn(
+                "w-full outline-none",
+                inChats ? "h-full overflow-hidden" : "min-h-full",
+              )}
+            >
+              <Suspense fallback={<PageSkeleton />}>
+                <Outlet />
+              </Suspense>
+            </main>
+          </div>
         </div>
+        <ShortcutsDialog />
+        <BotDialog
+          open={botDialogOpen}
+          onOpenChange={setBotDialogOpen}
+          models={models}
+          defaultModelId={defaultModel}
+          bot={editingBot}
+          onSaved={onSaved}
+        />
       </div>
-      <ShortcutsDialog />
-      <BotDialog
-        open={botDialogOpen}
-        onOpenChange={setBotDialogOpen}
-        models={models}
-        defaultModelId={defaultModel}
-        bot={editingBot}
-        onSaved={onSaved}
-      />
-    </div>
+    </ShellProvider>
   );
 }

@@ -28,6 +28,8 @@ import { chatBackend } from "./chat-backend";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
 import type { FeaturesData } from "../../../apps/web/src/shared/api/options";
 import type { StoredUpload } from "../../../apps/web/src/shared/api/uploads";
+import { ShellProvider } from "@groot/shell/lib/shell-config";
+import { NavButton } from "@/components/shell/NavButton";
 
 let api: ReturnType<typeof chatBackend>;
 
@@ -111,7 +113,11 @@ async function renderPane(bot: Bot = HOST, { toasts = false } = {}) {
   const pane = <ChatPane bot={bot} models={[model]} canAnswer onEditBot={() => {}} />;
   render(
     <AppQueryProvider>
-      <BrowserRouter>{toasts ? <GrootUIProvider>{pane}</GrootUIProvider> : pane}</BrowserRouter>
+      <BrowserRouter>
+        <ShellProvider config={{ navButton: <NavButton /> }}>
+          {toasts ? <GrootUIProvider>{pane}</GrootUIProvider> : pane}
+        </ShellProvider>
+      </BrowserRouter>
     </AppQueryProvider>,
   );
   await viewerLoaded(api);
