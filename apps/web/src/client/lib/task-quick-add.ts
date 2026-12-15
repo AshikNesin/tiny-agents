@@ -1,3 +1,5 @@
+import dayjs, { type Dayjs } from "dayjs";
+
 type QuickPriority = "low" | "medium" | "high";
 
 export interface QuickTask {
@@ -35,10 +37,11 @@ function parseTime(token: string): [number, number] | undefined {
 }
 
 export function parseQuickTask(input: string, now = new Date()): QuickTask {
+  const current = dayjs(now);
   const words = input.trim().split(/\s+/);
   const kept: string[] = [];
   let priority: QuickPriority | undefined;
-  let day: Date | undefined;
+  let day: Dayjs | undefined;
   let time: [number, number] | undefined;
 
   for (let i = 0; i < words.length; i++) {
@@ -49,18 +52,18 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
       continue;
     }
     if (!day && (lower === "today" || lower === "tonight")) {
-      day = new Date(now);
+      day = current;
       if (lower === "tonight" && !time) time = [20, 0];
       continue;
     }
     if (!day && lower === "tomorrow") {
-      day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      day = current.add(1, "day");
       continue;
     }
     const weekday = WEEKDAYS.findIndex((name) => name === lower || name.slice(0, 3) === lower);
     if (!day && weekday !== -1) {
-      const ahead = (weekday - now.getDay() + 7) % 7 || 7;
-      day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+      const ahead = (weekday - current.day() + 7) % 7 || 7;
+      day = current.add(ahead, "day");
       continue;
     }
     const next = words[i + 1];
@@ -80,11 +83,11 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
   if (!title) return { title: input.trim() };
   if (!day && !time) return { title, ...(priority ? { priority } : {}) };
 
-  const base = day ?? new Date(now);
+  const base = day ?? current;
   const [hours, minutes] = time ?? [23, 59];
-  let due = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hours, minutes);
-  if (!day && due.getTime() <= now.getTime()) {
-    due = new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1, hours, minutes);
+  let due = base.hour(hours).minute(minutes).second(0).millisecond(0);
+  if (!day && !due.isAfter(current)) {
+    due = due.add(1, "day");
   }
-  return { title, due, ...(priority ? { priority } : {}) };
+  return { title, due: due.toDate(), ...(priority ? { priority } : {}) };
 }

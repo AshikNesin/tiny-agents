@@ -1,6 +1,12 @@
 import { Cron } from "croner";
 import cronstrue from "cronstrue";
+import dayjs from "dayjs";
+import timezone from "dayjs/plugin/timezone";
+import utc from "dayjs/plugin/utc";
 import type { ClockSchedule, Schedule } from "./api/routines";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 export const DEFAULT_TIME_ZONE = "Asia/Kolkata";
 
@@ -116,7 +122,7 @@ export function nextOccurrence(schedule: ClockSchedule, from: Date, timeZone: st
       return next;
     }
     case "interval":
-      return new Date(from.getTime() + schedule.minutes * 60_000);
+      return dayjs(from).add(schedule.minutes, "minute").toDate();
   }
 }
 
@@ -137,72 +143,26 @@ export function previewFireTimes(
   return times;
 }
 
-function partsIn(date: Date, timeZone: string): Record<string, number> {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(date);
-  const out: Record<string, number> = {};
-  for (const part of parts) {
-    if (part.type !== "literal") out[part.type] = Number(part.value);
-  }
-  return out;
-}
-
-function offsetMs(date: Date, timeZone: string): number {
-  const p = partsIn(date, timeZone);
-  const asUtc = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
-  return asUtc - Math.floor(date.getTime() / 1000) * 1000;
-}
-
-function wallTimeToInstant(
-  wall: { year: number; month: number; day: number; hour: number; minute: number },
-  timeZone: string,
-): Date {
-  const guess = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
-  const first = guess - offsetMs(new Date(guess), timeZone);
-  const second = guess - offsetMs(new Date(first), timeZone);
-  return new Date(second);
-}
-
-const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/;
+const LOCAL_INPUT = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$/;
 const CLOCK_ONLY = /^(\d{1,2}):(\d{2})$/;
 
 export function atFromLocalInput(value: string, timeZone: string, now = new Date()): string {
-  const full = LOCAL_INPUT.exec(value.trim());
-  if (full) {
-    const [, year, month, day, hour, minute] = full.map(Number);
-    return wallTimeToInstant(
-      { year: year!, month: month!, day: day!, hour: hour!, minute: minute! },
-      timeZone,
-    ).toISOString();
+  const trimmed = value.trim();
+  if (LOCAL_INPUT.test(trimmed)) {
+    return dayjs.tz(trimmed.replace("T", " "), timeZone).toISOString();
   }
-  const clock = CLOCK_ONLY.exec(value.trim());
+  const clock = CLOCK_ONLY.exec(trimmed);
   if (clock) {
     const hour = Number(clock[1]);
     const minute = Number(clock[2]);
-    const today = partsIn(now, timeZone);
-    let at = wallTimeToInstant(
-      { year: today.year!, month: today.month!, day: today.day!, hour, minute },
-      timeZone,
-    );
-    if (at.getTime() <= now.getTime()) {
-      const tomorrow = partsIn(new Date(at.getTime() + 24 * 60 * 60_000), timeZone);
-      at = wallTimeToInstant(
-        { year: tomorrow.year!, month: tomorrow.month!, day: tomorrow.day!, hour, minute },
-        timeZone,
-      );
+    let at = dayjs(now).tz(timeZone).hour(hour).minute(minute).second(0).millisecond(0);
+    if (!at.isAfter(now)) {
+      at = at.add(1, "day");
     }
     return at.toISOString();
   }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime()) || !/[zZ]|[+-]\d{2}:?\d{2}$/.test(value.trim())) {
+  const parsed = dayjs(trimmed);
+  if (!parsed.isValid() || !/[zZ]|[+-]\d{2}:?\d{2}$/.test(trimmed)) {
     throw new Error(
       `"${value}" is not a time. Use HH:MM, YYYY-MM-DD HH:MM, or an ISO time with an offset.`,
     );
@@ -211,11 +171,9 @@ export function atFromLocalInput(value: string, timeZone: string, now = new Date
 }
 
 export function localInputFromAt(at: string, timeZone: string): string {
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return "";
-  const p = partsIn(date, timeZone);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${p.year}-${two(p.month!)}-${two(p.day!)}T${two(p.hour!)}:${two(p.minute!)}`;
+  const date = dayjs(at);
+  if (!date.isValid()) return "";
+  return date.tz(timeZone).format("YYYY-MM-DDTHH:mm");
 }
 
 export const SCHEDULED_PATH = "/tasks?tab=scheduled";

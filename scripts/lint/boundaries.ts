@@ -648,6 +648,22 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     enabled: true,
   },
   {
+    id: "R32",
+    kind: "plugin",
+    scope: "**/src/**",
+    rule: "repo/no-manual-date-ops",
+    except: [
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "packages/core/**",
+      "packages/jobs/**",
+      "packages/shell/**",
+      "packages/ui/**",
+      "packages/sandbox-sdk/src/proxy/tls-ca.ts",
+    ],
+    enabled: true,
+  },
+  {
     id: "R21",
     kind: "plugin",
     scope: "tests/client/**",
