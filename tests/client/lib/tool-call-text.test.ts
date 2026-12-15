@@ -382,6 +382,14 @@ describe("the one work line above a reply", () => {
     });
   });
 
+  it("leaves out the time the turn waited on your approval", () => {
+    const calls = [
+      call("browser_navigate", { durationMs: 1200, waitedMs: 60_000 }),
+      call("browser_navigate", { id: "b2", durationMs: 300 }),
+    ];
+    expect(workLine(work(calls, { createdAt: 92_000 }), labels)?.duration).toBe("31.0s");
+  });
+
   it("titles one action by its step, uses tool time when the turn was one message, and says Thought for reasoning only", () => {
     expect(
       workLine(work([call("web_search", { args: { query: "cats" }, durationMs: 800 })]), labels),

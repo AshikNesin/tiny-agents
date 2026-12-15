@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
@@ -80,6 +80,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
   const owner = role === "owner";
   const composerRef = useRef<ChatComposerHandle>(null);
   const scroller = useMessageScroller();
+  const navigate = useNavigate();
 
   const held = chat.outbox.filter((entry) => !isEcho(entry));
   const blank =
@@ -91,7 +92,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
   const live = useLiveViews(bot, messages);
   const liveBrowser =
     owner && !live.showBrowser && browserUsedThisTurn(messages, busy) ? bot.id : null;
-  useArtifactFollow(bot.id, messages, chat.health !== "loading");
+  useArtifactFollow(messages, chat.health !== "loading");
   useArtifactUrl();
   const artifactOpen = useArtifactPanel((s) => s.open !== null);
 
@@ -120,26 +121,55 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
       setEditing(null);
       scroller.scrollToEnd({ behavior: "auto" });
       if (kept.length > 0) composerRef.current?.restoreText(kept.join("\n\n"));
-      if (kept.length > 0 || droppedFiles) {
-        toast(
-          [
-            kept.length > 0 &&
-              `Your unsent ${kept.length === 1 ? "message is" : "messages are"} back in the box.`,
-            droppedFiles && "Attach the files again to send them.",
-          ]
-            .filter(Boolean)
-            .join(" "),
-        );
-      }
+      const note = [
+        kept.length > 0 &&
+          `Your unsent ${kept.length === 1 ? "message is" : "messages are"} back in the box.`,
+        droppedFiles && "Attach the files again to send them.",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      toast("Context reset", {
+        description: note || "The bot no longer sees the messages above the line.",
+        action: { label: "Undo", onClick: () => void undoReset() },
+      });
     } catch (error) {
       toast.error(errorMessage(error, "Could not reset context"));
     } finally {
       setResetting(false);
     }
   };
+  const latestMessages = useRef(messages);
+  useEffect(() => {
+    latestMessages.current = messages;
+  }, [messages]);
+  const undoReset = async () => {
+    const marker = latestMessages.current.at(-1);
+    if (marker?.role !== "marker" || marker.marker !== "reset") {
+      toast("Too late to undo: the chat has moved on since the reset.");
+      return;
+    }
+    try {
+      adoptBot(await botsApi.rewind({ params: { id: bot.id }, body: { at: marker.id } }));
+      toast("The bot sees the earlier messages again.");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not undo the reset"));
+    }
+  };
   const turn = owner && !busy ? lastTurn(messages) : null;
-  const rewindTo = async (at: string) =>
+  const openNewestPastChat = async () => {
+    try {
+      const { chats } = await botsApi.pastChats({ params: { id: bot.id } });
+      if (chats[0]) navigate(`/chats/${bot.id}/history/${chats[0].id}`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not open past chats"));
+    }
+  };
+  const rewindTo = async (at: string) => {
     adoptBot(await botsApi.rewind({ params: { id: bot.id }, body: { at } }));
+    toast("Earlier version saved to past chats", {
+      action: { label: "Open", onClick: () => void openNewestPastChat() },
+    });
+  };
 
   const send = async (submission: OwnerSubmission) => {
     scroller.scrollToEnd({ behavior: "auto" });
@@ -184,7 +214,6 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
   useAimApprovals(pending);
   const approvalCommands = useApprovalCommands("Chat");
 
-  const navigate = useNavigate();
   const bots = useBotsStore((s) => s.bots);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const setHelp = useKeyCommands((s) => s.setHelp);

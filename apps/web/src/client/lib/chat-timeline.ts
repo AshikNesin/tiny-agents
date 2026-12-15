@@ -83,6 +83,7 @@ export function chatTimeline(
       isToolRound(last.message) &&
       message.role === "assistant" &&
       !message.peer &&
+      !message.posted &&
       sameDay(last.at, message.createdAt)
     ) {
       last.message = {

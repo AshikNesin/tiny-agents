@@ -99,6 +99,13 @@ function WorkTrace({
       />
     );
   }
+  if (steps.length === 1 && !reasoning && !line.live) {
+    return (
+      <div data-testid="reply-work">
+        <ToolRow call={steps[0]!} labels={labels} botName={botName} />
+      </div>
+    );
+  }
   const lastShot = steps.findLast((call) => call.image);
   return (
     <TraceCollapsible data-testid="reply-work">
@@ -149,14 +156,15 @@ export function AssistantMessage({
   const streaming = message.status === "streaming";
   const calls = message.toolCalls ?? [];
   const isStep = (call: ChatToolCall) => !viewOf(call, { readOnly }).card;
-  const cards = calls.filter((call) => !isStep(call));
   const hasText = message.text.trim().length > 0;
   const lead = hasText ? (message.leadCalls ?? 0) : calls.length;
   const before = calls.slice(0, lead).filter(isStep);
   const after = calls.slice(lead).filter(isStep);
+  const cardsBefore = calls.slice(0, lead).filter((call) => !isStep(call));
+  const cards = calls.slice(lead).filter((call) => !isStep(call));
   const now = useNow(streaming && (calls.length > 0 || Boolean(message.reasoning)));
   const startedAt = message.startedAt ?? message.createdAt;
-  const thoughtAbove = before.length > 0 || after.length === 0;
+  const thoughtAbove = before.length > 0 || after.length <= 1;
   const reasoningAbove = thoughtAbove ? message.reasoning : undefined;
   const reasoningBelow = thoughtAbove ? undefined : message.reasoning;
   const beforeLine = workLine(
@@ -194,9 +202,14 @@ export function AssistantMessage({
         botName={botName}
       />
     );
+  const cardRows = (list: ChatToolCall[]) =>
+    list.map((call, i) => (
+      <ToolRow key={`${call.id}-${i}-${call.name}`} call={call} labels={labels} botName={botName} />
+    ));
   return (
     <Message className="group flex-col gap-2">
       {trace(beforeLine, before, reasoningAbove)}
+      {hasText && cardRows(cardsBefore)}
       {(message.text || (hasNotice && !streaming)) && (
         <MessageEnter
           fresh={isFresh(message)}
@@ -223,15 +236,11 @@ export function AssistantMessage({
         </MessageEnter>
       )}
       {trace(afterLine, after, reasoningBelow)}
-      {cards.map((call, i) => (
-        <ToolRow
-          key={`${call.id}-${i}-${call.name}`}
-          call={call}
-          labels={labels}
-          botName={botName}
-        />
-      ))}
-      {streaming && !message.text && !beforeLine && !cards.some(isActive) && <TypingIndicator />}
+      {cardRows(hasText ? cards : [...cardsBefore, ...cards])}
+      {streaming &&
+        !message.text &&
+        !beforeLine &&
+        !calls.some((call) => !isStep(call) && isActive(call)) && <TypingIndicator />}
     </Message>
   );
 }

@@ -28,6 +28,7 @@ import {
   answerQuestionsSchema,
   approvalSchema,
   chatHistorySchema,
+  chatSearchSchema,
   createBotSchema,
   defaultBotSchema,
   pinBotSchema,
@@ -140,6 +141,12 @@ router.on(E.history, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const query = parseQuery(c, chatHistorySchema);
   return reply(c, await chatsService.chatHistory(id, query));
+});
+
+router.on(E.searchChat, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const { q } = parseQuery(c, chatSearchSchema);
+  return reply(c, await chatsService.searchChat(id, q));
 });
 
 router.on(E.send, "signedIn", async (c) => {

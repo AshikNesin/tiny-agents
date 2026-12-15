@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { Toaster } from "@groot/ui/sonner";
 import { ChatPane } from "@/components/ChatPane";
 import { ShortcutsDialog, useKeyCommands } from "@/components/keys";
 import { useBotsStore } from "@/store/bots";
@@ -110,6 +111,7 @@ async function renderPane() {
     <AppQueryProvider>
       <MemoryRouter initialEntries={["/chats/host"]}>
         <Where />
+        <Toaster />
         <ShortcutsDialog />
         <Routes>
           <Route
@@ -272,6 +274,29 @@ describe("the last turn", () => {
       { at: "e1" },
     ]);
     expect(sends().at(-1)?.body.text).toBe("Find flights");
+  });
+
+  it("t says the earlier version went to past chats, and Open shows it", async () => {
+    api.get("/bots/host/chats", () => ({
+      chats: [
+        {
+          id: "pc1",
+          title: "Find flights",
+          startedAt: "2026-04-10T10:00:00.000Z",
+          endedAt: "2026-04-10T11:00:00.000Z",
+          lastMessagePreview: null,
+          messageCount: 2,
+        },
+      ],
+    }));
+    const composer = await renderPane();
+    conversation();
+    composer.blur();
+    press("t");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Open" }));
+    expect(screen.getByText("Earlier version saved to past chats")).toBeInTheDocument();
+    await waitFor(() => expect(where()).toBe("/chats/host/history/pc1"));
   });
 
   it("e puts it in the composer, and sending goes back to before it with the edit", async () => {

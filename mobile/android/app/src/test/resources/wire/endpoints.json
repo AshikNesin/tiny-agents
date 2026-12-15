@@ -201,6 +201,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/bots/:id/search"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/bots/:id/stream"
   },
   {

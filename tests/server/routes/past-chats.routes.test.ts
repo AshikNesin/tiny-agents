@@ -150,6 +150,43 @@ describe("Past chats", () => {
     expect((await rt.readChat(await chatOf(bot.id))).messages).toEqual([]);
   });
 
+  it("undoes the newest context reset by going back to before it, and refuses an older one", async () => {
+    const bot = await createBot();
+    await converse(bot.id, "Find flights to Goa");
+    expect((await call(`/api/v1/bots/${bot.id}/reset-context`, { method: "POST" })).status).toBe(
+      200,
+    );
+    const marker = (await rt.readChat(await chatOf(bot.id))).messages.at(-1)!;
+    expect(marker).toMatchObject({ role: "marker", marker: "reset" });
+
+    const undone = await call(`/api/v1/bots/${bot.id}/rewind`, {
+      method: "POST",
+      json: { at: marker.id },
+    });
+
+    expect(undone.status).toBe(200);
+    expect((await rt.readChat(await chatOf(bot.id))).messages.map((m: Msg) => m.text)).toEqual([
+      "Find flights to Goa",
+      "Echo: Find flights to Goa",
+    ]);
+
+    await call(`/api/v1/bots/${bot.id}/reset-context`, { method: "POST" });
+    const conversation = await chatOf(bot.id);
+    const older = (await rt.readChat(conversation)).messages.at(-1)!;
+    await call(`/api/v1/bots/${bot.id}/messages`, {
+      method: "POST",
+      json: { requestId: "after-reset", text: "Hello" },
+    });
+    await until(async () => {
+      const state = await rt.readChat(conversation);
+      return !state.busy && state.messages.at(-1)?.text === "Echo: Hello";
+    }, "the reply after the reset");
+    expect(
+      (await call(`/api/v1/bots/${bot.id}/rewind`, { method: "POST", json: { at: older.id } }))
+        .status,
+    ).toBe(404);
+  });
+
   it("records nothing for an empty chat", async () => {
     const bot = await createBot();
     await newChat(bot.id);
@@ -292,5 +329,25 @@ describe("Past chats", () => {
     });
     expect(complete).toHaveBeenCalledOnce();
     expect(complete.mock.calls[0]?.[0].user).toContain("Find flights to Goa");
+  });
+
+  it("searches the open chat's messages, newest first, for every word typed", async () => {
+    const bot = await createBot();
+    await converse(bot.id, "Find flights to Goa", "Book a hotel in Goa", "Rent a car");
+    const messages = (await rt.readChat(await chatOf(bot.id))).messages as Msg[];
+
+    const found = await call(`/api/v1/bots/${bot.id}/search?q=${encodeURIComponent("goa HOTEL")}`);
+
+    expect(found.status).toBe(200);
+    expect(found.body.data.hits).toEqual([
+      expect.objectContaining({
+        id: messages[3]!.id,
+        role: "assistant",
+        text: "Echo: Book a hotel in Goa",
+      }),
+      expect.objectContaining({ id: messages[2]!.id, role: "user", text: "Book a hotel in Goa" }),
+    ]);
+    const none = await call(`/api/v1/bots/${bot.id}/search?q=train`);
+    expect(none.body.data.hits).toEqual([]);
   });
 });

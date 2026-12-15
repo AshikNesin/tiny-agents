@@ -33,12 +33,12 @@ function Where() {
   );
 }
 
-function renderShell(role: "owner" | "guest") {
+function renderShell(role: "owner" | "guest", at = "/tasks") {
   signedInAs(api, role);
   render(
     <GrootUIProvider>
       <ConfirmProvider>
-        <MemoryRouter initialEntries={["/tasks"]}>
+        <MemoryRouter initialEntries={[at]}>
           <Routes>
             <Route element={<AppShell />}>
               <Route path="*" element={<Where />} />
@@ -71,7 +71,7 @@ beforeEach(() => {
   useBotsStore.setState({ bots: [TRIP] });
 });
 
-afterEach(() => useCommandPaletteStore.setState({ open: false }));
+afterEach(() => useCommandPaletteStore.setState({ open: false, query: "" }));
 
 const openPalette = async () => {
   await act(async () => useCommandPaletteStore.setState({ open: true }));
@@ -125,6 +125,50 @@ describe("past chats in the command palette", () => {
     await user.paste("goa");
     expect(await screen.findByText("No results found.")).toBeInTheDocument();
     expect(api.sent("GET", "/bots/trip-bot/chats")).toHaveLength(0);
+  });
+});
+
+describe("the open chat in the command palette", () => {
+  it("finds a message of the chat you are in and jumps to it", async () => {
+    api.get("/bots/trip-bot/search", (request) =>
+      request.query.get("q") === "ferry"
+        ? {
+            hits: [
+              {
+                id: "e42",
+                role: "assistant",
+                text: "The ferry to Havelock leaves at 6:20 from Port Blair.",
+                createdAt: Date.now(),
+              },
+            ],
+          }
+        : { hits: [] },
+    );
+    const user = userEvent.setup();
+    renderShell("owner", "/chats/trip-bot");
+    const input = await openPalette();
+
+    await user.click(input);
+    await user.paste("ferry");
+
+    const listbox = await screen.findByRole("listbox");
+    const option = await within(listbox).findByRole("option", { name: /ferry to Havelock/ });
+    expect(option).toHaveTextContent("Trip Bot · ");
+    await user.click(option);
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/chats/trip-bot");
+    expect(screen.getByTestId("search")).toHaveTextContent("?message=e42");
+  });
+
+  it("searches no chat from a page that is not one", async () => {
+    const user = userEvent.setup();
+    renderShell("owner", "/tasks");
+    const input = await openPalette();
+    await user.click(input);
+    await user.paste("ferry");
+    await screen.findAllByRole("option", { name: /Hand over/ });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(api.sent("GET", "/bots/trip-bot/search")).toHaveLength(0);
   });
 });
 

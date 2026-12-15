@@ -137,6 +137,21 @@ export interface HistoryQuery {
   limit?: number;
 }
 
+export interface ChatSearchQuery {
+  q: string;
+}
+
+export interface ChatSearchHit {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  createdAt: number;
+}
+
+export interface ChatSearchResult {
+  hits: ChatSearchHit[];
+}
+
 export interface RewindBody {
   at: string;
 }
@@ -173,6 +188,7 @@ export const botEndpoints = {
     "/bots/:id/messages",
   ),
   send: endpoint<{ submitted: true }, SendMessageBody>()("post", "/bots/:id/messages"),
+  searchChat: endpoint<ChatSearchResult, undefined, ChatSearchQuery>()("get", "/bots/:id/search"),
   tools: endpoint<ToolChoice[]>()("get", "/bots/:id/tools"),
   withdraw: endpoint<{ withdrawn: true }>()("delete", "/bots/:id/messages/:requestId"),
   abort: endpoint<{ aborted: true }>()("post", "/bots/:id/abort"),

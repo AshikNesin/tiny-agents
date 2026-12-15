@@ -117,6 +117,19 @@ describe("ApprovalCard for a cataloged tool run through call_tool", () => {
   });
 });
 
+describe("ApprovalCard's always-allow buttons", () => {
+  it("say what they do on screen when pointed at, not only in a tooltip", async () => {
+    card("call_tool", { name: "update_instructions", arguments: { append: "Be brief." } });
+    expect(screen.queryByTestId("approval-hint")).toBeNull();
+    await userEvent.hover(screen.getByRole("button", { name: "Allow for every bot" }));
+    expect(screen.getByTestId("approval-hint")).toHaveTextContent(
+      "Approve, and let every bot update own instructions without asking.",
+    );
+    await userEvent.unhover(screen.getByRole("button", { name: "Allow for every bot" }));
+    expect(screen.queryByTestId("approval-hint")).toBeNull();
+  });
+});
+
 describe("ApprovalCard read-more (long payloads fold)", () => {
   const user = userEvent.setup();
   const longInstructions = "Engineer's only job: delegate coding tasks.\n".repeat(20);

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useMemo, useState } from "react";
 import { FileText, Layers, Search } from "lucide-react";
 import { Card } from "@groot/ui/card";
 import { EmptyState } from "@groot/ui/empty-state";
@@ -12,12 +11,12 @@ import { ResourceView } from "../../components/ResourceView";
 import { SearchField } from "../../components/library";
 import { ArtifactPanel } from "../../components/artifacts/ArtifactPanel";
 import { ARTIFACT_ICONS } from "../../components/artifacts/ArtifactCard";
+import { LATEST_VERSION, useArtifactUrl } from "../../components/artifacts/use-artifact-url";
 import { useArtifactLibrary } from "../../queries/artifacts";
 import { useArtifactPanel } from "../../store/artifacts";
 import { artifactRawUrl } from "../../lib/artifacts-api";
 
 const ALL_BOTS = "all";
-const ARTIFACT_PARAM = "artifact";
 
 function matches(artifact: ArtifactListItem, query: string, botId: string): boolean {
   if (botId !== ALL_BOTS && artifact.botId !== botId) return false;
@@ -75,15 +74,12 @@ export function ArtifactsPage() {
   const all = resource.latest ?? null;
   const [query, setQuery] = useState("");
   const [botId, setBotId] = useState(ALL_BOTS);
-  const [openBot, setOpenBot] = useState<string | null>(null);
   const open = useArtifactPanel((s) => s.open);
   const show = useArtifactPanel((s) => s.show);
-  const close = useArtifactPanel((s) => s.close);
-
-  useEffect(() => {
-    close();
-    return close;
-  }, [close]);
+  useArtifactUrl();
+  const openBot = open
+    ? all?.find((artifact) => artifact.id === open.artifactId)?.botId
+    : undefined;
 
   const bots = useMemo(() => {
     const names = new Map<string, string>();
@@ -91,29 +87,8 @@ export function ArtifactsPage() {
     return [...names].sort((a, b) => a[1].localeCompare(b[1]));
   }, [all]);
 
-  const openArtifact = (artifact: ArtifactListItem) => {
-    setOpenBot(artifact.botId);
-    show({ artifactId: artifact.id, seq: artifact.headSeq });
-  };
-
-  const [params, setParams] = useSearchParams();
-  const linked = params.get(ARTIFACT_PARAM);
-  useEffect(() => {
-    if (!linked || all === null) return;
-    const found = all.find((artifact) => artifact.id === linked);
-    if (found) {
-      setOpenBot(found.botId);
-      show({ artifactId: found.id, seq: found.headSeq });
-    }
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.delete(ARTIFACT_PARAM);
-        return next;
-      },
-      { replace: true },
-    );
-  }, [linked, all, show, setParams]);
+  const openArtifact = (artifact: ArtifactListItem, opener: HTMLElement) =>
+    show({ artifactId: artifact.id, seq: LATEST_VERSION }, opener);
 
   return (
     <div className="flex h-full min-h-0">
@@ -184,7 +159,7 @@ export function ArtifactsPage() {
                           >
                             <button
                               type="button"
-                              onClick={() => openArtifact(artifact)}
+                              onClick={(event) => openArtifact(artifact, event.currentTarget)}
                               aria-current={selected ? "true" : undefined}
                               className="flex w-full flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                             >

@@ -40,7 +40,12 @@ function toAskUserQuestions(questions: readonly OwnerQuestion[]): AskUserQuestio
       nextLabel: last ? "Send answers" : "Next",
     };
     if (!question.options?.length) {
-      return { ...base, freeText: true, freeTextPlaceholder: "Your answer…" };
+      return {
+        ...base,
+        freeText: true,
+        freeTextMultiline: false,
+        freeTextPlaceholder: "Your answer…",
+      };
     }
     return {
       ...base,

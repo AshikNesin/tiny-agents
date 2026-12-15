@@ -4,7 +4,7 @@
 import React from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ToolRow } from "@/components/chat-message/ToolRow";
 import { ArtifactPanel } from "@/components/artifacts/ArtifactPanel";
 import { NO_TOOL_LABELS } from "@/lib/tool-call-text";
@@ -87,9 +87,12 @@ function renderChat(kind: ArtifactKind, seq: number, owner = true) {
   );
 }
 
+beforeEach(() => window.localStorage.setItem("groot.theme", "light"));
+
 afterEach(() => {
   cleanup();
   useArtifactPanel.setState({ open: null });
+  window.localStorage.removeItem("groot.theme");
 });
 
 describe("artifact card and panel", () => {
@@ -290,6 +293,7 @@ describe("artifact card and panel", () => {
       type: "artifact.render",
       kind: "html",
       content: "<h1>Real artifact</h1>",
+      theme: "light",
       nonce: "shell-nonce",
     });
 

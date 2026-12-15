@@ -111,6 +111,84 @@ describe("Transcript paging", () => {
   });
 });
 
+function StaticTranscript({ messages }: { messages: ChatMessage[] }) {
+  const pages: TranscriptPages = {
+    hasMore: false,
+    loadingOlder: false,
+    loadOlder: () => undefined,
+  };
+  return (
+    <MemoryRouter>
+      <MessageScrollerProvider>
+        <Transcript botName="Researcher" timeline={chatTimeline(messages, [])} pages={pages} />
+      </MessageScrollerProvider>
+    </MemoryRouter>
+  );
+}
+
+const answeredAsk = {
+  id: "ask",
+  name: "ask_owner",
+  args: {},
+  status: "done" as const,
+  taskId: 5,
+  questions: [{ question: "Which stack?" }],
+  answers: [{ selected: ["React"] }],
+};
+
+describe("Answered questions in the transcript", () => {
+  it("keeps the asked row when task reports land before the bot's next reply", () => {
+    render(
+      <StaticTranscript
+        messages={[
+          msg(1, { text: "/ask" }),
+          msg(2, { text: "", toolCalls: [answeredAsk] }),
+          msg(4, {
+            text: "**Find desks**\n\nThree desks",
+            posted: true,
+            requestId: "task:t1:report:e3",
+          }),
+          msg(6, { text: "Thanks, going with React." }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Asked you a question")).toBeInTheDocument();
+    expect(screen.getByText("Find desks")).toBeInTheDocument();
+    expect(screen.getByText("Thanks, going with React.")).toBeInTheDocument();
+  });
+
+  it("draws the asked row above the reply it led to", () => {
+    render(
+      <StaticTranscript
+        messages={[
+          msg(1, { text: "/ask" }),
+          msg(2, { text: "", toolCalls: [answeredAsk] }),
+          msg(4, { text: "Going with React." }),
+        ]}
+      />,
+    );
+    const asked = screen.getByText("Asked you a question");
+    const reply = screen.getByText("Going with React.");
+    expect(asked.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("Copy and time under messages on a touch screen", () => {
+  const hiddenOnTouch = () =>
+    [...document.querySelectorAll('[data-slot="message-meta"]')].map((el) =>
+      el.classList.contains("pointer-coarse:hidden"),
+    );
+
+  it("shows only under the newest message, and under one the owner taps", () => {
+    render(<StaticTranscript messages={[msg(1), msg(2), msg(3)]} />);
+    expect(hiddenOnTouch()).toEqual([true, true, false]);
+    fireEvent.click(screen.getByText("message 1"));
+    expect(hiddenOnTouch()).toEqual([false, true, false]);
+    fireEvent.click(screen.getByText("message 1"));
+    expect(hiddenOnTouch()).toEqual([true, true, false]);
+  });
+});
+
 describe("Past chat transcript", () => {
   const bot: Bot = {
     id: "b1",

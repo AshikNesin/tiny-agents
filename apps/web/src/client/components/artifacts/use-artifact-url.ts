@@ -22,22 +22,26 @@ export function useArtifactUrl() {
   const seq = Number(params.get(ARTIFACT_VERSION_PARAM)) || LATEST_VERSION;
   const urlKey = id ? `${id}@${seq}` : "";
   const panelKey = keyOf(open);
-  const seen = useRef<{ url: string; panel: string } | null>(null);
+  const synced = useRef<string | null>(null);
+
+  useEffect(() => () => useArtifactPanel.getState().close(), []);
 
   useEffect(() => {
-    const last = seen.current;
-    if (last === null || last.url !== urlKey) {
-      const panel = useArtifactPanel.getState();
+    const panel = useArtifactPanel.getState();
+    if (keyOf(panel.open) !== urlKey) {
       if (id) panel.show({ artifactId: id, seq });
-      else if (panel.open) panel.close();
-      seen.current = { url: urlKey, panel: urlKey };
+      else panel.close();
+    }
+    synced.current = urlKey;
+  }, [urlKey, id, seq]);
+
+  useEffect(() => {
+    if (keyOf(useArtifactPanel.getState().open) !== panelKey) return;
+    if (synced.current === panelKey || panelKey === urlKey) {
+      synced.current = panelKey;
       return;
     }
-    if (last.panel === panelKey || panelKey === urlKey) {
-      seen.current = { url: urlKey, panel: panelKey };
-      return;
-    }
-    seen.current = { url: panelKey, panel: panelKey };
+    synced.current = panelKey;
     const next = new URLSearchParams(location.search);
     const state = location.state as Record<string, unknown> | null;
     if (open) {
@@ -61,5 +65,5 @@ export function useArtifactUrl() {
       { pathname: location.pathname, search: search ? `?${search}` : "", hash: location.hash },
       { replace: true, state },
     );
-  }, [urlKey, panelKey, id, seq, open, location, navigate]);
+  }, [panelKey, urlKey, id, open, location, navigate]);
 }

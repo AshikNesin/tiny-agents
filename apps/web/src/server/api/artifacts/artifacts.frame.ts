@@ -14,16 +14,41 @@ const SVG_PAGE_HEAD =
   "body{display:flex;align-items:center;justify-content:center}" +
   "svg{max-width:100%;max-height:100%;height:auto}</style></head><body>";
 
-const FRAGMENT_PAGE_HEAD =
-  '<!doctype html><html><head><meta charset="utf-8">' +
-  '<meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
-  ":root{color-scheme:light}" +
-  "body{margin:0 auto;max-width:48rem;padding:1.5rem;font:16px/1.6 system-ui,sans-serif;color:#1f2328;background:#fff}" +
-  "h1,h2,h3{line-height:1.25}a{color:#0969da}" +
-  "table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:.4rem .6rem;text-align:left}th{background:#f6f8fa}" +
-  "code,pre{font-family:ui-monospace,monospace;background:#f6f8fa;border-radius:4px}pre{padding:.8rem;overflow:auto}" +
-  "img,canvas,svg,video{max-width:100%;height:auto}" +
-  "</style></head><body>";
+const PALETTES = {
+  light: {
+    scheme: "light",
+    fg: "#1f2328",
+    bg: "#fff",
+    link: "#0969da",
+    line: "#d0d7de",
+    soft: "#f6f8fa",
+  },
+  dark: {
+    scheme: "dark",
+    fg: "#e6edf3",
+    bg: "#0d1117",
+    link: "#4493f8",
+    line: "#30363d",
+    soft: "#161b22",
+  },
+} as const;
+
+function fragmentHead(theme: keyof typeof PALETTES): string {
+  const p = PALETTES[theme];
+  return (
+    '<!doctype html><html><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+    `:root{color-scheme:${p.scheme}}` +
+    `body{margin:0 auto;max-width:48rem;padding:1.5rem;font:16px/1.6 system-ui,sans-serif;color:${p.fg};background:${p.bg}}` +
+    `h1,h2,h3{line-height:1.25}a{color:${p.link}}` +
+    `table{border-collapse:collapse}th,td{border:1px solid ${p.line};padding:.4rem .6rem;text-align:left}th{background:${p.soft}}` +
+    `code,pre{font-family:ui-monospace,monospace;background:${p.soft};border-radius:4px}pre{padding:.8rem;overflow:auto}` +
+    "img,canvas,svg,video{max-width:100%;height:auto}" +
+    "</style></head><body>"
+  );
+}
+
+const FRAGMENT_PAGE_HEAD = fragmentHead("light");
 
 const WHOLE_DOCUMENT = /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)/i;
 
@@ -50,7 +75,8 @@ const SHELL = `<!doctype html>
     rendered = true;
     var whole = ${WHOLE_DOCUMENT}.test(data.content);
     var page = data.kind === "svg" ? ${JSON.stringify(SVG_PAGE_HEAD)} + data.content + "</body></html>"
-      : whole ? data.content : ${JSON.stringify(FRAGMENT_PAGE_HEAD)} + data.content + "</body></html>";
+      : whole ? data.content
+      : (data.theme === "dark" ? ${JSON.stringify(fragmentHead("dark"))} : ${JSON.stringify(FRAGMENT_PAGE_HEAD)}) + data.content + "</body></html>";
     document.open();
     document.write(page);
     document.close();

@@ -228,8 +228,7 @@ describe("a reply's work line", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /read thread/ }));
-    const stepButton = screen.getAllByRole("button", { name: /read thread/ })[1];
+    const stepButton = screen.getByRole("button", { name: /read thread/ });
     expect(stepButton).toHaveTextContent("auto-approved");
     expect(stepButton).toHaveTextContent("420ms");
 
@@ -362,7 +361,7 @@ describe("a one-step work line", () => {
     expect(header).toHaveTextContent("271ms");
   });
 
-  it("renders the same title as the step row it opens to", () => {
+  it("opens straight to the step's input and output, with no second row to click", () => {
     render(
       <ChatMessageView
         message={msg({
@@ -374,10 +373,28 @@ describe("a one-step work line", () => {
       />,
     );
     fireEvent.click(within(screen.getByTestId("reply-work")).getAllByRole("button")[0]);
-    const titles = [...document.querySelectorAll('[data-slot="trace-title"]')].map((el) =>
-      el.outerHTML.replace(/ class="[^"]*"/, ""),
+    expect(document.querySelectorAll('[data-slot="trace-title"]')).toHaveLength(1);
+    expect(screen.getByText("command")).toBeInTheDocument();
+    expect(screen.queryByText("Thought")).not.toBeInTheDocument();
+  });
+
+  it("puts the reply's thought above its text, not inside a one-step line under it", () => {
+    render(
+      <ChatMessageView
+        message={msg({
+          text: "Let me look at your open tasks first.",
+          reasoning: "The owner wants a status check.",
+          toolCalls: [{ id: "t1", name: "list_tasks", args: { status: "todo" }, status: "done" }],
+        })}
+        {...base}
+      />,
     );
-    expect(titles).toHaveLength(2);
-    expect(titles[0]).toBe(titles[1]);
+    const [thought, step] = screen.getAllByTestId("reply-work");
+    const text = screen.getByText("Let me look at your open tasks first.");
+    expect(thought).toHaveTextContent("Thought");
+    expect(step).not.toHaveTextContent("Thought");
+    expect(thought.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(step).getByRole("button"));
+    expect(within(step).getByText("status")).toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import type { Bot } from "../../shared/api/bots";
 import type { ChatMode } from "../lib/chat-mode";
 import type { ChatView } from "../lib/chat-session";
 import { useHttpOwnerActions } from "../lib/owner-actions";
+import { useMessageJump } from "../lib/message-jump";
 import { useOnline } from "../lib/online";
 import { ToolImageContext, toolImageUrl } from "../lib/tool-images";
 import { LiveBrowserSlot } from "./chat-message/LiveBrowserCard";
@@ -72,6 +73,7 @@ export function ChatSessionTranscript({ bot, chatId, chat, mode }: ChatSessionTr
   const showLoading =
     mode.loadingSpinner === "immediate" ? chat.health === "loading" : settledLoading;
   const anchoring = useOpeningAnchors(mode.scrollAnchors, messages.length > 0);
+  const highlightId = useMessageJump(chat);
 
   return (
     <ToolImageContext.Provider value={imageUrl}>
@@ -119,6 +121,7 @@ export function ChatSessionTranscript({ bot, chatId, chat, mode }: ChatSessionTr
             </>
           }
           contentTestId={mode.contentTestId}
+          highlightId={highlightId}
         />
       </div>
     </ToolImageContext.Provider>

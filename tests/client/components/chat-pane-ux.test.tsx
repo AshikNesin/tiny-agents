@@ -14,6 +14,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { BrowserRouter } from "react-router-dom";
+import { GrootUIProvider } from "@groot/ui";
 import { ChatPane } from "@/components/ChatPane";
 import { useBotsStore } from "@/store/bots";
 import { chatSessions } from "@/store/chats";
@@ -106,12 +107,11 @@ function snapshot(messages: ChatMessage[], busy = false) {
   });
 }
 
-async function renderPane(bot: Bot = HOST) {
+async function renderPane(bot: Bot = HOST, { toasts = false } = {}) {
+  const pane = <ChatPane bot={bot} models={[model]} canAnswer onEditBot={() => {}} />;
   render(
     <AppQueryProvider>
-      <BrowserRouter>
-        <ChatPane bot={bot} models={[model]} canAnswer onEditBot={() => {}} />
-      </BrowserRouter>
+      <BrowserRouter>{toasts ? <GrootUIProvider>{pane}</GrootUIProvider> : pane}</BrowserRouter>
     </AppQueryProvider>,
   );
   await viewerLoaded(api);
@@ -166,6 +166,34 @@ describe("ChatPane composer — Enter behavior by pointer type", () => {
       await user.click(screen.getByRole("button", { name: "Send message" }));
       await waitFor(() => expect(sends()).toHaveLength(1));
       expect(sends()[0]!.body.text).toBe("hello mobile\nsecond line");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("names what the busy composer's three buttons do on a touch screen", async () => {
+    seedStore();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        matches: query === "(pointer: coarse)",
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      })),
+    );
+    try {
+      await renderPane();
+      snapshot([done("e1", "user", "hi", 1_000)], false);
+      expect(screen.queryByTestId("composer-busy-legend")).toBeNull();
+      snapshot([done("e1", "user", "hi", 1_000)], true);
+      expect(await screen.findByTestId("composer-busy-legend")).toHaveTextContent(
+        "adds to this reply · sends after it · stops it",
+      );
     } finally {
       vi.unstubAllGlobals();
     }
@@ -597,6 +625,32 @@ describe("ChatPane header", () => {
     expect(reset).toBeDisabled();
   });
 
+  it("says the context was reset, and Undo goes back to before the reset", async () => {
+    seedStore();
+    api.post("/bots/host/reset-context", (): Bot => HOST);
+    api.post("/bots/host/rewind", (): Bot => HOST);
+    await renderPane(HOST, { toasts: true });
+    const prior = [done("e1", "user", "hi", 1_000), done("e2", "assistant", "hello", 2_000)];
+    snapshot(prior);
+    const reset = screen.getByRole("button", { name: "Reset context" });
+    await waitFor(() => expect(reset).toBeEnabled());
+    await user.click(reset);
+    snapshot([
+      ...prior,
+      { id: "e3", role: "marker", marker: "reset", text: "", status: "done", createdAt: 3_000 },
+    ]);
+
+    expect(
+      await screen.findByText("The bot no longer sees the messages above the line."),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(api.sent("POST", "/bots/host/rewind").map((request) => request.body)).toEqual([
+        { at: "e3" },
+      ]),
+    );
+  });
+
   it("resets context via /clear in the composer", async () => {
     seedStore();
     api.post("/bots/host/reset-context", (): Bot => HOST);
@@ -691,5 +745,40 @@ describe("ChatPane header", () => {
     );
 
     await waitFor(() => expect(api.sent("DELETE", "/uploads/u1")).toHaveLength(1));
+  });
+});
+
+describe("ChatPane — jumping to a message found in the palette", () => {
+  it("loads earlier pages until the message is there, tints it, and drops ?message", async () => {
+    seedStore();
+    const t = Date.now() - 60_000;
+    api.get("/bots/host/messages", (request) => {
+      expect(request.query.get("before")).toBe("e3");
+      return {
+        messages: [
+          done("e1", "user", "Which ferry should we take?", t),
+          done("e2", "assistant", "The 6:20 ferry from Port Blair.", t + 1),
+        ],
+        hasMore: false,
+      };
+    });
+    window.history.pushState({}, "", "/chats/host?message=e2");
+    await renderPane();
+    botStream("host").send({
+      type: "snapshot",
+      state: {
+        messages: [done("e3", "user", "Thanks", t + 2), done("e4", "assistant", "Echo", t + 3)],
+        busy: false,
+        queued: [],
+        hasMore: true,
+      },
+    });
+
+    const reply = await screen.findByText("The 6:20 ferry from Port Blair.");
+    await waitFor(() =>
+      expect(reply.closest("[data-message-id]")).toHaveAttribute("data-highlighted", "true"),
+    );
+    expect(window.location.search).toBe("");
+    window.history.pushState({}, "", "/");
   });
 });

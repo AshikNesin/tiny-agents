@@ -32,7 +32,7 @@
   - heading "Attach Bot fixed" [level=2]
   - img "shot-fixed.png"
   - button "Remove shot-fixed.png"
-  - paragraph: Test Model (faux) reads images with the see_image tool
+  - paragraph: Test Model (faux) can’t see images itself; a helper describes them to it
   - textbox "Message Attach Bot fixed"
   - button "Add files"
   - button "Model": Test Model (faux)
