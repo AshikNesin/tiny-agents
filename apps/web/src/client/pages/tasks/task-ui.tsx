@@ -9,9 +9,27 @@ export const ROW_LIST = "divide-y divide-border";
 
 export const TRIAGE_LIST = "flex flex-col gap-2.5";
 
-export function TriageCard({ className, children }: { className?: string; children: ReactNode }) {
+export const HIGHLIGHT = "ring-2 ring-ring/50";
+
+export function highlightProps(highlighted: boolean | undefined) {
+  if (!highlighted) return {};
+  return {
+    "data-highlighted": true,
+    ref: (node: HTMLElement | null) => node?.scrollIntoView?.({ block: "nearest" }),
+  };
+}
+
+export function TriageCard({
+  className,
+  highlighted,
+  children,
+}: {
+  className?: string;
+  highlighted?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <li>
+    <li {...highlightProps(highlighted)} className={cn("rounded-xl", highlighted && HIGHLIGHT)}>
       <Card
         className={cn(
           "gap-0 overflow-hidden rounded-xl border border-border/80 py-0 ring-0",

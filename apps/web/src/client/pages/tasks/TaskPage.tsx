@@ -26,7 +26,8 @@ import { TASK_THREAD } from "../../lib/chat-mode";
 import { waitsOnOwner } from "../../lib/tool-call-view";
 import { chatTimeline } from "../../lib/chat-timeline";
 import { taskDraftKey } from "../../lib/composer-browser";
-import { useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
+import { useMarkDone, useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
+import { PageKeys, type KeyCommand } from "../../components/keys";
 import { useBotsStore } from "../../store/bots";
 import { originLine } from "../../lib/task-inbox";
 import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
@@ -87,11 +88,30 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
   const mutations = useTaskMutations();
   const done = task.status === "done";
 
-  const setStatus = async (status: "done" | "in_progress") => {
+  const markDone = useMarkDone();
+  const finish = () => {
+    markDone(task);
+    navigate("/tasks");
+  };
+  const keys = useMemo<KeyCommand[]>(
+    () => [
+      {
+        id: "mark-done",
+        group: "Task",
+        keys: "x",
+        label: "Mark done",
+        enabled: !done,
+        run: finish,
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [done, task],
+  );
+
+  const setStatus = async (status: "in_progress") => {
     try {
       await mutations.update.mutateAsync({ id: task.id, input: { status } });
       await onChanged();
-      if (status === "done") navigate("/tasks");
     } catch (error) {
       toast.error(errorMessage(error, "Failed to update the task"));
     }
@@ -119,6 +139,7 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <PageKeys commands={keys} />
       <BackHeader
         actions={
           <>
@@ -138,7 +159,7 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
                 Reopen
               </Button>
             ) : (
-              <Button size="sm" onClick={() => void setStatus("done")}>
+              <Button size="sm" title="Mark done (x)" onClick={finish}>
                 Mark done
               </Button>
             )}

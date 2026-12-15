@@ -21,6 +21,7 @@ import { useBotsStore } from "../../store/bots";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { useWorkingBotIds } from "../../queries/tasks";
 import { useUiStore } from "../../store/ui";
+import { NEW_BOT_KEYS, useShortcutText } from "../keys";
 import { BotAvatar } from "../BotAvatar";
 import { DefaultBotMark } from "../DefaultBotMark";
 import { MoreRow, SidebarSection } from "./SidebarSection";
@@ -154,6 +155,7 @@ interface BotsSectionProps {
 
 export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSectionProps) {
   const openCreateBot = useUiStore((s) => s.openCreateBot);
+  const newBotKeys = useShortcutText(NEW_BOT_KEYS);
   const role = viewerRole(useViewer());
   const loading = useBotsStore((s) => s.loading);
   const working = useWorkingBotIds(role === "owner");
@@ -173,6 +175,7 @@ export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSecti
             type="button"
             onClick={openCreateBot}
             aria-label="New bot"
+            title={`New bot (${newBotKeys})`}
             className={cn(SIDEBAR_ICON_BUTTON, "size-6")}
           >
             <Plus className="size-3.5" />

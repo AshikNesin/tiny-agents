@@ -1,7 +1,9 @@
 import type { DismissReason } from "../../shared/checkin";
 import { useEffect, useMemo } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type {
+  Task,
   TaskAnswerBody,
   TaskApprovalBody,
   TaskCreateBody,
@@ -10,6 +12,7 @@ import type {
   TaskUpdateBody,
 } from "../../shared/api/tasks";
 import { TASKS_KEY, tasksApi } from "../lib/tasks-api";
+import { errorMessage } from "../lib/errors";
 import { inboxSections, needsYouCount } from "../lib/task-inbox";
 import type { CodeHandoff } from "../../shared/api/t3code";
 import { onTasksChanged, useBotsStore } from "../store/bots";
@@ -139,3 +142,50 @@ export function useWorkingBotIds(enabled: boolean): ReadonlySet<string> {
 }
 
 export const usePaletteTasks = (enabled: boolean) => useTasks(enabled).latest;
+
+function setTaskStatus(tasks: Task[] | undefined, id: string, patch: Partial<Task>) {
+  return tasks?.map((task) => (task.id === id ? { ...task, ...patch } : task));
+}
+
+export function useMarkDone(): (task: Task) => void {
+  const client = useQueryClient();
+  return (task: Task) => {
+    const before = client.getQueryData<Task[]>(TASKS_KEY);
+    const refresh = () => client.invalidateQueries({ queryKey: TASKS_KEY });
+    client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
+      setTaskStatus(tasks, task.id, {
+        status: "done",
+        state: "done",
+        completedAt: new Date().toISOString(),
+      }),
+    );
+    const done = tasksApi
+      .update({ params: { id: task.id }, body: { status: "done" } })
+      .then(
+        () => true,
+        (error: unknown) => {
+          client.setQueryData(TASKS_KEY, before);
+          toast.error(errorMessage(error, "Failed to update the task"));
+          return false;
+        },
+      )
+      .finally(() => void refresh());
+    const undo = async () => {
+      if (!(await done)) return;
+      client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
+        setTaskStatus(tasks, task.id, {
+          status: task.status,
+          state: task.state,
+          completedAt: task.completedAt,
+        }),
+      );
+      try {
+        await tasksApi.update({ params: { id: task.id }, body: { status: task.status } });
+      } catch (error) {
+        toast.error(errorMessage(error, "Failed to undo"));
+      }
+      await refresh();
+    };
+    toast("Marked done", { action: { label: "Undo", onClick: () => void undo() } });
+  };
+}

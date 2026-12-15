@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { isDialogOpen, isEditable } from "@groot/ui/hotkeys";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowUpRight, Check, CheckCircle2, ChevronDown } from "lucide-react";
@@ -20,7 +21,8 @@ import { errorMessage } from "../../lib/errors";
 import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
 import { briefOf } from "../../../shared/brief";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
-import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
+import { useMarkDone, useTaskInbox, useTaskMutations } from "../../queries/tasks";
+import { PageKeys, type KeyCommand } from "../../components/keys";
 import { useBotsStore } from "../../store/bots";
 import { NavButton } from "../../components/shell/NavButton";
 import { HandoffSummary } from "../../components/HandoffSummary";
@@ -38,6 +40,8 @@ import {
   StateDot,
   TRIAGE_LIST,
   TriageCard,
+  HIGHLIGHT,
+  highlightProps,
 } from "./task-ui";
 
 type Tab = "inbox" | "scheduled" | "done";
@@ -103,10 +107,14 @@ export function Tasks() {
   const scheduled = useScheduled(only);
   const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
+  const markDone = useMarkDone();
   const toggle = async (task: Task) => {
-    const status = task.status === "done" ? "todo" : "done";
+    if (task.status !== "done") {
+      markDone(task);
+      return;
+    }
     try {
-      await mutations.update.mutateAsync({ id: task.id, input: { status } });
+      await mutations.update.mutateAsync({ id: task.id, input: { status: "todo" } });
       await refresh();
     } catch (error) {
       toast.error(errorMessage(error, "Failed to update the task"));
@@ -131,6 +139,51 @@ export function Tasks() {
     }
   };
 
+  const rows = useMemo(
+    () => (tab === "inbox" ? sections.flatMap((section) => section.rows) : []),
+    [tab, sections],
+  );
+  const [cursorKey, setCursorKey] = useState<string | null>(null);
+  const cursor = rows.findIndex((row) => row.key === cursorKey);
+  const current = cursor === -1 ? undefined : rows[cursor];
+  const currentTask =
+    current?.kind === "task" && current.task.state !== "suggested" ? current.task : null;
+  const commands = useMemo<KeyCommand[]>(() => {
+    const step = (by: 1 | -1) => {
+      if (rows.length === 0) return;
+      const at = cursor === -1 ? (by === 1 ? 0 : rows.length - 1) : cursor + by;
+      const next = rows[Math.min(Math.max(at, 0), rows.length - 1)];
+      if (next) setCursorKey(next.key);
+    };
+    const openRow = (row: InboxRow) => {
+      if (row.kind === "task") show(row.task.id);
+      else if (row.kind === "bot") navigate(`/chats/${row.bot.id}`);
+      else if (row.kind === "t3code_sign_in") navigate("/settings/t3code");
+    };
+    return [
+      { id: "next-row", group: "Go to", keys: "j", label: "Next item", run: () => step(1) },
+      { id: "prev-row", group: "Go to", keys: "k", label: "Previous item", run: () => step(-1) },
+      {
+        id: "open-row",
+        group: "Go to",
+        keys: "Enter",
+        label: "Open the item",
+        enabled: current !== undefined && current.kind !== "handoff",
+        run: () => current && openRow(current),
+      },
+      {
+        id: "done-row",
+        group: "Task",
+        keys: "x",
+        label: "Mark the task done",
+        enabled: currentTask !== null && currentTask.status !== "done",
+        run: () => currentTask && void toggle(currentTask),
+      },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, cursor, current, currentTask]);
+  useListKeysAroundFields(commands.find((command) => command.id === "open-row"));
+
   const chatWaits = useMemo(
     () =>
       allSections
@@ -153,6 +206,7 @@ export function Tasks() {
 
   return (
     <div className="flex min-h-full flex-col">
+      <PageKeys commands={commands} />
       <header className="flex h-12 shrink-0 items-center px-3 sm:px-4">
         <NavButton />
         <h1 className="ml-1 text-sm font-medium md:sr-only">Home</h1>
@@ -261,6 +315,7 @@ export function Tasks() {
                       <InboxItem
                         key={row.key}
                         row={row}
+                        highlighted={row.key === current?.key}
                         state={section.state}
                         onOpen={show}
                         onToggle={toggle}
@@ -289,40 +344,77 @@ export function Tasks() {
   );
 }
 
+function useListKeysAroundFields(command: KeyCommand | undefined) {
+  const latest = useRef(command);
+  useEffect(() => {
+    latest.current = command;
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const focused = document.activeElement;
+      if (event.key === "Escape" && isEditable(focused) && !isDialogOpen()) {
+        (focused as HTMLElement).blur();
+        return;
+      }
+      if (event.key !== "Enter") return;
+      if (focused && focused !== document.body && focused.closest(INTERACTIVE)) return;
+      if (isDialogOpen() || latest.current?.enabled === false) return;
+      if (!latest.current) return;
+      event.preventDefault();
+      latest.current.run();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+}
+
+const INTERACTIVE =
+  "a[href], button, input, textarea, select, summary, [contenteditable='true'], [role='button'], [role='menuitem'], [role='option'], [role='tab']";
+
 interface SuggestionActions {
   onStart: (task: Task) => Promise<void>;
   onDismiss: (task: Task, reason?: DismissReason) => Promise<void>;
 }
 
-function InboxItem({
-  row,
-  state,
-  onOpen,
-  onToggle,
-  onChanged,
-  suggestions,
-}: {
+interface InboxItemProps {
   row: InboxRow;
   state: InboxSection["state"];
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
   onChanged: () => Promise<void>;
   suggestions: SuggestionActions;
-}) {
+  highlighted: boolean;
+}
+
+function InboxItem({
+  row,
+  state,
+  highlighted,
+  onOpen,
+  onToggle,
+  onChanged,
+  suggestions,
+}: InboxItemProps) {
   if (row.kind === "task" && row.task.state === "suggested") {
-    return <SuggestionRow task={row.task} {...suggestions} />;
+    return <SuggestionRow task={row.task} highlighted={highlighted} {...suggestions} />;
   }
   if (row.kind === "task" && row.task.state === "needs_you") {
     return (
-      <NeedsYouTaskCard task={row.task} onOpen={onOpen}>
+      <NeedsYouTaskCard task={row.task} onOpen={onOpen} highlighted={highlighted}>
         <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
       </NeedsYouTaskCard>
     );
   }
-  if (row.kind === "task") return <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />;
+  if (row.kind === "task") {
+    return (
+      <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} highlighted={highlighted} />
+    );
+  }
   if (row.kind === "handoff") {
     return (
-      <TriageCard className="flex-row items-start gap-2.5 px-3.5 py-3">
+      <TriageCard highlighted={highlighted} className="flex-row items-start gap-2.5 px-3.5 py-3">
         <span className="flex h-5 items-center">
           <StateDot state={state} />
         </span>
@@ -345,7 +437,7 @@ function InboxItem({
   const isTriage = state === "needs_you";
   if (isTriage) {
     return (
-      <TriageCard>
+      <TriageCard highlighted={highlighted}>
         <Link
           to={link.to}
           className="flex min-h-11 min-w-0 items-center gap-2.5 px-3.5 py-2.5 hover:bg-muted/40"
@@ -365,7 +457,7 @@ function InboxItem({
     );
   }
   return (
-    <li>
+    <li {...highlightProps(highlighted)} className={cn("rounded-lg", highlighted && HIGHLIGHT)}>
       <Link to={link.to} className={ROW}>
         <StateDot state={state} />
         <span className="min-w-0 flex-1">
@@ -378,7 +470,12 @@ function InboxItem({
   );
 }
 
-function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & SuggestionActions) {
+function SuggestionRow({
+  task,
+  onStart,
+  onDismiss,
+  highlighted,
+}: { task: Task; highlighted?: boolean } & SuggestionActions) {
   const [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -386,7 +483,7 @@ function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & Suggestion
     setBusy(false);
   };
   return (
-    <li className={cn(ROW, "flex-wrap")}>
+    <li {...highlightProps(highlighted)} className={cn(ROW, "flex-wrap", highlighted && HIGHLIGHT)}>
       <StateDot state="suggested" />
       <span className="min-w-0 flex-[1_1_12rem]">
         <span className="block truncate text-sm">{task.title}</span>
@@ -446,10 +543,12 @@ function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & Suggestion
 function NeedsYouTaskCard({
   task,
   onOpen,
+  highlighted,
   children,
 }: {
   task: Task;
   onOpen: (id: string) => void;
+  highlighted?: boolean;
   children?: ReactNode;
 }) {
   const overdue = task.dueAt !== null && new Date(task.dueAt).getTime() < Date.now();
@@ -459,7 +558,7 @@ function NeedsYouTaskCard({
     hasInlineHandoff && !hasWaits && !task.trouble ? "T3 Code needs your reply" : taskLine(task);
   const flagged = task.priority === "high" || task.priority === "urgent";
   return (
-    <TriageCard>
+    <TriageCard highlighted={highlighted}>
       <div className="flex min-w-0 items-start gap-2.5 px-3.5 py-2.5">
         <span className="flex h-5 items-center">
           <StateDot state="needs_you" />
@@ -518,11 +617,13 @@ function TaskRow({
   task,
   onOpen,
   onToggle,
+  highlighted,
   children,
 }: {
   task: Task;
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
+  highlighted?: boolean;
   children?: ReactNode;
 }) {
   const isDone = task.status === "done";
@@ -530,7 +631,7 @@ function TaskRow({
   const line = taskLine(task);
   const flagged = (task.priority === "high" || task.priority === "urgent") && !isDone;
   return (
-    <li>
+    <li {...highlightProps(highlighted)} className={cn("rounded-lg", highlighted && HIGHLIGHT)}>
       <div className={ROW}>
         {task.bot && !isDone ? (
           <StateDot state={task.state} />
@@ -595,7 +696,7 @@ function TaskRow({
                 size="sm"
                 variant={task.closeProposed ? "outline" : "ghost"}
                 aria-label={`Mark "${task.title}" done`}
-                title={task.closeProposed ? "The bot says this is finished" : "Mark done"}
+                title={task.closeProposed ? "The bot says this is finished (x)" : "Mark done (x)"}
                 onClick={() => void onToggle(task)}
               >
                 <Check aria-hidden />

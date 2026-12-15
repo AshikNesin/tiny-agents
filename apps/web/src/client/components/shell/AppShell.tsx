@@ -18,7 +18,7 @@ import { useHotkey } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
 import { useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
-import { ShortcutsDialog, useKeyCommands } from "../keys";
+import { NEW_BOT_KEYS, ShortcutsDialog, useKeyCommands } from "../keys";
 import { useSignOut } from "./sign-out";
 import type { Bot as BotRow } from "../../../shared/api/bots";
 import { BotDialog } from "../BotDialog";
@@ -70,6 +70,7 @@ export function AppShell() {
   );
   const search = useSearchCommandGroups(paletteOpen && !restricted, navigate, bots);
   useHotkey("mod+,", () => navigate("/settings"));
+  useHotkey(NEW_BOT_KEYS, () => openCreateBot(), { enabled: !restricted });
   useEffect(() => {
     void loadBots();
     void loadModels();
@@ -141,7 +142,16 @@ export function AppShell() {
             shortcut: "mod+/",
             onSelect: () => openShortcuts(true),
           },
-          ...(restricted ? [] : [{ label: "New bot", icon: Plus, onSelect: openCreateBot }]),
+          ...(restricted
+            ? []
+            : [
+                {
+                  label: "New bot",
+                  icon: Plus,
+                  shortcut: NEW_BOT_KEYS,
+                  onSelect: openCreateBot,
+                },
+              ]),
         ],
       },
       ...chatActions,

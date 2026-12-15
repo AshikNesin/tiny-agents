@@ -8,7 +8,7 @@ import { cn } from "@groot/ui/lib/utils";
 export interface KeyCommand {
   id: string;
   label: string;
-  group: "Go to" | "Thread" | "Pane" | "Chat";
+  group: "Go to" | "Thread" | "Pane" | "Chat" | "Task";
   keys?: string;
   enabled?: boolean;
   run(): void;
@@ -51,6 +51,8 @@ function KeyBinding({ base, commands }: { base: string; commands: KeyCommand[] }
   return null;
 }
 
+const OWN_BINDING = new Set(["Escape", "Enter"]);
+
 export function PageKeys({
   commands,
   source = "page",
@@ -65,7 +67,7 @@ export function PageKeys({
   }, [commands, publish, source]);
   const bases = new Map<string, KeyCommand[]>();
   for (const command of commands) {
-    if (!command.keys || command.keys === "Escape") continue;
+    if (!command.keys || OWN_BINDING.has(command.keys)) continue;
     const base = command.keys.toLowerCase();
     bases.set(base, [...(bases.get(base) ?? []), command]);
   }
@@ -76,6 +78,11 @@ export function PageKeys({
       ))}
     </>
   );
+}
+
+export function useShortcutText(keys: string): string {
+  const mac = useIsMac();
+  return formatShortcut(keys, mac).join(mac ? "" : "+");
 }
 
 function Kbd({ keys, className }: { keys: string; className?: string }) {
@@ -98,11 +105,14 @@ function Kbd({ keys, className }: { keys: string; className?: string }) {
   );
 }
 
+export const NEW_BOT_KEYS = "alt+n";
+
 const GLOBAL_KEYS: { keys: string; label: string }[] = [
   { keys: "mod+k", label: "Search and commands" },
   { keys: "mod+b", label: "Show or hide the sidebar" },
   { keys: "mod+,", label: "Settings" },
   { keys: "mod+/", label: "Keyboard shortcuts" },
+  { keys: NEW_BOT_KEYS, label: "New bot" },
 ];
 
 const COMPOSER_KEYS: { keys: string; label: string }[] = [
@@ -112,7 +122,7 @@ const COMPOSER_KEYS: { keys: string; label: string }[] = [
   { keys: "Escape", label: "Stop the reply" },
 ];
 
-const PAGE_GROUPS = ["Go to", "Chat", "Thread", "Pane"] as const;
+const PAGE_GROUPS = ["Go to", "Chat", "Task", "Thread", "Pane"] as const;
 
 function KeyRow({ keys, label }: { keys: string; label: string }) {
   return (

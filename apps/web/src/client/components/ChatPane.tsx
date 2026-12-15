@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
@@ -23,6 +23,7 @@ import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTransc
 import { LIVE_CHAT } from "../lib/chat-mode";
 import { isEcho, type OutboxEntry } from "../lib/chat-session";
 import { waitsOnOwner } from "../lib/tool-call-view";
+import { pendingApprovals, useApprovalKeys } from "../lib/approval-keys";
 import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
 import { ApiError } from "@groot/shell/lib/api";
@@ -179,6 +180,16 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
     [turn?.at, turn?.text],
   );
 
+  const approvalCards = useApprovalKeys((s) => s.cards);
+  const aimApprovalKeys = useApprovalKeys((s) => s.aim);
+  const approvalTarget = owner
+    ? (pendingApprovals(messages).find((taskId) => approvalCards[taskId] !== undefined) ?? null)
+    : null;
+  useEffect(() => {
+    aimApprovalKeys(approvalTarget);
+    return () => aimApprovalKeys(null);
+  }, [aimApprovalKeys, approvalTarget]);
+
   const navigate = useNavigate();
   const bots = useBotsStore((s) => s.bots);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
@@ -241,6 +252,34 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
         run: () => lastTurnActions?.retry(),
       },
       {
+        id: "approve",
+        group: "Chat",
+        keys: "a",
+        label: "Approve what the bot asks",
+        enabled: approvalTarget !== null,
+        run: () => {
+          if (approvalTarget !== null) approvalCards[approvalTarget]?.approve();
+        },
+      },
+      {
+        id: "deny",
+        group: "Chat",
+        keys: "d",
+        label: "Deny what the bot asks",
+        enabled: approvalTarget !== null,
+        run: () => {
+          if (approvalTarget !== null) approvalCards[approvalTarget]?.deny();
+        },
+      },
+      {
+        id: "reset",
+        group: "Chat",
+        keys: "R",
+        label: "Reset context (start fresh)",
+        enabled: owner && !resetting,
+        run: () => void resetContext(),
+      },
+      {
         id: "stop",
         group: "Chat",
         keys: "Escape",
@@ -250,7 +289,22 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
       },
       { id: "keys", group: "Go to", keys: "?", label: "Show the keys", run: () => setHelp(true) },
     ];
-  }, [order, bot.id, navigate, toggleSidebar, busy, chat, setHelp, lastTurnActions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    order,
+    bot.id,
+    navigate,
+    toggleSidebar,
+    busy,
+    chat,
+    setHelp,
+    lastTurnActions,
+    approvalTarget,
+    approvalCards,
+    owner,
+    resetting,
+    canReset,
+  ]);
   useHotkey(
     "escape",
     () => {

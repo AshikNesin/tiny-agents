@@ -15,7 +15,7 @@ import type {
   TaskHandOverBody,
 } from "../../../apps/web/src/shared/api/tasks";
 import type { T3CodeStatus } from "../../../apps/web/src/shared/api/t3code";
-import { fakeApi } from "../fakes/api";
+import { ApiFailure, fakeApi } from "../fakes/api";
 import { handoff } from "../fakes/handoff";
 import { AppQueryProvider } from "../query-provider";
 import { botStream } from "../fakes/sse";
@@ -697,6 +697,102 @@ describe("Tasks page", () => {
         { status: "done" },
       ]),
     );
+  });
+
+  it("walks the inbox with j and k, and x marks the highlighted task done before the server answers", async () => {
+    let tasks = [
+      task({ id: "t1", title: "Water the plants" }),
+      task({ id: "t2", title: "File expenses", updatedAt: "2026-09-01T00:00:00.000Z" }),
+    ];
+    api.get("/tasks", () => tasks);
+    let answer!: () => void;
+    api.patch<{ status: string }>("/tasks/:id", (request) =>
+      new Promise<void>((resolve) => (answer = resolve)).then(() => {
+        tasks = tasks.map((row) =>
+          row.id === request.params.id
+            ? { ...row, status: request.body.status as Task["status"], state: "done" }
+            : row,
+        );
+        return tasks.find((row) => row.id === request.params.id);
+      }),
+    );
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText("File expenses");
+    const rowOf = (title: string) => screen.getByText(title).closest("li")!;
+    await user.keyboard("j");
+    expect(screen.getByLabelText("What do you want done?")).toHaveValue("j");
+    await user.clear(screen.getByLabelText("What do you want done?"));
+
+    await user.keyboard("{Escape}j");
+    expect(rowOf("Water the plants")).toHaveAttribute("data-highlighted", "true");
+    await user.keyboard("j");
+    expect(rowOf("File expenses")).toHaveAttribute("data-highlighted", "true");
+    expect(rowOf("Water the plants")).not.toHaveAttribute("data-highlighted");
+    await user.keyboard("x");
+
+    await waitFor(() => expect(screen.queryByText("File expenses")).not.toBeInTheDocument());
+    expect(await screen.findByText("Marked done")).toBeInTheDocument();
+    expect(api.sent("PATCH", "/tasks/t2").map((request) => request.body)).toEqual([
+      { status: "done" },
+    ]);
+    answer();
+  });
+
+  it("Undo on the Marked done toast puts the task back", async () => {
+    let tasks = [task({ id: "t1", title: "Water the plants" })];
+    api.get("/tasks", () => tasks);
+    api.patch<{ status: Task["status"] }>("/tasks/:id", (request) => {
+      const status = request.body.status;
+      tasks = tasks.map((row) => ({ ...row, status, state: status === "done" ? "done" : "todo" }));
+      return tasks[0];
+    });
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText("Water the plants");
+
+    await user.keyboard("{Escape}jx");
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+
+    expect(await screen.findByText("Water the plants")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/tasks/t1").map((request) => request.body)).toEqual([
+        { status: "done" },
+        { status: "todo" },
+      ]),
+    );
+  });
+
+  it("takes the task off the list at once, and puts it back when the server refuses", async () => {
+    tasksAre([task({})]);
+    let refuse!: () => void;
+    api.patch("/tasks/:id", () =>
+      new Promise<void>((resolve) => (refuse = resolve)).then(() => {
+        throw new ApiFailure(500, "Database is busy");
+      }),
+    );
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: 'Complete "Water the plants"' }));
+
+    expect(screen.queryByText("Water the plants")).not.toBeInTheDocument();
+    refuse();
+    expect(await screen.findByText("Database is busy")).toBeInTheDocument();
+    expect(await screen.findByText("Water the plants")).toBeInTheDocument();
+  });
+
+  it("opens the highlighted row with Enter", async () => {
+    tasksAre([handed({})]);
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText("Book my flight");
+
+    await user.keyboard("{Escape}{Enter}");
+    expect(screen.queryByText("task page t9")).not.toBeInTheDocument();
+    await user.keyboard("j{Enter}");
+
+    expect(await screen.findByText("task page t9")).toBeInTheDocument();
   });
 
   it("opens a to-do in the editor, not in a bot thread", async () => {

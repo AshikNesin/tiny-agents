@@ -624,6 +624,30 @@ describe("a task's page", () => {
     ]);
   });
 
+  it("marks the task done with x, and Undo on the toast reopens it", async () => {
+    api.get("/tasks", () => [handed({ state: "review", result: "Booked" })]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.patch("/tasks/:id", () => handed({ status: "done", state: "done" }));
+    const user = userEvent.setup();
+    mount();
+    expect(await screen.findByRole("button", { name: "Mark done" })).toHaveAttribute(
+      "title",
+      "Mark done (x)",
+    );
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    await user.keyboard("x");
+
+    expect(await screen.findByText("home")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([
+        { status: "done" },
+        { status: "in_progress" },
+      ]),
+    );
+  });
+
   it("asks before deleting the task", async () => {
     api.get("/tasks", () => [handed()]);
     threadIs({ messages: [], waits: [], busy: false });
