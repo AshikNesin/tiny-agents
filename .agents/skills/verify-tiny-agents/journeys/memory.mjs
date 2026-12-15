@@ -123,12 +123,12 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
   await proof("searched");
 
-  await step("turn memory off for the bot: Dream disabled, persisted", async () => {
+  await step("turn memory off for the bot: Tidy up disabled, persisted", async () => {
     await section.getByRole("switch", { name: `Turn off memory for ${name}` }).click();
     await expect(
       section.getByRole("switch", { name: `Turn on memory for ${name}` }),
     ).toHaveAttribute("aria-checked", "false");
-    await expect(section.getByRole("button", { name: "Dream" })).toBeDisabled();
+    await expect(section.getByRole("button", { name: "Tidy up" })).toBeDisabled();
     await expect.poll(async () => (await api.get(`/bots/${botId}`)).memoryEnabled).toBe(false);
     await page.reload();
     await expect(

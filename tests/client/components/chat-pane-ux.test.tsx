@@ -630,6 +630,23 @@ describe("ChatPane header", () => {
     expect(composer).toHaveValue("");
   });
 
+  it("puts a message queued behind the reply back in the box when /clear resets context", async () => {
+    seedStore();
+    api.post("/bots/host/reset-context", (): Bot => HOST);
+    const composer = await renderPane();
+    snapshot([done("e1", "user", "hi", 1_000)], true);
+    botStream("host").send({
+      type: "queued",
+      items: [{ requestId: "req-q1", mode: "followUp", text: "then mention green tea" }],
+    });
+    await screen.findByTestId("queued-bubble");
+    await user.type(composer, "/clear{Enter}");
+
+    await waitFor(() => expect(api.sent("POST", "/bots/host/reset-context")).toHaveLength(1));
+    expect(api.sent("DELETE", "/bots/host/messages/req-q1")).toHaveLength(1);
+    await waitFor(() => expect(composer).toHaveValue("then mention green tea"));
+  });
+
   it("moves a bot whose model left the catalog to the default model in one tap", async () => {
     seedStore();
     useBotsStore.setState({ defaultModel: "test-model" });

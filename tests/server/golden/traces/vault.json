@@ -13,11 +13,11 @@
             "configured": true,
             "read": {
               "state": "ready",
-              "detail": "Encrypted with SECRETS_KEY"
+              "detail": "Encrypted on this server"
             },
             "write": {
               "state": "ready",
-              "detail": "Encrypted with SECRETS_KEY"
+              "detail": "Encrypted on this server"
             },
             "capabilities": {
               "create": true,
@@ -116,11 +116,11 @@
             "configured": true,
             "read": {
               "state": "ready",
-              "detail": "Encrypted with SECRETS_KEY"
+              "detail": "Encrypted on this server"
             },
             "write": {
               "state": "ready",
-              "detail": "Encrypted with SECRETS_KEY"
+              "detail": "Encrypted on this server"
             },
             "capabilities": {
               "create": true,
@@ -558,11 +558,11 @@
             "configured": true,
             "read": {
               "state": "ready",
-              "detail": "Encrypted with SECRETS_KEY"
+              "detail": "Encrypted on this server"
             },
             "write": {
               "state": "ready",
-              "detail": "Encrypted with SECRETS_KEY"
+              "detail": "Encrypted on this server"
             },
             "capabilities": {
               "create": true,

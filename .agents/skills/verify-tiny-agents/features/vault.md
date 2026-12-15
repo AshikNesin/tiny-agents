@@ -4,7 +4,7 @@ A user keeps the secrets bots may use (logins, cards, contacts, API keys) on `/v
 
 ## Sub-features
 
-- `vault-backends`: card `Local` (Ready, `Encrypted with SECRETS_KEY`). A `1Password` card shows only with a service account token set.
+- `vault-backends`: card `Local` (Ready, `Encrypted on this server`). A `1Password` card shows only with a service account token set.
 - `vault-new` (`New item` → dialog `New item`, `Saved in Local` → `Login` / `Card` / `Contact` / `API key` → `/vault/new/<kind>`, heading `New <kind>`): Name, kind fields (secret ones masked with `Show`, passwords with `Generate a password`), handle suggested from the name, policy (`Fills only on` / `Sent only to`, `Approval`, `Use in schedules`, `Bots`, `Tools`, `When to use`).
 - `vault-step-up`: dialog `Confirm it's you` (Password or `Use a passkey`) before the first reveal or guarded write; a full page load forgets it.
 - `vault-detail` (`/vault/items/<handle>`): Values (secrets `••••••••••`, username and card expiry in clear), `Reveal`/`Hide` (auto-hides after 30 s), `Copy` (clipboard, cleared after 30 s), `Edit` → dialog `<Field>` → `New value`, `+ <Field>` for empty fields, Activity trail (`created · vault_ui`, `updated`, `revealed`, …).
@@ -25,7 +25,7 @@ Preconditions:
 - Baseline run (every run sets a random `SECRETS_KEY`, so the Local backend is writable), doctor OK, signed in. No handles `verify-{key,login,card,contact}-<stamp>`.
 - Stay in the SPA (Settings sidebar, in-page links): `page.goto`/`reload` drops the step-up token and the next write asks again.
 
-- **Backends.** Settings → `Vault`: `Encrypted with SECRETS_KEY`, `Not set up`, `New item` enabled.
+- **Backends.** Settings → `Vault`: `Encrypted on this server`, `Not set up`, `New item` enabled.
 - **API key.** `New item` → `API key`; Name `Verify key <stamp>` → `Handle` becomes `verify-key-<stamp>`; `Key` (`type=password`); `Sent only to` `api.example.com`; `Save` → `Saved`, `/vault/items/<handle>`, no password asked (the journey gets a step-up token from `POST /vault/step-up` for API read-backs and cleanup). `Reveal` then asks `Confirm it's you`.
 - **Masked + stored.** Row `Key` shows `••••••••••`; Activity `created · vault_ui`; the key is in neither the page HTML, `GET /vault/items/<handle>` (which lists `fields: ["value"]`) nor `GET /vault`; `POST /vault/items/<handle>/reveal` with `X-Vault-Step-Up` returns it.
 - **Reveal / Copy / Edit.** `Reveal` shows it, `Hide` masks it. With clipboard permissions, `Copy` → toast `Key copied; …`, clipboard holds it. `Edit` → `New value` (masked) → `Save` → `Key saved`; the API reveal returns the new value; Activity has `updated`.

@@ -70,7 +70,7 @@
   - region "Palette Bot fixed memory":
     - heading "Palette Bot fixed" [level=2]
     - switch "Turn off memory for Palette Bot fixed" [checked]
-    - button "Dream"
+    - button "Tidy up"
     - button "New topic for Palette Bot fixed"
     - list:
       - listitem:

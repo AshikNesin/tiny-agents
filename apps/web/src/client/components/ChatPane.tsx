@@ -107,10 +107,29 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
     if (resetting) return;
     setResetting(true);
     try {
+      const kept: string[] = [];
+      let droppedFiles = false;
+      for (const item of held) {
+        if (!(await chat.withdraw(item.requestId))) continue;
+        if (item.text.trim()) kept.push(item.text);
+        if (item.attachments?.length) droppedFiles = true;
+      }
       if (busy) await chat.stop();
       adoptBot(await resetWhenStopReplyLands(bot.id));
       setEditing(null);
       scroller.scrollToEnd({ behavior: "auto" });
+      if (kept.length > 0) composerRef.current?.restoreText(kept.join("\n\n"));
+      if (kept.length > 0 || droppedFiles) {
+        toast(
+          [
+            kept.length > 0 &&
+              `Your unsent ${kept.length === 1 ? "message is" : "messages are"} back in the box.`,
+            droppedFiles && "Attach the files again to send them.",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        );
+      }
     } catch (error) {
       toast.error(errorMessage(error, "Could not reset context"));
     } finally {

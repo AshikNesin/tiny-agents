@@ -200,7 +200,7 @@ export function Transcript({
         <MessageScrollerButton
           direction="end"
           variant="outline"
-          className="inset-s-auto end-4 bottom-3 translate-x-0 shadow-xs rtl:translate-x-0"
+          className="bottom-3 shadow-xs sm:inset-s-auto sm:end-4 sm:translate-x-0 sm:rtl:translate-x-0"
           aria-label="Jump to the latest message"
         />
       </MessageScroller>

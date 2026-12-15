@@ -70,7 +70,7 @@
   - region "Memory Bot fixed memory":
     - heading "Memory Bot fixed" [level=2]
     - switch "Turn off memory for Memory Bot fixed" [checked]
-    - button "Dream"
+    - button "Tidy up"
     - button "New topic for Memory Bot fixed"
     - list:
       - listitem:

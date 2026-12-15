@@ -64,7 +64,7 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
     await openSettingsItem(page, "Vault");
     await expect(page).toHaveURL(/\/vault$/);
     await expect(page.getByRole("heading", { name: "Vault", exact: true })).toBeVisible();
-    await expect(page.getByText("Encrypted with SECRETS_KEY")).toBeVisible();
+    await expect(page.getByText("Encrypted on this server")).toBeVisible();
     await expect(page.getByRole("button", { name: "New item" }).first()).toBeEnabled();
   });
   await proof("backends");
