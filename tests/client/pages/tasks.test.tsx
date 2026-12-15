@@ -220,10 +220,113 @@ describe("Tasks page", () => {
         { decision: "approved" },
       ]),
     );
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Approve" })).toBeNull());
     expect(screen.queryByText("task page t9")).toBeNull();
   });
 
-  it("asks a bot's question on Home and points to the task for a reply instead", async () => {
+  it("denies a tool approval inline on Home and removes it once resolved", async () => {
+    tasksAre([handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } })]);
+    api.get("/tasks/:id/thread", () => ({
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          text: "",
+          status: "streaming",
+          createdAt: 1,
+          failed: false,
+          tools: ["delete_file"],
+          toolCalls: [
+            {
+              id: "c1",
+              name: "delete_file",
+              args: { path: "notes.txt" },
+              status: "awaiting_approval",
+              taskId: 8,
+            },
+          ],
+        },
+      ],
+      waits: [
+        { kind: "approval", taskId: 8, tool: "delete_file", preview: '{"path":"notes.txt"}' },
+      ],
+      busy: true,
+    }));
+    api.post("/tasks/:id/approvals/:taskId", () => ({ decided: "denied" }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Deny" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/approvals/8").map((request) => request.body)).toEqual([
+        { decision: "denied" },
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Deny" })).toBeNull());
+    expect(screen.queryByText("task page t9")).toBeNull();
+  });
+
+  it("supports Always allow and vault approvals inline on Home", async () => {
+    tasksAre([handed({ state: "needs_you", waits: { approvals: 2, questions: 0 } })]);
+    api.get("/tasks/:id/thread", () => ({
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          text: "",
+          status: "streaming",
+          createdAt: 1,
+          failed: false,
+          tools: ["pay_invoice", "http_request"],
+          toolCalls: [
+            {
+              id: "c1",
+              name: "pay_invoice",
+              args: { amount: 120 },
+              status: "awaiting_approval",
+              taskId: 4,
+            },
+            {
+              id: "c2",
+              name: "http_request",
+              args: {},
+              status: "awaiting_approval",
+              taskId: 6,
+              vault: {
+                handle: "stripe-key",
+                label: "Stripe API key",
+                tool: "http_request",
+                target: "https://api.stripe.com",
+                grantable: true,
+              },
+            },
+          ],
+        },
+      ],
+      waits: [],
+      busy: true,
+    }));
+    api.post("/tasks/:id/approvals/:taskId", () => ({ decided: "approved" }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Always allow" }));
+    await user.click(await screen.findByRole("button", { name: "For this chat" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/approvals/4").map((request) => request.body)).toEqual([
+        { decision: "approved", alwaysAllow: "pay_invoice" },
+      ]),
+    );
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/approvals/6").map((request) => request.body)).toEqual([
+        { decision: "approved", grant: true },
+      ]),
+    );
+  });
+
+  it("answers a bot's question inline on Home using option chips or typed reply", async () => {
     tasksAre([handed({ state: "needs_you", waits: { approvals: 0, questions: 1 } })]);
     api.get("/tasks/:id/thread", () => ({
       messages: [
@@ -242,7 +345,12 @@ describe("Tasks page", () => {
               args: {},
               status: "awaiting_answer",
               taskId: 5,
-              questions: [{ question: "Window or aisle?", options: [{ label: "Window" }] }],
+              questions: [
+                {
+                  question: "Window or aisle?",
+                  options: [{ label: "Window" }, { label: "Aisle" }],
+                },
+              ],
             },
           ],
         },
@@ -250,6 +358,8 @@ describe("Tasks page", () => {
       waits: [{ kind: "question", taskId: 5 }],
       busy: true,
     }));
+    api.post("/tasks/:id/questions/:taskId", () => ({ answered: true }));
+    const user = userEvent.setup();
     mount();
 
     const card = await screen.findByRole("group", { name: "Questions from Travel" });
@@ -257,27 +367,52 @@ describe("Tasks page", () => {
     expect(
       within(card).getByText("Or open the task and reply to skip these questions."),
     ).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Send" })).toBeDisabled();
+
+    await user.click(within(card).getByRole("button", { name: "Window" }));
+    await user.type(
+      within(card).getByRole("textbox", { name: "Window or aisle?" }),
+      "Near the front",
+    );
+    await user.click(within(card).getByRole("button", { name: "Send" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/questions/5").map((request) => request.body)).toEqual([
+        { answers: [{ selected: ["Window"], text: "Near the front" }] },
+      ]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("group", { name: "Questions from Travel" })).toBeNull(),
+    );
   });
 
-  it("says what T3 Code asks when a task's hand-off needs you", async () => {
-    tasksAre([
-      handed({
-        state: "needs_you",
-        code: [
-          handoff("h1", {
-            title: "Rework billing",
-            status: "needs_user",
-            question: "Approve running the migration?",
-            inTask: true,
-          }),
-        ],
-      }),
-    ]);
+  it("replies inline to a task's T3 Code hand-off on Home and keeps an Open link", async () => {
+    const asking = handoff("h1", {
+      title: "Rework billing",
+      status: "needs_user",
+      question: "Approve running the migration?",
+      inTask: true,
+    });
+    tasksAre([handed({ state: "needs_you", code: [asking] })]);
     api.get("/tasks/:id/thread", () => ({ messages: [], waits: [], busy: false }));
+    api.post("/t3code/handoffs/:id/reply", () => ({ ...asking, status: "running" }));
+    const user = userEvent.setup();
     mount();
 
     const needs = await section("Needs you");
     expect(within(needs).getByText("Approve running the migration?")).toBeInTheDocument();
+
+    await user.type(within(needs).getByRole("textbox", { name: "Your reply" }), "Go ahead");
+    await user.click(within(needs).getByRole("button", { name: "Reply" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/t3code/handoffs/h1/reply").map((request) => request.body)).toEqual([
+        { text: "Go ahead" },
+      ]),
+    );
+
+    await user.click(within(needs).getByRole("button", { name: 'Open "Book my flight"' }));
+    expect(await screen.findByText("task page t9")).toBeInTheDocument();
   });
 
   it("lists a task that went wrong as one row when no card waits under it", async () => {

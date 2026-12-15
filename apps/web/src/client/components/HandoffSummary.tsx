@@ -72,18 +72,34 @@ export function HandoffSummary({
   handoff,
   by,
   actions = false,
+  compact = false,
 }: {
   handoff: CodeHandoff;
   by?: string;
   actions?: boolean;
+  compact?: boolean;
 }) {
   const note = handoffNote(handoff);
   const hasT3Thread = handoff.threads.some((thread) => thread.link.includes("t3-thread://"));
   const baseUrl = useT3CodeStatus(hasT3Thread).latest?.baseUrl ?? null;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5" data-handoff={handoff.id}>
+    <div
+      className={cn("flex min-w-0 flex-col", compact ? "gap-2" : "gap-1.5")}
+      data-handoff={handoff.id}
+    >
       <HandoffHeading title={handoff.title} repo={handoff.repo} by={by} status={handoff.status} />
-      {note && <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{note}</p>}
+      {note && (
+        <p
+          className={cn(
+            "whitespace-pre-wrap [overflow-wrap:anywhere]",
+            compact
+              ? "rounded-lg border border-border/70 bg-background px-2.5 py-2 text-[13px] leading-snug text-foreground"
+              : "text-sm",
+          )}
+        >
+          {note}
+        </p>
+      )}
       {(handoff.threads.length > 0 || handoff.pullRequests.length > 0) && (
         <ul className="text-muted-foreground flex min-w-0 flex-col gap-0.5 text-xs">
           {handoff.threads.map((thread) => {
@@ -118,12 +134,12 @@ export function HandoffSummary({
           ))}
         </ul>
       )}
-      {actions && isOpenHandoff(handoff) && <HandoffActions handoff={handoff} />}
+      {actions && isOpenHandoff(handoff) && <HandoffActions handoff={handoff} compact={compact} />}
     </div>
   );
 }
 
-function HandoffActions({ handoff }: { handoff: CodeHandoff }) {
+function HandoffActions({ handoff, compact }: { handoff: CodeHandoff; compact: boolean }) {
   const { reply, stop } = useHandoffActions();
   const [text, setText] = useState("");
   const busy = reply.isPending || stop.isPending;
@@ -152,21 +168,21 @@ function HandoffActions({ handoff }: { handoff: CodeHandoff }) {
     <form
       onSubmit={(event) => void send(event)}
       aria-label={`Reply to ${handoff.title}`}
-      className="flex min-w-0 items-center gap-2 pt-1"
+      className={cn("flex min-w-0 flex-wrap items-center gap-1.5", compact ? "pt-0.5" : "pt-1")}
     >
       {asks && (
         <>
           <Input
             aria-label="Your reply"
-            placeholder="Reply to T3 Code"
+            placeholder="Reply to T3 Code…"
             autoComplete="off"
-            className="min-w-0 flex-1"
+            className={cn("min-w-36 flex-1", compact && "h-8 bg-background text-xs sm:text-[13px]")}
             value={text}
             disabled={busy}
             onChange={(event) => setText(event.target.value)}
           />
           <Button type="submit" size="sm" disabled={busy || !text.trim()}>
-            Reply
+            {reply.isPending ? "Sending…" : "Reply"}
           </Button>
         </>
       )}
@@ -174,11 +190,12 @@ function HandoffActions({ handoff }: { handoff: CodeHandoff }) {
         type="button"
         size="sm"
         variant="ghost"
+        className="text-muted-foreground hover:text-foreground"
         disabled={busy}
         aria-label={`Stop ${handoff.title}`}
         onClick={() => void end()}
       >
-        Stop
+        {stop.isPending ? "Stopping…" : "Stop"}
       </Button>
     </form>
   );
