@@ -57,6 +57,7 @@ export function probe() {
     sidewaysRegion: [],
     clippedText: [],
     unnamed: [],
+    tallScroller: [],
   };
   const describe = (el) => {
     const id = el.id ? `#${el.id}` : "";
@@ -171,6 +172,14 @@ export function probe() {
     if (!named(el)) found.unnamed.push(`${describe(el)} has no accessible name`);
   }
 
+  for (const el of document.querySelectorAll('[data-slot="message-scroller-viewport"]')) {
+    const height = el.getBoundingClientRect().height;
+    if (height > window.innerHeight + 1)
+      found.tallScroller.push(
+        `the message list is ${Math.round(height)}px tall in a ${window.innerHeight}px window`,
+      );
+  }
+
   for (const key of Object.keys(found)) found[key] = [...new Set(found[key])];
   return found;
 }
@@ -182,4 +191,6 @@ export const CHECKS = {
   sidewaysRegion: "region scrolls sideways",
   clippedText: "text clipped with no ellipsis or line clamp",
   unnamed: "control without an accessible name",
+  tallScroller:
+    "message list grows past the window, so the page scrolls instead and the composer leaves the screen",
 };

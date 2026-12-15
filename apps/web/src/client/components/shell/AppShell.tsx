@@ -244,7 +244,7 @@ export function AppShell() {
     >
       {inSettings ? <SettingsSidebar /> : <AppSidebar />}
       <div className="h-full min-w-0 flex-1 overflow-y-auto">
-        <div className="bg-background text-foreground min-h-full">
+        <div className={cn("bg-background text-foreground min-h-full", inChats && "h-full")}>
           <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
           <main className={cn("w-full", inChats ? "h-full overflow-hidden" : "min-h-full")}>
             <Outlet />
