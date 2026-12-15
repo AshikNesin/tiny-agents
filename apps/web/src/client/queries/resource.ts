@@ -11,8 +11,8 @@ import {
 import { errorMessage } from "../lib/errors";
 
 export const RESOURCE_QUERY = {
-  staleTime: 0,
-  gcTime: 0,
+  staleTime: 5_000,
+  gcTime: 5 * 60_000,
   retry: false,
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,

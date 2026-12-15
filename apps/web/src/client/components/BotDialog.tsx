@@ -12,6 +12,8 @@ import type { CatalogModel } from "../../shared/api/models";
 import { toast } from "sonner";
 import { ApiError } from "@groot/shell/lib/api";
 import { botsApi } from "../lib/bots-api";
+import { useBotsStore } from "../store/bots";
+import { useUiStore } from "../store/ui";
 import { errorMessage } from "../lib/errors";
 import {
   canSaveDraft,
@@ -114,24 +116,50 @@ export function BotDialog({
       toast.error(problem);
       return;
     }
+    if (bot) {
+      void saveEdit(bot);
+      return;
+    }
     setSaving(true);
     try {
       const payload = draftPayload(draft, {
-        connections: Boolean(bot) || seeded.connections,
-        skills: Boolean(bot) || seeded.skills,
+        connections: seeded.connections,
+        skills: seeded.skills,
       });
-      const saved = bot
-        ? await botsApi.update({ params: { id: bot.id }, body: payload })
-        : await botsApi.create({ body: payload });
-      onSaved(saved);
+      onSaved(await botsApi.create({ body: payload }));
       onOpenChange(false);
-      if (bot) toast.success("Bot updated");
     } catch (error) {
       const message = errorMessage(error, "Failed to save bot");
       if (error instanceof ApiError && error.status === 409) setNameError(message);
       else toast.error(message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveEdit = async (editing: Bot) => {
+    const payload = draftPayload(draft, { connections: true, skills: true });
+    const key = payload.name.toLowerCase();
+    const taken = useBotsStore
+      .getState()
+      .bots.find((other) => other.id !== editing.id && other.name.trim().toLowerCase() === key);
+    if (taken) {
+      setNameError(`A bot named "${taken.name}" already exists`);
+      return;
+    }
+    const rollBack = useBotsStore.getState().previewName(editing.id, payload.name);
+    onOpenChange(false);
+    try {
+      onSaved(await botsApi.update({ params: { id: editing.id }, body: payload }));
+      toast.success("Bot updated");
+    } catch (error) {
+      rollBack();
+      toast.error(errorMessage(error, "Failed to save bot"), {
+        action: {
+          label: "Edit",
+          onClick: () => void useUiStore.getState().openEditBot(editing.id),
+        },
+      });
     }
   };
 

@@ -20,7 +20,13 @@ import type { Task } from "../../../shared/api/tasks";
 import { errorMessage } from "../../lib/errors";
 import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
-import { useMarkDone, useTaskInbox, useTaskMutations } from "../../queries/tasks";
+import {
+  useMarkDone,
+  useReopen,
+  useTaskInbox,
+  useTaskMutations,
+  useWaitsSettled,
+} from "../../queries/tasks";
 import { PageKeys, useApprovalCommands, type KeyCommand } from "../../components/keys";
 import { useBotsStore } from "../../store/bots";
 import { NavButton } from "../../components/shell/NavButton";
@@ -103,17 +109,10 @@ export function Tasks() {
   const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
   const markDone = useMarkDone();
+  const reopen = useReopen();
   const toggle = async (task: Task) => {
-    if (task.status !== "done") {
-      markDone(task);
-      return;
-    }
-    try {
-      await mutations.update.mutateAsync({ id: task.id, input: { status: "todo" } });
-      await refresh();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to update the task"));
-    }
+    if (task.status !== "done") markDone(task);
+    else reopen(task);
   };
 
   const startSuggested = async (task: Task) => {
@@ -144,6 +143,18 @@ export function Tasks() {
     [tab, sections],
   );
   const { cursor, current, moveTo, step } = useInboxCursor(rows);
+  const waiting = useMemo(() => {
+    const triage = sections.find((section) => section.state === "needs_you")?.rows ?? [];
+    return {
+      tasks: triage.flatMap((row) =>
+        row.kind === "task" && row.task.waits.approvals + row.task.waits.questions > 0
+          ? [row.task.id]
+          : [],
+      ),
+      bots: triage.flatMap((row) => (row.kind === "bot" ? [row.bot.id] : [])),
+    };
+  }, [sections]);
+  const waitsSettled = useWaitsSettled(waiting.tasks, waiting.bots);
   const currentTask =
     current?.kind === "task" && current.task.state !== "suggested" ? current.task : null;
   const box = useRef<HTMLTextAreaElement>(null);
@@ -152,7 +163,7 @@ export function Tasks() {
     resource.status !== "loading" && tasks !== undefined,
     sections.some((section) => section.state === "needs_you"),
     () => {
-      if (tab === "inbox" && rows[0]) moveTo(rows[0].spot);
+      if (tab === "inbox" && !current && rows[0]) moveTo(rows[0].spot);
     },
   );
   const enterList = () => {
@@ -229,18 +240,23 @@ export function Tasks() {
             onChange={setTab}
             tabs={(
               [
-                ["inbox", "Inbox", inboxCount],
+                ["inbox", "Inbox", tasks ? inboxCount : undefined],
                 ["scheduled", "Scheduled", scheduled.count],
-                ["done", "Done", done.length],
+                ["done", "Done", tasks ? done.length : undefined],
               ] as const
             ).map(([key, label, count]) => ({
               key,
               label,
-              trail: (
-                <span className="text-muted-foreground/70 text-xs font-normal tabular-nums">
-                  {count}
-                </span>
-              ),
+              trail:
+                count === undefined ? (
+                  <span aria-hidden className="invisible text-xs tabular-nums">
+                    0
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground/70 text-xs font-normal tabular-nums">
+                    {count}
+                  </span>
+                ),
             }))}
           />
           {bots.length > 1 && (
@@ -302,34 +318,42 @@ export function Tasks() {
             description="Nothing needs you and nothing is running. Hand something over above."
           />
         ) : (
-          <div ref={list} {...{ [INBOX_LIST]: true }} className="space-y-6">
-            {sections.map((section) => {
-              const isTriage = section.state === "needs_you";
-              return (
-                <section key={section.state} aria-label={section.label}>
-                  <SectionLabel
-                    label={section.label}
-                    count={section.rows.length}
-                    accent={isTriage ? "warning" : undefined}
-                  />
-                  <ul role="list" className={isTriage ? TRIAGE_LIST : ROW_LIST}>
-                    {section.rows.map((row) => (
-                      <InboxItem
-                        key={row.key}
-                        row={row}
-                        highlighted={spotOf(section, row) === current?.spot}
-                        state={section.state}
+          <>
+            {!waitsSettled && <SkeletonList rows={4} secondaryLine />}
+            <div
+              ref={list}
+              {...{ [INBOX_LIST]: true }}
+              className={cn("space-y-6", !waitsSettled && "invisible h-0 overflow-hidden")}
+              aria-hidden={!waitsSettled || undefined}
+            >
+              {sections.map((section) => {
+                const isTriage = section.state === "needs_you";
+                return (
+                  <section key={section.state} aria-label={section.label}>
+                    <SectionLabel
+                      label={section.label}
+                      count={section.rows.length}
+                      accent={isTriage ? "warning" : undefined}
+                    />
+                    <ul role="list" className={isTriage ? TRIAGE_LIST : ROW_LIST}>
+                      {section.rows.map((row) => (
+                        <InboxItem
+                          key={row.key}
+                          row={row}
+                          highlighted={spotOf(section, row) === current?.spot}
+                          state={section.state}
 
-                        onToggle={toggle}
-                        onChanged={refresh}
-                        suggestions={suggestions}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
+                          onToggle={toggle}
+                          onChanged={refresh}
+                          suggestions={suggestions}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
     </div>

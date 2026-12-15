@@ -1,6 +1,6 @@
 # 0061: One connection per tab for every event stream
 
-- Status: **accepted** (amended by [0068](0068-an-event-stream-is-declared-once.md))
+- Status: **accepted** (amended by [0068](0068-an-event-stream-is-declared-once.md), [0106](0106-pages-come-back-as-they-were-left.md): the app-wide feed has its own connection)
 - Date: 2026-12-06
 
 ## Context
