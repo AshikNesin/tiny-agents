@@ -141,3 +141,39 @@ describe("a page header on a phone", () => {
     expect(screen.queryByRole("link", { name: /need/ })).toBeNull();
   });
 });
+
+describe("every page's header", () => {
+  it("shows how many things need the owner on a settings page too", async () => {
+    api.get("/bots", () => [
+      {
+        id: "b1",
+        conversationId: "c1",
+        name: "Helper",
+        description: "",
+        modelId: null,
+        lastMessagePreview: null,
+        lastActivityAt: "2026-10-21T03:30:00.000Z",
+        lastReadAt: null,
+        unread: false,
+        replying: false,
+        approvals: 1,
+        questions: 0,
+        pinnedAt: null,
+        isDefault: false,
+      },
+    ]);
+    renderShell("/settings/account");
+
+    expect(await screen.findByRole("link", { name: "1 needs you" })).toHaveAttribute(
+      "href",
+      "/tasks",
+    );
+  });
+
+  it("starts with a link that skips to the page content", async () => {
+    renderShell("/settings/account");
+    const skip = await screen.findByRole("link", { name: "Skip to content" });
+    expect(skip).toHaveAttribute("href", "#main");
+    expect(document.getElementById("main")?.tagName).toBe("MAIN");
+  });
+});

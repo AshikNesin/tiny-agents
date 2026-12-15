@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>?artifact=<id2>&v=2
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -28,37 +30,36 @@
 - main:
   - heading "Artifact Bot fixed menu" [level=1]:
     - button "Artifact Bot fixed menu": Artifact Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: /artifact html
       - button "Copy message"
-      - time: 06:30 AM
-      - paragraph: "Echo: Saved <id3> v1 \"Counter page\" (counter.html, 365 B, 1 line). The owner sees it; don't repeat its content."
-      - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: Counter page
       - paragraph: html · v1 created
       - button "Open"
+      - paragraph: "Echo: Saved <id3> v1 \"Counter page\" (counter.html, 365 B, 1 line). The owner sees it; don't repeat its content."
+      - button "Copy message"
+      - time: 6:30 AM
       - paragraph: /artifact markdown
       - button "Copy message"
-      - time: 06:30 AM
-      - paragraph: "Echo: Saved <id4> v1 \"Trip plan\" (trip-plan.md, 26 B, 4 lines). The owner sees it; don't repeat its content."
-      - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: Trip plan
       - paragraph: markdown · v1 created
       - button "Open"
+      - paragraph: "Echo: Saved <id4> v1 \"Trip plan\" (trip-plan.md, 26 B, 4 lines). The owner sees it; don't repeat its content."
+      - button "Copy message"
+      - time: 6:30 AM
       - paragraph: /artifact markdown v1
       - button "Copy message"
-      - time: 06:30 AM
-      - paragraph: "Echo: Saved <id4> v"
+      - time: 6:30 AM
       - paragraph: Trip plan
       - paragraph: markdown · v2 updated
       - button "Open"
+      - paragraph: "Echo: Saved <id4> v"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Artifact Bot fixed"
   - button "Add files"
@@ -68,6 +69,7 @@
   - paragraph: Enter steers · Alt+Enter queues · Esc stops
   - 'separator "Resize artifact: trip plan"'
   - 'complementary "Artifact: Trip plan"':
+    - button "Close artifact"
     - heading "Trip plan" [level=2]
     - tablist "Artifact view":
       - tab "Preview" [selected]
@@ -79,7 +81,6 @@
       - option "v1 · created"
     - button "Copy"
     - button "Download"
-    - button "Close artifact"
     - text: Viewing version 2 of 3.
     - button "Restore as latest"
     - heading "Trip plan" [level=1]

@@ -8,7 +8,7 @@
   - combobox "Each run": Ask the bot, post its reply
   - text: Prompt
   - textbox "Prompt":
-    - /placeholder: What should the bot do each run? It replies NOTHING_NEW to stay quiet.
+    - /placeholder: What should the bot do each run? When there's nothing new, it stays quiet.
     - text: say the thing
   - text: Name (optional)
   - textbox "Name (optional)":

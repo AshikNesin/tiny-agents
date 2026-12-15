@@ -65,7 +65,7 @@ export async function login(page) {
     page.waitForResponse(
       (r) => r.url().endsWith("/api/v1/auth/login") && r.request().method() === "POST",
     ),
-    page.getByRole("button", { name: "Sign In", exact: true }).click(),
+    page.getByRole("button", { name: "Sign in", exact: true }).click(),
   ]);
   // Name the cause: otherwise a rate-limited login reads as "still on /login".
   if (response.status() === 429)

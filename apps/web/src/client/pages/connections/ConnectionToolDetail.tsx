@@ -47,7 +47,7 @@ import {
 } from "../../components/connections/tool-schema";
 
 const UNSET = "__unset__";
-const monoClass = "font-mono text-[13px]";
+const monoClass = "font-mono text-ui";
 
 function pretty(value: unknown): string {
   return JSON.stringify(value, null, 2);

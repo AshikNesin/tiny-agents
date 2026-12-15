@@ -5,14 +5,14 @@
  * phone app, Pushover or Off; only the chosen one's details show, and the
  * choice is saved as `deliverTo`.
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { GrootUIProvider } from "@groot/ui/provider";
 import { createShellQueryClient, ShellQueryProvider } from "@groot/shell/lib/query-client";
 import { NotificationSettings } from "@groot/shell/components/NotificationSettings";
 
-function serve(deliverTo: string) {
+function serve(deliverTo: string, hold?: Promise<void>) {
   const saved: Record<string, unknown>[] = [];
   let settings: Record<string, unknown> = {
     deliverTo,
@@ -37,6 +37,7 @@ function serve(deliverTo: string) {
       new Response(JSON.stringify({ success: true, data }), { status: 200 });
     if (path === "/notifications/settings") {
       if (method === "PUT") {
+        if (hold) await hold;
         settings = JSON.parse(String(init.body)) as Record<string, unknown>;
         saved.push(settings);
       }
@@ -86,6 +87,41 @@ describe("NotificationSettings", () => {
     expect(saved.map((value) => value.deliverTo)).toEqual(["pushover"]);
     expect(screen.queryByText("Pixel 7a")).toBeNull();
     expect(await screen.findByRole("button", { name: /Send test/ })).toBeTruthy();
+  });
+
+  it("saves a notification switch the moment it is flipped, with no Save press", async () => {
+    const saved = serve("pushover");
+    renderPage();
+
+    const quiet = await screen.findByRole("switch", { name: "Hold updates during quiet hours" });
+    await userEvent.click(quiet);
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ quietHours: { enabled: true } });
+  });
+
+  it("keeps a time typed while a switch is still saving, and the switch saves only itself", async () => {
+    let release = () => {};
+    const saved = serve(
+      "pushover",
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    renderPage();
+
+    await userEvent.click(
+      await screen.findByRole("switch", { name: "Hold updates during quiet hours" }),
+    );
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "22:30" } });
+    release();
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ quietHours: { enabled: true, start: "22:00" } });
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "Hold updates during quiet hours" })).toBeTruthy(),
+    );
+    expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe("22:30");
   });
 
   it("turned off, says nothing is sent and hides what to send", async () => {

@@ -53,7 +53,7 @@ function ArtifactThumb({
       ) : artifact.preview ? (
         <span
           className={cn(
-            "block w-full px-3 py-2.5 text-[11px] leading-[1.45] whitespace-pre-wrap break-words [mask-image:linear-gradient(to_bottom,black_60%,transparent)]",
+            "block w-full px-3 py-2.5 text-2xs leading-[1.45] whitespace-pre-wrap break-words [mask-image:linear-gradient(to_bottom,black_60%,transparent)]",
             (artifact.kind === "code" || artifact.kind === "mermaid") && "font-mono whitespace-pre",
           )}
         >
@@ -161,7 +161,7 @@ export function ArtifactsPage() {
                               type="button"
                               onClick={(event) => openArtifact(artifact, event.currentTarget)}
                               aria-current={selected ? "true" : undefined}
-                              className="flex w-full flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                              className="flex w-full flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <ArtifactThumb artifact={artifact} icon={Icon} />
                               <span className="block w-full px-3 py-2.5">

@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -28,27 +30,26 @@
 - main:
   - heading "Verify Bot fixed menu" [level=1]:
     - button "Verify Bot fixed menu": Verify Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: hello fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: hello fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: edited fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: edited fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: /ask fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - button "Asked you 3 questions dismissed by you"
       - status "Verify Bot fixed is typing…"
   - button "Jump to the latest message": Scroll to end

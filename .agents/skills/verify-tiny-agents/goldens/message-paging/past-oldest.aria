@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>/history/<id2>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /

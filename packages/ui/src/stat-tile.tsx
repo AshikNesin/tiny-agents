@@ -42,7 +42,7 @@ export function StatTile({
         onClick={onClick}
         className={cn(
           "flex min-w-28 flex-1 flex-col items-start gap-1 px-3 py-2.5 text-left",
-          "outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+          "outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
           active && "bg-muted/60",
           className,
         )}

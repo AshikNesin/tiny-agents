@@ -5,7 +5,7 @@ import { cn } from "@groot/ui/lib/utils";
 import type { Bot } from "../../../shared/api/bots";
 import { BotAvatar } from "../BotAvatar";
 import { BotMenu } from "../BotMenu";
-import { NavButton } from "../shell/NavButton";
+import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import type { LiveViews } from "./live-views";
 
 const ACTION = "text-muted-foreground hover:text-foreground";
@@ -34,18 +34,57 @@ export function ChatPaneHeader({
 }) {
   const { hasComputer, liveAvailable, liveShown, liveBusy, liveLabel, toggleLive } = live;
   return (
-    <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
-      <NavButton />
-      <h1 className="flex min-w-0 items-center text-sm font-medium">
-        {guest ? (
+    <PageHeader
+      title={
+        guest ? (
           <span className="flex min-w-0 items-center gap-2" title={bot.description || undefined}>
             <BotAvatar name={bot.name} className="size-5" />
             <span className="truncate">{bot.name}</span>
           </span>
         ) : (
           <BotMenu bot={bot} onEditBot={onEditBot} />
-        )}
-      </h1>
+        )
+      }
+      actions={
+        <>
+          {!guest && onResetContext && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={ACTION}
+              onClick={onResetContext}
+              disabled={!canReset || resetting}
+              aria-label="Reset context"
+              title="Reset context (/clear)"
+            >
+              <RotateCcw />
+            </Button>
+          )}
+          {liveAvailable && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={cn(ACTION, "relative", liveShown && "bg-muted text-foreground")}
+              onClick={toggleLive}
+              aria-label={liveLabel}
+              aria-pressed={liveShown}
+              title={liveBusy ? liveLabel.replace("Open live view, ", "") : "Live view"}
+              data-testid="live-view-toggle"
+            >
+              {hasComputer ? <MonitorPlay /> : <Globe />}
+              {liveBusy && (
+                <span
+                  className="bg-info absolute top-1 right-1 size-1.5 rounded-full"
+                  aria-hidden
+                  data-testid="live-view-activity"
+                />
+              )}
+            </Button>
+          )}
+          {actions}
+        </>
+      }
+    >
       {(bot.guestIds?.length ?? 0) > 0 && (
         <span
           className="text-muted-foreground shrink-0 text-xs"
@@ -54,43 +93,6 @@ export function ChatPaneHeader({
           Shared
         </span>
       )}
-      <div className="ml-auto flex shrink-0 items-center gap-0.5">
-        {!guest && onResetContext && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className={ACTION}
-            onClick={onResetContext}
-            disabled={!canReset || resetting}
-            aria-label="Reset context"
-            title="Reset context (/clear)"
-          >
-            <RotateCcw />
-          </Button>
-        )}
-        {liveAvailable && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className={cn(ACTION, "relative", liveShown && "bg-muted text-foreground")}
-            onClick={toggleLive}
-            aria-label={liveLabel}
-            aria-pressed={liveShown}
-            title={liveBusy ? liveLabel.replace("Open live view, ", "") : "Live view"}
-            data-testid="live-view-toggle"
-          >
-            {hasComputer ? <MonitorPlay /> : <Globe />}
-            {liveBusy && (
-              <span
-                className="bg-info absolute top-1 right-1 size-1.5 rounded-full"
-                aria-hidden
-                data-testid="live-view-activity"
-              />
-            )}
-          </Button>
-        )}
-        {actions}
-      </div>
-    </header>
+    </PageHeader>
   );
 }

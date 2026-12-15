@@ -1,4 +1,6 @@
 # http://localhost:<port>/tasks?tab=scheduled
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -41,7 +43,8 @@
     - button "New schedule"
     - list "Scheduled work":
       - listitem:
-        - paragraph: verify-routine-fixed
+        - paragraph:
+          - button "Edit verify-routine-fixed": verify-routine-fixed
         - paragraph: Routine Bot fixed · Every hour
         - paragraph: Paused
         - switch "Resume verify-routine-fixed"
@@ -51,6 +54,6 @@
     - list:
       - listitem:
         - text: verify-routine-fixed sent you a message
-        - paragraph: Fri, 06 Nov 2026, 01:30 EST · took <duration> · 5.6K tokens · manual
+        - paragraph: Fri, 06 Nov 2026, 01:30 EST · took <duration> · 2.7K tokens · manual
         - paragraph: "Echo: [Routine \"verify-routine-fixed\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] say the thing"
 - region "Notifications alt+T"

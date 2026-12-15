@@ -33,7 +33,7 @@ export function SkillInstructions({
           onKeyDown={onKeyDown}
           aria-label="Skill instructions (markdown)"
           placeholder="Write the skill's instructions in markdown…"
-          className="min-h-72 font-mono text-[13px] leading-relaxed"
+          className="min-h-72 font-mono text-ui leading-relaxed"
         />
       ) : form.body.trim() ? (
         <div className="chat-md min-h-72 min-w-0 text-sm">

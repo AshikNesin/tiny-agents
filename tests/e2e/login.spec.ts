@@ -11,7 +11,7 @@ test.describe("Login page", () => {
 
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
     await expect(page).not.toHaveURL(/.*login.*/);
   });
@@ -21,7 +21,7 @@ test.describe("Login page", () => {
 
     await page.getByLabel("Email", { exact: true }).fill("wrong@example.com");
     await page.getByLabel(/password/i).fill("wrongpassword");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
     await expect(page).toHaveURL(/.*login.*/);
 

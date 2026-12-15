@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@groot/ui/button";
+import { ErrorState } from "@groot/ui/empty-state";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { StepUpProvider } from "../../../components/vault/StepUp";
 import type { Account, ProviderTemplate } from "../../../../shared/api/models";
 import { useModelSettings } from "../../../queries/models";
@@ -34,6 +36,14 @@ function ModelsSettingsBody() {
             Add models
           </Button>
         </div>
+        {settings.status === "failed" && !data && (
+          <ErrorState
+            title="Couldn't load models"
+            description={settings.loadError}
+            onRetry={settings.refresh}
+          />
+        )}
+        {settings.status === "loading" && <SkeletonList rows={2} secondaryLine />}
         {accounts !== null && accounts.length > 0 && (
           <div className={SETTINGS_ROWS}>
             {accounts.map((account) => (

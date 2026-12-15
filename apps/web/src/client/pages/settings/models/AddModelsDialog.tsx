@@ -461,29 +461,20 @@ function Actions({
   follow,
   canConnect,
   canAdd,
-  canTest,
   busy,
-  onTest,
 }: {
   tab: "connect" | "single";
   checked: boolean;
   follow: boolean;
   canConnect: boolean;
   canAdd: boolean;
-  canTest: boolean;
   busy: boolean;
-  onTest: () => void;
 }) {
   if (tab === "single") {
     return (
-      <>
-        <Button type="button" variant="outline" onClick={onTest} disabled={busy || !canTest}>
-          Test
-        </Button>
-        <Button type="submit" disabled={busy || !canAdd}>
-          Add
-        </Button>
-      </>
+      <Button type="submit" disabled={busy || !canAdd}>
+        Add
+      </Button>
     );
   }
   return checked || follow ? (
@@ -696,16 +687,30 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
             </TabsContent>
           </Tabs>
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter
+          start={
+            tab === "single" && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={test}
+                disabled={busy || !canAdd || draft.kind === "auto"}
+              >
+                Test
+              </Button>
+            )
+          }
+        >
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
           <Actions
             tab={tab}
             checked={found !== null}
             follow={follow}
             canConnect={canConnect}
             canAdd={canAdd}
-            canTest={canAdd && draft.kind !== "auto"}
             busy={busy}
-            onTest={test}
           />
         </DialogFooter>
       </form>

@@ -72,7 +72,6 @@ async function resetWhenStopReplyLands(botId: string): Promise<Bot> {
 }
 
 function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: ChatPaneProps) {
-  const providers = useBotsStore((s) => s.providers);
   const adoptBot = useBotsStore((s) => s.adoptBot);
   const chat = useChat(bot.id);
   const { messages, busy } = chat;
@@ -362,9 +361,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
           actions={headerActions}
         />
 
-        {!canAnswer && (
-          <ModelWarning anyEnabled={providers?.some((provider) => provider.enabled)} />
-        )}
+        <ModelWarning />
 
         <div
           className={cn("flex min-h-0 flex-1 flex-col", blank && "justify-center pb-[10vh]")}

@@ -124,7 +124,7 @@ export function QuestionCard({
           </Button>
         }
       />
-      <p className="text-muted-foreground/70 px-1 text-[11px]">
+      <p className="text-muted-foreground/70 px-1 text-2xs">
         {actions.skipHint ?? "Or reply in the chat to skip these questions."}
       </p>
     </div>
@@ -153,7 +153,7 @@ export function AskedQuestions({ call, note }: { call: ChatToolCall; note?: stri
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
-          <dl className="flex flex-col gap-2 py-1 text-[13px]">
+          <dl className="flex flex-col gap-2 py-1 text-ui">
             {questions.map((question, index) => (
               <div key={index} className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">{question.question}</dt>

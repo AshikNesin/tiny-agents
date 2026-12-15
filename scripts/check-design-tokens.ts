@@ -88,6 +88,29 @@ const RULES: Rule[] = [
     allow: [`${ROOT}packages/ui/src/typography.tsx`],
   },
   {
+    name: "arbitrary-text-size",
+    pattern: "\\btext-\\[[0-9.]+(px|rem)\\]",
+    message:
+      "Arbitrary text size (text-[NNpx]).\n" +
+      "   Use a named size: text-3xs (10px), text-2xs (11px), text-xs (12px), text-ui (13px),\n" +
+      "   text-sm (14px), text-md (15px), text-base (16px).",
+    allow: [`${ROOT}packages/ui/vendor/`],
+  },
+  {
+    name: "loading-three-dots",
+    pattern: "Loading\\.\\.\\.",
+    message:
+      '"Loading..." with three dots.\n' +
+      '   Write "Loading…" (one ellipsis character), the one spelling every loading state uses.',
+  },
+  {
+    name: "ring-alpha",
+    pattern: "\\bring-ring/\\d+",
+    message:
+      "Focus ring at partial opacity (ring-ring/NN), which falls under 3:1 contrast.\n" +
+      "   Use the solid token: focus-visible:ring-2 focus-visible:ring-ring.",
+  },
+  {
     name: "font-bold",
     pattern: "\\bfont-bold\\b",
     message:

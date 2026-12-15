@@ -123,7 +123,7 @@ export function ImportSkillDialog({
             {preview ? (
               <div className="space-y-4">
                 <div>
-                  <p className="font-mono text-[13px] text-foreground">{preview.name}</p>
+                  <p className="font-mono text-ui text-foreground">{preview.name}</p>
                   <p className="text-sm text-muted-foreground">{preview.description}</p>
                 </div>
                 <div className="max-h-64 space-y-3 overflow-y-auto">
@@ -160,7 +160,7 @@ export function ImportSkillDialog({
                       onChange={(e) => setContent(e.target.value)}
                       onKeyDown={submitOnModEnter}
                       placeholder={PASTE_PLACEHOLDER}
-                      className="font-mono text-[13px]"
+                      className="font-mono text-ui"
                     />
                     <p className="text-xs text-muted-foreground">
                       Needs frontmatter with a name and a description.

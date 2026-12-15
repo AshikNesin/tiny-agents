@@ -245,7 +245,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   await step("phone: a detail page shows Back instead of the menu button", async () => {
     await page.goto("/vault/new/login");
     await expect(page.getByRole("button", { name: "Open menu" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("main").getByRole("link", { name: "Back", exact: true }).click();
     await expect(page).toHaveURL(/\/vault$/);
     await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
   });

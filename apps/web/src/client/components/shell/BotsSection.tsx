@@ -54,7 +54,7 @@ function RowStatus({
       <span
         role="img"
         aria-label={waitingLabel(bot)}
-        className="bg-warning/15 text-warning flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[11px] font-medium tabular-nums"
+        className="bg-warning/15 text-warning flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-2xs font-medium tabular-nums"
       >
         {waiting}
       </span>
@@ -115,7 +115,7 @@ function BotRow({
         title={preview || undefined}
         className={SIDEBAR_ROW}
       >
-        <BotAvatar name={bot.name} className="size-4.5 text-[10px]" />
+        <BotAvatar name={bot.name} className="size-4.5 text-3xs" />
         <span className="flex min-w-0 flex-1 items-center gap-1">
           <span className="truncate">{bot.name}</span>
           {bot.isDefault && <DefaultBotMark />}
@@ -129,7 +129,7 @@ function BotRow({
           </span>
         )}
         {preview && (
-          <span className="text-muted-foreground/80 shrink-0 text-[11px] tabular-nums group-focus-within/row:invisible group-hover/row:invisible group-has-[[data-popup-open]]/row:invisible">
+          <span className="text-muted-foreground/80 shrink-0 text-2xs tabular-nums group-focus-within/row:invisible group-hover/row:invisible group-has-[[data-popup-open]]/row:invisible">
             {relativeTime(bot.lastActivityAt)}
           </span>
         )}
@@ -215,7 +215,7 @@ export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSecti
       }
     >
       {bots.length === 0 && !loading && (
-        <p className="text-muted-foreground text-[13px] px-2 py-1.5">
+        <p className="text-muted-foreground text-ui px-2 py-1.5">
           {role === "guest" ? "Nothing shared with you yet." : "No bots yet."}
         </p>
       )}

@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -27,8 +29,7 @@
 - main:
   - heading "Improve Bot fixed menu" [level=1]:
     - button "Improve Bot fixed menu": Improve Bot fixed
-  - button "Past chats"
-  - button "New chat"
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
@@ -37,12 +38,11 @@
       - button "Copy message"
       - button "Edit this message"
       - button "Run this again"
-      - time: 06:30 AM
-      - 'button "Updated own instructions “Self-improvement e2e: append this line.” · 1 failed" [expanded]'
+      - time: 6:30 AM
       - 'button "Updated own instructions Self-improvement e2e: append this line. denied by you <duration>"'
       - paragraph: "Echo: The owner denied this update_instructions call. Do not retry it unless asked."
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Improve Bot fixed"
   - button "Add files"

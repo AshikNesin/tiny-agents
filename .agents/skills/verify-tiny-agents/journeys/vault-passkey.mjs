@@ -66,7 +66,7 @@ await journey(
       await p.goto("/login", { waitUntil: "domcontentloaded" });
       await p.getByLabel("Email", { exact: true }).fill(who.email);
       await p.getByLabel(/password/i).fill(who.password);
-      await p.getByRole("button", { name: "Sign In", exact: true }).click();
+      await p.getByRole("button", { name: "Sign in", exact: true }).click();
       await expect(p).toHaveURL(landing);
     };
     const me = async () => {

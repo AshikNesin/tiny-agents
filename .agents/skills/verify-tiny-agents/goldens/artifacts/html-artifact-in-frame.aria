@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>?artifact=<id2>&v=1
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -28,15 +30,14 @@
 - main:
   - heading "Artifact Bot fixed menu" [level=1]:
     - button "Artifact Bot fixed menu": Artifact Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: /artifact html
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: Counter page
       - paragraph: html · v1 created
       - button "Open"
@@ -50,6 +51,7 @@
   - paragraph: Enter steers · Alt+Enter queues · Esc stops
   - 'separator "Resize artifact: counter page"'
   - 'complementary "Artifact: Counter page"':
+    - button "Close artifact"
     - heading "Counter page" [level=2]
     - tablist "Artifact view":
       - tab "Preview" [selected]
@@ -59,6 +61,5 @@
     - button "Download"
     - link "Open in new tab":
       - /url: /api/v1/bots/<id1>/artifacts/<id2>/versions/1/raw
-    - button "Close artifact"
     - iframe
 - region "Notifications alt+T"

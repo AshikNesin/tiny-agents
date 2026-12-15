@@ -647,6 +647,15 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     ],
     enabled: true,
   },
+  ...["apps/web/src/client/**", "packages/shell/src/pages/**", "packages/jobs/src/**"].map(
+    (scope): BoundaryRule => ({
+      id: "R33",
+      kind: "plugin",
+      scope,
+      rule: "repo/one-page-header",
+      enabled: true,
+    }),
+  ),
   {
     id: "R32",
     kind: "plugin",

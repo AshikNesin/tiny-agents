@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -31,34 +33,29 @@
 - main:
   - heading "Builder Bot fixed menu" [level=1]:
     - button "Builder Bot fixed menu": Builder Bot fixed
-  - button "Past chats"
-  - button "New chat"
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: /newbot Built Bot fixed
       - button "Copy message"
-      - time: 06:30 AM
-      - button "Created bot “Built Bot fixed” · 1 failed" [expanded]
-      - button "Created bot Built Bot fixed denied by you <duration>"
+      - time: 6:30 AM
+      - button "Created bot Built Bot fixed denied by you <duration>" [expanded]
+      - text: name Built Bot fixed description Made by the bot-builder e2e instructions You help the owner with the bot-builder e2e. The owner denied this create_bot call. Do not retry it unless asked.
       - paragraph: "Echo: The owner denied this create_bot call. Do not retry it unless asked."
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: /newbot Built Bot fixed
       - button "Copy message"
       - button "Edit this message"
       - button "Run this again"
-      - time: 06:30 AM
-      - button "Created bot “Built Bot fixed”" [expanded]
-      - button "Created bot Built Bot fixed <duration>" [expanded]
-      - text: Input
-      - code: "{ \"name\": \"create_bot\", \"arguments\": { \"name\": \"Built Bot fixed\", \"description\": \"Made by the bot-builder e2e\", \"instructions\": \"You help the owner with the bot-builder e2e.\" } }"
-      - text: Output
-      - code: "Created bot \"Built Bot fixed\" on test-model. The owner can open it at /chats/<id2>. You can message it with message_bot(to: \"Built Bot fixed\", text)."
+      - time: 6:30 AM
+      - button "Created bot Built Bot fixed <duration>"
+      - text: "name Built Bot fixed description Made by the bot-builder e2e instructions You help the owner with the bot-builder e2e. Created bot \"Built Bot fixed\" on test-model. The owner can open it at /chats/<id2>. You can message it with message_bot(to: \"Built Bot fixed\", text)."
       - paragraph: "Echo: /newbot Built Bot fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Builder Bot fixed"
   - button "Add files or mention a bot"

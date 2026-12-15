@@ -7,14 +7,18 @@
     - tab "Connect a provider"
     - tab "Add a single model" [selected]
   - tabpanel "Add a single model":
-    - text: Kind
-    - combobox "Kind": OpenAI Chat
     - text: Endpoint
     - combobox "Endpoint": http://127.0.0.1:<port>/v1
     - text: API key
     - textbox "API key"
-    - checkbox "Private or local endpoint (Ollama, LM Studio, a LAN host)" [checked]
-    - text: Private or local endpoint (Ollama, LM Studio, a LAN host) Model ID
+    - group:
+      - text: Advanced Kind
+      - combobox "Kind": OpenAI Chat
+      - checkbox "Private or local endpoint (Ollama, LM Studio, a LAN host)" [checked]
+      - text: Private or local endpoint (Ollama, LM Studio, a LAN host) Account name
+      - textbox "Account name": Local test
+      - paragraph: How pickers name it.
+    - text: Model ID
     - textbox "Model ID": local-test-model
     - text: Display name
     - textbox "Display name"
@@ -24,9 +28,7 @@
     - text: Image input
     - combobox "Image input": Auto
     - group: Advanced
-    - text: Account name
-    - textbox "Account name": Local test
-    - paragraph: How pickers name it.
   - button "Test"
+  - button "Cancel"
   - button "Add"
   - button "Close"

@@ -9,18 +9,22 @@ interface ProtectedRouteProps {
   adminOnly?: boolean;
 
   fallback?: string;
+
+  pending?: ReactNode;
 }
 
 export function ProtectedRoute({
   children,
   adminOnly = false,
   fallback = "/",
+  pending,
 }: ProtectedRouteProps) {
   const status = useAuthStore((state) => selectAuthStatus(state).status);
   const isAdmin = useAuthStore((state) => state.user?.isAdmin === true);
   const location = useLocation();
 
   if (status === "unknown") {
+    if (pending) return <>{pending}</>;
     return (
       <div className="flex min-h-dvh items-center justify-center bg-muted/40">
         <LoadingSpinner size="md" />

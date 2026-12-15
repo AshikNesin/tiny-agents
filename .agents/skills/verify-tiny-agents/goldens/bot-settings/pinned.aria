@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -19,6 +21,8 @@
       - listitem:
         - link "Other Bot fixed":
           - /url: /chats/<id2>
+          - text: Other Bot fixed
+          - img "Pinned"
         - button "Other Bot fixed actions"
     - list:
       - listitem:
@@ -31,8 +35,7 @@
 - main:
   - heading "Renamed Bot fixed menu" [level=1]:
     - button "Renamed Bot fixed menu": Renamed Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context" [disabled]
   - button "Open live view"
   - heading "Renamed Bot fixed" [level=2]
   - paragraph: Plans trips fixed

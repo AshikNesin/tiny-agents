@@ -173,7 +173,7 @@ describe("vault item policy", () => {
     wrap(<RouterProvider router={router} />);
     const hosts = await screen.findByLabelText("Sent only to");
     await user.type(hosts, "{Enter}api.example.com");
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("link", { name: "Back" }));
 
     expect(await screen.findByText("Discard unsaved changes?")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Keep editing" }));

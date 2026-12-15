@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -26,8 +28,7 @@
 - main:
   - heading "Other Bot fixed menu" [level=1]:
     - button "Other Bot fixed menu": Other Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context" [disabled]
   - button "Open live view"
   - heading "Other Bot fixed" [level=2]
   - textbox "Message Other Bot fixed"
@@ -35,4 +36,8 @@
   - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Send message" [disabled]
-- region "Notifications alt+T"
+- region "Notifications alt+T":
+  - list:
+    - listitem:
+      - text: Deleted Renamed Bot fixed
+      - button "Undo"

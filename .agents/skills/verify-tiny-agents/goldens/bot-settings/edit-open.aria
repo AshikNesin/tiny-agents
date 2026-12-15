@@ -22,10 +22,27 @@
     - radio "Do it, tell me"
   - region "What it can reach":
     - heading "What it can reach" [level=3]
-    - paragraph: No skills yet. Create or import one in Settings, under Skills.
+    - paragraph:
+      - text: No connections yet.
+      - link "Connect an app":
+        - /url: /connections
+    - paragraph:
+      - text: No skills yet.
+      - link "Create or import one":
+        - /url: /skills
+  - region "Runs without asking":
+    - heading "Runs without asking" [level=3]
+    - paragraph: Nothing yet. “Always allow” on an approval adds the tool here.
   - region "Sharing":
     - heading "Sharing" [level=3]
-    - paragraph: No guests yet. Add one in Settings, under People.
+    - paragraph:
+      - text: No guests yet.
+      - link "Add a guest":
+        - /url: /settings/people
+  - region "Hand-overs":
+    - heading "Hand-overs" [level=3]
+    - paragraph: Make it your default bot to give it work no other bot covers.
+    - button "Make default"
   - button "Delete bot"
   - button "Cancel"
   - button "Save changes"

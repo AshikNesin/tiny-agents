@@ -9,7 +9,7 @@
 - textbox "Password":
   - /placeholder: ••••••••
   - text: demo@example.com
-- button "Sign In"
+- button "Sign in"
 - button "Sign in with passkey"
 - paragraph: "Demo credentials: demo@example.com / demo@example.com"
 - region "Notifications alt+T"

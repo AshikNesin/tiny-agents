@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -27,194 +29,193 @@
 - main:
   - heading "Paging Bot fixed menu" [level=1]:
     - button "Paging Bot fixed menu": Paging Bot fixed
-  - button "Past chats"
-  - button "New chat"
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Earlier messages Today
       - paragraph: msg 031 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 031 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 032 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 032 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 033 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 033 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 034 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 034 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 035 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 035 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 036 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 036 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 037 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 037 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 038 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 038 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 039 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 039 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 040 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 040 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 041 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 041 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 042 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 042 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 043 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 043 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 044 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 044 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 045 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 045 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 046 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 046 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 047 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 047 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 048 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 048 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 049 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 049 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 050 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 050 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 051 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 051 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 052 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 052 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 053 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 053 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 054 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 054 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 055 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 055 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 056 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 056 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 057 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 057 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 058 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 058 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 059 fixed
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 059 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: msg 060 fixed
       - button "Copy message"
       - button "Edit this message"
       - button "Run this again"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: msg 060 fixed"
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Paging Bot fixed"
   - button "Add files"

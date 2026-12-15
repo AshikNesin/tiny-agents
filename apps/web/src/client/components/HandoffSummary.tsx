@@ -93,7 +93,7 @@ export function HandoffSummary({
           className={cn(
             "whitespace-pre-wrap [overflow-wrap:anywhere]",
             compact
-              ? "rounded-lg border border-border/70 bg-background px-2.5 py-2 text-[13px] leading-snug text-foreground"
+              ? "rounded-lg border border-border/70 bg-background px-2.5 py-2 text-ui leading-snug text-foreground"
               : "text-sm",
           )}
         >
@@ -176,7 +176,7 @@ function HandoffActions({ handoff, compact }: { handoff: CodeHandoff; compact: b
             aria-label="Your reply"
             placeholder="Reply to T3 Code…"
             autoComplete="off"
-            className={cn("min-w-36 flex-1", compact && "h-8 bg-background text-xs sm:text-[13px]")}
+            className={cn("min-w-36 flex-1", compact && "h-8 bg-background text-xs sm:text-ui")}
             value={text}
             disabled={busy}
             onChange={(event) => setText(event.target.value)}

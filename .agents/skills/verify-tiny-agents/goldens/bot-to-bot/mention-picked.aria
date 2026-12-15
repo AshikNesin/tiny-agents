@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -30,8 +32,7 @@
 - main:
   - heading "Relay Host fixed menu" [level=1]:
     - button "Relay Host fixed menu": Relay Host fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context" [disabled]
   - button "Open live view"
   - heading "Relay Host fixed" [level=2]
   - textbox "Message Relay Host fixed": what do you think @Relay Peer fixed

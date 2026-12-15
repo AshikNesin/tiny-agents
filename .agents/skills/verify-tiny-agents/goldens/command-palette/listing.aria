@@ -49,17 +49,13 @@
     - group "Settings":
       - text: Settings
       - option "Account"
-      - option "Appearance"
-      - option "Security"
-      - option "MCP"
-      - option "Models"
-      - option "Features"
       - option "Notifications"
+      - option "Models"
       - option "People"
-      - option "Configuration"
-      - option "Backup"
-      - option "Updates"
+      - option "Features"
+      - option "Use from other apps"
       - option "T3 Code"
+      - option "Server"
       - option "Check for updates"
     - group "Theme":
       - text: Theme

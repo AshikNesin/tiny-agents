@@ -23,7 +23,7 @@ export function BotMenu({ bot, onEditBot }: BotMenuProps) {
         render={
           <button
             type="button"
-            className="text-foreground hover:bg-muted data-popup-open:bg-muted focus-visible:ring-ring/50 -ml-1.5 flex h-7 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left font-medium outline-none focus-visible:ring-3"
+            className="text-foreground hover:bg-muted data-popup-open:bg-muted focus-visible:ring-ring -ml-1.5 flex h-7 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left font-medium outline-none focus-visible:ring-2"
             aria-label={`${bot.name} menu`}
             title={bot.description || undefined}
           />

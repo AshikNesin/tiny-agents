@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import type {
   Account,
   AccountConnectionBody,
@@ -12,7 +11,6 @@ import type {
   ModelTestBody,
   RolesBody,
 } from "../../shared/api/models";
-import { errorMessage } from "../lib/errors";
 import { modelsApi } from "../lib/models-api";
 import { useBotsStore } from "../store/bots";
 import { RESOURCE_MUTATION, useResource, useSecretMutation } from "./resource";
@@ -23,16 +21,11 @@ export const useModelSettings = () =>
   useResource(
     SETTINGS,
     async () => {
-      try {
-        const [{ accounts, templates }, { roles }] = await Promise.all([
-          modelsApi.accounts(),
-          modelsApi.roles(),
-        ]);
-        return { accounts, templates, roles };
-      } catch (error) {
-        toast.error(errorMessage(error, "Couldn't load models"));
-        throw error;
-      }
+      const [{ accounts, templates }, { roles }] = await Promise.all([
+        modelsApi.accounts(),
+        modelsApi.roles(),
+      ]);
+      return { accounts, templates, roles };
     },
     "Couldn't load models",
   );

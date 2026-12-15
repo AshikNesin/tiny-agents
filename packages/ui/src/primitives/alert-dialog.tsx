@@ -2,25 +2,13 @@
 
 import * as React from "react";
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
-import { LazyMotion, domAnimation } from "motion/react";
-import * as m from "motion/react-m";
 
 import { cn } from "../lib/utils";
-import { useModalPresence } from "../motion";
-
-const overlayClass = "fixed inset-0 isolate z-50 bg-black/40 dark:bg-black/70";
-const panelClass =
-  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-100 flex-col gap-4 rounded-2xl border border-border bg-popover p-5 text-sm text-popover-foreground shadow-xl outline-none";
-const panelInitial = { opacity: 0, scale: 0.97, x: "-50%", y: "-50%" };
-const panelAnimate = (open: boolean) => ({
-  opacity: open ? 1 : 0,
-  scale: open ? 1 : 0.97,
-  x: "-50%",
-  y: "-50%",
-});
+import { dialogFooterClass, overlayClass, panelTransitionClass } from "../dialog";
 import { Button, type ButtonProps } from "../button";
 
-const AlertDialogOpenContext = React.createContext(false);
+const panelClass =
+  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-2xl border border-border bg-popover p-5 text-sm text-popover-foreground shadow-xl outline-none";
 
 function AlertDialog({
   open: controlledOpen,
@@ -36,11 +24,7 @@ function AlertDialog({
     setUncontrolledOpen(next);
     onOpenChange?.(next);
   };
-  return (
-    <AlertDialogOpenContext.Provider value={open}>
-      <AlertDialogPrimitive.Root open={open} onOpenChange={handleOpenChange} {...props} />
-    </AlertDialogOpenContext.Provider>
-  );
+  return <AlertDialogPrimitive.Root open={open} onOpenChange={handleOpenChange} {...props} />;
 }
 
 function AlertDialogTrigger({
@@ -60,11 +44,7 @@ function AlertDialogOverlay({
   return (
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
-      className={cn(
-        overlayClass,
-        "duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
-        className,
-      )}
+      className={cn(overlayClass, className)}
       {...props}
     />
   );
@@ -77,40 +57,17 @@ function AlertDialogContent({
 }: Omit<React.ComponentProps<typeof AlertDialogPrimitive.Popup>, "render" | "className"> & {
   className?: string;
 }) {
-  const open = React.useContext(AlertDialogOpenContext);
-  const { mounted, transition, onExitComplete } = useModalPresence(open);
-  if (!mounted) return null;
   return (
-    <LazyMotion features={domAnimation}>
-      <AlertDialogPortal keepMounted>
-        <AlertDialogPrimitive.Backdrop
-          data-slot="alert-dialog-overlay"
-          render={
-            <m.div
-              className={overlayClass}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: open ? 1 : 0 }}
-              transition={transition}
-            />
-          }
-        />
-        <AlertDialogPrimitive.Popup
-          data-slot="alert-dialog-content"
-          {...props}
-          render={
-            <m.div
-              className={cn(panelClass, className)}
-              initial={panelInitial}
-              animate={panelAnimate(open)}
-              transition={transition}
-              onAnimationComplete={onExitComplete}
-            />
-          }
-        >
-          {children}
-        </AlertDialogPrimitive.Popup>
-      </AlertDialogPortal>
-    </LazyMotion>
+    <AlertDialogPortal>
+      <AlertDialogPrimitive.Backdrop data-slot="alert-dialog-overlay" className={overlayClass} />
+      <AlertDialogPrimitive.Popup
+        data-slot="alert-dialog-content"
+        {...props}
+        className={cn(panelClass, panelTransitionClass, className)}
+      >
+        {children}
+      </AlertDialogPrimitive.Popup>
+    </AlertDialogPortal>
   );
 }
 
@@ -124,14 +81,8 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
   );
 }
 
-function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-dialog-footer"
-      className={cn("flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
-      {...props}
-    />
-  );
+function AlertDialogFooter(props: Omit<React.ComponentProps<"div">, "className">) {
+  return <div data-slot="alert-dialog-footer" className={dialogFooterClass} {...props} />;
 }
 
 function AlertDialogTitle({

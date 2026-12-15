@@ -115,3 +115,25 @@ export function SkeletonTable({
     </div>
   );
 }
+
+export function SkeletonTranscript({ className }: { className?: string }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading"
+      className={cn("mx-auto flex w-full max-w-184 flex-col gap-6 px-4 py-6", className)}
+    >
+      {BAR_WIDTHS.slice(0, 4).map((width, i) =>
+        i % 2 === 0 ? (
+          <Skeleton key={width} className="h-9 w-2/5 self-end rounded-2xl" />
+        ) : (
+          <div key={width} className="space-y-2">
+            <Skeleton className={cn("h-4", width)} />
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-4 w-3/5" />
+          </div>
+        ),
+      )}
+    </div>
+  );
+}

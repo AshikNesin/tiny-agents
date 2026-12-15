@@ -97,7 +97,7 @@ function useOlderPages(pages: TranscriptPages, timeline: TimelineItem[]) {
 
 function DayDivider({ at }: { at: number }) {
   return (
-    <div className="text-muted-foreground/70 text-center text-[11px]">{formatDayDivider(at)}</div>
+    <div className="text-muted-foreground/70 text-center text-2xs">{formatDayDivider(at)}</div>
   );
 }
 
@@ -138,7 +138,7 @@ export function Transcript({
             {hasMore && (
               <div
                 ref={sentinel}
-                className="text-muted-foreground/70 text-center text-[11px]"
+                className="text-muted-foreground/70 text-center text-2xs"
                 aria-live="polite"
                 data-testid="older-messages"
               >
@@ -192,7 +192,7 @@ export function Transcript({
                   {dividerHere && (
                     <div
                       data-testid="unread-divider"
-                      className="text-muted-foreground/70 flex items-center gap-3 text-[11px]"
+                      className="text-muted-foreground/70 flex items-center gap-3 text-2xs"
                     >
                       <span className="bg-border h-px flex-1" aria-hidden="true" />
                       New messages

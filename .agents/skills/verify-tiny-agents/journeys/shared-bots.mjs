@@ -108,7 +108,7 @@ await journey("shared-bots", async ({ page, step, proof, cleanup, api, stamp }) 
     await guestPage.goto("/login", { waitUntil: "domcontentloaded" });
     await guestPage.getByLabel("Email", { exact: true }).fill(guest.email);
     await guestPage.getByLabel(/password/i).fill(guest.password);
-    await guestPage.getByRole("button", { name: "Sign In", exact: true }).click();
+    await guestPage.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(guestPage).toHaveURL(/\/chats(\/[^/]+)?$/);
   });
   await step("guest sees only the shared bot, and no owner controls", async () => {

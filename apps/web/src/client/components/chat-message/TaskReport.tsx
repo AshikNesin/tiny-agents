@@ -15,7 +15,7 @@ export function TaskReportMessage({ report, at }: { report: TaskReport; at: numb
     <Message className="group flex-col gap-1.5" data-testid="task-report">
       <Link
         to={`/tasks/${report.taskId}`}
-        className="text-muted-foreground hover:text-foreground flex max-w-full min-w-0 items-center gap-1.5 text-[13px]"
+        className="text-muted-foreground hover:text-foreground flex max-w-full min-w-0 items-center gap-1.5 text-ui"
       >
         <ListChecks className="size-3.5 shrink-0" aria-hidden />
         <span className="shrink-0">Task</span>

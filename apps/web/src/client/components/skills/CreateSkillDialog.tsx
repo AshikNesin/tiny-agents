@@ -156,7 +156,7 @@ export function CreateSkillDialog({
                   onChange={(e) => setForm({ ...form, body: e.target.value })}
                   onKeyDown={submitOnModEnter}
                   placeholder="Write the skill's instructions in markdown…"
-                  className="font-mono text-[13px]"
+                  className="font-mono text-ui"
                 />
               </div>
             </div>

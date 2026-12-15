@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { CalendarClock, Plus } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { EmptyState } from "@groot/ui/empty-state";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Routine, RoutineHook, RoutineRun } from "../../../shared/api/routines";
 import { errorMessage } from "../../lib/errors";
@@ -42,6 +43,8 @@ export function useScheduled(botId: string | null) {
     runs,
     count: resource.latest ? routines.length : undefined,
     refresh: resource.refresh,
+    status: resource.latest ? ("ready" as const) : resource.status,
+    loadError: resource.loadError,
   };
 }
 
@@ -49,10 +52,14 @@ export function TaskScheduled({
   routines,
   runs,
   refresh,
+  status,
+  loadError,
 }: {
   routines: Routine[];
   runs: RoutineRun[];
   refresh: () => Promise<unknown>;
+  status: "loading" | "failed" | "ready";
+  loadError: string | null;
 }) {
   const mutations = useRoutineMutations();
   const client = useQueryClient();
@@ -160,7 +167,11 @@ export function TaskScheduled({
             New schedule
           </Button>
         </div>
-        {routines.length === 0 ? (
+        {status === "failed" ? (
+          <ErrorState title="Couldn't load schedules" description={loadError} onRetry={refresh} />
+        ) : status === "loading" ? (
+          <SkeletonList rows={3} secondaryLine />
+        ) : routines.length === 0 ? (
           <EmptyState
             icon={CalendarClock}
             title="Nothing is scheduled"

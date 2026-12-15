@@ -29,7 +29,7 @@ export function CopyButton({ text, at }: { text: string; at?: number }) {
         <time
           dateTime={new Date(at!).toISOString()}
           title={stamp.full}
-          className="text-muted-foreground/70 text-[11px] leading-none whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
+          className="text-muted-foreground/70 text-2xs leading-none whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
         >
           {stamp.short}
         </time>
@@ -68,7 +68,7 @@ export function MessageMeta({
         <time
           dateTime={new Date(at!).toISOString()}
           title={stamp.full}
-          className="text-muted-foreground/70 px-1 text-[11px] tabular-nums whitespace-nowrap"
+          className="text-muted-foreground/70 px-1 text-2xs tabular-nums whitespace-nowrap"
         >
           {stamp.short}
         </time>

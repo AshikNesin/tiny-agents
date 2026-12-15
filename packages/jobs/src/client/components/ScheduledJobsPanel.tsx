@@ -137,7 +137,7 @@ export function ScheduledJobsPanel() {
                 {hasData(job.data) && (
                   <div>
                     <span className="text-muted-foreground">Data: </span>
-                    <span className="font-mono text-[11px]">{JSON.stringify(job.data)}</span>
+                    <span className="font-mono text-2xs">{JSON.stringify(job.data)}</span>
                   </div>
                 )}
               </div>

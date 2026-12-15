@@ -67,7 +67,7 @@ function ThoughtRow({
       <TraceCollapsibleContent className="pt-0.5 pb-1.5">
         <div
           data-testid={testId ? "work-steps" : undefined}
-          className="max-h-96 overflow-auto overscroll-contain text-[13px] leading-relaxed whitespace-pre-wrap wrap-anywhere text-muted-foreground select-text [scrollbar-width:thin]"
+          className="max-h-96 overflow-auto overscroll-contain text-ui leading-relaxed whitespace-pre-wrap wrap-anywhere text-muted-foreground select-text [scrollbar-width:thin]"
         >
           {text}
         </div>
@@ -362,7 +362,7 @@ function NarratedRunMessage({
       <Collapsible open={open} onOpenChange={setOpen} className="flex w-full min-w-0 flex-col">
         <CollapsibleTrigger
           data-testid="run-fold"
-          className="group/run-fold text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex min-h-6 w-fit max-w-full cursor-pointer items-center gap-1 rounded-md py-0.5 text-[13px] tabular-nums outline-none select-none focus-visible:ring-2"
+          className="group/run-fold text-muted-foreground hover:text-foreground focus-visible:ring-ring flex min-h-6 w-fit max-w-full cursor-pointer items-center gap-1 rounded-md py-0.5 text-ui tabular-nums outline-none select-none focus-visible:ring-2"
         >
           <span className={working ? "shimmer-text" : undefined}>{heading}</span>
           <ChevronRightIcon className="text-muted-foreground/70 size-3.5 shrink-0 transition-transform duration-150 group-aria-expanded/run-fold:rotate-90" />

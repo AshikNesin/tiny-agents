@@ -39,7 +39,7 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
       initial: 640,
       cssVar: "--browser-panel-width",
       docked:
-        "fixed inset-0 z-40 bg-background xl:static xl:z-auto xl:h-full xl:w-[min(var(--browser-panel-width),calc(100vw-42rem))] xl:shrink-0 xl:border-l",
+        "fixed inset-0 z-40 bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] xl:static xl:p-0 xl:z-auto xl:h-full xl:w-[min(var(--browser-panel-width),calc(100vw-42rem))] xl:shrink-0 xl:border-l",
     },
     resizeLabel: "Resize browser panel",
     resizeTestId: "browser-resize",
@@ -186,7 +186,7 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
       initial: 720,
       cssVar: "--computer-panel-width",
       docked:
-        "fixed inset-0 z-40 bg-background xl:static xl:z-auto xl:h-full xl:w-[min(var(--computer-panel-width),calc(100vw-42rem))] xl:shrink-0 xl:border-l",
+        "fixed inset-0 z-40 bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] xl:static xl:p-0 xl:z-auto xl:h-full xl:w-[min(var(--computer-panel-width),calc(100vw-42rem))] xl:shrink-0 xl:border-l",
     },
     resizeLabel: "Resize computer panel",
     closeLabel: "Close computer panel",

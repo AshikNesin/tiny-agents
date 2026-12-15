@@ -40,13 +40,13 @@ export function StagedAttachment({
         <div className="flex size-full flex-col items-center justify-center gap-0.5 p-1">
           <FileText className="text-muted-foreground size-4 shrink-0" />
           <span
-            className="w-full truncate text-center text-[10px] leading-tight"
+            className="w-full truncate text-center text-3xs leading-tight"
             title={live?.error ?? attachment.name}
           >
             {attachment.name}
           </span>
           {label && (
-            <span className="text-muted-foreground w-full truncate text-center text-[10px] leading-tight">
+            <span className="text-muted-foreground w-full truncate text-center text-3xs leading-tight">
               {label}
             </span>
           )}
@@ -59,7 +59,7 @@ export function StagedAttachment({
       )}
       {failed && (
         <div
-          className="text-destructive bg-background absolute inset-0 flex items-center justify-center p-1 text-center text-[10px] leading-tight"
+          className="text-destructive bg-background absolute inset-0 flex items-center justify-center p-1 text-center text-3xs leading-tight"
           title={attachment.error}
           role="img"
           aria-label={`${attachment.name}: ${attachment.error ?? "upload failed"}`}
@@ -150,7 +150,7 @@ export function MessageAttachments({ attachments }: { attachments: AttachmentRef
       {enlarged &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-[max(1rem,env(safe-area-inset-top))_max(1rem,env(safe-area-inset-right))_max(1rem,env(safe-area-inset-bottom))_max(1rem,env(safe-area-inset-left))]"
             role="dialog"
             aria-label={`Image ${enlarged.name}`}
             onClick={() => setEnlarged(null)}

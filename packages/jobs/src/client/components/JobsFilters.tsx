@@ -57,7 +57,7 @@ export function JobsFilters({ filter }: Props) {
                     activeSecondaryTab ? `State: ${activeSecondaryTab.label}` : "More job states"
                   }
                   className={cn(
-                    "inline-flex h-7 items-center justify-center rounded-md px-2 text-[13px] whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "inline-flex h-7 items-center justify-center rounded-md px-2 text-ui whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activeSecondaryTab
                       ? "bg-muted font-medium text-foreground"
                       : "text-muted-foreground hover:text-foreground",

@@ -29,7 +29,7 @@ import {
 } from "../../queries/tasks";
 import { PageKeys, useApprovalCommands, type KeyCommand } from "../../components/keys";
 import { useBotsStore } from "../../store/bots";
-import { NavButton } from "../../components/shell/NavButton";
+import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import { HandoffSummary } from "../../components/HandoffSummary";
 import { PaneTabs } from "../../components/PaneTabs";
 import { HandOver } from "./HandOver";
@@ -219,10 +219,7 @@ export function Tasks() {
   return (
     <div className="flex min-h-full flex-col">
       <PageKeys commands={commands} />
-      <header className="flex h-12 shrink-0 items-center px-3 sm:px-4">
-        <NavButton />
-        <h1 className="ml-1 text-sm font-medium md:sr-only">Home</h1>
-      </header>
+      <PageHeader title="Home" phoneOnly />
       <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 sm:px-6 sm:pt-6">
         <HandOver
           bots={bots}
@@ -296,6 +293,8 @@ export function Tasks() {
             routines={scheduled.routines}
             runs={scheduled.runs}
             refresh={scheduled.refresh}
+            status={scheduled.status}
+            loadError={scheduled.loadError}
           />
         ) : tab === "done" ? (
           done.length === 0 ? (
@@ -397,7 +396,7 @@ function InboxItem({ row, state, highlighted, onToggle, onChanged, suggestions }
         <div className="min-w-0 flex-1">
           <HandoffSummary handoff={row.handoff} by={row.handoff.bot.name} actions compact />
         </div>
-        <span className="text-muted-foreground/70 shrink-0 text-[11px] font-medium">T3 Code</span>
+        <span className="text-muted-foreground/70 shrink-0 text-2xs font-medium">T3 Code</span>
       </TriageCard>
     );
   }
