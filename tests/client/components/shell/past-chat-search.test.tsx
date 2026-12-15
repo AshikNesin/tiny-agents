@@ -1,5 +1,5 @@
 import React from "react";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -7,8 +7,14 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { GrootUIProvider } from "@groot/ui/provider";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { AppShell } from "@/components/shell/AppShell";
+import { PastChatPane } from "@/components/PastChatPane";
 import { useBotsStore } from "@/store/bots";
-import type { BotListEntry, PastChatList } from "../../../../apps/web/src/shared/api/bots";
+import type {
+  Bot,
+  BotListEntry,
+  PastChatList,
+  PastChatView,
+} from "../../../../apps/web/src/shared/api/bots";
 import { fakeApi } from "../../fakes/api";
 import { signedInAs } from "../../fakes/viewer";
 import { AppQueryProvider } from "../../query-provider";
@@ -33,7 +39,7 @@ function Where() {
   );
 }
 
-function renderShell(role: "owner" | "guest", at = "/tasks") {
+function renderShell(role: "owner" | "guest", at = "/tasks", pastChat?: Bot) {
   signedInAs(api, role);
   render(
     <GrootUIProvider>
@@ -41,6 +47,12 @@ function renderShell(role: "owner" | "guest", at = "/tasks") {
         <MemoryRouter initialEntries={[at]}>
           <Routes>
             <Route element={<AppShell />}>
+              {pastChat && (
+                <Route
+                  path="/chats/:botId/history/:chatId"
+                  element={<PastChatPane bot={pastChat} chatId="chat-goa" />}
+                />
+              )}
               <Route path="*" element={<Where />} />
             </Route>
           </Routes>
@@ -125,6 +137,72 @@ describe("past chats in the command palette", () => {
     await user.paste("goa");
     expect(await screen.findByText("No results found.")).toBeInTheDocument();
     expect(api.sent("GET", "/bots/trip-bot/chats")).toHaveLength(0);
+  });
+});
+
+describe("past chats in the palette after you change them", () => {
+  const GOA = {
+    id: "chat-goa",
+    title: "Goa trip",
+    startedAt: "2026-10-12T10:00:00.000Z",
+    endedAt: "2026-10-20T10:00:00.000Z",
+    lastMessagePreview: "Booked the 6:40 flight to Panaji",
+    messageCount: 34,
+  };
+  const listed = (conversationId: string) =>
+    ({ ...TRIP, conversationId }) as unknown as BotListEntry;
+  const full = (conversationId: string) => ({ ...TRIP, conversationId }) as unknown as Bot;
+  const neverAnswers = () => new Promise<never>(() => undefined);
+
+  async function readGoaTripThenClose(user: ReturnType<typeof userEvent.setup>) {
+    api.get("/bots", () => [listed("c-now")]);
+    api.get("/bots/trip-bot/chats/chat-goa", (): PastChatView => ({
+      chat: GOA,
+      state: { messages: [], hasMore: false, busy: false, queued: [] },
+      runs: [],
+    }));
+    useBotsStore.setState({ bots: [listed("c-now")] });
+    renderShell("owner", "/chats/trip-bot/history/chat-goa", full("c-now"));
+    await user.click(await openPalette());
+    await user.paste("trip");
+    await screen.findByRole("option", { name: /Goa trip/ });
+    await act(async () => useCommandPaletteStore.setState({ open: false, query: "" }));
+  }
+
+  async function searchTripAgain(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await openPalette());
+    await user.paste("trip");
+    await screen.findByRole("option", { name: /^Trip Bot\s*Chat$/ });
+  }
+
+  it("drops a deleted chat at once, before the list comes back", async () => {
+    const user = userEvent.setup();
+    await readGoaTripThenClose(user);
+    api.delete("/bots/trip-bot/chats/chat-goa", () => ({ deleted: true }));
+    api.get("/bots/trip-bot/chats", neverAnswers);
+
+    await user.click(await screen.findByRole("button", { name: "Past chat actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete chat" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(await screen.findByTestId("where")).toHaveTextContent("/chats/trip-bot");
+
+    await searchTripAgain(user);
+    expect(screen.queryByRole("option", { name: /Goa trip/ })).toBeNull();
+  });
+
+  it("drops a continued chat once the bot moves to it, before the list comes back", async () => {
+    const user = userEvent.setup();
+    await readGoaTripThenClose(user);
+    api.post("/bots/trip-bot/chats/chat-goa/continue", () => full("c-goa"));
+    api.get("/bots", () => [listed("c-goa")]);
+    api.get("/bots/trip-bot/chats", neverAnswers);
+
+    await user.click(await screen.findByRole("button", { name: "Continue this chat" }));
+    expect(await screen.findByTestId("where")).toHaveTextContent("/chats/trip-bot");
+    await waitFor(() => expect(useBotsStore.getState().bots[0]?.conversationId).toBe("c-goa"));
+
+    await searchTripAgain(user);
+    expect(screen.queryByRole("option", { name: /Goa trip/ })).toBeNull();
   });
 });
 

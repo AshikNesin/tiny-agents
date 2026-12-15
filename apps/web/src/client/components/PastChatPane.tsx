@@ -14,6 +14,7 @@ import type { Bot } from "../../shared/api/bots";
 import { botsApi } from "../lib/bots-api";
 import { PAST_CHAT } from "../lib/chat-mode";
 import { useBotsStore } from "../store/bots";
+import { useForgetPastChat } from "../queries/bots";
 import { usePastChat } from "../store/use-chat";
 import { BotAvatar } from "./BotAvatar";
 import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTranscript";
@@ -38,6 +39,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const adoptBot = useBotsStore((s) => s.adoptBot);
+  const forgetPastChat = useForgetPastChat();
   const [busy, setBusy] = useState(false);
 
   const leave = useCallback(
@@ -72,6 +74,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
     if (!ok) return;
     try {
       await botsApi.deletePastChat({ params: { id: bot.id, chatId } });
+      forgetPastChat(bot.id, chatId);
       navigate(`/chats/${bot.id}`, { replace: true });
       toast.success("Chat deleted");
     } catch (error) {

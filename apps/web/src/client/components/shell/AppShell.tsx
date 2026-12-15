@@ -107,10 +107,7 @@ function Shell() {
   const restricted = viewerRole(useViewer()) !== "owner";
   const paletteOpen = useCommandPaletteStore((s) => s.open);
   const searchable = useMemo(() => (restricted ? [] : bots), [bots, restricted]);
-  const pastChats = usePastChatsByBot(
-    useMemo(() => searchable.map((bot) => bot.id), [searchable]),
-    paletteOpen,
-  );
+  const pastChats = usePastChatsByBot(searchable, paletteOpen);
   const search = useSearchCommandGroups(paletteOpen && !restricted, navigate, bots);
   const openBotId = matchPath("/chats/:botId", pathname)?.params.botId;
   const liveChat = useLiveChatCommandGroup(
