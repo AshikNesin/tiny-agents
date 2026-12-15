@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.3
+
+### Patch Changes
+
+- Wire fixtures: a task's thread lists the messages held for after the reply
+
 ## 0.33.2
 
 ### Patch Changes

@@ -77,6 +77,7 @@ export interface ChatComposerHandle {
   stageFiles: (files: FileList | File[]) => void;
   focus: () => void;
   setText: (text: string) => void;
+  restoreText: (text: string) => void;
 }
 
 interface ChatComposerProps {
@@ -134,6 +135,11 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const { text } = draft;
   const [mentionHint, setMentionHint] = useState<string | null>(null);
   const [stopRequested, setStopRequested] = useState(false);
+  const [prevBusy, setPrevBusy] = useState(busy);
+  if (busy !== prevBusy) {
+    setPrevBusy(busy);
+    if (!busy && stopRequested) setStopRequested(false);
+  }
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dictation = useDictation(textareaRef, (spoken) =>
     composer.update((current) => editText(current, spoken)),
@@ -232,6 +238,11 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     focus: () => textareaRef.current?.focus({ preventScroll: true }),
     setText: (next: string) => {
       composer.setText(next, next.length);
+      textareaRef.current?.focus({ preventScroll: true });
+    },
+    restoreText: (next: string) => {
+      const combined = text.trim() ? `${next}\n${text}` : next;
+      composer.setText(combined, next.length);
       textareaRef.current?.focus({ preventScroll: true });
     },
   }));
@@ -518,19 +529,34 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             <div className="min-w-0 flex-1" />
             <DictationButton dictation={dictation} disabled={!enabled} />
             {busy && !showStop && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground shrink-0"
-                onMouseDown={keepFocus}
-                onClick={() => void send("followUp")}
-                disabled={!canSend}
-                aria-label="Queue for after this reply"
-                title="Queue for after this reply (Alt+Enter)"
-                data-testid="composer-queue"
-              >
-                <ListPlus />
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  className="text-muted-foreground hover:text-destructive hover:border-destructive/40 mr-0.5 shrink-0 rounded-full"
+                  onMouseDown={keepFocus}
+                  onClick={() => void stop()}
+                  disabled={stopping}
+                  aria-label={stopping ? "Stopping" : "Stop generating"}
+                  title="Stop generating (Esc)"
+                  data-testid="composer-stop-secondary"
+                >
+                  <ComposerSendIcon mode={stopping ? "busy" : "stop"} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground hover:text-foreground shrink-0"
+                  onMouseDown={keepFocus}
+                  onClick={() => void send("followUp")}
+                  disabled={!canSend}
+                  aria-label="Queue for after this reply"
+                  title="Queue for after this reply (Alt+Enter)"
+                  data-testid="composer-queue"
+                >
+                  <ListPlus />
+                </Button>
+              </>
             )}
             <Button
               size="icon-sm"

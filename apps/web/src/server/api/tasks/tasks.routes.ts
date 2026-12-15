@@ -27,6 +27,7 @@ import {
   startSuggested,
   tasksHost,
   watchHookState,
+  withdrawTaskMessage,
 } from "./tasks.work";
 import { taskEndpoints as E } from "../../../shared/api/tasks";
 
@@ -73,6 +74,12 @@ router.on(E.reply, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const body = await parseBody(c, replySchema);
   return reply(c, await replyToTask(tasksHost(), id, body));
+});
+
+router.on(E.withdraw, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const requestId = parseStringParam(c.req.param("requestId"), "requestId");
+  return reply(c, await withdrawTaskMessage(tasksHost(), id, requestId));
 });
 
 router.on(E.stop, "signedIn", async (c) => {

@@ -274,7 +274,41 @@ describe("ChatPane composer — one action button", () => {
 
     await user.type(composer, "also this");
     expect(screen.getByRole("button", { name: "Steer the reply" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Stop generating" })).toBeNull();
+  });
+
+  it("keeps Stop at hand beside Steer and Queue while text is typed during a reply", async () => {
+    const composer = await renderBusy(true);
+    await user.type(composer, "also this");
+
+    expect(screen.getByRole("button", { name: "Steer the reply" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Queue for after this reply" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Stop generating" }));
+    expect(aborts()).toHaveLength(1);
+    expect(composer.value).toBe("also this");
+  });
+
+  it("queues a message for after the reply with Alt+Enter", async () => {
+    const composer = await renderBusy(true);
+    await user.type(composer, "then do this{Alt>}{Enter}{/Alt}");
+
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    expect(sends()[0]!.body).toMatchObject({ text: "then do this", whenBusy: "followUp" });
+  });
+
+  it("takes a queued message back into the composer to edit it", async () => {
+    const composer = await renderBusy(true);
+    botStream("host").send({
+      type: "queued",
+      items: [{ requestId: "req-q1", mode: "followUp", text: "book the window seat" }],
+    });
+    const row = await screen.findByTestId("queued-bubble");
+    expect(row).toHaveAttribute("data-mode", "followUp");
+    expect(row).toHaveTextContent("Queuedbook the window seat");
+
+    await user.click(screen.getByRole("button", { name: "Edit queued message" }));
+
+    expect(api.sent("DELETE", "/bots/host/messages/req-q1")).toHaveLength(1);
+    await waitFor(() => expect(composer.value).toBe("book the window seat"));
   });
 
   it("shows only Send when idle", async () => {

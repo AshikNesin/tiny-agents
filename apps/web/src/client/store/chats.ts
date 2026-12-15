@@ -207,11 +207,13 @@ export function createChatSessions(ports: ChatPorts) {
       }
     },
 
-    async withdraw(botId: string, requestId: string): Promise<void> {
+    async withdraw(botId: string, requestId: string): Promise<boolean> {
       try {
         await ports.withdraw(botId, requestId);
+        return true;
       } catch (error) {
         ports.notifyError(errorMessage(error, "Failed to cancel the message"));
+        return false;
       }
     },
 

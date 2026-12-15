@@ -21,7 +21,7 @@ import { NEXT_LOOK, NOTHING_NEW, isNothingNew, sameTitle } from "../../../shared
 import { CLOSE_MARK, WAITING_MARK, splitReply } from "../../../shared/task-state";
 import { trustOf } from "../../../shared/autonomy";
 import { taskReportRequestId, taskReportText } from "../../../shared/task-report";
-import { onOwnerWait } from "../bots/bots.chat";
+import { onOwnerWait, withdrawFromConversation } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
 import { createBot, getBot } from "../bots/bots.service";
@@ -59,6 +59,7 @@ type TaskWorkRuntime = Pick<
   | "decideApproval"
   | "answerQuestions"
   | "abort"
+  | "withdraw"
 >;
 
 export interface TasksHost {
@@ -501,6 +502,21 @@ export async function stopTask(host: TasksHost, id: string): Promise<void> {
   announceTasksChanged();
 }
 
+export async function withdrawTaskMessage(
+  host: TasksHost,
+  id: string,
+  requestId: string,
+): Promise<{ withdrawn: true }> {
+  const row = await delegated(id);
+  const result = await withdrawFromConversation(
+    host.runtime,
+    conversationRef(row.conversationId),
+    requestId,
+  );
+  announceTasksChanged();
+  return result;
+}
+
 function approvalPreview(args: Record<string, unknown>): string {
   const text = JSON.stringify(args);
   return text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS - 1)}…` : text;
@@ -527,7 +543,7 @@ function waitsIn(state: ChatState): TaskWait[] {
 
 export async function readTaskThread(host: TasksHost, id: string): Promise<TaskThread> {
   const row = await requireTask(id);
-  if (row.conversationId === null) return { messages: [], waits: [], busy: false };
+  if (row.conversationId === null) return { messages: [], waits: [], busy: false, queued: [] };
   const state = await host.runtime.readChat(conversationRef(row.conversationId));
   const watching = row.origin === "watch";
   const messages = state.messages
@@ -558,7 +574,7 @@ export async function readTaskThread(host: TasksHost, id: string): Promise<TaskT
         message.failed,
     )
     .slice(-THREAD_MESSAGES);
-  return { messages, waits: waitsIn(state), busy: state.busy };
+  return { messages, waits: waitsIn(state), busy: state.busy, queued: [...state.queued] };
 }
 
 export async function decideTaskApproval(

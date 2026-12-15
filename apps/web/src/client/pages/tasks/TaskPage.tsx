@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Check, Trash2, TriangleAlert } from "lucide-react";
@@ -13,7 +13,9 @@ import type { Task } from "../../../shared/api/tasks";
 import { taskStateLabels } from "../../../shared/task-state";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { errorMessage } from "../../lib/errors";
-import { ChatComposer } from "../../components/ChatComposer";
+import { ChatComposer, type ChatComposerHandle } from "../../components/ChatComposer";
+import { QueuedMessages } from "../../components/chat-pane/QueuedMessages";
+import { queuedToOutbox, type OutboxEntry } from "../../lib/chat-session";
 import { ChatScrollerProvider } from "../../components/ChatSessionTranscript";
 import { Transcript } from "../../components/Transcript";
 import { Message } from "../../components/ui/message";
@@ -262,7 +264,24 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
   );
   const parked = waitsOnOwner(thread.latest?.messages ?? []);
   const busy = (thread.latest?.busy ?? false) && !parked;
+  const held = useMemo(() => queuedToOutbox(thread.latest?.queued ?? []), [thread.latest?.queued]);
   const botName = task.bot?.name ?? "The bot";
+  const composerRef = useRef<ChatComposerHandle>(null);
+  const mutations = useTaskMutations();
+  const withdrawQueued = async (requestId: string): Promise<boolean> => {
+    try {
+      await mutations.withdraw.mutateAsync({ id: task.id, requestId });
+      await changed();
+      return true;
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to cancel the message"));
+      return false;
+    }
+  };
+  const editQueued = async (item: OutboxEntry) => {
+    const withdrawn = await withdrawQueued(item.requestId);
+    if (withdrawn) composerRef.current?.restoreText(item.text);
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -313,8 +332,21 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
           )}
         </div>
       </ChatScrollerProvider>
+      {held.length > 0 && (
+        <QueuedMessages
+          held={held}
+          onWithdraw={(requestId) => void withdrawQueued(requestId)}
+          onEdit={(item) => void editQueued(item)}
+        />
+      )}
       {task.bot && (task.conversationId || task.trouble) && (
-        <TaskComposer task={task} botId={task.bot.id} busy={busy} onChanged={changed} />
+        <TaskComposer
+          composerRef={composerRef}
+          task={task}
+          botId={task.bot.id}
+          busy={busy}
+          onChanged={changed}
+        />
       )}
     </div>
   );
@@ -342,11 +374,13 @@ function TaskHandoffs({ task }: { task: Task }) {
 const NO_OLDER_PAGES = { hasMore: false, loadingOlder: false, loadOlder: () => undefined };
 
 function TaskComposer({
+  composerRef,
   task,
   botId,
   busy,
   onChanged,
 }: {
+  composerRef: React.RefObject<ChatComposerHandle | null>;
   task: Task;
   botId: string;
   busy: boolean;
@@ -394,6 +428,7 @@ function TaskComposer({
 
   return (
     <ChatComposer
+      ref={composerRef}
       bot={bot}
       model={models.find((m) => m.id === (bot.modelId ?? defaultModel))}
       canAnswer={canAnswer}

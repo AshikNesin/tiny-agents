@@ -241,15 +241,19 @@ export interface ChatView {
   isRead: (index: number) => boolean;
 }
 
-export function chatView(session: ChatSession): ChatView {
-  const { messages, echoes, queued, busy } = session;
-  const held: OutboxEntry[] = queued.map((item) => ({
+export function queuedToOutbox(queued: readonly QueuedMessage[]): OutboxEntry[] {
+  return queued.map((item) => ({
     requestId: item.requestId,
     text: item.text,
     ...(item.attachments?.length ? { attachments: item.attachments } : {}),
     state: item.mode === "steer" ? "steering" : "queued",
     ...(item.author ? { author: item.author } : {}),
   }));
+}
+
+export function chatView(session: ChatSession): ChatView {
+  const { messages, echoes, queued, busy } = session;
+  const held = queuedToOutbox(queued);
   const echoed: OutboxEntry[] = echoes.map((echo) => ({
     requestId: echo.requestId,
     text: echo.text,

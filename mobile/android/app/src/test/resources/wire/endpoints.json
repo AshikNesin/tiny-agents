@@ -101,6 +101,10 @@
   },
   {
     "method": "DELETE",
+    "path": "/api/v1/tasks/:id/messages/:requestId"
+  },
+  {
+    "method": "DELETE",
     "path": "/api/v1/terminal/sessions/:name"
   },
   {

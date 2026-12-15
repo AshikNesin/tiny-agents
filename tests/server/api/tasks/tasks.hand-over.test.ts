@@ -576,6 +576,76 @@ describe("handing a task over", () => {
     );
   });
 
+  async function askingTask(): Promise<string> {
+    await open({
+      respondWith: (context: PiContext) => {
+        const answered = context.messages.some((message) => message.role === "toolResult");
+        if (answered) return fauxAssistantMessage([fauxText("Booked the aisle seat.")]);
+        return {
+          ...fauxAssistantMessage([
+            fauxToolCall("ask_owner", {
+              questions: [
+                { question: "Which seat?", options: [{ label: "Aisle" }, { label: "Window" }] },
+              ],
+            }),
+          ]),
+          stopReason: "toolUse" as const,
+        };
+      },
+    });
+    const travel = await bot("Travel");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Book my flight", botId: travel.id },
+    });
+    const id = handed.body.data!.task.id;
+    await inState(id, "needs_you");
+    return id;
+  }
+
+  it("holds a follow-up sent while the bot works and sends it once the turn ends", async () => {
+    const id = await askingTask();
+
+    const replied = await call(`/tasks/${id}/reply`, {
+      method: "POST",
+      json: { text: "Also add a meal", whenBusy: "followUp" },
+    });
+
+    expect(replied.status).toBe(200);
+    expect((await thread(id)).queued).toMatchObject([
+      { mode: "followUp", text: "Also add a meal" },
+    ]);
+    const [wait] = (await thread(id)).waits;
+    await call(`/tasks/${id}/questions/${wait!.taskId}`, {
+      method: "POST",
+      json: { answers: [{ selected: ["Aisle"] }] },
+    });
+    const sent = await until(async () => {
+      const now = await thread(id);
+      return now.messages.some((m) => m.role === "user" && m.text === "Also add a meal")
+        ? now
+        : undefined;
+    }, "the follow-up in the thread");
+    expect(sent.queued).toEqual([]);
+  });
+
+  it("cancels a held follow-up before it runs, and 404s a message it never held", async () => {
+    const id = await askingTask();
+    await call(`/tasks/${id}/reply`, {
+      method: "POST",
+      json: { text: "Never mind", whenBusy: "followUp" },
+    });
+    const [held] = (await thread(id)).queued;
+
+    const withdrawn = await call(`/tasks/${id}/messages/${held!.requestId}`, { method: "DELETE" });
+
+    expect(withdrawn.status).toBe(200);
+    expect(withdrawn.body.data).toEqual({ withdrawn: true });
+    expect((await thread(id)).queued).toEqual([]);
+    const unknown = await call(`/tasks/${id}/messages/task:nope`, { method: "DELETE" });
+    expect(unknown.status).toBe(404);
+  });
+
   it("refuses a reply on a to-do no bot holds", async () => {
     await open({});
     const made = await call<Task>("/tasks", { method: "POST", json: { title: "Buy milk" } });

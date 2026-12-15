@@ -78,6 +78,17 @@ export interface BotChat {
   dismissPendingQuestions(): Promise<void>;
 }
 
+export async function withdrawFromConversation(
+  rt: Pick<AgentRuntime, "withdraw">,
+  ref: ConversationRef,
+  requestId: string,
+): Promise<{ withdrawn: true }> {
+  const outcome = await rt.withdraw(ref, requestId);
+  if (outcome === "not_found") throw Boom.notFound("Message not found");
+  if (outcome !== "withdrawn") throw Boom.conflict("Message is no longer queued");
+  return { withdrawn: true };
+}
+
 export async function openBotChat(id: string, rt: BotChatRuntime): Promise<BotChat> {
   const row = await findBotRow(id);
   const ref = conversationRef(row.conversationId);
@@ -92,12 +103,7 @@ export async function openBotChat(id: string, rt: BotChatRuntime): Promise<BotCh
       return page;
     },
     abort: () => rt.abort(ref),
-    async withdraw(requestId) {
-      const outcome = await rt.withdraw(ref, requestId);
-      if (outcome === "not_found") throw Boom.notFound("Message not found");
-      if (outcome !== "withdrawn") throw Boom.conflict("Message is no longer queued");
-      return { withdrawn: true };
-    },
+    withdraw: (requestId) => withdrawFromConversation(rt, ref, requestId),
     decideApproval: (taskId, decision, options) =>
       onOwnerWait(() =>
         options?.grant

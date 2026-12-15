@@ -77,6 +77,11 @@ export function useTaskMutations() {
       tasksApi.reply({ params: { id }, body }),
     ...RESOURCE_MUTATION,
   });
+  const withdraw = useMutation({
+    mutationFn: ({ id, requestId }: { id: string; requestId: string }) =>
+      tasksApi.withdraw({ params: { id, requestId } }),
+    ...RESOURCE_MUTATION,
+  });
   const stop = useMutation({
     mutationFn: (id: string) => tasksApi.stop({ params: { id } }),
     ...RESOURCE_MUTATION,
@@ -105,7 +110,20 @@ export function useTaskMutations() {
       tasksApi.move({ params: { id }, body: { botId } }),
     ...RESOURCE_MUTATION,
   });
-  return { create, update, remove, handOver, reply, stop, decide, answer, start, dismiss, move };
+  return {
+    create,
+    update,
+    remove,
+    handOver,
+    reply,
+    withdraw,
+    stop,
+    decide,
+    answer,
+    start,
+    dismiss,
+    move,
+  };
 }
 
 const NO_BOTS: ReadonlySet<string> = new Set();
