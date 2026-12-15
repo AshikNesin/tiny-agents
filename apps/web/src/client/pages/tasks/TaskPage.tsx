@@ -31,6 +31,7 @@ import { useBotsStore } from "../../store/bots";
 import { originLine } from "../../lib/task-inbox";
 import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { HandoffSummary } from "../../components/HandoffSummary";
+import { SettingsLinkedText } from "../../components/SettingsLinkedText";
 import { ArtifactPanel } from "../../components/artifacts/ArtifactPanel";
 import { useArtifactUrl } from "../../components/artifacts/use-artifact-url";
 import { useArtifactPanel } from "../../store/artifacts";
@@ -292,7 +293,9 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
           <Alert variant="destructive">
             <TriangleAlert />
             <AlertTitle>It went wrong</AlertTitle>
-            <AlertDescription>{task.trouble}</AlertDescription>
+            <AlertDescription>
+              <SettingsLinkedText text={task.trouble} />
+            </AlertDescription>
           </Alert>
         </div>
       )}
