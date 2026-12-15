@@ -79,7 +79,7 @@ function DecisionButton({
       {hint && (
         <kbd
           aria-hidden="true"
-          className="ms-0.5 hidden rounded border border-current/25 px-1 font-mono text-[10px] leading-4 opacity-60 sm:inline pointer-coarse:hidden"
+          className="ms-0.5 hidden rounded border border-current/25 px-1 font-mono text-3xs leading-4 opacity-60 sm:inline pointer-coarse:hidden"
         >
           {hint}
         </kbd>
@@ -103,7 +103,7 @@ function Disclosure({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex w-fit items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="inline-flex w-fit items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-expanded={open}
       >
         <ChevronRight
@@ -192,7 +192,7 @@ export function ApprovalDecision({
             data-slot="approval-intent"
             className={cn(
               "min-w-0 leading-snug font-semibold text-foreground wrap-anywhere",
-              inline ? "text-[13px]" : "text-sm",
+              inline ? "text-ui" : "text-sm",
             )}
           >
             {text.title}
@@ -296,7 +296,7 @@ export function ApprovalDecision({
         </div>
       </div>
       {hint && (
-        <p data-testid="approval-hint" className="text-muted-foreground -mt-1 text-[11px]">
+        <p data-testid="approval-hint" className="text-muted-foreground -mt-1 text-2xs">
           {hint}.
         </p>
       )}

@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
-import { Checkbox } from "@groot/ui/checkbox";
+import { Switch } from "@groot/ui/switch";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
 import { Skeleton, SkeletonList } from "@groot/ui/loading-skeleton";
@@ -198,7 +198,7 @@ function Delivery({
                 disabled={choose.isPending}
                 onClick={() => option.id !== selected && choose.mutate(option.id)}
                 className={cn(
-                  "h-6.5 rounded-md px-2.5 text-[13px]",
+                  "h-6.5 rounded-md px-2.5 text-ui",
                   option.id === selected
                     ? "bg-background font-medium text-foreground shadow-xs dark:bg-foreground/10"
                     : "hover:text-foreground",
@@ -263,14 +263,14 @@ function EventToggle({
   const id = `notify-${def.event}`;
   return (
     <div className="flex items-start gap-3">
-      <Checkbox
+      <Switch
         id={id}
         className="mt-0.5"
         checked={checked}
         disabled={def.locked}
-        onCheckedChange={(value) => onChange(value === true)}
+        onCheckedChange={onChange}
       />
-      <div className="space-y-0.5">
+      <div className="min-w-0 flex-1 space-y-0.5">
         <Label htmlFor={id}>{def.label}</Label>
         <Text variant="meta" className="block">
           {def.description}
@@ -293,6 +293,19 @@ function Preferences() {
     setSyncedFrom(data.settings);
     setDraft(data.settings);
   }
+  const sent = useRef<Settings | null>(null);
+  const store = useToastMutation(
+    (value: Settings) =>
+      notificationsService.saveSettings({ ...value, deliverTo: data!.settings.deliverTo }),
+    {
+      error: "Could not save notification settings",
+      onSuccess: (saved) => {
+        sent.current = saved.settings;
+        const cached = queryClient.setQueryData<typeof saved>(SETTINGS_KEY, saved);
+        setSyncedFrom(cached?.settings);
+      },
+    },
+  );
   const save = useToastMutation(
     (value: Settings) =>
       notificationsService.saveSettings({ ...value, deliverTo: data!.settings.deliverTo }),
@@ -300,6 +313,7 @@ function Preferences() {
       success: "Notification settings saved",
       error: "Could not save notification settings",
       onSuccess: (saved) => {
+        sent.current = saved.settings;
         queryClient.setQueryData(SETTINGS_KEY, saved);
       },
     },
@@ -323,6 +337,14 @@ function Preferences() {
   const set = (patch: Partial<Settings>) => setDraft({ ...draft, ...patch });
   const setQuiet = (patch: Partial<Settings["quietHours"]>) =>
     set({ quietHours: { ...draft.quietHours, ...patch } });
+  const toggle = (apply: (settings: Settings) => Settings) => {
+    setDraft(apply(draft));
+    const next = apply(sent.current ?? data.settings);
+    sent.current = next;
+    store.mutate(next);
+  };
+  const toggleQuiet = (patch: Partial<Settings["quietHours"]>) =>
+    toggle((settings) => ({ ...settings, quietHours: { ...settings.quietHours, ...patch } }));
   const enabled = (def: NotificationEventDef) =>
     def.locked || (draft.events[def.event] ?? def.defaultEnabled);
   const categories = [...new Set(data.events.map((def) => def.category))];
@@ -345,7 +367,10 @@ function Preferences() {
                     def={def}
                     checked={enabled(def)}
                     onChange={(checked) =>
-                      set({ events: { ...draft.events, [def.event]: checked } })
+                      toggle((settings) => ({
+                        ...settings,
+                        events: { ...settings.events, [def.event]: checked },
+                      }))
                     }
                   />
                 ))}
@@ -356,13 +381,13 @@ function Preferences() {
         <section className="space-y-3" aria-label="Quiet hours">
           <h3 className="text-sm font-medium">Quiet hours</h3>
           <div className="flex items-start gap-3">
-            <Checkbox
+            <Switch
               id="quiet-enabled"
               className="mt-0.5"
               checked={draft.quietHours.enabled}
-              onCheckedChange={(value) => setQuiet({ enabled: value === true })}
+              onCheckedChange={(enabled) => toggleQuiet({ enabled })}
             />
-            <div className="space-y-0.5">
+            <div className="min-w-0 flex-1 space-y-0.5">
               <Label htmlFor="quiet-enabled">Hold updates during quiet hours</Label>
               <Text variant="meta" className="block">
                 Updates arrive as one digest when quiet hours end. Requests for your input still
@@ -399,11 +424,11 @@ function Preferences() {
                 />
               </div>
               <div className="flex items-start gap-3 sm:col-span-3">
-                <Checkbox
+                <Switch
                   id="quiet-urgent"
                   className="mt-0.5"
                   checked={draft.quietHours.urgentBypass}
-                  onCheckedChange={(value) => setQuiet({ urgentBypass: value === true })}
+                  onCheckedChange={(urgentBypass) => toggleQuiet({ urgentBypass })}
                 />
                 <Label htmlFor="quiet-urgent">Requests for your input still make a sound</Label>
               </div>

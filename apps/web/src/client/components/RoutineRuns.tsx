@@ -41,7 +41,7 @@ export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         title={formatIn(latest.finishedAt, localZone)}
-        className="text-muted-foreground hover:text-foreground inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md text-[13px]"
+        className="text-muted-foreground hover:text-foreground inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md text-ui"
       >
         <ChevronRight
           className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}

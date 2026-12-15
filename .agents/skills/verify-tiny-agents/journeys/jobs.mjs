@@ -108,7 +108,7 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
   await step(`Add job: a ${PRUNE} job runs and completes`, async () => {
     await page.goto("/jobs");
     await page.getByRole("button", { name: "Add job" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add new job" });
+    const dialog = page.getByRole("dialog", { name: "New job" });
     // Payload first: the job-type menu's closing focus juggling can swallow the editor click.
     await dialog.locator(".cm-content").click();
     await page.keyboard.press("ControlOrMeta+a");

@@ -1,4 +1,6 @@
 # http://localhost:<port>/tasks
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -43,4 +45,16 @@
       - listitem:
         - link "Notify Bot fixed 1 question waiting for you Chat":
           - /url: /chats/<id1>
+        - group "Questions from Notify Bot fixed":
+          - text: Notify Bot fixed has 3 questions for you Question 1 of 3
+          - button "Dismiss"
+          - heading "Which stack should the project use?" [level=3]
+          - radiogroup "Which stack should the project use?":
+            - radio "React With Vite and Tailwind"
+            - radio "Svelte"
+            - radio "Plain HTML"
+            - 'textbox "Other answer to: Which stack should the project use?"':
+              - /placeholder: Something else…
+          - button "Skip"
+          - paragraph: Or open the chat and reply to skip these questions.
 - region "Notifications alt+T"

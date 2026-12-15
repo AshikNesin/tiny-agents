@@ -25,6 +25,7 @@ interface BotsState {
   error: string | null;
   canAnswer: boolean;
   modelsLoaded: boolean;
+  modelsFailed: boolean;
   providers: ProviderSummary[];
   defaultModel?: string;
   models: CatalogModel[];
@@ -112,12 +113,14 @@ export const useBotsStore = create<BotsState>((set, get) => {
       set({
         canAnswer,
         modelsLoaded: true,
+        modelsFailed: false,
         providers,
         models,
         defaultModel: defaultModelId ?? undefined,
       });
     } catch (error) {
       console.error("Could not load the models; the model list keeps its last value", error);
+      set({ modelsFailed: true });
     }
   };
 
@@ -128,6 +131,7 @@ export const useBotsStore = create<BotsState>((set, get) => {
     error: null,
     canAnswer: false,
     modelsLoaded: false,
+    modelsFailed: false,
     providers: [],
     defaultModel: undefined,
     models: [],
@@ -357,3 +361,17 @@ export const useBotsStore = create<BotsState>((set, get) => {
     },
   };
 });
+
+export type ModelStatus = "ready" | "checking" | "unchecked" | "none" | "down";
+
+export function modelStatus(state: {
+  canAnswer: boolean;
+  modelsLoaded: boolean;
+  modelsFailed: boolean;
+  providers: ProviderSummary[];
+}): ModelStatus {
+  if (state.canAnswer) return "ready";
+  if (state.modelsFailed) return "unchecked";
+  if (!state.modelsLoaded) return "checking";
+  return state.providers.some((provider) => provider.enabled) ? "down" : "none";
+}

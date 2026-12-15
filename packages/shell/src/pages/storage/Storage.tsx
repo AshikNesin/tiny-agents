@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import { Folder, Home, RefreshCw, Upload } from "lucide-react";
+import { Folder, Home, Upload } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Breadcrumbs } from "@groot/ui/breadcrumb";
-import { EmptyState } from "@groot/ui/empty-state";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { SkeletonList, SkeletonTable } from "@groot/ui/loading-skeleton";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@groot/ui/table";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
@@ -19,8 +19,18 @@ interface StorageProps {
 }
 
 export function Storage({ onView }: StorageProps = {}) {
-  const { files, isLoading, path, crumbs, selection, dialog, actions, fileActions, pending } =
-    useStorageBrowser({ onView });
+  const {
+    files,
+    isLoading,
+    loadError,
+    path,
+    crumbs,
+    selection,
+    dialog,
+    actions,
+    fileActions,
+    pending,
+  } = useStorageBrowser({ onView });
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const onUploadChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -39,17 +49,9 @@ export function Storage({ onView }: StorageProps = {}) {
       >
         New folder
       </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => uploadInputRef.current?.click()}
-        disabled={pending.upload}
-      >
+      <Button size="sm" onClick={() => uploadInputRef.current?.click()} disabled={pending.upload}>
         <Upload />
         Upload
-      </Button>
-      <Button variant="ghost" size="icon-sm" onClick={actions.refresh} aria-label="Refresh files">
-        <RefreshCw />
       </Button>
     </>
   );
@@ -110,7 +112,9 @@ export function Storage({ onView }: StorageProps = {}) {
         </div>
       )}
 
-      {isLoading ? (
+      {loadError !== null ? (
+        <ErrorState title="Couldn't load files" description={loadError} onRetry={actions.refresh} />
+      ) : isLoading ? (
         <>
           <SkeletonList className="md:hidden" rows={3} leading="square" secondaryLine />
           <SkeletonTable className="hidden md:block" columns={5} rows={6} />

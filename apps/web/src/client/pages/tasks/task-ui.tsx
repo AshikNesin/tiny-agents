@@ -68,7 +68,7 @@ export function TriageCard({
 }
 
 export const QUIET_SELECT =
-  "h-7 w-auto max-w-48 gap-1 rounded-lg border-transparent bg-transparent px-2 py-0 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-transparent dark:hover:bg-muted/50";
+  "h-7 w-auto max-w-48 gap-1 rounded-lg border-transparent bg-transparent px-2 py-0 text-ui text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-transparent dark:hover:bg-muted/50";
 
 const DOT: Record<TaskState, string> = {
   needs_you: "bg-warning",
@@ -115,7 +115,7 @@ export function SectionLabel({
           className={cn(
             "text-xs tabular-nums",
             accent === "warning"
-              ? "rounded-full bg-warning/15 px-1.5 py-0.5 text-[11px] leading-none font-medium text-warning"
+              ? "rounded-full bg-warning/15 px-1.5 py-0.5 text-2xs leading-none font-medium text-warning"
               : "text-muted-foreground/70",
           )}
         >

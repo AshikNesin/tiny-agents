@@ -422,7 +422,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             </div>
           )}
           {staged.some((item) => item.ref?.kind === "image") && model && !model.vision && (
-            <p className="text-muted-foreground px-3.5 pt-1.5 text-[11px]">
+            <p className="text-muted-foreground px-3.5 pt-1.5 text-2xs">
               {model.name} can’t see images itself; a helper describes them to it
             </p>
           )}
@@ -474,12 +474,12 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             rows={1}
             disabled={!enabled}
             readOnly={dictation.active}
-            className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-[3.25rem] w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.5] outline-none disabled:opacity-50 md:text-[15px]"
+            className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-[3.25rem] w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.5] outline-none disabled:opacity-50 md:text-md"
           />
           {busy && coarsePointer && (
             <p
               data-testid="composer-busy-legend"
-              className="text-muted-foreground flex flex-wrap items-center gap-x-1 px-4 text-[11px] [&_svg]:size-3"
+              className="text-muted-foreground flex flex-wrap items-center gap-x-1 px-4 text-2xs [&_svg]:size-3"
             >
               <ArrowUp aria-hidden /> adds to this reply · <ListPlus aria-hidden /> sends after it ·{" "}
               <Square aria-hidden /> stops it
@@ -605,7 +605,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
           <p
             aria-hidden={!busy && !mentionTip}
             data-testid="composer-hint"
-            className={`text-muted-foreground/70 pointer-events-none absolute inset-x-0 top-full mt-1 truncate text-center text-[11px] leading-4 transition-opacity duration-200 ${
+            className={`text-muted-foreground/70 pointer-events-none absolute inset-x-0 top-full mt-1 truncate text-center text-2xs leading-4 transition-opacity duration-200 ${
               busy || mentionTip ? "opacity-100" : "opacity-0"
             }`}
           >

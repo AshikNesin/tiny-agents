@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -27,8 +29,7 @@
 - main:
   - heading "Routine Bot fixed menu" [level=1]:
     - button "Routine Bot fixed menu": Routine Bot fixed
-  - button "Past chats"
-  - button "New chat"
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
@@ -36,7 +37,7 @@
       - paragraph: verify-routine-fixed
       - paragraph: "Echo: [Routine \"verify-routine-fixed\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] say the thing"
       - button "Copy message"
-      - time: 01:30 AM
+      - time: 1:30 AM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Routine Bot fixed"
   - button "Add files"

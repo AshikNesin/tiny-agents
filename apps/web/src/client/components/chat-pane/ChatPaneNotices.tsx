@@ -1,9 +1,27 @@
 import { Link } from "react-router-dom";
+import { modelStatus, useBotsStore } from "../../store/bots";
 
-export function ModelWarning({ anyEnabled }: { anyEnabled: boolean | undefined }) {
+export function ModelWarning() {
+  const status = useBotsStore(modelStatus);
+  const loadModels = useBotsStore((s) => s.loadModels);
+  if (status === "ready" || status === "checking") return null;
+  if (status === "unchecked") {
+    return (
+      <p className="border-border text-destructive border-b px-4 py-2 text-center text-xs">
+        Couldn't check the models.{" "}
+        <button
+          type="button"
+          onClick={() => void loadModels()}
+          className="underline underline-offset-4"
+        >
+          Try again
+        </button>
+      </p>
+    );
+  }
   return (
     <p className="border-border text-destructive border-b px-4 py-2 text-center text-xs">
-      {anyEnabled ? (
+      {status === "down" ? (
         <>No model can run right now. Check the accounts in </>
       ) : (
         <>No model is set up. Add one in </>

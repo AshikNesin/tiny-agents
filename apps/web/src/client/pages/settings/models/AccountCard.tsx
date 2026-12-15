@@ -150,7 +150,7 @@ export function AccountCard({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button
               type="button"
-              className="-ml-1 flex min-w-0 items-center gap-1 rounded-md text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="-ml-1 flex min-w-0 items-center gap-1 rounded-md text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-expanded={open}
               onClick={() => setOpen(!open)}
             >

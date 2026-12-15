@@ -111,6 +111,7 @@ const listShape = shapeMap.rounded;
 // ---------------------------------------------------------------------------
 
 import { formatShortcut, useHotkey, useIsMac } from "./hotkeys";
+import { useBackToClose } from "./use-back-to-close";
 
 export {
   formatShortcut,
@@ -1342,6 +1343,7 @@ function CommandMenuDialog({
   });
 
   const dialogCtx = useMemo(() => ({ close: () => setOpen(false) }), [setOpen]);
+  useBackToClose(open, dialogCtx.close);
 
   return (
     <Dialog open={open} onOpenChange={setOpen} modal={modal}>

@@ -50,7 +50,7 @@ type HeaderProps<S extends PanelStatus> = {
 export function LivePanelHeader<S extends PanelStatus>(props: HeaderProps<S>) {
   const { panel, tabs, detail, pip, onDrag } = props;
   return (
-    <header
+    <div
       className={cn(
         "@container flex shrink-0 items-center gap-2 border-b",
         pip
@@ -73,7 +73,7 @@ export function LivePanelHeader<S extends PanelStatus>(props: HeaderProps<S>) {
         )}
       </div>
       {pip ? <PipTools {...props} /> : <PanelTools {...props} />}
-    </header>
+    </div>
   );
 }
 

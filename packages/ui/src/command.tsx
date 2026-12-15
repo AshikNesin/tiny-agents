@@ -197,7 +197,7 @@ function CommandFooter({
             {hint.keys.map((key) => (
               <span
                 key={key}
-                className="flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-muted px-1 text-[11px] leading-none text-muted-foreground"
+                className="flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-muted px-1 text-2xs leading-none text-muted-foreground"
               >
                 {key}
               </span>

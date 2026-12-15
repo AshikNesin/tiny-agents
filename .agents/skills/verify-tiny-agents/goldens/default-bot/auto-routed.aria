@@ -1,0 +1,51 @@
+# http://localhost:<port>/tasks
+- link "Skip to content":
+  - /url: "#main"
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /
+  - button "Hide sidebar"
+  - navigation "Primary":
+    - button "Search ⌘K"
+    - link "Home":
+      - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
+      - listitem:
+        - link "Chief fixed":
+          - /url: /chats/<id1>
+        - button "Chief fixed actions"
+      - listitem:
+        - link "Website fixed":
+          - /url: /chats/<id2>
+        - button "Website fixed actions"
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
+- main:
+  - heading "Home" [level=1]
+  - textbox "What do you want done?":
+    - /placeholder: What do you want done? @ picks a bot
+  - combobox "Who takes it": Auto
+  - button "Watch"
+  - button "Just a to-do" [disabled]
+  - button "Hand over" [disabled]
+  - tablist "Task filters":
+    - tab "Inbox 0" [selected]
+    - tab "Scheduled 0"
+    - tab "Done 0"
+  - combobox "Show one bot": All bots
+  - paragraph: All clear
+  - paragraph: Nothing needs you and nothing is running. Hand something over above.
+- region "Notifications alt+T":
+  - list:
+    - listitem:
+      - text: Handed to Chief fixed, who takes most of your work Find a plumber fixed
+      - button "Open"

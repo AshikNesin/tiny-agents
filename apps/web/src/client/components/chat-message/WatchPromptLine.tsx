@@ -6,7 +6,7 @@ export function WatchPromptLine({ watch }: { watch: WatchPrompt }) {
   const label = watch.kind === "hook" ? "Watch check · a webhook arrived" : "Watch check";
   return (
     <Message className="flex-col gap-1" data-testid="watch-prompt">
-      <p className="text-muted-foreground/70 flex items-center justify-center gap-1.5 text-[11px]">
+      <p className="text-muted-foreground/70 flex items-center justify-center gap-1.5 text-2xs">
         <Eye className="size-3" aria-hidden />
         <span>{label}</span>
       </p>

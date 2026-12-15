@@ -3,6 +3,7 @@ import { AlertCircle } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "./lib/utils";
+import { Button } from "./button";
 
 interface EmptyStateProps {
   icon: LucideIcon;
@@ -55,8 +56,28 @@ export function EmptyState({
 
 type ErrorStateProps = Omit<EmptyStateProps, "variant" | "icon"> & {
   icon?: LucideIcon;
+  onRetry?: () => unknown;
 };
 
-export function ErrorState({ icon = AlertCircle, title, ...props }: ErrorStateProps) {
-  return <EmptyState icon={icon} title={title} variant="destructive" {...props} />;
+export function ErrorState({
+  icon = AlertCircle,
+  title,
+  onRetry,
+  action,
+  ...props
+}: ErrorStateProps) {
+  const retry = onRetry && (
+    <Button variant="outline" onClick={() => void onRetry()}>
+      Retry
+    </Button>
+  );
+  return (
+    <EmptyState
+      icon={icon}
+      title={title}
+      variant="destructive"
+      action={action ?? retry}
+      {...props}
+    />
+  );
 }

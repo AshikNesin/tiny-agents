@@ -10,7 +10,7 @@ export function DefaultBotRow({ bot }: { bot: Pick<Bot, "id" | "isDefault"> }) {
   );
   return (
     <div className="flex items-center gap-3">
-      <p className="text-muted-foreground min-w-0 flex-1 text-[13px]">
+      <p className="text-muted-foreground min-w-0 flex-1 text-ui">
         {isDefault
           ? "This is your default bot. It takes work no other bot covers."
           : "Make it your default bot to give it work no other bot covers."}

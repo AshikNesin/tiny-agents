@@ -22,7 +22,7 @@ function ThreadMessage({ name, text }: { name: string; text: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-muted-foreground text-xs">{name}</p>
-      <div className="bg-bubble max-w-[92%] self-start rounded-[18px] px-3.5 py-2 text-[15px] leading-6 wrap-break-word whitespace-pre-wrap">
+      <div className="bg-bubble max-w-[92%] self-start rounded-[18px] px-3.5 py-2 text-md leading-6 wrap-break-word whitespace-pre-wrap">
         {text}
       </div>
     </div>
@@ -46,7 +46,7 @@ export function BotHandoff({ call, botName }: { call: ChatToolCall; botName: str
         onClick={() => setOpen(true)}
         disabled={!text}
         className={cn(
-          "focus-visible:ring-ring/50 flex min-h-6 w-fit max-w-full min-w-0 items-center gap-2 rounded-md text-left text-[13px] outline-none focus-visible:ring-3 disabled:pointer-events-none",
+          "focus-visible:ring-ring flex min-h-6 w-fit max-w-full min-w-0 items-center gap-2 rounded-md text-left text-ui outline-none focus-visible:ring-2 disabled:pointer-events-none",
           failed ? "text-destructive" : "text-muted-foreground hover:text-foreground",
         )}
       >

@@ -1,4 +1,6 @@
 # http://localhost:<port>/skills/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Settings":
   - link "Back":
     - /url: /

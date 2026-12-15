@@ -98,7 +98,7 @@ export function ScheduleFields({
                       )
                     }
                     className={cn(
-                      "flex size-9 items-center justify-center rounded-full border text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      "flex size-9 items-center justify-center rounded-full border text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       on
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border text-muted-foreground hover:bg-muted",

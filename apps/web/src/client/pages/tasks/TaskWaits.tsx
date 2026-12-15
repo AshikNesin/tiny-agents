@@ -88,7 +88,7 @@ function InlineVaultApproval({
     >
       <div className="flex min-w-0 items-start gap-2">
         <KeyRound aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-warning" />
-        <span className="min-w-0 text-[13px] leading-snug font-medium text-foreground wrap-anywhere">
+        <span className="min-w-0 text-ui leading-snug font-medium text-foreground wrap-anywhere">
           {text.title}
         </span>
       </div>

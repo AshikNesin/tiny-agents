@@ -1,4 +1,6 @@
 # http://localhost:<port>/tasks
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /

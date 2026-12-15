@@ -47,8 +47,8 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
     for (const group of ["Needs you", "Updates", "Security"]) {
       await expect(page.getByRole("region", { name: group })).toBeVisible();
     }
-    await expect(page.getByRole("checkbox", { name: "Vault alerts" })).toBeDisabled();
-    await expect(page.getByRole("checkbox", { name: "Vault alerts" })).toBeChecked();
+    await expect(page.getByRole("switch", { name: "Vault alerts" })).toBeDisabled();
+    await expect(page.getByRole("switch", { name: "Vault alerts" })).toBeChecked();
     await expect(page.getByText("Nothing sent yet.")).toBeVisible();
   });
   await proof("off-state");
@@ -72,10 +72,10 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
     await expect(page.getByLabel("Pushover device (optional)")).toBeVisible();
   });
   await step("change preferences: an event on, quiet hours on, timing, device; Save", async () => {
-    await expect(page.getByRole("checkbox", { name: "Long reply finished" })).not.toBeChecked();
-    await page.getByRole("checkbox", { name: "Long reply finished" }).click();
-    await expect(page.getByRole("checkbox", { name: "Long reply finished" })).toBeChecked();
-    await page.getByRole("checkbox", { name: "Hold updates during quiet hours" }).click();
+    await expect(page.getByRole("switch", { name: "Long reply finished" })).not.toBeChecked();
+    await page.getByRole("switch", { name: "Long reply finished" }).click();
+    await expect(page.getByRole("switch", { name: "Long reply finished" })).toBeChecked();
+    await page.getByRole("switch", { name: "Hold updates during quiet hours" }).click();
     await page.getByLabel("From").fill("22:30");
     await page.getByLabel("Until").fill("07:15");
     await page.getByLabel("Long reply (minutes)").fill("12");
@@ -85,9 +85,9 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
   });
   await step("reload: the saved preferences come back (UI and API)", async () => {
     await page.reload();
-    await expect(page.getByRole("checkbox", { name: "Long reply finished" })).toBeChecked();
+    await expect(page.getByRole("switch", { name: "Long reply finished" })).toBeChecked();
     await expect(
-      page.getByRole("checkbox", { name: "Hold updates during quiet hours" }),
+      page.getByRole("switch", { name: "Hold updates during quiet hours" }),
     ).toBeChecked();
     await expect(page.getByLabel("From")).toHaveValue("22:30");
     await expect(page.getByLabel("Until")).toHaveValue("07:15");

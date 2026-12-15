@@ -124,12 +124,13 @@ export function NewTopicDialog({
                 onChange={(e) => setContent(e.target.value)}
                 onKeyDown={submitOnModEnter}
                 placeholder="- Staging runs on port 4100&#10;- Deploy with pnpm deploy"
-                className="font-mono text-[13px]"
+                className="font-mono text-ui"
               />
             </div>
           </div>
-          <DialogFooter className="sm:items-center">
-            {missing && <p className="text-xs text-muted-foreground sm:mr-auto">{missing}</p>}
+          <DialogFooter
+            start={missing && <p className="text-xs text-muted-foreground">{missing}</p>}
+          >
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
@@ -240,7 +241,7 @@ export function RevisionHistoryDialog({
             </ul>
           )}
         </div>
-        <DialogFooter className="sm:justify-between">
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Close
           </Button>

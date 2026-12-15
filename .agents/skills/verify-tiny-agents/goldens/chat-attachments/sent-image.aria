@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -28,8 +30,7 @@
 - main:
   - heading "Attach Bot fixed menu" [level=1]:
     - button "Attach Bot fixed menu": Attach Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
@@ -38,9 +39,9 @@
         - img "shot-fixed.png"
       - paragraph: what is this fixed?
       - button "Copy message"
-      - time: 06:30 AM
+      - time: 6:30 AM
       - paragraph: "Echo: what is this fixed?"
-      - paragraph
+      - paragraph: image attach
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Attach Bot fixed"
   - button "Add files"

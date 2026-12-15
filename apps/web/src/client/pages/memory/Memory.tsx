@@ -350,7 +350,7 @@ export function MemoryPage() {
                   <button
                     type="button"
                     onClick={() => setShowQuiet(true)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm text-muted-foreground outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm text-muted-foreground outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/70" />
                     {`${quietBots.length} bots remember nothing yet`}
@@ -489,7 +489,7 @@ function MemoryRow({
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight
             className={cn(
@@ -501,7 +501,7 @@ function MemoryRow({
             <span
               className={cn(
                 "block truncate text-foreground",
-                title ? "text-sm" : "font-mono text-[13px]",
+                title ? "text-sm" : "font-mono text-ui",
               )}
             >
               {title ?? path}
@@ -575,7 +575,7 @@ function MemoryRow({
             rows={Math.max(4, Math.min(16, draft.split("\n").length + 1))}
             placeholder={placeholder}
             aria-label={path}
-            className="font-mono text-[13px] leading-relaxed"
+            className="font-mono text-ui leading-relaxed"
           />
           <div className="flex items-center justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={cancel}>

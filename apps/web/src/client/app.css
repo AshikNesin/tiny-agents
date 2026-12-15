@@ -17,7 +17,7 @@
   --accent-foreground: oklch(0.205 0 0);
   --border: oklch(0 0 0 / 9%);
   --input: oklch(0 0 0 / 13%);
-  --ring: oklch(0.205 0 0 / 28%);
+  --ring: oklch(0.556 0 0);
 
   --success: oklch(0.56 0.14 150);
   --warning: oklch(0.62 0.14 70);
@@ -30,7 +30,7 @@
   --sidebar-accent: oklch(0 0 0 / 5%);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0 0 0 / 8%);
-  --sidebar-ring: oklch(0.205 0 0 / 28%);
+  --sidebar-ring: oklch(0.556 0 0);
   --sidebar-glow-top: transparent;
   --sidebar-glow-bottom: transparent;
 
@@ -61,7 +61,7 @@
   --accent-foreground: oklch(0.94 0 0);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.94 0 0 / 30%);
+  --ring: oklch(0.708 0 0);
 
   --success: oklch(0.72 0.15 150);
   --warning: oklch(0.78 0.14 80);
@@ -74,7 +74,7 @@
   --sidebar-accent: oklch(1 0 0 / 7%);
   --sidebar-accent-foreground: oklch(0.94 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.94 0 0 / 30%);
+  --sidebar-ring: oklch(0.708 0 0);
 
   --bubble: oklch(0.225 0 0);
   --bubble-user: oklch(0.245 0 0);
@@ -277,7 +277,7 @@ html {
   --active: color-mix(in oklab, var(--foreground) 7%, transparent);
   --tint: color-mix(in oklab, var(--foreground) 8%, transparent);
   --tint-hover: color-mix(in oklab, var(--foreground) 6.5%, transparent);
-  --focus-ring: color-mix(in oklab, var(--foreground) 45%, transparent);
+  --focus-ring: var(--ring);
 }
 
 .dark {
@@ -285,7 +285,7 @@ html {
   --active: color-mix(in oklab, var(--foreground) 10%, transparent);
   --tint: color-mix(in oklab, var(--foreground) 16%, transparent);
   --tint-hover: color-mix(in oklab, var(--foreground) 12%, transparent);
-  --focus-ring: color-mix(in oklab, var(--foreground) 55%, transparent);
+  --focus-ring: var(--ring);
 }
 
 @keyframes fluid-shimmer {

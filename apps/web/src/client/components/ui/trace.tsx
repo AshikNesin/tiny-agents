@@ -28,7 +28,7 @@ function TraceLine({
       data-slot="trace-line"
       data-status={status}
       className={cn(
-        "flex min-h-6 max-w-full min-w-0 items-center gap-1.5 text-[13px] leading-6 text-muted-foreground in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-foreground data-[status=error]:*:data-[slot=trace-icon]:text-destructive",
+        "flex min-h-6 max-w-full min-w-0 items-center gap-1.5 text-ui leading-6 text-muted-foreground in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-foreground data-[status=error]:*:data-[slot=trace-icon]:text-destructive",
         className,
       )}
       {...props}
@@ -65,7 +65,7 @@ function TraceBadge({
     <span
       data-slot="trace-badge"
       className={cn(
-        "shrink-0 rounded-md px-1.5 py-0.5 text-[11px] leading-none font-medium",
+        "shrink-0 rounded-md px-1.5 py-0.5 text-2xs leading-none font-medium",
         variant === "destructive"
           ? "bg-destructive/15 text-destructive"
           : "bg-muted text-muted-foreground",
@@ -120,7 +120,7 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md py-0.5 text-left text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+        "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md py-0.5 text-left text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         className,
       )}
       {...props}
@@ -150,7 +150,7 @@ function TraceCollapsibleContent({
       <div
         data-slot="trace-collapsible-content-inner"
         className={cn(
-          "min-w-0 pt-1 pb-2 ps-7.5 text-[13px] leading-relaxed wrap-break-word text-muted-foreground",
+          "min-w-0 pt-1 pb-2 ps-7.5 text-ui leading-relaxed wrap-break-word text-muted-foreground",
           className,
         )}
       >

@@ -27,51 +27,52 @@ export function BotDialogFooter({
   onSave: () => void;
 }) {
   return confirmingDiscard ? (
-    <DialogFooter className="items-center sm:justify-between">
-      <p role="status" className="text-sm text-foreground">
-        Discard your changes?
-      </p>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row">
-        <Button variant="outline" onClick={onDiscard}>
-          Discard
-        </Button>
-        <Button autoFocus onClick={onKeepEditing}>
-          Keep editing
-        </Button>
-      </div>
+    <DialogFooter
+      start={
+        <p role="status" className="text-sm text-foreground">
+          Discard your changes?
+        </p>
+      }
+    >
+      <Button variant="outline" onClick={onDiscard}>
+        Discard
+      </Button>
+      <Button autoFocus onClick={onKeepEditing}>
+        Keep editing
+      </Button>
     </DialogFooter>
   ) : (
-    <DialogFooter className={bot || noModel ? "sm:items-center sm:justify-between" : undefined}>
-      {noModel && !bot && (
-        <p role="status" className="text-muted-foreground text-sm">
-          No model yet.{" "}
-          <Link
-            to="/settings/models"
-            onClick={onCancel}
-            className="text-foreground underline underline-offset-4"
+    <DialogFooter
+      start={
+        bot ? (
+          <Button
+            variant="ghost"
+            className="text-destructive hover:text-destructive sm:-ml-2"
+            onClick={onDelete}
+            disabled={saving}
           >
-            Add a model
-          </Link>
-        </p>
-      )}
-      {bot && (
-        <Button
-          variant="ghost"
-          className="text-destructive hover:text-destructive sm:-ml-2"
-          onClick={onDelete}
-          disabled={saving}
-        >
-          Delete bot
-        </Button>
-      )}
-      <div className="flex gap-2">
-        <Button variant="outline" className="max-sm:flex-1" onClick={onCancel} disabled={saving}>
-          Cancel
-        </Button>
-        <Button className="max-sm:flex-1" onClick={onSave} disabled={saving || !canSave}>
-          {saving ? "Saving…" : bot ? "Save changes" : "Create bot"}
-        </Button>
-      </div>
+            Delete bot
+          </Button>
+        ) : noModel ? (
+          <p role="status" className="text-muted-foreground text-sm">
+            No model yet.{" "}
+            <Link
+              to="/settings/models"
+              onClick={onCancel}
+              className="text-foreground underline underline-offset-4"
+            >
+              Add a model
+            </Link>
+          </p>
+        ) : null
+      }
+    >
+      <Button variant="outline" onClick={onCancel} disabled={saving}>
+        Cancel
+      </Button>
+      <Button onClick={onSave} disabled={saving || !canSave}>
+        {saving ? "Saving…" : bot ? "Save changes" : "Create bot"}
+      </Button>
     </DialogFooter>
   );
 }

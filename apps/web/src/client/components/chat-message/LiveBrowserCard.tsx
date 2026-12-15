@@ -78,7 +78,7 @@ function LiveBrowserCard({ botId, onDismiss }: { botId: string; onDismiss: () =>
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <p className="truncate text-xs font-medium">{siteOf(status.url)}</p>
             <span
-              className="text-muted-foreground flex shrink-0 items-center gap-1 text-[11px]"
+              className="text-muted-foreground flex shrink-0 items-center gap-1 text-2xs"
               aria-live="polite"
             >
               <span className={cn("size-1.5 rounded-full", connection.dot)} aria-hidden />

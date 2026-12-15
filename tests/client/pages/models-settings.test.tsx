@@ -93,6 +93,25 @@ beforeEach(async () => {
 });
 
 describe("Settings → Models", () => {
+  it("says the models failed to load instead of a blank page, and retries", async () => {
+    let fail = true;
+    api.get("/models/providers", (): AccountList => {
+      if (fail) throw new ApiFailure(500, "Internal server error");
+      return { accounts: [], templates: TEMPLATES };
+    });
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <ModelsSettings />
+      </AppQueryProvider>,
+    );
+
+    expect(await screen.findByText("Couldn't load models")).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("No model is set up")).toBeInTheDocument();
+  });
+
   it("offers templates when nothing is set up, then connects the models the owner keeps", async () => {
     discovers([
       found("claude-sonnet-4-6", "Claude Sonnet 4.6"),

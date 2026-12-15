@@ -1,4 +1,6 @@
 # http://localhost:<port>/storage
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -23,7 +25,6 @@
   - heading "Storage" [level=1]
   - button "New folder"
   - button "Upload"
-  - button "Refresh files"
   - paragraph: No files found
   - paragraph: This folder is empty. Upload files or create a new folder.
 - region "Notifications alt+T":

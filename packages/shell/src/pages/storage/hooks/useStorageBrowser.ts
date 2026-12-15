@@ -57,6 +57,7 @@ export interface StorageBrowserActions {
 export interface StorageBrowser {
   files: StorageFile[];
   isLoading: boolean;
+  loadError: string | null;
   path: string;
   crumbs: StorageCrumb[];
   selection: StorageSelection;
@@ -312,6 +313,12 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
   return {
     files,
     isLoading: listing.isLoading,
+    loadError:
+      listing.isError && !listing.data
+        ? listing.error instanceof Error
+          ? listing.error.message
+          : "The files could not be listed."
+        : null,
     path,
     crumbs,
     selection,

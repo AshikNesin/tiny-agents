@@ -39,7 +39,7 @@ function NeedsYou({ count }: { count: number }) {
   return (
     <span
       aria-label={`${count} ${count === 1 ? "needs" : "need"} you`}
-      className="bg-warning/15 text-warning flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[11px] font-medium tabular-nums"
+      className="bg-warning/15 text-warning flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-2xs font-medium tabular-nums"
     >
       {count}
     </span>
@@ -64,8 +64,6 @@ export function AppSidebar() {
     features,
   );
   const { needsYou } = useTaskInbox(owner);
-  const setNeedsYou = useUiStore((s) => s.setNeedsYou);
-  useEffect(() => setNeedsYou(needsYou), [needsYou, setNeedsYou]);
 
   const feedbackRequested = useRef(false);
   useEffect(() => {
@@ -148,7 +146,7 @@ export function AppSidebar() {
               />
             }
           >
-            <span className="bg-sidebar-accent text-muted-foreground flex size-4.5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium">
+            <span className="bg-sidebar-accent text-muted-foreground flex size-4.5 shrink-0 items-center justify-center rounded-full text-3xs font-medium">
               {initial}
             </span>
             <span className="min-w-0 flex-1 truncate">{accountName}</span>

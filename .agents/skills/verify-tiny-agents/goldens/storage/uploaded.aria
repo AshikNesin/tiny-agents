@@ -1,4 +1,6 @@
 # http://localhost:<port>/storage?path=verify-folder-fixed/
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -23,7 +25,6 @@
   - heading "Storage" [level=1]
   - button "New folder"
   - button "Upload"
-  - button "Refresh files"
   - navigation "breadcrumb":
     - list:
       - listitem:
@@ -39,37 +40,37 @@
         - columnheader "Modified"
         - columnheader "Actions"
     - rowgroup:
-      - row "Select .keep .keep 0 Bytes 2026-12-14 View .keep Download .keep Rename .keep Delete .keep":
+      - row "Select .keep .keep 0 Bytes 2026-12-15 View .keep Download .keep Rename .keep Delete .keep":
         - cell "Select .keep":
           - checkbox "Select .keep"
         - cell ".keep":
           - button ".keep" [disabled]
         - cell "0 Bytes"
-        - cell "2026-12-14"
+        - cell "2026-12-15"
         - cell "View .keep Download .keep Rename .keep Delete .keep":
           - button "View .keep": View
           - button "Download .keep"
           - button "Rename .keep"
           - button "Delete .keep"
-      - row "Select bytes-fixed.bin bytes-fixed.bin 512 Bytes 2026-12-14 View bytes-fixed.bin Download bytes-fixed.bin Rename bytes-fixed.bin Delete bytes-fixed.bin":
+      - row "Select bytes-fixed.bin bytes-fixed.bin 512 Bytes 2026-12-15 View bytes-fixed.bin Download bytes-fixed.bin Rename bytes-fixed.bin Delete bytes-fixed.bin":
         - cell "Select bytes-fixed.bin":
           - checkbox "Select bytes-fixed.bin"
         - cell "bytes-fixed.bin":
           - button "bytes-fixed.bin" [disabled]
         - cell "512 Bytes"
-        - cell "2026-12-14"
+        - cell "2026-12-15"
         - cell "View bytes-fixed.bin Download bytes-fixed.bin Rename bytes-fixed.bin Delete bytes-fixed.bin":
           - button "View bytes-fixed.bin": View
           - button "Download bytes-fixed.bin"
           - button "Rename bytes-fixed.bin"
           - button "Delete bytes-fixed.bin"
-      - row "Select hello-fixed.txt hello-fixed.txt 40 Bytes 2026-12-14 View hello-fixed.txt Download hello-fixed.txt Rename hello-fixed.txt Delete hello-fixed.txt":
+      - row "Select hello-fixed.txt hello-fixed.txt 40 Bytes 2026-12-15 View hello-fixed.txt Download hello-fixed.txt Rename hello-fixed.txt Delete hello-fixed.txt":
         - cell "Select hello-fixed.txt":
           - checkbox "Select hello-fixed.txt"
         - cell "hello-fixed.txt":
           - button "hello-fixed.txt" [disabled]
         - cell "40 Bytes"
-        - cell "2026-12-14"
+        - cell "2026-12-15"
         - cell "View hello-fixed.txt Download hello-fixed.txt Rename hello-fixed.txt Delete hello-fixed.txt":
           - button "View hello-fixed.txt": View
           - button "Download hello-fixed.txt"

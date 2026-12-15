@@ -1,4 +1,6 @@
 # http://localhost:<port>/jobs/memory-tidy/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -20,7 +22,8 @@
   - link "Settings":
     - /url: /settings
 - main:
-  - button "Back"
+  - link "Back":
+    - /url: /jobs
   - heading "memory-tidy" [level=1]
   - text: Completed
   - button "Re-run"

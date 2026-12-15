@@ -56,7 +56,7 @@ export function RoutineRow({
               type="button"
               onClick={onEdit}
               aria-label={`Edit ${routine.name}`}
-              className="truncate text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
+              className="truncate text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {routine.name}
             </button>

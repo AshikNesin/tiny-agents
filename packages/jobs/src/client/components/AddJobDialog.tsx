@@ -4,6 +4,7 @@ import {
   DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -29,7 +30,7 @@ export function AddJobDialog() {
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Add new job</DialogTitle>
+          <DialogTitle>New job</DialogTitle>
           <DialogDescription>Manually trigger a background job</DialogDescription>
         </DialogHeader>
         <AddJobForm onDone={() => setOpen(false)} />
@@ -67,25 +68,27 @@ function AddJobForm({ onDone }: { onDone: () => void }) {
   );
 
   return (
-    <DialogBody className="space-y-5">
-      <Field label="Job type" htmlFor="job-name">
-        <JobTypeSelect id="job-name" value={name} onChange={setName} />
-      </Field>
-      <Field
-        label="Job data (JSON)"
-        htmlFor="job-data"
-        hint="The payload passed to the job handler."
-      >
-        <JobDataEditor value={data} onChange={setData} />
-      </Field>
-      <div className="flex justify-end gap-2 pt-1">
+    <>
+      <DialogBody className="space-y-5">
+        <Field label="Job type" htmlFor="job-name">
+          <JobTypeSelect id="job-name" value={name} onChange={setName} />
+        </Field>
+        <Field
+          label="Job data (JSON)"
+          htmlFor="job-data"
+          hint="The payload passed to the job handler."
+        >
+          <JobDataEditor value={data} onChange={setData} />
+        </Field>
+      </DialogBody>
+      <DialogFooter>
         <Button variant="outline" onClick={onDone}>
           Cancel
         </Button>
         <Button onClick={() => void add.run()} disabled={add.isPending}>
           Add job
         </Button>
-      </div>
-    </DialogBody>
+      </DialogFooter>
+    </>
   );
 }

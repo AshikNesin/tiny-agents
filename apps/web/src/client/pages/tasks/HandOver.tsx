@@ -35,7 +35,7 @@ import { QUIET_SELECT } from "./task-ui";
 
 const ANY_BOT = "any";
 
-const QUIET_BUTTON = "text-muted-foreground h-7 rounded-lg px-2 text-[13px] font-normal";
+const QUIET_BUTTON = "text-muted-foreground h-7 rounded-lg px-2 text-ui font-normal";
 
 export function HandOver({
   bots,
@@ -196,7 +196,7 @@ export function HandOver({
                 : "What do you want done?"
           }
           aria-label="What do you want done?"
-          className="max-h-60 min-h-13 resize-none rounded-none border-0 bg-transparent px-4 pt-3.5 pb-1.5 text-[15px] leading-6 shadow-none focus-visible:ring-0 md:text-[15px] dark:bg-transparent"
+          className="max-h-60 min-h-13 resize-none rounded-none border-0 bg-transparent px-4 pt-3.5 pb-1.5 text-md leading-6 shadow-none focus-visible:ring-0 md:text-md dark:bg-transparent"
         />
         {!focused && !text && (
           <span
@@ -283,7 +283,7 @@ export function HandOver({
         </div>
       </form>
       {noModel ? (
-        <p role="status" className="text-muted-foreground mt-3 px-2 text-[13px]">
+        <p role="status" className="text-muted-foreground mt-3 px-2 text-ui">
           {anyProvider ? "No model can run right now" : "No model is set up yet"}, so{" "}
           {noBots ? "a bot has nothing to think with" : "bots can't start work"}.{" "}
           <Link to="/settings/models" className="text-foreground underline underline-offset-4">
@@ -293,7 +293,7 @@ export function HandOver({
         </p>
       ) : (
         noBots && (
-          <p role="status" className="text-muted-foreground mt-3 px-2 text-[13px]">
+          <p role="status" className="text-muted-foreground mt-3 px-2 text-ui">
             You have no bots yet, so there is no one to hand work to.{" "}
             <button
               type="button"

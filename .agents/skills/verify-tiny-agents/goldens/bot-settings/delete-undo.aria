@@ -1,0 +1,43 @@
+# http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /
+  - button "Hide sidebar"
+  - navigation "Primary":
+    - button "Search ⌘K"
+    - link "Home":
+      - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
+      - listitem:
+        - link "Other Bot fixed":
+          - /url: /chats/<id1>
+        - button "Other Bot fixed actions"
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
+- main:
+  - heading "Other Bot fixed menu" [level=1]:
+    - button "Other Bot fixed menu": Other Bot fixed
+  - button "Reset context" [disabled]
+  - button "Open live view"
+  - heading "Other Bot fixed" [level=2]
+  - textbox "Message Other Bot fixed"
+  - button "Add files"
+  - button "Model": Test Model (faux)
+  - button "Voice input"
+  - button "Send message" [disabled]
+- region "Notifications alt+T":
+  - list:
+    - listitem:
+      - text: Deleted Renamed Bot fixed
+      - button "Undo"

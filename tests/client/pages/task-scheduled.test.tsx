@@ -143,6 +143,24 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     api.get("/bots", () => [helperBot]);
   });
 
+  it("says the schedules failed to load, not that nothing is scheduled, and retries", async () => {
+    let fail = true;
+    api.get("/routines", () => {
+      if (fail) throw new ApiFailure(500, "Internal server error");
+      return [routine];
+    });
+    api.get("/routines/runs/recent", (): RoutineRuns => ({ runs: [] }));
+    const user = userEvent.setup();
+    mount();
+
+    expect(await screen.findByText("Couldn't load schedules")).toBeTruthy();
+    expect(screen.queryByText("Nothing is scheduled")).toBeNull();
+
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect((await screen.findAllByText("morning-digest")).length).toBeGreaterThan(0);
+  });
+
   it("renders schedule cards and recent executions in IST", async () => {
     loadPage([routine, { ...routine, id: "r2", name: "evening-digest" }]);
     mount();

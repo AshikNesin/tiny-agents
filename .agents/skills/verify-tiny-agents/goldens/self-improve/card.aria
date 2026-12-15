@@ -1,4 +1,6 @@
 # http://localhost:<port>/chats/<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -28,20 +30,20 @@
 - main:
   - heading "Improve Bot fixed menu" [level=1]:
     - button "Improve Bot fixed menu": Improve Bot fixed
-  - button "Past chats"
-  - button "New chat" [disabled]
+  - button "Reset context"
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: /improve
       - button "Copy message"
-      - time: 06:30 AM
-      - 'heading "Improve Bot fixed wants to update own instructions: “Self-improvement e2e: append this line.”" [level=3]'
-      - button "Approve"
-      - button "Deny"
-      - button "Always allow"
-      - button "Allow for every bot"
+      - time: 6:30 AM
+      - 'group "Improve Bot fixed wants to update own instructions: “Self-improvement e2e: append this line.”"':
+        - text: "Improve Bot fixed wants to update own instructions: “Self-improvement e2e: append this line.” update_instructions"
+        - button "Always allow"
+        - button "Allow for every bot"
+        - button "Deny"
+        - button "Approve"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Improve Bot fixed"
   - button "Add files"

@@ -1,4 +1,6 @@
-# http://localhost:<port>/memory
+# http://localhost:<port>/memory?bot=<id1>
+- link "Skip to content":
+  - /url: "#main"
 - complementary "Settings":
   - link "Back":
     - /url: /
@@ -8,12 +10,6 @@
       - listitem:
         - link "Account":
           - /url: /settings/account
-      - listitem:
-        - link "Appearance":
-          - /url: /settings/appearance
-      - listitem:
-        - link "Security":
-          - /url: /settings/security
       - listitem:
         - link "Notifications":
           - /url: /settings/notifications
@@ -40,23 +36,17 @@
     - paragraph: System
     - list:
       - listitem:
-        - link "MCP":
-          - /url: /settings/mcp
-      - listitem:
         - link "Features":
           - /url: /settings/features
       - listitem:
-        - link "Configuration":
-          - /url: /settings/configuration
-      - listitem:
-        - link "Backup":
-          - /url: /settings/backup
-      - listitem:
-        - link "Updates":
-          - /url: /settings/updates
+        - link "Use from other apps":
+          - /url: /settings/mcp
       - listitem:
         - link "T3 Code":
           - /url: /settings/t3code
+      - listitem:
+        - link "Server":
+          - /url: /settings/server
 - main:
   - heading "Memory" [level=1]
   - button "Export"
@@ -66,7 +56,7 @@
     - button "New shared topic"
     - list:
       - listitem:
-        - button "USER.md Empty 0 / 1,800"
+        - button "About you USER.md · Empty 0 / 1,800"
   - region "Memory Bot fixed memory":
     - heading "Memory Bot fixed" [level=2]
     - switch "Turn off memory for Memory Bot fixed" [checked]
@@ -74,7 +64,7 @@
     - button "New topic for Memory Bot fixed"
     - list:
       - listitem:
-        - button "MEMORY.md You a few seconds ago 25 / 3,200" [expanded]
+        - button "What Memory Bot fixed remembers MEMORY.md · You a few seconds ago 25 / 3,200" [expanded]
         - button "History for MEMORY.md"
         - textbox "MEMORY.md":
           - /placeholder: Durable notes and decisions for Memory Bot fixed…

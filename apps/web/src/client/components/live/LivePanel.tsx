@@ -106,7 +106,7 @@ export function LivePanel<S extends PanelStatus, L, I extends PageItem>({
   const [display, setDisplay] = useState<{ width: number; height: number } | null>(null);
   const { offset, startDrag } = usePipPosition(panelRef);
   const sizing = fullscreen
-    ? "fixed inset-0 z-40 w-full bg-background"
+    ? "fixed inset-0 z-40 w-full bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
     : pip
       ? PIP_SIZING
       : panel.width.docked;

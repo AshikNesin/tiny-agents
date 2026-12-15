@@ -8,7 +8,7 @@ export async function login(page: Page): Promise<void> {
     page.waitForResponse(
       (r) => r.url().endsWith("/api/v1/auth/login") && r.request().method() === "POST",
     ),
-    page.getByRole("button", { name: "Sign In", exact: true }).click(),
+    page.getByRole("button", { name: "Sign in", exact: true }).click(),
   ]);
   expect(
     response.status(),

@@ -14,7 +14,7 @@ import { ChatWorkspace } from "./pages/chats/ChatsLayout";
 import { Login } from "@groot/shell/pages/auth/Login";
 import { Setup } from "@groot/shell/pages/auth/Setup";
 import { Consent } from "@groot/shell/pages/oauth/Consent";
-import { GrootUIProvider, LoadingState } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui";
 import { ShellProvider, type ShellConfig } from "@groot/shell/lib/shell-config";
 import { Settings as SettingsIcon } from "lucide-react";
 import { AppShell } from "./components/shell/AppShell";
@@ -22,6 +22,7 @@ import { BrandMark } from "./components/shell/BrandMark";
 import { APP_NAV, guestNav } from "./components/shell/nav";
 import { isGuestPage } from "../shared/guest-access";
 import { SCHEDULED_PATH } from "../shared/routines-schedule";
+import { ShellSkeleton } from "./components/shell/PageSkeleton";
 import { openSidebar } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
 import { onNotificationNavigate } from "./lib/pwa";
@@ -101,13 +102,13 @@ function GuestGate() {
   const { pathname } = useLocation();
   if (role === "owner" || isGuestPage(pathname)) {
     return (
-      <Suspense fallback={<LoadingState />}>
+      <Suspense fallback={<ShellSkeleton />}>
         <Outlet />
       </Suspense>
     );
   }
   if (role === "guest") return <Navigate to="/chats" replace />;
-  return null;
+  return role === "loading" ? <ShellSkeleton /> : null;
 }
 
 function HomeRedirect() {
@@ -123,7 +124,7 @@ export const appRoutes: RouteObject[] = [
       { path: "/setup", element: <Setup /> },
       {
         element: (
-          <ProtectedRoute>
+          <ProtectedRoute pending={<ShellSkeleton />}>
             <Outlet />
           </ProtectedRoute>
         ),

@@ -11,7 +11,7 @@ await journey(
     await step("wrong password shows human error and stays on /login", async () => {
       await page.getByLabel("Email", { exact: true }).fill(DEMO.email);
       await page.getByLabel(/password/i).fill("not-the-password");
-      await page.getByRole("button", { name: "Sign In", exact: true }).click();
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await expect(page.getByText("Invalid email or password.")).toBeVisible();
       await expect(page).toHaveURL(/\/login/);
       await expect(page.getByText(/Request failed with status code/)).toHaveCount(0);
