@@ -35,18 +35,26 @@ type Verdict = { addresses: string[] } | { refused: true } | { failed: string };
 const resolveAll: ResolveHost = async (hostname) =>
   (await lookup(hostname, { all: true, verbatim: true })).map((entry) => entry.address);
 
-function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+function within<T>(promise: Promise<T>, ms: number, signal: AbortSignal): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort = () => {};
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("lookup timed out")), ms);
+    onAbort = () => reject(new Error("the proxy closed"));
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
   });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  return Promise.race([promise, timeout]).finally(() => {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
+  });
 }
 
 function decideEgress(
   host: string,
   exempt: ReadonlySet<string>,
-  resolveHost: ResolveHost = resolveAll,
+  resolveHost: ResolveHost | undefined,
+  closing: AbortSignal,
 ): Promise<Verdict> {
   const lower = host.toLowerCase();
   const bare = lower.replace(/^\[|\]$/g, "");
@@ -55,7 +63,7 @@ function decideEgress(
   const exemptAddress = (address: string) => exempt.has(address) || exempt.has(`[${address}]`);
   const addresses = isIP(bare)
     ? Promise.resolve([bare])
-    : within(resolveHost(name), LOOKUP_TIMEOUT_MS);
+    : within((resolveHost ?? resolveAll)(name), LOOKUP_TIMEOUT_MS, closing);
   return addresses.then(
     (list): Verdict => {
       if (list.length === 0) return { failed: `${name} did not resolve` };
@@ -114,6 +122,7 @@ function dial(address: string, port: number, track: (socket: Socket) => void): P
 export async function startEgressProxy(options: EgressProxyOptions): Promise<EgressProxy> {
   const { exempt, resolveHost } = options;
   const open = new Set<Duplex>();
+  const closing = new AbortController();
   let closed = false;
   const track = (socket: Duplex) => {
     if (closed) return void socket.destroy();
@@ -133,7 +142,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
       res.writeHead(400).end();
       return;
     }
-    const verdict = await decideEgress(target.hostname, exempt, resolveHost);
+    const verdict = await decideEgress(target.hostname, exempt, resolveHost, closing.signal);
     if ("refused" in verdict) {
       res.writeHead(403, { [REFUSED_HEADER]: "private-address", "content-type": "text/plain" });
       res.end(REFUSED_MESSAGE);
@@ -180,7 +189,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
     client.on("error", () => client.destroy());
     const authority = splitAuthority(req.url ?? "");
     if (!authority) return refuseTunnel(client, "400 Bad Request", false);
-    const verdict = await decideEgress(authority.host, exempt, resolveHost);
+    const verdict = await decideEgress(authority.host, exempt, resolveHost, closing.signal);
     if ("refused" in verdict) return refuseTunnel(client, "403 Forbidden", true);
     if ("failed" in verdict) return refuseTunnel(client, "502 Bad Gateway", false);
     let upstream: Socket;
@@ -230,6 +239,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
     close: () =>
       new Promise<void>((resolve) => {
         closed = true;
+        closing.abort();
         for (const socket of open) socket.destroy();
         server.close(() => resolve());
       }),

@@ -110,6 +110,30 @@ describe("the browser's egress proxy", () => {
     expect(target.hits).toEqual(["/files"]);
     expect(lookups).toBe(1);
   });
+
+  it("closing it cancels a lookup still in flight, so no lookup timer outlives the proxy", async () => {
+    const timers = () => process.getActiveResourcesInfo().filter((kind) => kind === "Timeout");
+    const before = timers().length;
+    let looking!: () => void;
+    const lookupStarted = new Promise<void>((resolve) => (looking = resolve));
+    const proxy = await startEgressProxy({
+      exempt: new Set(),
+      resolveHost: () => {
+        looking();
+        return new Promise<string[]>(() => {});
+      },
+    });
+    const { hostname, port } = new URL(proxy.url);
+    const client = connect({ host: hostname, port: Number(port) });
+    client.on("error", () => {});
+    client.once("connect", () => client.write("CONNECT slow-dns.example:443 HTTP/1.1\r\n\r\n"));
+    await lookupStarted;
+
+    await proxy.close();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(timers().length).toBe(before);
+  });
 });
 
 describe("the browser's egress proxy, with more than one checked address", () => {
