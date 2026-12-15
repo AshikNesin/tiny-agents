@@ -19,7 +19,7 @@ export interface ReviewVerdict {
   error?: string;
 }
 
-export type Reviewer = (input: ReviewInput) => Promise<ReviewVerdict>;
+export type Reviewer = (input: ReviewInput) => Promise<ReviewVerdict | undefined>;
 
 export interface ReviewEvent {
   tool: string;
@@ -109,6 +109,7 @@ export function createReviewer(
   options: { timeoutMs?: number; onReview?: (event: ReviewEvent) => void } = {},
 ): Reviewer {
   return async (input) => {
+    if (classifier.configured === false) return undefined;
     const started = Date.now();
     let verdict: ReviewVerdict;
     try {

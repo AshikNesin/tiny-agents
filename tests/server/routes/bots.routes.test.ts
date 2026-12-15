@@ -12,6 +12,7 @@ import {
   type BotChatEvent,
 } from "../../../apps/web/src/server/api/bots/bots.events";
 import { botToolkits } from "../../../apps/web/src/server/api/bots/bot-toolkits";
+import { outsideCallerConfig } from "../../../apps/web/src/server/api/bots/bots.conversation";
 import { InvalidAnswersError } from "../../../packages/agent/src/toolkits/questions";
 import { CHAT_WINDOW } from "../../../packages/agent/src/transcript";
 import type { AgentRuntime } from "../../../packages/agent/src/index";
@@ -169,7 +170,7 @@ describe("Bots API routes", () => {
     expect(agentRuntime.createConversation).toHaveBeenCalledWith({
       modelId: createPayload.modelId,
       systemPrompt: createPayload.systemPrompt,
-      capabilities: { enabled, permissions: {} },
+      capabilities: { enabled, permissions: {}, autoReview: true },
     });
 
     const bot = await findBot(response.body.data.id);
@@ -259,7 +260,7 @@ describe("Bots API routes", () => {
     expect(agentRuntime.configure).toHaveBeenCalledWith(conv(bot), {
       modelId: TEST_MODEL,
       systemPrompt: "Use bullet points.",
-      capabilities: { enabled, permissions: {} },
+      capabilities: { enabled, permissions: {}, autoReview: true },
     });
     await expect(findBot(bot.id)).resolves.toMatchObject({
       name: "Edited helper",
@@ -518,6 +519,7 @@ describe("Bots API routes", () => {
         capabilities: {
           enabled: enabled,
           permissions: { web_fetch: "ask" },
+          autoReview: true,
         },
       }),
     );
@@ -534,17 +536,18 @@ describe("Bots API routes", () => {
       capabilities: {
         enabled: enabled,
         permissions: { web_fetch: "off" },
+        autoReview: true,
       },
     });
   });
 
-  it("stores the auto-review switch and hands it to the conversation only when on", async () => {
+  it("always enables auto-review for normal bot conversations and keeps it off for outside callers", async () => {
     const created = await call("/api/v1/bots", { method: "POST", json: createPayload });
     expect(created.status).toBe(201);
     expect(created.body.data.autoReview).toBe(false);
-    const off = { enabled: enabled, permissions: {} };
+    const expected = { enabled: enabled, permissions: {}, autoReview: true };
     expect(agentRuntime.createConversation).toHaveBeenLastCalledWith(
-      expect.objectContaining({ capabilities: off }),
+      expect.objectContaining({ capabilities: expected }),
     );
 
     const on = await call(`/api/v1/bots/${created.body.data.id}`, {
@@ -555,7 +558,7 @@ describe("Bots API routes", () => {
     expect(on.body.data.autoReview).toBe(true);
     expect(agentRuntime.configure).toHaveBeenLastCalledWith(
       conv(created.body.data),
-      expect.objectContaining({ capabilities: { ...off, autoReview: true } }),
+      expect.objectContaining({ capabilities: expected }),
     );
 
     const offAgain = await call(`/api/v1/bots/${created.body.data.id}`, {
@@ -565,8 +568,11 @@ describe("Bots API routes", () => {
     expect(offAgain.status).toBe(200);
     expect(agentRuntime.configure).toHaveBeenLastCalledWith(
       conv(created.body.data),
-      expect.objectContaining({ capabilities: off }),
+      expect.objectContaining({ capabilities: expected }),
     );
+
+    const outside = await outsideCallerConfig(created.body.data.id, rt);
+    expect(outside.capabilities?.autoReview).toBe(false);
   });
 
   const waitingCard = (name: string, extra: Record<string, unknown> = {}) =>
@@ -601,6 +607,7 @@ describe("Bots API routes", () => {
         capabilities: {
           enabled: enabled,
           permissions: { send_email: "allow" },
+          autoReview: true,
         },
       }),
     );
@@ -1062,6 +1069,7 @@ it("leaves the vision side-call out for a model with native vision", async () =>
     capabilities: {
       enabled: botToolkits({ modelId: "vision-model" }, fake.catalog),
       permissions: {},
+      autoReview: true,
     },
   });
   const created = await call("/api/v1/bots", {
@@ -1074,6 +1082,7 @@ it("leaves the vision side-call out for a model with native vision", async () =>
       capabilities: {
         enabled: botToolkits({ modelId: "vision-model" }, fake.catalog),
         permissions: {},
+        autoReview: true,
       },
     }),
   );
