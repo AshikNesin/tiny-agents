@@ -61,7 +61,10 @@ export function PageLayout({
         {titleAdornment}
         {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>}
       </header>
-      <PageContainer maxWidth={maxWidth} className="w-full flex-1 px-4 pb-16 pt-6 sm:px-6">
+      <PageContainer
+        maxWidth={maxWidth}
+        className="w-full flex-1 px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+1.5rem))] pt-6 sm:px-6"
+      >
         {breadcrumb && <div className="mb-4">{breadcrumb}</div>}
         {description && <div className="mb-6 text-sm text-muted-foreground">{description}</div>}
         <div className="space-y-8">{children}</div>

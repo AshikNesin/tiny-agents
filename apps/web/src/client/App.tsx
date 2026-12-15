@@ -24,6 +24,7 @@ import { isGuestPage } from "../shared/guest-access";
 import { SCHEDULED_PATH } from "../shared/routines-schedule";
 import { openSidebar } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
+import { onNotificationNavigate } from "./lib/pwa";
 
 function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
   return lazy(() => load().then((module) => ({ default: module[name] })));
@@ -177,6 +178,8 @@ function App() {
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
+
+  useEffect(() => onNotificationNavigate((path) => void router.navigate(path)), []);
 
   return <RouterProvider router={router} />;
 }

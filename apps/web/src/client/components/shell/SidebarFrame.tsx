@@ -32,9 +32,9 @@ export function SidebarFrame({ label, children }: { label: string; children: Rea
         aria-label={label}
         inert={offscreen}
         className={cn(
-          "bg-sidebar text-sidebar-foreground border-sidebar-border fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] shrink-0 flex-col border-r transition-transform duration-200 ease-out",
+          "bg-sidebar text-sidebar-foreground border-sidebar-border fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] shrink-0 flex-col border-r pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] transition-transform duration-200 ease-out",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
-          "md:static md:z-auto md:w-64 md:translate-x-0 md:transition-none",
+          "md:static md:z-auto md:w-64 md:translate-x-0 md:pt-0 md:pl-0 md:transition-none",
           collapsed && "md:hidden",
         )}
       >

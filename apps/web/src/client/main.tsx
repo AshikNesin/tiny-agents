@@ -1,8 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { setDefaultTheme, initTheme } from "@groot/shell/lib/theme";
+import { setDefaultTheme, initTheme, resolveTheme } from "@groot/shell/lib/theme";
 import { ShellQueryProvider, createShellQueryClient } from "@groot/shell/lib/query-client";
 import App from "./App";
+import { registerServiceWorker, syncThemeColor } from "./lib/pwa";
 import "@fontsource-variable/inter";
 import "@groot/shell/index.css";
 import "streamdown/styles.css";
@@ -27,7 +28,8 @@ window.setTimeout(() => {
 }, 10_000);
 
 setDefaultTheme("dark");
-initTheme();
+syncThemeColor(resolveTheme(initTheme()));
+registerServiceWorker();
 
 const queryClient = createShellQueryClient({ mutations: { retry: 1 } });
 
