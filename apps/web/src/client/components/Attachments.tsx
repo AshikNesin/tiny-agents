@@ -7,6 +7,7 @@ import { uploadUrl } from "../lib/uploads-api";
 import { humanSize, type StagedUpload } from "../lib/staged-uploads";
 import { FilePreviewDialog, statusLabel, useUploadStatus } from "./FilePreview";
 import { Spinner } from "./ui/spinner";
+import { cn } from "@groot/ui/lib/utils";
 
 const NO_FILE: AttachmentRef = { uploadId: "", kind: "image", name: "", mimeType: "", size: 0 };
 
@@ -23,9 +24,10 @@ export function StagedAttachment({
   const label = statusLabel(live);
   return (
     <div
-      className={`bg-muted/50 relative size-14 shrink-0 overflow-hidden rounded-lg border ${
-        failed ? "border-destructive" : "border-border"
-      }`}
+      className={cn(
+        "bg-muted/50 relative size-14 shrink-0 overflow-hidden rounded-lg border",
+        failed ? "border-destructive" : "border-border",
+      )}
     >
       {attachment.previewUrl ? (
         <img
@@ -94,7 +96,7 @@ function FileChip({ file, onOpen }: { file: AttachmentRef; onOpen: () => void })
       >
         <FileText className="text-muted-foreground size-3.5 shrink-0" />
         <span className="truncate">{file.name}</span>
-        <span className={`shrink-0 ${failed ? "text-destructive" : "text-muted-foreground"}`}>
+        <span className={cn("shrink-0", failed ? "text-destructive" : "text-muted-foreground")}>
           {label ?? humanSize(file.size)}
         </span>
       </button>

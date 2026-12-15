@@ -19,7 +19,7 @@ export function ModelWarning({ anyEnabled }: { anyEnabled: boolean | undefined }
 export function EditingBanner({ onCancel }: { onCancel: () => void }) {
   return (
     <div role="status" data-testid="editing-banner" className="px-4 pt-2">
-      <p className="text-muted-foreground mx-auto flex w-full max-w-[46rem] items-center gap-2 px-1 text-xs">
+      <p className="text-muted-foreground mx-auto flex w-full max-w-184 items-center gap-2 px-1 text-xs">
         <span className="min-w-0 flex-1 truncate">
           <span className="text-foreground">Editing your last message</span> · sending goes back to
           before it

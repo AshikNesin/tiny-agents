@@ -10,7 +10,7 @@ import { useModalPresence } from "../motion";
 
 const overlayClass = "fixed inset-0 isolate z-50 bg-black/40 dark:bg-black/70";
 const panelClass =
-  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[400px] flex-col gap-4 rounded-2xl border border-border bg-popover p-5 text-sm text-popover-foreground shadow-xl outline-none";
+  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-100 flex-col gap-4 rounded-2xl border border-border bg-popover p-5 text-sm text-popover-foreground shadow-xl outline-none";
 const panelInitial = { opacity: 0, scale: 0.97, x: "-50%", y: "-50%" };
 const panelAnimate = (open: boolean) => ({
   opacity: open ? 1 : 0,

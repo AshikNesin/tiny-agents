@@ -385,8 +385,8 @@ export function CommandPalette({
                 className={cn(
                   "h-8 rounded-md text-sm",
                   destructive.has(item.value) && "text-destructive",
-                  needsYouValues.has(item.value) && "[&_svg]:text-warning",
                 )}
+                iconClassName={needsYouValues.has(item.value) ? "text-warning" : undefined}
               />
             );
           }}

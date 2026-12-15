@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { boundaryOverrides } from "./scripts/lint/boundaries";
+import { outtrueOverrides, outtrueSettings } from "./scripts/lint/outtrue";
 import { MODULE_MOCK_OR_FAKE_TIMERS, suitesMatching } from "./tests/isolated-suites";
 import { DurationSequencer } from "./tests/sequencer";
 
@@ -159,6 +160,7 @@ export default defineConfig({
     ],
     plugins: ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y", "import", "vitest"],
     categories: { correctness: "error", suspicious: "error", perf: "error" },
+    settings: outtrueSettings,
     rules: {
       "no-unused-vars": "error",
       eqeqeq: ["error", "smart"],
@@ -223,6 +225,7 @@ export default defineConfig({
     },
     overrides: [
       ...boundaryOverrides("./scripts/lint/repo-plugin.mjs"),
+      ...outtrueOverrides(),
       {
         files: ["apps/**", "packages/**"],
         rules: { "vitest/no-commented-out-tests": "off" },

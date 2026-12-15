@@ -243,7 +243,7 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
       <TaskFacts task={task} onChanged={onChanged} />
       <TaskHandoffs task={task} />
       {task.trouble && (
-        <div className="mx-auto w-full max-w-[46rem] shrink-0 px-4 pt-3">
+        <div className="mx-auto w-full max-w-184 shrink-0 px-4 pt-3">
           <Alert variant="destructive">
             <TriangleAlert />
             <AlertTitle>It went wrong</AlertTitle>
@@ -316,7 +316,7 @@ function TaskHandoffs({ task }: { task: Task }) {
   return (
     <section
       aria-label="Handed to T3 Code"
-      className="border-border mx-auto w-full max-w-[46rem] shrink-0 border-b px-4 py-2"
+      className="border-border mx-auto w-full max-w-184 shrink-0 border-b px-4 py-2"
     >
       <h2 className="text-muted-foreground py-1 text-[13px]">Handed to T3 Code</h2>
       <ul role="list" className="divide-border divide-y">

@@ -52,6 +52,7 @@ function RowStatus({
   if (waiting > 0) {
     return (
       <span
+        role="img"
         aria-label={waitingLabel(bot)}
         className="bg-warning/15 text-warning flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[11px] font-medium tabular-nums"
       >
@@ -70,7 +71,11 @@ function RowStatus({
   }
   if (unread && !active) {
     return (
-      <span aria-label="Unread" className="bg-foreground block size-1.5 shrink-0 rounded-full" />
+      <span
+        role="img"
+        aria-label="Unread"
+        className="bg-foreground block size-1.5 shrink-0 rounded-full"
+      />
     );
   }
   return null;

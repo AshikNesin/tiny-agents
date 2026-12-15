@@ -359,13 +359,14 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   return (
     <div
       data-slot="chat-composer"
-      className={`px-4 pt-2 ${
+      className={cn(
+        "px-4 pt-2",
         coarsePointer
           ? "pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-          : "pb-[max(1.5rem,env(safe-area-inset-bottom))]"
-      }`}
+          : "pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+      )}
     >
-      <div className="relative mx-auto max-w-[46rem]">
+      <div className="relative mx-auto max-w-184">
         {canAnswer && !modelKnown && (
           <p className="text-muted-foreground mb-1.5 flex items-center gap-1 px-1 text-xs">
             <span className="truncate">{bot.modelId} is no longer in the model catalog</span>
@@ -474,7 +475,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             rows={1}
             disabled={!enabled}
             readOnly={dictation.active}
-            className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-[3.25rem] w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.5] outline-none disabled:opacity-50 md:text-[15px]"
+            className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-13 w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.5] outline-none disabled:opacity-50 md:text-[15px]"
           />
           {busy && coarsePointer && (
             <p
@@ -605,9 +606,10 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
           <p
             aria-hidden={!busy && !mentionTip}
             data-testid="composer-hint"
-            className={`text-muted-foreground/70 pointer-events-none absolute inset-x-0 top-full mt-1 truncate text-center text-[11px] leading-4 transition-opacity duration-200 ${
-              busy || mentionTip ? "opacity-100" : "opacity-0"
-            }`}
+            className={cn(
+              "text-muted-foreground/70 pointer-events-none absolute inset-x-0 top-full mt-1 truncate text-center text-[11px] leading-4 transition-opacity duration-200",
+              busy || mentionTip ? "opacity-100" : "opacity-0",
+            )}
           >
             {busy ? "Enter steers · Alt+Enter queues · Esc stops" : "Type @ to tag another bot"}
           </p>

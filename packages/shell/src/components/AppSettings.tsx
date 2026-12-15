@@ -31,7 +31,7 @@ function AppSettingsSkeleton() {
         </div>
         <div className="space-y-1.5">
           <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-[400px] w-full" />
+          <Skeleton className="h-100 w-full" />
         </div>
       </div>
     </div>
@@ -216,7 +216,7 @@ export function AppSettings() {
               </Field>
               <Field label="JSON value" htmlFor="jsonEditor">
                 <div className="overflow-hidden rounded-lg border border-input">
-                  <Suspense fallback={<div className="h-[400px]" />}>
+                  <Suspense fallback={<div className="h-100" />}>
                     <CodeMirrorEditor
                       value={draft.jsonValue}
                       height="400px"

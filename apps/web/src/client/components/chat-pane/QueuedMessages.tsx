@@ -18,10 +18,7 @@ export function QueuedMessages({
   const reduceMotion = useReducedMotion() ?? false;
   return (
     <div className="px-4 pt-2">
-      <ul
-        className="mx-auto flex w-full max-w-[46rem] flex-col gap-1.5"
-        aria-label="Waiting to send"
-      >
+      <ul className="mx-auto flex w-full max-w-184 flex-col gap-1.5" aria-label="Waiting to send">
         <AnimatePresence initial={false}>
           {held.map((item) => (
             <QueuedMessageView

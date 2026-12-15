@@ -33,11 +33,13 @@ import { openFeedback } from "../../lib/feedback";
 import { useKeyCommands } from "../keys";
 import { useSignOut } from "./sign-out";
 import { Kbd, NavRow, SIDEBAR_ICON_BUTTON, SIDEBAR_ROW, SidebarFrame } from "./SidebarFrame";
+import { cn } from "@groot/ui/lib/utils";
 
 function NeedsYou({ count }: { count: number }) {
   if (count === 0) return null;
   return (
     <span
+      role="img"
       aria-label={`${count} ${count === 1 ? "needs" : "need"} you`}
       className="bg-warning/15 text-warning flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[11px] font-medium tabular-nums"
     >
@@ -101,7 +103,7 @@ export function AppSidebar() {
           onClick={toggleSidebar}
           aria-label="Hide sidebar"
           title={`Hide sidebar (${formatShortcut("mod+b", mac).join(mac ? "" : " ")})`}
-          className={`${SIDEBAR_ICON_BUTTON} max-md:hidden`}
+          className={cn(SIDEBAR_ICON_BUTTON, "max-md:hidden")}
         >
           <PanelLeft className="size-4" />
         </button>
@@ -144,7 +146,7 @@ export function AppSidebar() {
                 type="button"
                 aria-label="Account"
                 title={accountName}
-                className={`${SIDEBAR_ROW} min-w-0 flex-1`}
+                className={cn(SIDEBAR_ROW, "min-w-0 flex-1")}
               />
             }
           >
