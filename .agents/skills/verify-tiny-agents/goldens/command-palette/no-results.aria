@@ -1,17 +1,23 @@
 # http://localhost:<port>/tasks
 - region "Notifications alt+T"
-- dialog "Command menu":
-  - heading "Command menu" [level=2]
-  - paragraph: Search for a command to run.
+- dialog "Command palette":
+  - heading "Command palette" [level=2]
+  - paragraph: Search pages, bots, tasks, or run a quick action.
   - combobox "Type a command or search…" [expanded]: zzz-no-such-thing-fixed
   - tablist "Filter results":
     - tab "All" [selected]
     - tab "Actions"
+    - tab "Chat actions"
     - tab "Bots"
+    - tab "Bot actions"
     - tab "Navigation"
     - tab "Settings"
     - tab "Theme"
     - tab "Account"
   - listbox:
-    - status: No results found.
-  - text: Select ↑ ↓ Tabs ← → Close Esc
+    - group "Quick actions":
+      - text: Quick actions
+      - option "Hand over zzz-no-such-thing-fixed Auto" [selected]
+      - option "Hand over to a specific bot… Pick which bot takes this"
+      - option "Add to-do zzz-no-such-thing-fixed"
+  - text: Select ↑ ↓ Tabs ← → Close Esc Hand over ↵

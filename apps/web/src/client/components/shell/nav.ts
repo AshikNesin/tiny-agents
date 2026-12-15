@@ -18,6 +18,7 @@ export interface AppNavItem {
   icon: LucideIcon;
   to: string;
   feature?: FeatureName;
+  keywords?: string[];
 }
 
 export const PRIMARY_NAV: AppNavItem[] = [
@@ -35,7 +36,12 @@ export const LIBRARY_NAV: AppNavItem[] = [
   { label: "Skills", icon: Sparkles, to: "/skills" },
   { label: "Memory", icon: Brain, to: "/memory" },
   { label: "Connections", icon: Plug, to: "/connections" },
-  { label: "Vault", icon: KeyRound, to: "/vault" },
+  {
+    label: "Vault",
+    icon: KeyRound,
+    to: "/vault",
+    keywords: ["api key", "secret", "password", "login", "credential", "token"],
+  },
 ];
 
 export const APP_NAV: AppNavItem[] = [...PRIMARY_NAV, ...TOOL_NAV, ...LIBRARY_NAV];

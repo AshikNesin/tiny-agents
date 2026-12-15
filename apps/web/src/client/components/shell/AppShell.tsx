@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { matchPath, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Bot,
   CalendarClock,
   Keyboard,
   LogOut,
@@ -34,6 +33,7 @@ import { useSearchCommandGroups } from "./search-commands";
 import { usePastChatsByBot } from "../../queries/bots";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { sidebarCommand } from "./sidebar-command";
+import { botActionGroup, botChatGroup, createCommands, themeSwitchCommand } from "./bot-commands";
 import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BADGED_FAVICON, documentTitle, waitingCount } from "../../lib/attention";
@@ -97,21 +97,7 @@ export function AppShell() {
   useEffect(() => setMobileOpen(false), [pathname, setMobileOpen]);
 
   const commandGroups = useMemo<CommandGroupEntry[]>(() => {
-    const botGroup: CommandGroupEntry[] =
-      bots.length === 0
-        ? []
-        : [
-            {
-              heading: "Bots",
-              items: bots.map((bot) => ({
-                id: bot.id,
-                label: `Chat with ${bot.name}`,
-                keywords: [bot.name],
-                icon: Bot,
-                onSelect: () => navigate(`/chats/${bot.id}`),
-              })),
-            },
-          ];
+    const botGroup = botChatGroup(bots, navigate);
     const chatActions: CommandGroupEntry[] =
       keyCommands.length > 0
         ? [
@@ -151,11 +137,14 @@ export function AppShell() {
                   shortcut: NEW_BOT_KEYS,
                   onSelect: openCreateBot,
                 },
+                ...createCommands(navigate),
               ]),
+          themeSwitchCommand(resolvedTheme, setTheme),
         ],
       },
       ...chatActions,
       ...botGroup,
+      ...(restricted ? [] : botActionGroup(bots, navigate)),
       ...search.rest,
       ...pastChatGroup(searchable, pastChats, navigate),
       {
@@ -165,6 +154,7 @@ export function AppShell() {
           ...navItems.map((item) => ({
             label: item.label,
             icon: item.icon,
+            ...(item.keywords ? { keywords: item.keywords } : {}),
             onSelect: () => navigate(item.to),
           })),
           ...(restricted
@@ -217,6 +207,7 @@ export function AppShell() {
     navigate,
     openCreateBot,
     theme,
+    resolvedTheme,
     setTheme,
     signOut,
     openShortcuts,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { parseQuickTask } from "@/lib/task-quick-add";
+import { parseDue, parseQuickTask } from "@/lib/task-quick-add";
 
 const now = new Date(2026, 9, 30, 10, 0);
 
@@ -107,5 +107,42 @@ describe("parseQuickTask", () => {
       title: "send invoice",
       due: new Date(2026, 9, 31, 17, 0),
     });
+  });
+
+  it("drops the word that only joined the title to the date", () => {
+    expect(parseQuickTask("Book a table for four on Friday", now)).toEqual({
+      title: "Book a table for four",
+      due: new Date(2026, 10, 6, 23, 59),
+    });
+    expect(parseQuickTask("Send the deck due by tomorrow", now)).toEqual({
+      title: "Send the deck",
+      due: new Date(2026, 9, 31, 23, 59),
+    });
+    expect(parseQuickTask("Call on friday about rent", now)).toEqual({
+      title: "Call about rent",
+      due: new Date(2026, 10, 6, 23, 59),
+    });
+    expect(parseQuickTask("Shop for groceries", now)).toEqual({ title: "Shop for groceries" });
+  });
+
+  it("reads next week as next Monday", () => {
+    expect(parseQuickTask("Plan the offsite next week", now)).toEqual({
+      title: "Plan the offsite",
+      due: new Date(2026, 10, 2, 23, 59),
+    });
+  });
+});
+
+describe("parseDue", () => {
+  it("reads a due date typed on its own", () => {
+    expect(parseDue("fri 5pm", now)).toEqual(new Date(2026, 10, 6, 17, 0));
+    expect(parseDue("by tomorrow", now)).toEqual(new Date(2026, 9, 31, 23, 59));
+    expect(parseDue("in 3 days", now)).toEqual(new Date(2026, 10, 2, 23, 59));
+  });
+
+  it("refuses words that are not only a date", () => {
+    expect(parseDue("whenever", now)).toBeNull();
+    expect(parseDue("lunch fri", now)).toBeNull();
+    expect(parseDue("", now)).toBeNull();
   });
 });

@@ -29,26 +29,19 @@ import {
 } from "@groot/ui/command-menu";
 import { cn } from "@groot/ui/lib/utils";
 import type { BotListEntry } from "../../../shared/api/bots";
-import type { TaskHandOver } from "../../../shared/api/tasks";
 import { errorMessage } from "../../lib/errors";
 import { parseQuickTask, type QuickTask } from "../../lib/task-quick-add";
 import { TASKS_KEY } from "../../lib/tasks-api";
 import { formatDue } from "../../pages/tasks/task-dates";
 import { DEFAULT_BOT_HINT, defaultFirst } from "../DefaultBotMark";
 import { useTaskMutations } from "../../queries/tasks";
+import { useHandOver } from "../../lib/use-hand-over";
 
 const ALL_TAB = "all";
 const QUICK_PREFIX = "quick::";
 const QUICK_HAND_OVER = `${QUICK_PREFIX}hand-over`;
 const QUICK_PICK_BOT = `${QUICK_PREFIX}pick-bot`;
 const QUICK_ADD_TODO = `${QUICK_PREFIX}add-todo`;
-
-const HAND_OVER_TOAST: Record<TaskHandOver["routed"], (bot: string) => string> = {
-  chosen: (bot) => `Handed to ${bot}`,
-  matched: (bot) => `Handed to ${bot}, the closest match`,
-  default: (bot) => `Handed to ${bot}, your default bot`,
-  usual: (bot) => `Handed to ${bot}, who takes most of your work`,
-};
 
 const PRIORITY_STYLE: Record<
   NonNullable<QuickTask["priority"]>,
@@ -106,29 +99,18 @@ export function CommandPalette({
     [trimmed, restricted, handOverDraft],
   );
 
+  const handOver = useHandOver();
+  const defaultBot = bots.find((bot) => bot.isDefault) ?? null;
   const runHandOver = useCallback(
-    async (text: string, botId?: string) => {
+    async (text: string, botId: string | null) => {
       const request = text.trim();
       if (!request || busy) return;
       setBusy(true);
       setOpen(false);
-      try {
-        const { task, routed } = await mutations.handOver.mutateAsync({
-          text: request,
-          ...(botId ? { botId } : {}),
-        });
-        await queryClient.invalidateQueries({ queryKey: TASKS_KEY });
-        toast.success(HAND_OVER_TOAST[routed](task.bot?.name ?? "a bot"), {
-          description: task.title,
-          action: { label: "Open", onClick: () => navigate(`/tasks/${task.id}`) },
-        });
-      } catch (error) {
-        toast.error(errorMessage(error, "Failed to hand this over"));
-      } finally {
-        setBusy(false);
-      }
+      await handOver({ text: request, botId });
+      setBusy(false);
     },
-    [busy, mutations.handOver, navigate, queryClient, setOpen],
+    [busy, handOver, setOpen],
   );
 
   const runAddTodo = useCallback(
@@ -197,12 +179,12 @@ export function CommandPalette({
       {
         value: QUICK_HAND_OVER,
         label: `Hand over "${trimmed}"`,
-        action: "Hand over",
+        action: defaultBot ? `Hand over to ${defaultBot.name}` : "Hand over",
         icon: Sparkles,
         group: "Quick actions",
         disabled: busy,
         onSelect: () => {
-          void runHandOver(trimmed);
+          void runHandOver(trimmed, defaultBot?.id ?? null);
         },
       },
       ...(bots.length > 0
@@ -244,6 +226,7 @@ export function CommandPalette({
     bots.length,
     runHandOver,
     runAddTodo,
+    defaultBot,
   ]);
 
   const botPickerItems = useMemo<CommandMenuItemData[]>(() => {
@@ -258,7 +241,7 @@ export function CommandPalette({
       group: "Hand over to",
       disabled: busy,
       onSelect: () => {
-        void runHandOver(handOverDraft);
+        void runHandOver(handOverDraft, null);
       },
     };
     const picks = defaultFirst(bots).map((bot): CommandMenuItemData => ({
@@ -349,7 +332,12 @@ export function CommandPalette({
           onKeyDown={handleInputKeyDown}
         />
         {handOverDraft === null && tabs.length > 2 && (
-          <CommandMenuTabs tabs={tabs} value={tab} onValueChange={setTab} />
+          <CommandMenuTabs
+            tabs={tabs}
+            value={tab}
+            onValueChange={setTab}
+            className="max-sm:hidden"
+          />
         )}
         <CommandMenuList
           renderItem={(item) => {
@@ -360,7 +348,7 @@ export function CommandPalette({
                     <span className="text-foreground truncate font-medium">Hand over</span>
                     <span className="text-muted-foreground min-w-0 flex-1 truncate">{trimmed}</span>
                     <PreviewPill className="bg-primary/10 text-primary">
-                      Auto
+                      {defaultBot?.name ?? "Auto"}
                       <ArrowUpRight className="size-3" />
                     </PreviewPill>
                   </span>
@@ -404,7 +392,7 @@ export function CommandPalette({
         >
           <CommandMenuEmpty>No results found.</CommandMenuEmpty>
         </CommandMenuList>
-        <CommandMenuFooter />
+        <CommandMenuFooter className="max-sm:hidden" />
       </CommandMenu>
     </CommandMenuDialog>
   );

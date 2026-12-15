@@ -2,16 +2,18 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@groot/ui/button";
+import { useLeaveTask } from "./task-ui";
 
 export function BackHeader({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+  const { fromHome, leave } = useLeaveTask();
   return (
-    <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
+    <header className="border-border flex min-h-12 shrink-0 items-center gap-2 border-b px-3 py-1.5 sm:px-4">
       <Button
         variant="ghost"
         size="icon-sm"
         className="-ml-1 shrink-0"
         aria-label="Back to Home"
-        render={<Link to="/tasks" />}
+        {...(fromHome ? { onClick: leave } : { render: <Link to="/tasks" /> })}
       >
         <ArrowLeft />
       </Button>

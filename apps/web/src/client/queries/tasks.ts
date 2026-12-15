@@ -11,7 +11,10 @@ import type {
   TaskReplyBody,
   TaskUpdateBody,
 } from "../../shared/api/tasks";
+import type { TaskStatus } from "../../shared/machines/task";
+import { apiClient } from "@groot/shell/lib/api";
 import { TASKS_KEY, tasksApi } from "../lib/tasks-api";
+import { DELETE_HOLD_MS, holdDelete, isHeld } from "../lib/held-delete";
 import { errorMessage } from "../lib/errors";
 import { inboxSections, needsYouCount, type WaitStarts } from "../lib/task-inbox";
 import type { CodeHandoff } from "../../shared/api/t3code";
@@ -22,8 +25,12 @@ import { useHandoffs, useT3CodeStatus } from "./t3code";
 const BUSY_POLL_MS = 3_000;
 const NO_HANDOFFS: readonly CodeHandoff[] = [];
 
+const heldKey = (id: string) => `task:${id}`;
+
+const listShown = async () => (await tasksApi.list()).filter((task) => !isHeld(heldKey(task.id)));
+
 function useTasks(enabled = true) {
-  const resource = useResource(TASKS_KEY, () => tasksApi.list(), "Failed to load tasks", {
+  const resource = useResource(TASKS_KEY, listShown, "Failed to load tasks", {
     enabled,
   });
   const { refresh } = resource;
@@ -156,20 +163,27 @@ function setTaskStatus(tasks: Task[] | undefined, id: string, patch: Partial<Tas
   return tasks?.map((task) => (task.id === id ? { ...task, ...patch } : task));
 }
 
-export function useMarkDone(): (task: Task) => void {
+function reopenedStatus(task: Pick<Task, "bot">): TaskStatus {
+  return task.bot ? "in_progress" : "todo";
+}
+
+function reopenedState(task: Task): Task["state"] {
+  if (!task.bot) return "todo";
+  return task.result ? "review" : "working";
+}
+
+function useStatusChange(
+  label: string,
+  to: (task: Task) => Pick<Task, "status" | "state" | "completedAt">,
+): (task: Task) => void {
   const client = useQueryClient();
   return (task: Task) => {
     const before = client.getQueryData<Task[]>(TASKS_KEY);
     const refresh = () => client.invalidateQueries({ queryKey: TASKS_KEY });
-    client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
-      setTaskStatus(tasks, task.id, {
-        status: "done",
-        state: "done",
-        completedAt: new Date().toISOString(),
-      }),
-    );
-    const done = tasksApi
-      .update({ params: { id: task.id }, body: { status: "done" } })
+    const next = to(task);
+    client.setQueryData<Task[]>(TASKS_KEY, (tasks) => setTaskStatus(tasks, task.id, next));
+    const changed = tasksApi
+      .update({ params: { id: task.id }, body: { status: next.status } })
       .then(
         () => true,
         (error: unknown) => {
@@ -180,7 +194,7 @@ export function useMarkDone(): (task: Task) => void {
       )
       .finally(() => void refresh());
     const undo = async () => {
-      if (!(await done)) return;
+      if (!(await changed)) return;
       client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
         setTaskStatus(tasks, task.id, {
           status: task.status,
@@ -195,6 +209,54 @@ export function useMarkDone(): (task: Task) => void {
       }
       await refresh();
     };
-    toast("Marked done", { action: { label: "Undo", onClick: () => void undo() } });
+    toast(label, { action: { label: "Undo", onClick: () => void undo() } });
+  };
+}
+
+export function useMarkDone(): (task: Task) => void {
+  return useStatusChange("Marked done", () => ({
+    status: "done",
+    state: "done",
+    completedAt: new Date().toISOString(),
+  }));
+}
+
+export function useReopen(): (task: Task) => void {
+  return useStatusChange("Reopened", (task) => ({
+    status: reopenedStatus(task),
+    state: reopenedState(task),
+    completedAt: null,
+  }));
+}
+
+export function useDeleteTask(): (task: Task) => void {
+  const client = useQueryClient();
+  return (task: Task) => {
+    const refresh = () => client.invalidateQueries({ queryKey: TASKS_KEY });
+    client.setQueryData<Task[]>(TASKS_KEY, (tasks) => tasks?.filter((row) => row.id !== task.id));
+    const hold = holdDelete(heldKey(task.id), (closing) => {
+      if (closing) {
+        void fetch(apiClient.url(`/tasks/${encodeURIComponent(task.id)}`), {
+          method: "DELETE",
+          credentials: "include",
+          keepalive: true,
+        });
+        return;
+      }
+      tasksApi
+        .remove({ params: { id: task.id } })
+        .catch((error: unknown) => toast.error(errorMessage(error, "Failed to delete the task")))
+        .finally(() => void refresh());
+    });
+    toast("Deleted", {
+      description: task.title,
+      duration: DELETE_HOLD_MS,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (hold.undo()) void refresh();
+        },
+      },
+    });
   };
 }

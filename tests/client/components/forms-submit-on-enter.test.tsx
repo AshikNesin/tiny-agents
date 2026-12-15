@@ -7,9 +7,7 @@ import { GrootUIProvider } from "@groot/ui";
 import { AddConnectionDialog } from "@/components/connections/AddConnectionDialog";
 import { StepUpProvider } from "@/components/vault/StepUp";
 import { vaultApi } from "@/lib/vault-api";
-import { TaskEditor } from "@/pages/tasks/TaskEditor";
 import { NewVaultItem } from "@/pages/vault/NewVaultItem";
-import type { Task } from "../../../apps/web/src/shared/api/tasks";
 import type { StepUpToken } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";
@@ -20,28 +18,6 @@ let api: ReturnType<typeof fakeApi>;
 const STEP_UP: StepUpToken = {
   token: "step-up-token",
   expiresAt: Date.parse(FIXED_NOW) + 10 * 60_000,
-};
-
-const task: Task = {
-  id: "t1",
-  title: "Water the plants",
-  description: "",
-  status: "todo",
-  priority: "medium",
-  dueAt: null,
-  completedAt: null,
-  createdAt: "2026-10-01T00:00:00.000Z",
-  updatedAt: "2026-10-01T00:00:00.000Z",
-  bot: null,
-  conversationId: null,
-  origin: "you",
-  state: "todo",
-  result: null,
-  trouble: null,
-  waitingFor: null,
-  closeProposed: false,
-  waits: { approvals: 0, questions: 0 },
-  code: [],
 };
 
 function wrap(children: React.ReactNode) {
@@ -61,42 +37,6 @@ beforeEach(async () => {
 });
 
 describe("forms submit from the keyboard", () => {
-  it("saves a task with Enter in its title", async () => {
-    api.patch("/tasks/:id", (): Task => ({ ...task, title: "Water the ferns" }));
-    let saved = false;
-    const user = userEvent.setup();
-    wrap(
-      <TaskEditor
-        task={task}
-        onClose={() => {}}
-        onSaved={() => {
-          saved = true;
-        }}
-        onDelete={() => {}}
-      />,
-    );
-    const title = await screen.findByLabelText("Title");
-    await user.clear(title);
-    await user.type(title, "Water the ferns{Enter}");
-    await waitFor(() => expect(saved).toBe(true));
-    expect(api.sent("PATCH", "/tasks/t1").map((request) => request.body)).toEqual([
-      expect.objectContaining({ title: "Water the ferns" }),
-    ]);
-  });
-
-  it("saves a task with Cmd+Enter in its notes", async () => {
-    api.patch("/tasks/:id", (): Task => task);
-    const user = userEvent.setup();
-    wrap(<TaskEditor task={task} onClose={() => {}} onSaved={() => {}} onDelete={() => {}} />);
-    await user.type(await screen.findByLabelText("Notes"), "Twice a week");
-    await user.keyboard("{Meta>}{Enter}{/Meta}");
-    await waitFor(() =>
-      expect(api.sent("PATCH", "/tasks/t1").map((request) => request.body)).toEqual([
-        expect.objectContaining({ description: "Twice a week" }),
-      ]),
-    );
-  });
-
   it("adds a connection with Enter in its URL, and shows what is missing first", async () => {
     api.post("/connections", (request) => ({ id: "c1", ...(request.body as object) }));
     const user = userEvent.setup();

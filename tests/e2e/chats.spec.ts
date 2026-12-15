@@ -139,7 +139,7 @@ test.describe("Chats — past chats (issue #101)", () => {
     await expect(page).not.toHaveURL(/\/history\//);
     await search(name);
     await expect(
-      palette.getByRole("group", { name: "Bots" }).getByRole("option", { name: new RegExp(name) }),
+      palette.getByRole("option", { name: new RegExp(`^${name}\\s*Chat$`) }),
     ).toHaveCount(1);
     await expect(pastChats).toHaveCount(0);
   });

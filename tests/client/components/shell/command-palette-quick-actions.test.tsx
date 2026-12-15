@@ -69,8 +69,8 @@ const OPEN_TASK: Task = {
 let api: ReturnType<typeof fakeApi>;
 
 function Where() {
-  const { pathname } = useLocation();
-  return <output data-testid="where">{pathname}</output>;
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{`${pathname}${search}`}</output>;
 }
 
 function renderShell(role: "owner" | "guest" = "owner") {
@@ -170,7 +170,7 @@ describe("global command palette", () => {
 
     const listbox = await screen.findByRole("listbox");
     const botOption = await within(listbox).findByRole("option", {
-      name: /Chat with Travel Planner/,
+      name: /^Travel Planner\s*Chat$/,
     });
     await user.click(botOption);
     expect(screen.getByTestId("where")).toHaveTextContent("/chats/bot-travel");
@@ -320,5 +320,94 @@ describe("global command palette", () => {
     expect(await screen.findByText("No results found.")).toBeInTheDocument();
     expect(api.sent("POST", "/tasks")).toHaveLength(0);
     expect(api.sent("POST", "/tasks/hand-over")).toHaveLength(0);
+  });
+
+  it("opens a bot's chat when its name is typed and Enter pressed, over a task that mentions it", async () => {
+    const user = userEvent.setup();
+    renderShell("owner");
+    await screen.findByTestId("where");
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+    });
+
+    await user.click(await screen.findByPlaceholderText("Type a command or search…"));
+    await user.paste("Code Assistant");
+    await within(await screen.findByRole("listbox")).findByRole("option", {
+      name: /Approve production deploy/,
+    });
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/chats/bot-code");
+  });
+
+  it("hands typed work to the default bot, and the toast offers the runner-up", async () => {
+    const chief = { ...CODE_BOT, isDefault: true };
+    api.get("/bots", () => [TRAVEL_BOT, chief]);
+    useBotsStore.setState({ bots: [TRAVEL_BOT, chief] });
+    api.post("/tasks/hand-over", (): TaskHandOver => ({
+      task: { ...OPEN_TASK, id: "t-handed", bot: { id: "bot-code", name: "Code Assistant" } },
+      routed: "chosen",
+      alternative: { id: "bot-travel", name: "Travel Planner" },
+    }));
+    api.post("/tasks/:id/move", () => ({
+      ...OPEN_TASK,
+      bot: { id: "bot-travel", name: "Travel Planner" },
+    }));
+    const user = userEvent.setup();
+    renderShell("owner");
+    await screen.findByTestId("where");
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+    });
+    await user.click(await screen.findByPlaceholderText("Type a command or search…"));
+    await user.paste("Book a hotel in Goa");
+
+    const handOver = await within(await screen.findByRole("listbox")).findByRole("option", {
+      name: /^Hand over.*Book a hotel in Goa/,
+    });
+    expect(handOver).toHaveTextContent("Code Assistant");
+    await user.click(handOver);
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/hand-over").map((request) => request.body)).toEqual([
+        { text: "Book a hotel in Goa", botId: "bot-code" },
+      ]),
+    );
+    await user.click(await screen.findByRole("button", { name: "Move to Travel Planner" }));
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t-handed/move").map((request) => request.body)).toEqual([
+        { botId: "bot-travel" },
+      ]),
+    );
+  });
+
+  it("makes a bot the default and starts new things from the palette", async () => {
+    api.put("/bots/:id/default", () => ({ ...TRAVEL_BOT, isDefault: true }));
+    const user = userEvent.setup();
+    renderShell("owner");
+    await screen.findByTestId("where");
+    const run = async (typed: string, option: RegExp) => {
+      act(() => {
+        fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+      });
+      await user.click(await screen.findByPlaceholderText("Type a command or search…"));
+      await user.paste(typed);
+      await user.click(
+        await within(await screen.findByRole("listbox")).findByRole("option", { name: option }),
+      );
+    };
+
+    await run("default", /^Make Travel Planner default/);
+    await waitFor(() =>
+      expect(api.sent("PUT", "/bots/bot-travel/default").map((request) => request.body)).toEqual([
+        { isDefault: true },
+      ]),
+    );
+    await run("new sched", /^New schedule/);
+    expect(screen.getByTestId("where")).toHaveTextContent("/tasks?tab=scheduled&new=1");
+    await run("memory", /^Travel Planner's memory/);
+    expect(screen.getByTestId("where")).toHaveTextContent("/memory?bot=bot-travel");
+    await run("password", /^Vault$/);
+    expect(screen.getByTestId("where")).toHaveTextContent("/vault");
   });
 });

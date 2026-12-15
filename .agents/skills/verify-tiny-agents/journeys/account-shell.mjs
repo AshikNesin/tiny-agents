@@ -87,7 +87,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   });
   await step("⌘K palette opens (Ctrl+K) and filters", async () => {
     await page.keyboard.press("Control+k");
-    const palette = page.getByRole("dialog", { name: "Command menu" });
+    const palette = page.getByRole("dialog", { name: "Command palette" });
     await expect(palette).toBeVisible();
     await palette.getByRole("combobox").fill("Home");
     await expect(palette.getByRole("option", { name: "Home", exact: true }).first()).toBeVisible();
@@ -100,7 +100,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     ).toHaveCount(1, { timeout: 2000 });
   });
   await step("choosing a palette entry navigates and closes it", async () => {
-    const palette = page.getByRole("dialog", { name: "Command menu" });
+    const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("option", { name: "Home", exact: true }).first().click();
     await expect(page).toHaveURL(/\/tasks$/);
     await expect(palette).toHaveCount(0);
@@ -125,7 +125,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   await step("theme: the palette's Theme group switches to Dark (marked ✓)", async () => {
     // Settings has its own sidebar, with no Search button: the keyboard opens the palette.
     await page.keyboard.press("Control+k");
-    const palette = page.getByRole("dialog", { name: "Command menu" });
+    const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("option", { name: "Dark", exact: true }).click();
     expect(await isDark()).toBe(true);
     expect(await storedTheme()).toBe("dark");

@@ -19,12 +19,12 @@ function routeAt(routes: RouteObject[], path: string): RouteObject | undefined {
 }
 
 function Where() {
-  const { pathname, search } = useLocation();
-  return <p>{`${pathname}${search}`}</p>;
+  const { pathname, search, hash } = useLocation();
+  return <p>{`${pathname}${search}${hash}`}</p>;
 }
 
 function openAt(path: string) {
-  const retired = ["/routines", "/traces", "/traces/:id"].map((p) => {
+  const retired = ["/", "/routines", "/traces", "/traces/:id"].map((p) => {
     const route = routeAt(appRoutes, p);
     if (!route) throw new Error(`no route for ${p}`);
     return { path: p, element: route.element };
@@ -44,5 +44,10 @@ describe("pages that moved into Home", () => {
   it("sends /traces and a trace link to Home", async () => {
     openAt("/traces/abc");
     expect(await screen.findByText("/tasks")).toBeInTheDocument();
+  });
+
+  it("keeps the query and hash when / sends you to Home", async () => {
+    openAt("/?tab=done#top");
+    expect(await screen.findByText("/tasks?tab=done#top")).toBeInTheDocument();
   });
 });

@@ -7,18 +7,18 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowUp, Eye } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Textarea } from "@groot/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { cn } from "@groot/ui/lib/utils";
-import type { TaskHandOver } from "../../../shared/api/tasks";
 import { errorMessage } from "../../lib/errors";
 import { prefersCoarsePointer } from "../../lib/composer-browser";
 import { isMac } from "../../lib/platform";
 import { parseQuickTask } from "../../lib/task-quick-add";
+import { useHandOver } from "../../lib/use-hand-over";
 import { useTaskMutations } from "../../queries/tasks";
 import { useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
@@ -34,14 +34,6 @@ import {
 import { QUIET_SELECT } from "./task-ui";
 
 const ANY_BOT = "any";
-
-const ROUTED_TEXT: Record<TaskHandOver["routed"], (bot: string, botCount: number) => string> = {
-  chosen: (bot) => `Handed to ${bot}`,
-  matched: (bot) => `Handed to ${bot}, the closest match`,
-  default: (bot) => `Handed to ${bot}, your default bot`,
-  usual: (bot, botCount) =>
-    botCount > 1 ? `Handed to ${bot}, who takes most of your work` : `Handed to ${bot}`,
-};
 
 const QUIET_BUTTON = "text-muted-foreground h-7 rounded-lg px-2 text-[13px] font-normal";
 
@@ -60,7 +52,6 @@ export function HandOver({
   autoFocus: boolean | null;
   onArrowDown?: () => void;
 }) {
-  const navigate = useNavigate();
   const mutations = useTaskMutations();
   const [text, setTextState] = useState("");
   const [picks, setPicks] = useState<PickedMention[]>([]);
@@ -116,15 +107,7 @@ export function HandOver({
     pendingCaret.current = { text: next, at };
   };
 
-  const moveTo = async (id: string, to: string, name: string) => {
-    try {
-      await mutations.move.mutateAsync({ id, botId: to });
-      await onChanged();
-      toast.success(`Moved to ${name}`);
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to move the task"));
-    }
-  };
+  const handOverTask = useHandOver();
 
   const handOver = async () => {
     if (lead && "ambiguous" in lead) {
@@ -135,34 +118,19 @@ export function HandOver({
     }
     if (!request || busy || noBots) return;
     setBusy(true);
-    try {
-      const { task, routed, alternative } = await mutations.handOver.mutateAsync({
-        text: request,
-        ...(picked === ANY_BOT ? {} : { botId: picked }),
-        ...(watching ? { watch: true } : {}),
-      });
+    const handed = await handOverTask({
+      text: request,
+      botId: picked === ANY_BOT ? null : picked,
+      watch: watching,
+    });
+    if (handed) {
       setTextState("");
       setPicks([]);
       setBotId(null);
       setWatching(false);
       await onChanged();
-      toast.success(ROUTED_TEXT[routed](task.bot?.name ?? "a bot", bots.length), {
-        description: task.title,
-        action: { label: "Open", onClick: () => navigate(`/tasks/${task.id}`) },
-        ...(alternative
-          ? {
-              cancel: {
-                label: `Move to ${alternative.name}`,
-                onClick: () => void moveTo(task.id, alternative.id, alternative.name),
-              },
-            }
-          : {}),
-      });
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to hand this over"));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const addOwn = async () => {

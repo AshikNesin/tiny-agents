@@ -1,13 +1,14 @@
 # http://localhost:<port>/settings/account
 - region "Notifications alt+T"
-- dialog "Command menu":
-  - heading "Command menu" [level=2]
-  - paragraph: Search for a command to run.
-  - combobox "Type a command or search…" [expanded]: New bot
+- dialog "Command palette":
+  - heading "Command palette" [level=2]
+  - paragraph: Search pages, bots, tasks, or run a quick action.
+  - combobox "Type a command or search…" [expanded]
   - tablist "Filter results":
     - tab "All" [selected]
     - tab "Actions"
     - tab "Bots"
+    - tab "Bot actions"
     - tab "Navigation"
     - tab "Settings"
     - tab "Theme"
@@ -15,5 +16,57 @@
   - listbox:
     - group "Actions":
       - text: Actions
-      - option "New bot" [selected]
-  - text: Select ↑ ↓ Tabs ← → Close Esc New bot ↵
+      - option "Toggle sidebar ⌘ B" [selected]
+      - option "Keyboard shortcuts ⌘ /"
+      - option "New bot ⌥ N"
+      - option "New schedule"
+      - option "New API key"
+      - option "Add connection"
+      - option "New skill"
+      - option "Switch to light mode"
+    - group "Bots":
+      - text: Bots
+      - option "Palette Bot fixed Chat"
+    - group "Bot actions":
+      - text: Bot actions
+      - option "Make Palette Bot fixed default"
+      - option "Pin Palette Bot fixed"
+      - option "Palette Bot fixed settings"
+      - option "Change Palette Bot fixed's model"
+      - option "Palette Bot fixed's memory"
+    - group "Navigation":
+      - text: Navigation
+      - option "Chats"
+      - option "Home"
+      - option "Artifacts"
+      - option "Browser"
+      - option "Skills"
+      - option "Memory"
+      - option "Connections"
+      - option "Vault"
+      - option "Scheduled"
+      - option "Settings"
+    - group "Settings":
+      - text: Settings
+      - option "Account"
+      - option "Appearance"
+      - option "Security"
+      - option "MCP"
+      - option "Models"
+      - option "Features"
+      - option "Notifications"
+      - option "People"
+      - option "Configuration"
+      - option "Backup"
+      - option "Updates"
+      - option "T3 Code"
+      - option "Check for updates"
+    - group "Theme":
+      - text: Theme
+      - option "Light"
+      - option "Dark ✓"
+      - option "System"
+    - group "Account":
+      - text: Account
+      - option "Log out"
+  - text: Select ↑ ↓ Tabs ← → Close Esc Toggle sidebar ↵

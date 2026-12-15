@@ -11,7 +11,7 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
   const second = `and the hotels ${stamp}`;
   const third = `pack the bags ${stamp}`;
   const echo = (text) => page.getByText(`Echo: ${text}`).first();
-  const palette = page.getByRole("dialog", { name: "Command menu" });
+  const palette = page.getByRole("dialog", { name: "Command palette" });
   const found = palette.getByRole("group", { name: "Past chats" }).getByRole("option");
   const pastChats = async () => (await api.get(`/bots/${botId}/chats`)).chats;
   let botId;

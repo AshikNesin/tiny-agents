@@ -418,13 +418,19 @@ export async function followUp(host: TasksHost, id: string, now: Date): Promise<
 
 export async function moveTask(host: TasksHost, id: string, botId: string): Promise<TaskData> {
   const row = await requireTask(id);
-  if (row.botId === null) throw Boom.conflict("Only a task a bot holds can be moved");
   if (row.botId === botId) throw Boom.conflict("That bot already has this task");
   const target = await db.query.bots.findFirst({
     where: eq(bots.id, botId),
     columns: { id: true },
   });
   if (!target) throw Boom.notFound("Bot not found");
+  if (row.botId === null) {
+    await db.update(tasks).set({ botId }).where(eq(tasks.id, id));
+    await updateTask(id, { status: "in_progress" });
+    await start(host, row, botId, requestOf(row));
+    announceTasksChanged();
+    return viewTask(await requireTask(id), host.runtime);
+  }
   const earlier = row.result
     ? `\n\nAnother bot worked on this before you and reported:\n\n${row.result}`
     : "";

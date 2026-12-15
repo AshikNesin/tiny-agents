@@ -20,8 +20,3 @@ export function formatDue(iso: string): string {
   if (allDay) return day;
   return `${day}, ${d.toDate().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
 }
-
-export function toLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  return dayjs(iso).format("YYYY-MM-DDTHH:mm");
-}

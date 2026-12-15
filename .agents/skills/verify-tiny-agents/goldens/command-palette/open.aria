@@ -1,13 +1,15 @@
 # http://localhost:<port>/tasks
 - region "Notifications alt+T"
-- dialog "Command menu":
-  - heading "Command menu" [level=2]
-  - paragraph: Search for a command to run.
+- dialog "Command palette":
+  - heading "Command palette" [level=2]
+  - paragraph: Search pages, bots, tasks, or run a quick action.
   - combobox "Type a command or search…" [expanded]
   - tablist "Filter results":
     - tab "All" [selected]
     - tab "Actions"
+    - tab "Chat actions"
     - tab "Bots"
+    - tab "Bot actions"
     - tab "Navigation"
     - tab "Settings"
     - tab "Theme"
@@ -17,10 +19,26 @@
       - text: Actions
       - option "Toggle sidebar ⌘ B" [selected]
       - option "Keyboard shortcuts ⌘ /"
-      - option "New bot"
+      - option "New bot ⌥ N"
+      - option "New schedule"
+      - option "New API key"
+      - option "Add connection"
+      - option "New skill"
+      - option "Switch to light mode"
+    - group "Chat actions":
+      - text: Chat actions
+      - option "Next item J"
+      - option "Previous item K"
     - group "Bots":
       - text: Bots
-      - option "Chat with Palette Bot fixed"
+      - option "Palette Bot fixed Chat"
+    - group "Bot actions":
+      - text: Bot actions
+      - option "Make Palette Bot fixed default"
+      - option "Pin Palette Bot fixed"
+      - option "Palette Bot fixed settings"
+      - option "Change Palette Bot fixed's model"
+      - option "Palette Bot fixed's memory"
     - group "Navigation":
       - text: Navigation
       - option "Chats"

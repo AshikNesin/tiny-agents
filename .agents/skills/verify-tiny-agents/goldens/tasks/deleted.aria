@@ -26,12 +26,13 @@
   - button "Watch"
   - button "Just a to-do" [disabled]
   - button "Hand over" [disabled]
+  - status:
+    - text: You have no bots yet, so there is no one to hand work to.
+    - button "Create your first bot"
   - tablist "Task filters":
     - tab "Inbox 0" [selected]
     - tab "Scheduled 0"
     - tab "Done 0"
   - paragraph: All clear
   - paragraph: Nothing needs you and nothing is running. Hand something over above.
-- region "Notifications alt+T":
-  - list:
-    - listitem: Task saved
+- region "Notifications alt+T"

@@ -141,7 +141,7 @@ await journey("message-paging", async ({ page, step, proof, cleanup, api, stamp 
   await step("open it from the palette: again only the newest 60 messages", async () => {
     pages.length = 0;
     await page.keyboard.press("Control+k");
-    const palette = page.getByRole("dialog", { name: "Command menu" });
+    const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("combobox").fill(text(1));
     await palette
       .getByRole("group", { name: "Past chats" })

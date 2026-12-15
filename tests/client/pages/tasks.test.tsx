@@ -746,7 +746,7 @@ describe("Tasks page", () => {
       ]),
     );
 
-    await user.click(within(needs).getByRole("button", { name: 'Open "Book my flight"' }));
+    await user.click(within(needs).getByRole("link", { name: 'Open "Book my flight"' }));
     expect(await screen.findByText("task page t9")).toBeInTheDocument();
   });
 
@@ -816,12 +816,14 @@ describe("Tasks page", () => {
     expect(screen.getByTestId("search")).toHaveTextContent("?bot=b2");
   });
 
-  it("opens a handed task on its own page", async () => {
+  it("opens a handed task on its own page from a real link", async () => {
     tasksAre([handed({ state: "review", result: "Booked the 9am" })]);
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("button", { name: /^Book my flight/ }));
+    const row = await screen.findByRole("link", { name: /^Book my flight/ });
+    expect(row).toHaveAttribute("href", "/tasks/t9");
+    await user.click(row);
 
     expect(await screen.findByText("task page t9")).toBeInTheDocument();
   });
@@ -957,15 +959,17 @@ describe("Tasks page", () => {
     expect(await screen.findByText("task page t9")).toBeInTheDocument();
   });
 
-  it("opens a to-do in the editor, not in a bot thread", async () => {
+  it("opens a to-do on its page like any task, with no dialog", async () => {
     tasksAre([task({})]);
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("button", { name: "Water the plants" }));
+    const row = await screen.findByRole("link", { name: "Water the plants" });
+    expect(row).toHaveAttribute("href", "/tasks/t1");
+    await user.click(row);
 
-    expect(await screen.findByRole("heading", { name: "Edit task" })).toBeInTheDocument();
-    expect(api.requests.filter((request) => request.path.endsWith("/thread"))).toEqual([]);
+    expect(await screen.findByText("task page t1")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("lists finished work on the Done tab", async () => {

@@ -13,6 +13,7 @@ import { RoutineRow } from "./schedule/RoutineRow";
 import { RoutineEditor } from "./schedule/RoutineEditor";
 import { RecentRuns } from "./schedule/RoutineRunLists";
 import { ROW_LIST, SectionLabel } from "./task-ui";
+import { useOpenNewFromUrl } from "../../lib/open-from-url";
 
 export function useScheduled(botId: string | null) {
   const resource = useRoutines();
@@ -100,6 +101,7 @@ export function TaskScheduled({
     setEditing(routine);
     setEditorOpen(true);
   };
+  useOpenNewFromUrl(() => openEditor(null));
 
   return (
     <div className="space-y-6">

@@ -26,6 +26,9 @@
   - button "Watch"
   - button "Just a to-do" [disabled]
   - button "Hand over" [disabled]
+  - status:
+    - text: You have no bots yet, so there is no one to hand work to.
+    - button "Create your first bot"
   - tablist "Task filters":
     - tab "Inbox 1" [selected]
     - tab "Scheduled 0"
@@ -36,5 +39,6 @@
     - list:
       - listitem:
         - button "Complete \"Verify task fixed\""
-        - button "Verify task fixed"
+        - link "Verify task fixed":
+          - /url: /tasks/<id1>
 - region "Notifications alt+T"

@@ -155,7 +155,7 @@ describe("bots in the command palette", () => {
     await user.click(input);
     await user.paste("home");
     const listbox = await screen.findByRole("listbox");
-    const chat = await within(listbox).findByRole("option", { name: "Chat with Home" });
+    const chat = await within(listbox).findByRole("option", { name: /^Home\s*Chat$/ });
     expect(await within(listbox).findAllByRole("option", { name: "Home" })).toHaveLength(1);
     await user.click(chat);
 
