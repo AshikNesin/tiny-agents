@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -16,6 +16,7 @@ import { Label } from "@groot/ui/label";
 import type { Skill } from "../../../shared/api/skills";
 import { useSkillMutations } from "../../queries/skills";
 import { errorMessage } from "../../lib/errors";
+import { submitOnModEnter } from "../../lib/form-keys";
 
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -65,7 +66,9 @@ export function CreateSkillDialog({
   const showNameError = touched.name && nameError !== null;
   const showDescriptionError = touched.description && descriptionError !== null;
 
-  const create = async () => {
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
     setTouched({ name: true, description: true });
     if (!valid) {
       toast.error("Fill in the required fields to create the skill.");
@@ -97,71 +100,77 @@ export function CreateSkillDialog({
             A name, a short description, and the instructions your bot follows.
           </DialogDescription>
         </DialogHeader>
-        <DialogBody>
-          <div className="space-y-5">
-            <div className="space-y-1.5">
-              <Label htmlFor="new-skill-name">Name</Label>
-              <Input
-                id="new-skill-name"
-                value={form.name}
-                maxLength={64}
-                onChange={(e) => setForm({ ...form, name: typedName(e.target.value) })}
-                onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-                placeholder="pdf-form-filler"
-                aria-invalid={showNameError}
-                aria-describedby={showNameError ? "new-skill-name-error" : undefined}
-              />
-              {showNameError ? (
-                <p id="new-skill-name-error" className="text-xs text-destructive">
-                  {nameError}
-                </p>
-              ) : (
-                <p className="text-muted-foreground text-xs">
-                  Lowercase letters, digits and hyphens. Bots reference the skill by this name.
-                </p>
-              )}
+        <form noValidate className="contents" onSubmit={(event) => void create(event)}>
+          <DialogBody>
+            <div className="space-y-5">
+              <div className="space-y-1.5">
+                <Label htmlFor="new-skill-name">Name</Label>
+                <Input
+                  id="new-skill-name"
+                  value={form.name}
+                  maxLength={64}
+                  onChange={(e) => setForm({ ...form, name: typedName(e.target.value) })}
+                  onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+                  placeholder="pdf-form-filler"
+                  aria-invalid={showNameError}
+                  aria-describedby={showNameError ? "new-skill-name-error" : undefined}
+                />
+                {showNameError ? (
+                  <p id="new-skill-name-error" className="text-xs text-destructive">
+                    {nameError}
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground text-xs">
+                    Lowercase letters, digits and hyphens. Bots reference the skill by this name.
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="new-skill-description">Description</Label>
+                <Textarea
+                  id="new-skill-description"
+                  rows={3}
+                  maxLength={1024}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  onBlur={() => setTouched((prev) => ({ ...prev, description: true }))}
+                  onKeyDown={submitOnModEnter}
+                  placeholder="What the skill does and when the bot should load it"
+                  aria-invalid={showDescriptionError}
+                  aria-describedby={
+                    showDescriptionError ? "new-skill-description-error" : undefined
+                  }
+                />
+                {showDescriptionError && (
+                  <p id="new-skill-description-error" className="text-xs text-destructive">
+                    {descriptionError}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="new-skill-body">Instructions</Label>
+                <Textarea
+                  id="new-skill-body"
+                  rows={8}
+                  value={form.body}
+                  onChange={(e) => setForm({ ...form, body: e.target.value })}
+                  onKeyDown={submitOnModEnter}
+                  placeholder="Write the skill's instructions in markdown…"
+                  className="font-mono text-[13px]"
+                />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="new-skill-description">Description</Label>
-              <Textarea
-                id="new-skill-description"
-                rows={3}
-                maxLength={1024}
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                onBlur={() => setTouched((prev) => ({ ...prev, description: true }))}
-                placeholder="What the skill does and when the bot should load it"
-                aria-invalid={showDescriptionError}
-                aria-describedby={showDescriptionError ? "new-skill-description-error" : undefined}
-              />
-              {showDescriptionError && (
-                <p id="new-skill-description-error" className="text-xs text-destructive">
-                  {descriptionError}
-                </p>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="new-skill-body">Instructions</Label>
-              <Textarea
-                id="new-skill-body"
-                rows={8}
-                value={form.body}
-                onChange={(e) => setForm({ ...form, body: e.target.value })}
-                placeholder="Write the skill's instructions in markdown…"
-                className="font-mono text-[13px]"
-              />
-            </div>
-          </div>
-        </DialogBody>
+          </DialogBody>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={() => void create()} disabled={!valid || saving}>
-            Create skill
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={saving}>
+              Create skill
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

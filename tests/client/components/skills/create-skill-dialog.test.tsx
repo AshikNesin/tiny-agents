@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { GrootUIProvider } from "@groot/ui";
 import { CreateSkillDialog } from "@/components/skills/CreateSkillDialog";
+import { ImportSkillDialog } from "@/components/skills/ImportSkillDialog";
 import type { Skill } from "../../../../apps/web/src/shared/api/skills";
 import { fakeApi } from "../../fakes/api";
 import { AppQueryProvider } from "../../query-provider";
@@ -92,5 +93,80 @@ describe("CreateSkillDialog validation (issue #122)", () => {
         { name: "daily-notes", description: "Writes notes", body: "" },
       ]),
     );
+  });
+
+  it("creates a skill with Enter in the name field", async () => {
+    api.post("/skills", () => skill());
+    const user = userEvent.setup();
+    mount();
+    await user.type(screen.getByLabelText("Description"), "Fills PDFs");
+    await user.type(screen.getByLabelText("Name"), "pdf-fill{Enter}");
+    await vi.waitFor(() =>
+      expect(api.sent("POST", "/skills").map((request) => request.body)).toEqual([
+        { name: "pdf-fill", description: "Fills PDFs", body: "" },
+      ]),
+    );
+  });
+
+  it("creates a skill with Cmd+Enter in the instructions", async () => {
+    api.post("/skills", () => skill());
+    const user = userEvent.setup();
+    mount();
+    await user.type(screen.getByLabelText("Name"), "pdf-fill");
+    await user.type(screen.getByLabelText("Description"), "Fills PDFs");
+    await user.type(screen.getByLabelText("Instructions"), "Fill it in.");
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    await vi.waitFor(() =>
+      expect(api.sent("POST", "/skills").map((request) => request.body)).toEqual([
+        { name: "pdf-fill", description: "Fills PDFs", body: "Fill it in." },
+      ]),
+    );
+  });
+
+  it("keeps Create clickable on an empty form and shows what is missing", async () => {
+    const user = userEvent.setup();
+    mount();
+    const create = screen.getByRole("button", { name: "Create skill" });
+    expect(create).toBeEnabled();
+    await user.click(create);
+    expect(await screen.findByText("Name is required.")).toBeTruthy();
+    expect(screen.getByText("Description is required.")).toBeTruthy();
+    expect(api.sent("POST", "/skills")).toEqual([]);
+  });
+});
+
+describe("ImportSkillDialog keyboard", () => {
+  beforeEach(() => {
+    api = fakeApi();
+  });
+
+  it("previews a GitHub URL with Enter", async () => {
+    const url = "https://github.com/acme/skills/tree/main/pdf-fill";
+    api.post("/skills/preview", () => ({
+      name: "pdf-fill",
+      description: "Fills PDFs",
+      body: "Fill it in.",
+      files: [],
+      sourceUrl: url,
+      warnings: [],
+      exists: false,
+    }));
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <GrootUIProvider>
+          <ImportSkillDialog open onOpenChange={() => {}} onInstalled={() => {}} />
+        </GrootUIProvider>
+      </AppQueryProvider>,
+    );
+
+    await user.click(screen.getByRole("tab", { name: "GitHub URL" }));
+    await user.type(screen.getByLabelText("GitHub URL"), `${url}{Enter}`);
+    await vi.waitFor(() =>
+      expect(api.sent("POST", "/skills/preview").map((request) => request.body)).toEqual([
+        { source: "github", url },
+      ]),
+    );
+    expect(await screen.findByRole("button", { name: "Install" })).toBeEnabled();
   });
 });

@@ -10,6 +10,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { ModelsSettings } from "@/pages/settings/models/ModelsSettings";
+import { EditConnectionDialog } from "@/pages/settings/models/EditConnectionDialog";
+import { StepUpProvider } from "@/components/vault/StepUp";
 import { vaultApi } from "@/lib/vault-api";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
@@ -164,6 +166,45 @@ describe("Settings → Models", () => {
         models: [],
       }),
     );
+  });
+
+  it("checks the models with Enter in the API key field", async () => {
+    discovers([found("claude-sonnet-4-6", "Claude Sonnet 4.6")]);
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <ModelsSettings />
+      </AppQueryProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Anthropic" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("API key"), "sk-ant-api-test{Enter}");
+    await waitFor(() => expect(api.sent("POST", "/models/discover")).toHaveLength(1));
+    expect(api.sent("POST", "/models/discover")[0]!.body).toEqual(
+      expect.objectContaining({ kind: "anthropic", apiKey: "sk-ant-api-test" }),
+    );
+    expect(
+      await within(dialog).findByRole("checkbox", { name: "Claude Sonnet 4.6" }),
+    ).toBeChecked();
+    expect(api.sent("POST", "/models/providers")).toEqual([]);
+  });
+
+  it("saves a new key with Enter in the edit dialog", async () => {
+    api.put("/models/providers/:id/connection", () => account([]));
+    let closed = false;
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <StepUpProvider>
+          <EditConnectionDialog account={account([])} onClose={() => (closed = true)} />
+        </StepUpProvider>
+      </AppQueryProvider>,
+    );
+    await user.type(await screen.findByLabelText("API key"), "sk-ant-new{Enter}");
+    await waitFor(() => expect(closed).toBe(true));
+    expect(
+      api.sent("PUT", "/models/providers/acc1/connection").map((request) => request.body),
+    ).toEqual([{ apiKey: "sk-ant-new" }]);
   });
 
   it("starts an aggregator's list with nothing checked", async () => {

@@ -255,4 +255,89 @@ describe("MemoryPage", () => {
 
     await waitFor(() => expect(screen.queryByText("topics/deploy.md")).not.toBeInTheDocument());
   });
+
+  it("focuses an opened page, saves it with Cmd+Enter and cancels with Escape", async () => {
+    const userMd = page({ id: "p-user", path: "USER.md", content: "- Lives in Chennai" });
+    const state: MemoryPagesResponse = { ownerPages: [userMd], botPages: {}, limits: LIMITS };
+    api.get("/bots", () => []);
+    api.get("/memory/pages", () => state);
+    api.put("/memory/pages", (req): MemoryPageSaveResult => {
+      const body = req.body as { content: string };
+      const updated = page({ ...userMd, content: body.content, revision: 2, lastSource: "user" });
+      state.ownerPages = [updated];
+      return { page: updated, redacted: false };
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByRole("button", { name: /^USER\.md/ });
+    await user.click(row);
+    const box = screen.getByLabelText("USER.md");
+    expect(box).toHaveFocus();
+    await user.keyboard("{Control>}{End}{/Control}{Enter}- Drinks tea");
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    await waitFor(() =>
+      expect(api.sent("PUT", "/memory/pages").map((request) => request.body)).toEqual([
+        expect.objectContaining({ path: "USER.md", content: "- Lives in Chennai\n- Drinks tea" }),
+      ]),
+    );
+
+    await user.type(screen.getByLabelText("USER.md"), " and coffee");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByLabelText("USER.md")).not.toBeInTheDocument();
+    expect(row).toHaveFocus();
+    expect(api.sent("PUT", "/memory/pages")).toHaveLength(1);
+  });
+
+  it("creates a topic with Enter and says what is missing before then", async () => {
+    const state: MemoryPagesResponse = { ownerPages: [], botPages: {}, limits: LIMITS };
+    api.get("/bots", () => [listed("b1", "Helper Bot")]);
+    api.get("/bots/b1", () => bot("b1", "Helper Bot"));
+    api.get("/memory/pages", () => state);
+    api.put("/memory/pages", (req): MemoryPageSaveResult => {
+      const body = req.body as { path: string; content: string };
+      return {
+        page: page({ id: "p-new", scope: "bot", botId: "b1", ...body }),
+        redacted: false,
+      };
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "New topic for Helper Bot" }));
+    const dialog = await screen.findByRole("dialog", { name: "New topic" });
+    expect(within(dialog).getByLabelText("Topic name")).toHaveFocus();
+    expect(within(dialog).getByText("Name the topic to create it.")).toBeInTheDocument();
+    await user.keyboard("Deploy");
+    expect(within(dialog).getByText("Write a note to create the topic.")).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText(/^Notes/), "- Staging on 4100");
+    await user.click(within(dialog).getByLabelText("Topic name"));
+    await user.keyboard("{Enter}");
+
+    await waitFor(() =>
+      expect(api.sent("PUT", "/memory/pages").map((request) => request.body)).toEqual([
+        { scope: "bot", botId: "b1", path: "topics/deploy.md", content: "- Staging on 4100" },
+      ]),
+    );
+  });
+
+  it("says why Tidy up is off when the bot is not learning", async () => {
+    api.get("/bots", () => [listed("b1", "Helper Bot")]);
+    api.get("/bots/b1", () => ({ ...bot("b1", "Helper Bot"), memoryEnabled: false }));
+    api.get("/memory/pages", (): MemoryPagesResponse => ({
+      ownerPages: [],
+      botPages: {},
+      limits: LIMITS,
+    }));
+    renderPage();
+
+    const section = await screen.findByRole("region", { name: "Helper Bot memory" });
+    await waitFor(() =>
+      expect(within(section).getByRole("button", { name: "Tidy up" })).toBeDisabled(),
+    );
+    expect(within(section).getByRole("button", { name: "Tidy up" })).toHaveAttribute(
+      "title",
+      "Turn on learning to tidy up",
+    );
+  });
 });

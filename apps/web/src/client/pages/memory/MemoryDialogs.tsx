@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -21,6 +21,7 @@ import type {
   MemoryRevisionSource,
 } from "../../../shared/api/memories";
 import { errorMessage } from "../../lib/errors";
+import { submitOnModEnter } from "../../lib/form-keys";
 import { codeBlockClass, rowsClass } from "../../components/library";
 import { useMemoryPageMutations, useMemoryPageRevisions } from "../../queries/memory";
 
@@ -59,9 +60,15 @@ export function NewTopicDialog({
   const slug = useMemo(() => slugifyTopic(name), [name]);
   const prefix = target?.scope === "owner" ? "shared" : "topics";
   const fullPath = slug ? `${prefix}/${slug}.md` : "";
+  const missing = !fullPath
+    ? "Name the topic to create it."
+    : !content.trim()
+      ? "Write a note to create the topic."
+      : null;
 
-  const create = async () => {
-    if (!target || !fullPath || !content.trim()) return;
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!target || missing || saving) return;
     setSaving(true);
     try {
       await savePage.mutateAsync({
@@ -90,37 +97,51 @@ export function NewTopicDialog({
             {target ? `Loaded only when needed, for ${target.label}.` : ""}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-5">
-          <div className="space-y-1.5">
-            <Label htmlFor="topic-name">Topic name</Label>
-            <Input
-              id="topic-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. deployment, writing-style, clients"
-            />
-            {fullPath && <p className="text-muted-foreground font-mono text-xs">{fullPath}</p>}
+        <form noValidate className="contents" onSubmit={(event) => void create(event)}>
+          <div className="space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="topic-name">Topic name</Label>
+              <Input
+                id="topic-name"
+                autoFocus
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. deployment, writing-style, clients"
+              />
+              {fullPath && <p className="text-muted-foreground font-mono text-xs">{fullPath}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="topic-content">
+                Notes{" "}
+                <span className="font-normal text-muted-foreground">(Markdown, required)</span>
+              </Label>
+              <Textarea
+                id="topic-content"
+                required
+                rows={6}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                onKeyDown={submitOnModEnter}
+                placeholder="- Staging runs on port 4100&#10;- Deploy with pnpm deploy"
+                className="font-mono text-[13px]"
+              />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="topic-content">Notes (Markdown)</Label>
-            <Textarea
-              id="topic-content"
-              rows={6}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="- Staging runs on port 4100&#10;- Deploy with pnpm deploy"
-              className="font-mono text-[13px]"
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={() => void create()} disabled={!fullPath || !content.trim() || saving}>
-            {saving ? "Creating…" : "Create"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter className="sm:items-center">
+            {missing && <p className="text-xs text-muted-foreground sm:mr-auto">{missing}</p>}
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={missing !== null || saving}
+              title={missing ?? undefined}
+            >
+              {saving ? "Creating…" : "Create"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

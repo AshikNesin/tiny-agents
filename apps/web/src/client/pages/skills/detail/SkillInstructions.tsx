@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Textarea } from "@groot/ui/textarea";
 import { Section } from "@groot/shell/components/layout/Section";
 import { PaneTabs } from "../../../components/PaneTabs";
@@ -12,9 +12,11 @@ const TABS = [
 export function SkillInstructions({
   form,
   setForm,
+  onKeyDown,
 }: {
   form: { description: string; body: string };
   setForm: (form: { description: string; body: string }) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
 }) {
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   return (
@@ -28,6 +30,7 @@ export function SkillInstructions({
           rows={14}
           value={form.body}
           onChange={(e) => setForm({ ...form, body: e.target.value })}
+          onKeyDown={onKeyDown}
           aria-label="Skill instructions (markdown)"
           placeholder="Write the skill's instructions in markdown…"
           className="min-h-72 font-mono text-[13px] leading-relaxed"

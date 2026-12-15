@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
@@ -17,6 +17,7 @@ import { SkillInstructions } from "./detail/SkillInstructions";
 import { LeaveGuard } from "../../components/LeaveGuard";
 import { BotsUsingSection } from "../../components/BotsUsingSection";
 import { errorMessage } from "../../lib/errors";
+import { isModEnter, isModSave } from "../../lib/form-keys";
 import type { Skill } from "../../../shared/api/skills";
 
 export function SkillDetail({ id }: { id: string }) {
@@ -63,6 +64,7 @@ export function SkillDetail({ id }: { id: string }) {
   const dirty = form.description !== skill.description || form.body !== skill.body;
 
   const save = async () => {
+    if (!dirty || saving) return;
     setSaving(true);
     try {
       const updated = await mutations.update.mutateAsync({
@@ -77,6 +79,17 @@ export function SkillDetail({ id }: { id: string }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void save();
+  };
+
+  const saveKeys = (event: KeyboardEvent) => {
+    if (!isModEnter(event) && !isModSave(event)) return;
+    event.preventDefault();
+    void save();
   };
 
   const restored = (updated: Skill) => {
@@ -145,20 +158,23 @@ export function SkillDetail({ id }: { id: string }) {
     >
       <LeaveGuard when={dirty && !deleting} />
 
-      <div className="space-y-1.5">
-        <Label htmlFor="skill-description">Description</Label>
-        <Input
-          id="skill-description"
-          value={form.description}
-          maxLength={1024}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-        />
-        <p className="text-xs text-muted-foreground">
-          A bot reads this to decide whether to load the skill.
-        </p>
-      </div>
+      <form noValidate className="space-y-8" onSubmit={submit}>
+        <div className="space-y-1.5">
+          <Label htmlFor="skill-description">Description</Label>
+          <Input
+            id="skill-description"
+            value={form.description}
+            maxLength={1024}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            onKeyDown={saveKeys}
+          />
+          <p className="text-xs text-muted-foreground">
+            A bot reads this to decide whether to load the skill.
+          </p>
+        </div>
 
-      <SkillInstructions form={form} setForm={setForm} />
+        <SkillInstructions form={form} setForm={setForm} onKeyDown={saveKeys} />
+      </form>
 
       <BotsUsingSection
         idPrefix={`skill-bot-${skill.id}`}

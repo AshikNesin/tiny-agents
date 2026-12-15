@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { TriangleAlert } from "lucide-react";
 import {
@@ -19,6 +19,7 @@ import { useSkillMutations } from "../../queries/skills";
 import { PaneTabs } from "../PaneTabs";
 import { SkillFileList } from "./SkillFileList";
 import { errorMessage } from "../../lib/errors";
+import { submitOnModEnter } from "../../lib/form-keys";
 import { Markdown } from "../../lib/markdown";
 
 type Mode = "paste" | "github";
@@ -65,7 +66,12 @@ export function ImportSkillDialog({
     }
   }
 
-  const submit = async () => {
+  const canSubmit = mode === "paste" ? content.trim().length > 0 : url.trim().length > 0;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (preview) return void install();
+    if (!canSubmit || loading) return;
     setLoading(true);
     try {
       const parsed =
@@ -81,7 +87,7 @@ export function ImportSkillDialog({
   };
 
   const install = async () => {
-    if (!preview) return;
+    if (!preview || installing || preview.exists) return;
     setInstalling(true);
     try {
       const skill = await mutations.create.mutateAsync({
@@ -101,8 +107,6 @@ export function ImportSkillDialog({
     }
   };
 
-  const canSubmit = mode === "paste" ? content.trim().length > 0 : url.trim().length > 0;
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -114,97 +118,100 @@ export function ImportSkillDialog({
               : "Bring in a skill from pasted SKILL.md content or a GitHub link."}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody>
-          {preview ? (
-            <div className="space-y-4">
-              <div>
-                <p className="font-mono text-[13px] text-foreground">{preview.name}</p>
-                <p className="text-sm text-muted-foreground">{preview.description}</p>
+        <form noValidate className="contents" onSubmit={(event) => void submit(event)}>
+          <DialogBody>
+            {preview ? (
+              <div className="space-y-4">
+                <div>
+                  <p className="font-mono text-[13px] text-foreground">{preview.name}</p>
+                  <p className="text-sm text-muted-foreground">{preview.description}</p>
+                </div>
+                <div className="max-h-64 space-y-3 overflow-y-auto">
+                  {preview.body.trim() ? (
+                    <div className="chat-md min-w-0 rounded-lg bg-muted/50 p-3 text-sm">
+                      <Markdown>{preview.body}</Markdown>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No instructions body.</p>
+                  )}
+                  <SkillFileList files={preview.files} />
+                </div>
+                {preview.warnings.length > 0 && (
+                  <ul className="space-y-1.5">
+                    {preview.warnings.map((warning) => (
+                      <li key={warning} className="flex items-start gap-2 text-xs text-warning">
+                        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                        {warning}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              <div className="max-h-64 space-y-3 overflow-y-auto">
-                {preview.body.trim() ? (
-                  <div className="chat-md min-w-0 rounded-lg bg-muted/50 p-3 text-sm">
-                    <Markdown>{preview.body}</Markdown>
+            ) : (
+              <div className="space-y-4">
+                <PaneTabs label="Import from" tabs={MODES} value={mode} onChange={setMode} />
+                {mode === "paste" ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="import-content">SKILL.md content</Label>
+                    <Textarea
+                      id="import-content"
+                      rows={10}
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      onKeyDown={submitOnModEnter}
+                      placeholder={PASTE_PLACEHOLDER}
+                      className="font-mono text-[13px]"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Needs frontmatter with a name and a description.
+                    </p>
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No instructions body.</p>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="import-url">GitHub URL</Label>
+                    <Input
+                      id="import-url"
+                      type="url"
+                      value={url}
+                      maxLength={2000}
+                      onChange={(e) => setUrl(e.target.value)}
+                      placeholder="https://github.com/owner/repo/tree/main/skills/my-skill"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      A link to a public skill folder or its SKILL.md.
+                    </p>
+                  </div>
                 )}
-                <SkillFileList files={preview.files} />
               </div>
-              {preview.warnings.length > 0 && (
-                <ul className="space-y-1.5">
-                  {preview.warnings.map((warning) => (
-                    <li key={warning} className="flex items-start gap-2 text-xs text-warning">
-                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-                      {warning}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <PaneTabs label="Import from" tabs={MODES} value={mode} onChange={setMode} />
-              {mode === "paste" ? (
-                <div className="space-y-1.5">
-                  <Label htmlFor="import-content">SKILL.md content</Label>
-                  <Textarea
-                    id="import-content"
-                    rows={10}
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    placeholder={PASTE_PLACEHOLDER}
-                    className="font-mono text-[13px]"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Needs frontmatter with a name and a description.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <Label htmlFor="import-url">GitHub URL</Label>
-                  <Input
-                    id="import-url"
-                    type="url"
-                    value={url}
-                    maxLength={2000}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder="https://github.com/owner/repo/tree/main/skills/my-skill"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    A link to a public skill folder or its SKILL.md.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-        </DialogBody>
+            )}
+          </DialogBody>
 
-        <DialogFooter>
-          {preview ? (
-            <>
-              <Button variant="outline" onClick={() => setPreview(null)}>
-                Back
-              </Button>
-              <Button
-                onClick={() => void install()}
-                disabled={installing || preview.exists}
-                title={preview.exists ? "A skill with this name already exists" : undefined}
-              >
-                Install
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button onClick={() => void submit()} disabled={!canSubmit || loading}>
-                {loading ? "Previewing…" : "Preview"}
-              </Button>
-            </>
-          )}
-        </DialogFooter>
+          <DialogFooter>
+            {preview ? (
+              <>
+                <Button type="button" variant="outline" onClick={() => setPreview(null)}>
+                  Back
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={installing || preview.exists}
+                  title={preview.exists ? "A skill with this name already exists" : undefined}
+                >
+                  Install
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={!canSubmit || loading}>
+                  {loading ? "Previewing…" : "Preview"}
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

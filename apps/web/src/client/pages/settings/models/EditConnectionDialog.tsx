@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Checkbox } from "@groot/ui/checkbox";
@@ -32,7 +32,9 @@ export function EditConnectionDialog({
   const [apiKey, setApiKey] = useState("");
   const [allowPrivate, setAllowPrivate] = useState(account.allowPrivateNetwork);
   const [busy, setBusy] = useState(false);
-  const save = async () => {
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
     setBusy(true);
     try {
       const saved = await run(() =>
@@ -68,48 +70,50 @@ export function EditConnectionDialog({
             A new host needs its key again: keys only go to the host they were saved for.
           </DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-4">
-          {account.kind !== "cloudflare-ai-gateway" && !account.viaProviderId && (
-            <Field label="Endpoint" htmlFor="edit-endpoint">
-              <Input
-                id="edit-endpoint"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-              />
-            </Field>
-          )}
-          {!account.viaProviderId && (
-            <Field label="API key" htmlFor="edit-key" hint="Leave blank to keep the saved key.">
-              <Input
-                id="edit-key"
-                type="password"
-                autoComplete="off"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-              />
-            </Field>
-          )}
-          {account.kind !== "cloudflare-ai-gateway" && (
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="edit-private"
-                checked={allowPrivate}
-                onCheckedChange={(checked) => setAllowPrivate(checked === true)}
-              />
-              <Label htmlFor="edit-private" className="font-normal">
-                Private or local endpoint
-              </Label>
-            </div>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={save} disabled={busy}>
-            Save
-          </Button>
-        </DialogFooter>
+        <form noValidate className="contents" onSubmit={(event) => void save(event)}>
+          <DialogBody className="space-y-4">
+            {account.kind !== "cloudflare-ai-gateway" && !account.viaProviderId && (
+              <Field label="Endpoint" htmlFor="edit-endpoint">
+                <Input
+                  id="edit-endpoint"
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
+                />
+              </Field>
+            )}
+            {!account.viaProviderId && (
+              <Field label="API key" htmlFor="edit-key" hint="Leave blank to keep the saved key.">
+                <Input
+                  id="edit-key"
+                  type="password"
+                  autoComplete="off"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                />
+              </Field>
+            )}
+            {account.kind !== "cloudflare-ai-gateway" && (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="edit-private"
+                  checked={allowPrivate}
+                  onCheckedChange={(checked) => setAllowPrivate(checked === true)}
+                />
+                <Label htmlFor="edit-private" className="font-normal">
+                  Private or local endpoint
+                </Label>
+              </div>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy}>
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

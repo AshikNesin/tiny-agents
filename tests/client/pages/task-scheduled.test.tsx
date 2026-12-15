@@ -444,6 +444,31 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     expect(await screen.findByText("failed")).toBeInTheDocument();
   });
 
+  it("creates a schedule with Cmd+Enter in the prompt", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
+    await screen.findByRole("dialog", { name: "New schedule" });
+    await user.type(screen.getByLabelText("Prompt"), "say the thing");
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    expect(await screen.findByText("Schedule created")).toBeInTheDocument();
+    expect(created()).toHaveLength(1);
+    expect(created()[0]!.body).toMatchObject({ prompt: "say the thing" });
+  });
+
+  it("creates a schedule when Enter is pressed in the name field", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
+    await screen.findByRole("dialog", { name: "New schedule" });
+    await user.type(screen.getByLabelText("Prompt"), "say the thing");
+    await user.type(screen.getByLabelText(/^Name/), "digest{Enter}");
+    await waitFor(() => expect(created()).toHaveLength(1));
+    expect(created()[0]!.body).toMatchObject({ name: "digest", prompt: "say the thing" });
+  });
+
   it("calls it a schedule in the editor and its toasts", async () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });

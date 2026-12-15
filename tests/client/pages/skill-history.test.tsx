@@ -108,4 +108,31 @@ describe("skill history", () => {
       { description: "Deploy the app", body: "Run it slowly.", revision: 2 },
     ]);
   });
+
+  it("saves the text with Cmd+S and with Cmd+Enter", async () => {
+    api.patch("/skills/:id", (request): Skill => ({
+      ...skill,
+      ...(request.body as Partial<Skill>),
+      revision: 3,
+    }));
+    mount();
+    await settle();
+
+    const editor = await screen.findByLabelText("Skill instructions (markdown)");
+    await user.clear(editor);
+    await user.type(editor, "Run it slowly.");
+    await user.keyboard("{Meta>}s{/Meta}");
+    await settle();
+    expect(api.sent("PATCH", "/skills/s1").map((request) => request.body)).toEqual([
+      { description: "Deploy the app", body: "Run it slowly.", revision: 2 },
+    ]);
+
+    await user.type(screen.getByLabelText("Description"), " safely");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await settle();
+    expect(api.sent("PATCH", "/skills/s1").map((request) => request.body)).toEqual([
+      { description: "Deploy the app", body: "Run it slowly.", revision: 2 },
+      { description: "Deploy the app safely", body: "Run it slowly.", revision: 3 },
+    ]);
+  });
 });
