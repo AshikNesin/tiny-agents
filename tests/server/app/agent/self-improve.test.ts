@@ -59,37 +59,13 @@ afterEach(async () => {
 });
 
 describe("self-improve capability", () => {
-  it("renders the bot's current instructions as a prompt section", async () => {
+  it("points at the instructions section instead of repeating the instructions", async () => {
     const { store } = memoryInstructions();
     store.read = async () => PROMPT;
     const prompts: string[] = [];
     const runtime = await openTestRuntime({
       storePath: ":memory:",
       capabilities: [loaded(createSelfImproveCapability(store))],
-      respondWith: (context: PiContext) => {
-        prompts.push(JSON.stringify(context));
-        return fauxAssistantMessage([fauxText("ok")]);
-      },
-    });
-    runtimes.push(runtime);
-    const ref = await runtime.createConversation({
-      modelId: TEST_MODEL,
-      systemPrompt: "",
-      capabilities: { enabled: ["self-improve"], permissions: {} },
-    });
-    await runtime.submit(ref, { requestId: "r1", text: "hi" });
-    await until(() => prompts.length > 0, "prompt");
-    expect(prompts[0]).toContain("Your current instructions");
-    expect(prompts[0]).toContain(PROMPT);
-  });
-
-  it("sends the instructions once when told not to repeat them", async () => {
-    const { store } = memoryInstructions();
-    store.read = async () => PROMPT;
-    const prompts: string[] = [];
-    const runtime = await openTestRuntime({
-      storePath: ":memory:",
-      capabilities: [loaded(createSelfImproveCapability(store, { repeatInstructions: false }))],
       respondWith: (context: PiContext) => {
         prompts.push(JSON.stringify(context));
         return fauxAssistantMessage([fauxText("ok")]);

@@ -135,8 +135,7 @@ const BOT_MESSAGE_GUIDANCE =
   "This conversation answers one message from another bot, and nobody watches it live: you " +
   "cannot ask the owner anything here. It starts fresh: your chat with the owner is not here, " +
   "so work from what the message says. Your reply is relayed to the bot that wrote, so reply " +
-  "with what it needs. Keep it lean: fetch only what the answer needs, and stop once you have " +
-  "it; this conversation has a token budget and is cut off when it spends it.";
+  `with what it needs. This conversation is cut off after ${UNATTENDED_TOKEN_BUDGET.toLocaleString("en-US")} tokens.`;
 
 type Unattended = false | "bot-message" | UnattendedRun;
 

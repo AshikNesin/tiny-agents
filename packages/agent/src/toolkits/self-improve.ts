@@ -13,18 +13,7 @@ export interface InstructionsStore {
 
 const DISABLED = "Self-editing is not available for this bot. Nothing was changed.";
 
-export interface SelfImproveOptions {
-  repeatInstructions?: boolean;
-}
-
-const UPDATE_NOTE =
-  "You can update these with update_instructions; the owner approves every change.";
-
-export function createSelfImproveCapability(
-  store: InstructionsStore,
-  options: SelfImproveOptions = {},
-): Capability {
-  const repeat = options.repeatInstructions ?? true;
+export function createSelfImproveCapability(store: InstructionsStore): Capability {
   const update = tool({
     name: "update_instructions",
     ownerOnly: true,
@@ -78,8 +67,7 @@ export function createSelfImproveCapability(
   const current = section("self-instructions", async (input) => {
     const prompt = await store.read(Number(input.conversationId));
     if (!prompt) return undefined;
-    if (!repeat) return `Your current instructions are the <instructions> section. ${UPDATE_NOTE}`;
-    return `## Your current instructions\n${UPDATE_NOTE}\n\n${prompt}`;
+    return "Your current instructions are the <instructions> section. You can update these with update_instructions; the owner approves every change.";
   });
 
   return defineToolkit({

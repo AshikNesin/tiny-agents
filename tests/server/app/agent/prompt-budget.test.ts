@@ -23,7 +23,7 @@ import {
 } from "../../fixtures";
 import { useFreshTestDatabase } from "../../fixtures/test-db";
 
-const STATIC_TOKEN_CEILING = 7_000;
+const STATIC_TOKEN_CEILING = 3_500;
 const CHARS_PER_TOKEN = 4;
 
 const app = createTestApp();
@@ -101,12 +101,16 @@ describe("what every request of a default bot carries before its first message",
     ).toBeLessThan(STATIC_TOKEN_CEILING);
   });
 
-  it("lists cataloged tools by name only when the codemode inline budget is 0", async () => {
-    const prefix = await firstRequest({ codemodeInlineBudget: 0 });
+  it("lists cataloged tools by name, without their signatures", async () => {
+    const prefix = await firstRequest();
     expect(prefix.sections.codemode).not.toContain("declare const tools");
     expect(prefix.sections.codemode).toContain("## memory");
     expect(prefix.sections.tool_directory).toContain("create_task");
     expect(prefix.tools.map((tool) => tool.name)).toContain("find_tools");
-    expect(prefix.tokens).toBeLessThan(3_500);
+  });
+
+  it("inlines signatures again when given a codemode inline budget", async () => {
+    const prefix = await firstRequest({ codemodeInlineBudget: 3000 });
+    expect(prefix.sections.codemode).toContain("declare const tools");
   });
 });

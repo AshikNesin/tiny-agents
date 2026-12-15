@@ -258,9 +258,7 @@ export class AgentRuntime {
         createToolsCapability({
           sandbox: codemodeSandbox,
           describe: (id) => runtime?.capabilityInfo(id),
-          ...(options.codemodeInlineBudget !== undefined
-            ? { inlineBudget: options.codemodeInlineBudget }
-            : {}),
+          inlineBudget: options.codemodeInlineBudget ?? 0,
         }),
       ];
       const images = options.images ?? (await createNodePhotonImages());
