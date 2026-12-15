@@ -93,12 +93,20 @@ test.describe("Chats — past chats (issue #101)", () => {
       timeout: 20_000,
     });
 
-    const startOver = () => page.getByRole("button", { name: "New chat" }).click();
-    const palette = page.getByRole("dialog", { name: "Command menu" });
+    const bots = (await (await page.request.get("/api/v1/bots")).json()) as {
+      data: { id: string; name: string }[];
+    };
+    const botId = bots.data.find((bot) => bot.name === name)?.id;
+    expect(botId).toBeTruthy();
+    const startOver = async () => {
+      expect((await page.request.post(`/api/v1/bots/${botId}/reset`)).ok()).toBe(true);
+      await page.reload();
+    };
+    const palette = page.getByRole("dialog", { name: "Command palette" });
     const pastChats = palette.getByRole("group", { name: "Past chats" }).getByRole("option");
     const search = async (words: string) => {
       await expect(page.getByRole("textbox")).toBeVisible();
-      await page.keyboard.press("Control+k");
+      await page.keyboard.press("ControlOrMeta+k");
       await expect(palette.getByRole("combobox")).toBeVisible({ timeout: 5_000 });
       await palette.getByRole("combobox").fill(words);
     };
@@ -130,7 +138,9 @@ test.describe("Chats — past chats (issue #101)", () => {
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page).not.toHaveURL(/\/history\//);
     await search(name);
-    await expect(palette.getByRole("option", { name: new RegExp(name) })).toHaveCount(1);
+    await expect(
+      palette.getByRole("group", { name: "Bots" }).getByRole("option", { name: new RegExp(name) }),
+    ).toHaveCount(1);
     await expect(pastChats).toHaveCount(0);
   });
 });
@@ -262,7 +272,8 @@ test.describe("Chats — steering (issue #9)", () => {
 
     await composer.fill("steer this");
     await expect(page.getByRole("button", { name: "Steer the reply" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Stop generating" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Stop generating" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Queue for after this reply" })).toBeVisible();
     await composer.press("Enter");
     const bubble = page.getByTestId("queued-bubble");
     await expect(bubble).toBeVisible({ timeout: 15_000 });

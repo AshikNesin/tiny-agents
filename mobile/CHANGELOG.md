@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.5
+
+### Patch Changes
+
+- Update the vault wire fixture to the server's new encryption wording
+
 ## 0.33.4
 
 ### Patch Changes
