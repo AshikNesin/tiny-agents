@@ -294,7 +294,7 @@ function Shell() {
     <ShellProvider config={shellConfig}>
       <div
         data-sidebar={collapsed ? "collapsed" : "open"}
-        className="bg-background md:bg-sidebar flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:py-2 md:pr-2 md:data-[sidebar=collapsed]:pl-2"
+        className="bg-background md:sidebar-surface flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:py-2 md:pr-2 md:data-[sidebar=collapsed]:pl-2"
       >
         <a
           href="#main"
