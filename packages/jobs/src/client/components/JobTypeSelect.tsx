@@ -56,7 +56,7 @@ export function JobTypeSelect({ id, value, onChange, disabled }: Props) {
           </div>
         </div>
         <DropdownMenuSeparator />
-        <div className="max-h-[180px] overflow-y-auto">
+        <div className="max-h-45 overflow-y-auto">
           {availableJobs.map((job) =>
             job.toLowerCase().includes(search.toLowerCase()) ? (
               <DropdownMenuItem key={job} onSelect={() => onChange(job)}>

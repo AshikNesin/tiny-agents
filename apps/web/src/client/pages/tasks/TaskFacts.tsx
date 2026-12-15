@@ -229,7 +229,7 @@ function NotesField({
           event.currentTarget.blur();
         }
       }}
-      className="placeholder:text-muted-foreground hover:bg-muted/60 focus-visible:bg-muted/60 -mx-2 field-sizing-content max-h-72 min-h-7 w-full resize-none rounded-lg bg-transparent px-2 py-1 text-ui leading-5 outline-none [overflow-wrap:anywhere]"
+      className="placeholder:text-muted-foreground hover:bg-muted/60 focus-visible:bg-muted/60 -mx-2 field-sizing-content max-h-72 min-h-7 w-full resize-none rounded-lg bg-transparent px-2 py-1 text-base leading-5 sm:text-ui outline-none [overflow-wrap:anywhere]"
     />
   );
 }
@@ -286,7 +286,7 @@ function BotField({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
 export function TaskFacts({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
   const save = useSaveTask(task, onChanged);
   return (
-    <dl className="border-border mx-auto grid w-full max-w-[46rem] shrink-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start border-b px-4 py-2 text-ui">
+    <dl className="border-border mx-auto grid w-full max-w-184 shrink-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start border-b px-4 py-2 text-ui">
       <dt className={FACT_LABEL}>Bot</dt>
       <dd className={FACT_VALUE}>
         <BotField task={task} onChanged={onChanged} />

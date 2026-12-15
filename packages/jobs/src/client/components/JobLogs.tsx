@@ -6,7 +6,7 @@ import { Console } from "console-feed";
 export function JobLogs({ logs }: { logs: JobLog[] }) {
   return (
     <Section title="Logs">
-      <div className="max-h-[400px] overflow-hidden overflow-y-auto rounded-lg border border-border">
+      <div className="max-h-100 overflow-hidden overflow-y-auto rounded-lg border border-border">
         {logs.length === 0 ? (
           <div className="p-3 text-xs text-muted-foreground">No logs available</div>
         ) : (

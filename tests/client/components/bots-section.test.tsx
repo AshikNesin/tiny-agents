@@ -174,9 +174,9 @@ describe("BotsSection", () => {
       bot("c", { unread: true }),
     ]);
     expect(rowNames()).toEqual(["Bot a", "Bot b", "Bot c"]);
-    expect(screen.getByLabelText("2 awaiting approval")).toHaveTextContent("2");
+    expect(screen.getByRole("img", { name: "2 awaiting approval" })).toHaveTextContent("2");
     expect(screen.getByRole("status", { name: "Replying" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Unread")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Unread" })).toBeInTheDocument();
   });
 
   it("marks a bot busy while one of its tasks is running, though its own chat is idle", async () => {

@@ -26,8 +26,8 @@ export function PeerCard({
         <div
           className={
             other
-              ? "flex max-w-[80%] min-w-0 flex-col items-start gap-1"
-              : "flex max-w-[80%] min-w-0 flex-col items-end gap-1"
+              ? "flex max-w-4/5 min-w-0 flex-col items-start gap-1"
+              : "flex max-w-4/5 min-w-0 flex-col items-end gap-1"
           }
         >
           <p
@@ -119,7 +119,7 @@ export function PeerIncomingCard({
       <div className="flex min-w-0 items-center gap-2">
         <div
           data-slot="reply-card"
-          className="bg-bubble chat-md max-w-[80%] min-w-0 rounded-[18px] px-3.5 py-2"
+          className="bg-bubble chat-md max-w-4/5 min-w-0 rounded-[18px] px-3.5 py-2"
         >
           <Markdown streaming={streaming}>{text}</Markdown>
         </div>

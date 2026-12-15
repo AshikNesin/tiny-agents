@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@groot/ui/lib/utils";
 
 interface PageContainerProps {
   children: ReactNode;
@@ -16,7 +17,5 @@ const MAX_WIDTH_CLASSES = {
 } as const;
 
 export function PageContainer({ children, className, maxWidth = "5xl" }: PageContainerProps) {
-  return (
-    <div className={`${MAX_WIDTH_CLASSES[maxWidth]} mx-auto ${className ?? ""}`}>{children}</div>
-  );
+  return <div className={cn(MAX_WIDTH_CLASSES[maxWidth], "mx-auto", className)}>{children}</div>;
 }

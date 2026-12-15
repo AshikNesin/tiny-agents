@@ -121,7 +121,7 @@ export function SkeletonTranscript({ className }: { className?: string }) {
     <div
       role="status"
       aria-label="Loading"
-      className={cn("mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-4 py-6", className)}
+      className={cn("mx-auto flex w-full max-w-184 flex-col gap-6 px-4 py-6", className)}
     >
       {BAR_WIDTHS.slice(0, 4).map((width, i) =>
         i % 2 === 0 ? (

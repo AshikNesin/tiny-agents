@@ -14,6 +14,7 @@ import { useAvailableJobs } from "@groot/jobs/client/queries";
 import type { JobsDatePreset, JobsFilter } from "@groot/jobs/client/useJobsFilter";
 import { useState } from "react";
 import { Calendar as CalendarIcon, Filter, MoreHorizontal, Search, X } from "lucide-react";
+import { cn } from "@groot/ui/lib/utils";
 
 const DATE_PRESETS: { value: JobsDatePreset; label: string }[] = [
   { value: "today", label: "Today" },
@@ -55,16 +56,17 @@ export function JobsFilters({ filter }: Props) {
                   aria-label={
                     activeSecondaryTab ? `State: ${activeSecondaryTab.label}` : "More job states"
                   }
-                  className={`inline-flex h-7 items-center justify-center rounded-md px-2 text-ui whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  className={cn(
+                    "inline-flex h-7 items-center justify-center rounded-md px-2 text-ui whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activeSecondaryTab
                       ? "bg-muted font-medium text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
                 />
               }
             >
               {activeSecondaryTab ? (
-                <span className="max-w-[5rem] truncate">{activeSecondaryTab.label}</span>
+                <span className="max-w-20 truncate">{activeSecondaryTab.label}</span>
               ) : (
                 <MoreHorizontal className="size-4" />
               )}
@@ -98,7 +100,7 @@ export function JobsFilters({ filter }: Props) {
           >
             <DropdownMenuTrigger render={<Button variant="ghost" />}>
               <Filter />
-              <span className="sr-only lg:not-sr-only lg:max-w-[6rem] lg:truncate">
+              <span className="sr-only lg:not-sr-only lg:max-w-24 lg:truncate">
                 {filter.queue !== "all" ? filter.queue : "Queue"}
               </span>
             </DropdownMenuTrigger>
@@ -117,7 +119,7 @@ export function JobsFilters({ filter }: Props) {
                 </div>
               </div>
               <DropdownMenuSeparator />
-              <div className="max-h-[200px] overflow-y-auto">
+              <div className="max-h-50 overflow-y-auto">
                 <DropdownMenuItem onSelect={() => filter.setQueue("all")}>
                   All queues
                 </DropdownMenuItem>

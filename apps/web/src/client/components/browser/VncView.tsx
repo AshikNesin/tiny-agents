@@ -153,7 +153,7 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
       <LiveView
         key={`${kind}:${botId}`}
         ref={viewRef}
-        className="h-full w-full"
+        className="size-full"
         url={target}
         interactive={interactive}
         remoteResize={kind === "browser" && remoteResize}

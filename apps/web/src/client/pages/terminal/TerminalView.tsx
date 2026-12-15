@@ -212,12 +212,12 @@ export function TerminalView({
 
   return (
     <div
-      className={active ? "relative h-full w-full overflow-hidden" : "relative hidden"}
+      className={active ? "relative size-full overflow-hidden" : "relative hidden"}
       data-testid={`terminal-view-${name}`}
     >
       <div
         ref={hostRef}
-        className="h-full w-full overflow-hidden px-3 py-2 sm:px-4"
+        className="size-full overflow-hidden px-3 py-2 sm:px-4"
         onMouseDown={() => terminalRef.current?.focus()}
         onContextMenu={(event) => {
           event.preventDefault();

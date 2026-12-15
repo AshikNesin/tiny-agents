@@ -298,7 +298,7 @@ function Shell() {
       >
         <a
           href="#main"
-          className="bg-background text-foreground focus-visible:ring-ring sr-only z-[60] rounded-lg px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus-visible:ring-2"
+          className="bg-background text-foreground focus-visible:ring-ring sr-only z-60 rounded-lg px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus-visible:ring-2"
         >
           Skip to content
         </a>
