@@ -62,6 +62,8 @@ function hasTrailingPunct(word: string): boolean {
   return /[,;:.!?]$/.test(word);
 }
 
+const MONDAY = 1;
+
 function matchWeekday(token: string): number {
   return WEEKDAYS.findIndex((name) => name === token || name.slice(0, 3) === token);
 }
@@ -174,6 +176,29 @@ function matchMonthDay(
   return { day: candidate, consumed: 2 };
 }
 
+const DATE_JOINERS = new Set(["on", "by", "at", "due", "for"]);
+
+function dropDateJoiners(kept: KeptWord[], dateStarts: ReadonlySet<number>): string[] {
+  const dropped = new Set<number>();
+  for (let k = kept.length - 1; k >= 0; k--) {
+    const { word, index } = kept[k]!;
+    const next = index + 1;
+    if (
+      !hasTrailingPunct(word) &&
+      DATE_JOINERS.has(word.toLowerCase()) &&
+      (dateStarts.has(next) || dropped.has(next))
+    ) {
+      dropped.add(index);
+    }
+  }
+  return kept.filter(({ index }) => !dropped.has(index)).map(({ word }) => word);
+}
+
+interface KeptWord {
+  word: string;
+  index: number;
+}
+
 function tidyTitle(
   kept: string[],
   consumedBeforeFirst: boolean,
@@ -189,12 +214,18 @@ function tidyTitle(
   return title.trim();
 }
 
-export function parseQuickTask(input: string, now = new Date()): QuickTask {
-  const trimmed = input.trim();
-  if (!trimmed) return { title: "" };
+interface QuickParts {
+  title: string;
+  due?: Date;
+  priority?: QuickPriority;
+  consumed: boolean;
+}
+
+function parseParts(trimmed: string, now: Date): QuickParts {
   const baseNow = dayjs(now);
   const words = trimmed.split(/\s+/);
-  const kept: string[] = [];
+  const kept: KeptWord[] = [];
+  const dateStarts = new Set<number>();
   let priority: QuickPriority | undefined;
   let day: Dayjs | undefined;
   let time: [number, number] | undefined;
@@ -225,12 +256,14 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
       i += 1;
       continue;
     }
+    const dateFrom = i;
     if (!day && !time) {
       const relative = matchRelative(words, i, baseNow);
       if (relative) {
         day = relative.day;
         if (relative.time) time = relative.time;
         consumed = true;
+        dateStarts.add(dateFrom);
         i += relative.consumed - 1;
         continue;
       }
@@ -239,18 +272,22 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
       day = baseNow.startOf("day");
       if (lower === "tonight" && !time) time = [20, 0];
       consumed = true;
+      dateStarts.add(dateFrom);
       continue;
     }
     if (!day && lower === "tomorrow") {
       day = baseNow.add(1, "day").startOf("day");
       consumed = true;
+      dateStarts.add(dateFrom);
       continue;
     }
     if (!day && word.toLowerCase() === "next" && next) {
-      const nextWeekday = matchWeekday(stripTrailingPunct(next).toLowerCase());
+      const after = stripTrailingPunct(next).toLowerCase();
+      const nextWeekday = after === "week" ? MONDAY : matchWeekday(after);
       if (nextWeekday !== -1) {
         day = nextWeekdayDate(baseNow, nextWeekday);
         consumed = true;
+        dateStarts.add(dateFrom);
         i += 1;
         continue;
       }
@@ -260,12 +297,14 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
       if (weekday !== -1) {
         day = nextWeekdayDate(baseNow, weekday);
         consumed = true;
+        dateStarts.add(dateFrom);
         continue;
       }
       const monthDay = matchMonthDay(words, i, baseNow);
       if (monthDay) {
         day = monthDay.day;
         consumed = true;
+        dateStarts.add(dateFrom);
         i += monthDay.consumed - 1;
         continue;
       }
@@ -275,6 +314,7 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
       if (matchedTime) {
         time = matchedTime.time;
         consumed = true;
+        dateStarts.add(dateFrom);
         i += matchedTime.consumed - 1;
         continue;
       }
@@ -282,14 +322,18 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
 
     if (firstKeptIndex === -1) firstKeptIndex = i;
     lastKeptIndex = i;
-    kept.push(word);
+    kept.push({ word, index: i });
   }
 
-  if (!consumed) return { title: trimmed };
-
-  const title = tidyTitle(kept, firstKeptIndex > 0, lastKeptIndex < words.length - 1);
-  if (!title) return { title: trimmed };
-  if (!day && !time) return { title, ...(priority ? { priority } : {}) };
+  const title = consumed
+    ? tidyTitle(
+        dropDateJoiners(kept, dateStarts),
+        firstKeptIndex > 0,
+        lastKeptIndex < words.length - 1,
+      )
+    : trimmed;
+  const withPriority = priority ? { priority } : {};
+  if (!day && !time) return { title, consumed, ...withPriority };
 
   const base = day ?? baseNow;
   const [hours, minutes] = time ?? [23, 59];
@@ -297,5 +341,23 @@ export function parseQuickTask(input: string, now = new Date()): QuickTask {
   if (!day && !due.isAfter(baseNow)) {
     due = due.add(1, "day");
   }
-  return { title, due: due.toDate(), ...(priority ? { priority } : {}) };
+  return { title, due: due.toDate(), consumed, ...withPriority };
+}
+
+export function parseQuickTask(input: string, now = new Date()): QuickTask {
+  const trimmed = input.trim();
+  if (!trimmed) return { title: "" };
+  const { title, due, priority, consumed } = parseParts(trimmed, now);
+  if (!consumed || !title) return { title: trimmed };
+  return { title, ...(due ? { due } : {}), ...(priority ? { priority } : {}) };
+}
+
+export function parseDue(input: string, now = new Date()): Date | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const { title, due } = parseParts(trimmed, now);
+  const leftover = title
+    .split(/\s+/)
+    .filter((word) => word && !DATE_JOINERS.has(stripTrailingPunct(word).toLowerCase()));
+  return due && leftover.length === 0 ? due : null;
 }

@@ -162,7 +162,7 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByRole("menuitem").first()).toBeVisible({ timeout: 10_000 });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem")).toHaveCount(0);
-    const palette = page.getByRole("dialog", { name: "Command menu" });
+    const palette = page.getByRole("dialog", { name: "Command palette" });
     // The shortcut can land before the shell listens: press until it opens.
     await expect(async () => {
       if (!(await palette.isVisible())) await page.keyboard.press("Control+k");

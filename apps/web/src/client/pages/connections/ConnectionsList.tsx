@@ -15,6 +15,7 @@ import { useConnections } from "../../queries/connections";
 import { onConnectionChange } from "../../store/bots";
 import { rowClass, rowsClass } from "../../components/library";
 import { AddConnectionDialog } from "../../components/connections/AddConnectionDialog";
+import { useOpenNewFromUrl } from "../../lib/open-from-url";
 import {
   ConnectionStatusBadge,
   needsAttention,
@@ -66,6 +67,7 @@ export function ConnectionsList() {
   const refresh = resource.refresh;
   const connections = resource.status === "ready" ? resource.data : null;
   const [addOpen, setAddOpen] = useState(false);
+  useOpenNewFromUrl(() => setAddOpen(true));
 
   useEffect(() => {
     const offChange = onConnectionChange(() => void refresh());

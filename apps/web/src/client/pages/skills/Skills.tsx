@@ -12,6 +12,7 @@ import { SearchField, rowClass, rowsClass } from "../../components/library";
 import { CreateSkillDialog } from "../../components/skills/CreateSkillDialog";
 import { ImportSkillDialog } from "../../components/skills/ImportSkillDialog";
 import { SkillDetail } from "./SkillDetail";
+import { useOpenNewFromUrl } from "../../lib/open-from-url";
 
 export function SkillsPage() {
   const { id } = useParams();
@@ -30,6 +31,7 @@ function SkillsList() {
   const skills = resource.latest ?? null;
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  useOpenNewFromUrl(() => setCreateOpen(true));
   const [importOpen, setImportOpen] = useState(false);
 
   const matching = (all: Skill[]) => {

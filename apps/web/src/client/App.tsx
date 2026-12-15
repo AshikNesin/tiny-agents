@@ -110,6 +110,11 @@ function GuestGate() {
   return null;
 }
 
+function HomeRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: "/tasks", search, hash }} replace />;
+}
+
 export const appRoutes: RouteObject[] = [
   {
     element: <Root />,
@@ -131,7 +136,7 @@ export const appRoutes: RouteObject[] = [
               {
                 element: <AppShell />,
                 children: [
-                  { path: "/", element: <Navigate to="/tasks" replace /> },
+                  { path: "/", element: <HomeRedirect /> },
                   { path: "/chats", element: <ChatWorkspace /> },
                   { path: "/chats/:botId", element: <ChatWorkspace /> },
                   { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },

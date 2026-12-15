@@ -1,8 +1,8 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { MemoryRouter, Route, Routes, useLocation, type InitialEntry } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { TaskPage } from "@/pages/tasks/TaskPage";
 import { useBotsStore } from "@/store/bots";
@@ -106,13 +106,17 @@ function said(
 const threadIs = (thread: Omit<TaskThread, "queued"> & { queued?: TaskThread["queued"] }) =>
   api.get("/tasks/:id/thread", () => ({ queued: [], ...thread }));
 
-function mount(path = "/tasks/t9") {
+function Home() {
+  return <p>home{useLocation().search}</p>;
+}
+
+function mount(path = "/tasks/t9", before: InitialEntry[] = []) {
   return render(
     <AppQueryProvider>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[...before, path]} initialIndex={before.length}>
         <GrootUIProvider>
           <Routes>
-            <Route path="/tasks" element={<p>home</p>} />
+            <Route path="/tasks" element={<Home />} />
             <Route path="/tasks/:id" element={<TaskPage />} />
           </Routes>
         </GrootUIProvider>
@@ -136,6 +140,10 @@ describe("a task's page", () => {
       models: [MODEL],
       canAnswer: true,
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("answers a bot's approval on the task with the chat's own card", async () => {
@@ -648,7 +656,7 @@ describe("a task's page", () => {
     threadIs({ messages: [], waits: [], busy: false });
     mount();
 
-    await screen.findByRole("button", { name: "Delete task" });
+    await screen.findByRole("button", { name: "More task actions" });
     expect(screen.queryByRole("button", { name: "Webhook URL" })).toBeNull();
   });
 
@@ -694,22 +702,97 @@ describe("a task's page", () => {
     );
   });
 
-  it("asks before deleting the task", async () => {
+  it("deletes at once from the menu, and sends the delete only once Undo is gone", async () => {
+    let tasks = [handed()];
+    api.get("/tasks", () => tasks);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.delete("/tasks/:id", () => {
+      tasks = [];
+      return { deleted: true };
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    mount();
+
+    expect(screen.queryByRole("button", { name: "Delete task" })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "More task actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete task" }));
+
+    expect(await screen.findByText(/^home/)).toBeInTheDocument();
+    expect(await screen.findByText("Deleted")).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(api.sent("DELETE", "/tasks/t9")).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(api.sent("DELETE", "/tasks/t9")).toHaveLength(1);
+  });
+
+  it("keeps the task when Undo is pressed on the Deleted toast", async () => {
+    api.get("/tasks", () => [handed()]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.delete("/tasks/:id", () => ({ deleted: true }));
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "More task actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete task" }));
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+    expect(api.sent("DELETE", "/tasks/t9")).toEqual([]);
+  });
+
+  it("sends a held delete at once when the page is closed", async () => {
     api.get("/tasks", () => [handed()]);
     threadIs({ messages: [], waits: [], busy: false });
     api.delete("/tasks/:id", () => ({ deleted: true }));
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("button", { name: "Delete task" }));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent('Delete "Book my flight"?');
-    expect(dialog).toHaveTextContent("Work it handed to T3 Code keeps running there.");
+    await user.click(await screen.findByRole("button", { name: "More task actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete task" }));
     expect(api.sent("DELETE", "/tasks/t9")).toEqual([]);
-    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    fireEvent(window, new Event("pagehide"));
 
-    expect(await screen.findByText("home")).toBeInTheDocument();
-    expect(api.sent("DELETE", "/tasks/t9")).toHaveLength(1);
+    await waitFor(() => expect(api.sent("DELETE", "/tasks/t9")).toHaveLength(1));
+  });
+
+  it("goes back to the Home entry it came from when the task is done", async () => {
+    api.get("/tasks", () => [handed({ state: "review", result: "Booked" })]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.patch("/tasks/:id", () => handed({ status: "done", state: "done" }));
+    const user = userEvent.setup();
+    mount({ pathname: "/tasks/t9", state: { from: "home" } } as unknown as string, [
+      "/tasks?tab=done",
+    ]);
+
+    await user.click(await screen.findByRole("button", { name: "Mark done" }));
+
+    expect(await screen.findByText("home?tab=done")).toBeInTheDocument();
+  });
+
+  it("reopens a finished bot task to its bot, with Undo", async () => {
+    let tasks = [handed({ status: "done", state: "done", result: "Booked" })];
+    api.get("/tasks", () => tasks);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.patch<{ status: Task["status"] }>("/tasks/:id", (request) => {
+      tasks = [handed({ status: request.body.status, result: "Booked", state: "review" })];
+      return tasks[0];
+    });
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Reopen" }));
+
+    expect(await screen.findByText("Reopened")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mark done" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([
+        { status: "in_progress" },
+        { status: "done" },
+      ]),
+    );
   });
 
   it("offers a retry when the tasks fail to load, instead of saying the task is gone", async () => {
@@ -735,5 +818,103 @@ describe("a task's page", () => {
     mount("/tasks/missing");
 
     expect(await screen.findByText("This task is gone")).toBeInTheDocument();
+  });
+});
+
+describe("a to-do's page", () => {
+  const todo = (overrides: Partial<Task> = {}): Task =>
+    handed({
+      id: "t1",
+      title: "Water the plants",
+      status: "todo",
+      state: "todo",
+      bot: null,
+      conversationId: null,
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    api = fakeApi();
+    useBotsStore.setState({ bots: [{ ...bot("b1", "Travel"), isDefault: true }] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sets the due date from typed words like fri 5pm", async () => {
+    api.get("/tasks", () => [todo()]);
+    api.patch("/tasks/:id", () => todo());
+    const user = userEvent.setup();
+    mount("/tasks/t1");
+
+    await user.click(await screen.findByRole("button", { name: "Add a due date" }));
+    await user.type(screen.getByRole("textbox", { name: "Due" }), "fri 5pm{Enter}");
+
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/tasks/t1").map((request) => request.body)).toEqual([
+        { dueAt: "2026-11-13T17:00:00.000Z" },
+      ]),
+    );
+  });
+
+  it("sets the due date with one press of a preset, and says when typed words are no date", async () => {
+    api.get("/tasks", () => [todo({ dueAt: "2026-11-13T17:00:00.000Z" })]);
+    api.patch("/tasks/:id", () => todo());
+    const user = userEvent.setup();
+    mount("/tasks/t1");
+
+    await user.click(await screen.findByRole("button", { name: /^Due .*, change$/ }));
+    await user.type(screen.getByRole("textbox", { name: "Due" }), "whenever{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("That is not a date I can read.");
+    await user.click(screen.getByRole("button", { name: "Tomorrow" }));
+    await user.click(await screen.findByRole("button", { name: /^Due .*, change$/ }));
+    await user.click(screen.getByRole("button", { name: "None" }));
+
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/tasks/t1").map((request) => request.body)).toEqual([
+        { dueAt: "2026-11-07T23:59:00.000Z" },
+        { dueAt: null },
+      ]),
+    );
+  });
+
+  it("renames it, sets its priority and keeps notes", async () => {
+    api.get("/tasks", () => [todo()]);
+    api.patch("/tasks/:id", () => todo());
+    const user = userEvent.setup();
+    mount("/tasks/t1");
+
+    await user.click(await screen.findByRole("button", { name: "Water the plants" }));
+    const title = screen.getByRole("textbox", { name: "Title" });
+    await user.clear(title);
+    await user.type(title, "Water the ferns{Enter}");
+    await user.click(screen.getByRole("combobox", { name: "Priority" }));
+    await user.click(await screen.findByRole("option", { name: "Urgent" }));
+    await user.type(screen.getByRole("textbox", { name: "Notes" }), "Twice a week");
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/tasks/t1").map((request) => request.body)).toEqual([
+        { title: "Water the ferns" },
+        { priority: "urgent" },
+        { description: "Twice a week" },
+      ]),
+    );
+  });
+
+  it("hands the to-do to a bot from its page", async () => {
+    api.get("/tasks", () => [todo()]);
+    api.post("/tasks/:id/move", () => todo({ bot: { id: "b1", name: "Travel" } }));
+    const user = userEvent.setup();
+    mount("/tasks/t1");
+
+    await user.click(await screen.findByRole("combobox", { name: "Hand to a bot" }));
+    await user.click(await screen.findByRole("option", { name: /^Travel/ }));
+
+    expect(await screen.findByText("Handed to Travel")).toBeInTheDocument();
+    expect(api.sent("POST", "/tasks/t1/move").map((request) => request.body)).toEqual([
+      { botId: "b1" },
+    ]);
   });
 });

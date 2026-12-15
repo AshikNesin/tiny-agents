@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Check, Trash2, TriangleAlert } from "lucide-react";
+import { Check, MoreHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
-import { useConfirm } from "@groot/ui/primitives";
 import { Button } from "@groot/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@groot/ui/dropdown-menu";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
-import { cn } from "@groot/ui/lib/utils";
-import { formatDue } from "./task-dates";
 import type { Task } from "../../../shared/api/tasks";
 import { taskStateLabels } from "../../../shared/task-state";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
@@ -26,12 +28,17 @@ import { TASK_THREAD } from "../../lib/chat-mode";
 import { waitsOnOwner } from "../../lib/tool-call-view";
 import { chatTimeline } from "../../lib/chat-timeline";
 import { taskDraftKey } from "../../lib/composer-browser";
-import { useMarkDone, useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
+import {
+  useDeleteTask,
+  useMarkDone,
+  useReopen,
+  useTaskInbox,
+  useTaskMutations,
+  useTaskThread,
+} from "../../queries/tasks";
 import { PageKeys, useApprovalCommands, type KeyCommand } from "../../components/keys";
 import { pendingApprovals, useAimApprovals } from "../../lib/approval-keys";
 import { useBotsStore } from "../../store/bots";
-import { originLine } from "../../lib/task-inbox";
-import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { HandoffSummary } from "../../components/HandoffSummary";
 import { SettingsLinkedText } from "../../components/SettingsLinkedText";
 import { ArtifactPanel } from "../../components/artifacts/ArtifactPanel";
@@ -41,7 +48,8 @@ import { useViewer, viewerRole } from "../../queries/viewer";
 import { useTaskOwnerActions } from "./TaskWaits";
 import { WatchHook } from "./WatchHook";
 import { BackHeader } from "./BackHeader";
-import { QUIET_SELECT } from "./task-ui";
+import { useLeaveTask } from "./task-ui";
+import { TaskFacts, TaskTitle } from "./TaskFacts";
 import type { OwnerSendOutcome, OwnerSubmission } from "../../store/chats";
 
 export function TaskPage() {
@@ -85,14 +93,19 @@ export function TaskPage() {
 }
 
 function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
-  const navigate = useNavigate();
-  const mutations = useTaskMutations();
+  const { leave } = useLeaveTask();
   const done = task.status === "done";
 
   const markDone = useMarkDone();
+  const reopen = useReopen();
+  const deleteTask = useDeleteTask();
   const finish = () => {
     markDone(task);
-    navigate("/tasks");
+    leave();
+  };
+  const remove = () => {
+    leave();
+    deleteTask(task);
   };
   const keys = useMemo<KeyCommand[]>(
     () => [
@@ -109,35 +122,6 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
     [done, task],
   );
 
-  const setStatus = async (status: "in_progress") => {
-    try {
-      await mutations.update.mutateAsync({ id: task.id, input: { status } });
-      await onChanged();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to update the task"));
-    }
-  };
-
-  const confirm = useConfirm();
-  const remove = async () => {
-    const confirmed = await confirm({
-      title: `Delete "${task.title}"?`,
-      description: task.bot
-        ? "The task and its thread are deleted. Work it handed to T3 Code keeps running there."
-        : "The task is permanently deleted.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
-    if (!confirmed) return;
-    try {
-      await mutations.remove.mutateAsync(task.id);
-      navigate("/tasks");
-      await onChanged();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to delete the task"));
-    }
-  };
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageKeys commands={keys} />
@@ -145,33 +129,52 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
         actions={
           <>
             {task.origin === "watch" && <WatchHook taskId={task.id} />}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-destructive"
-              aria-label="Delete task"
-              title="Delete task"
-              onClick={() => void remove()}
-            >
-              <Trash2 />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="More task actions"
+                    title="More"
+                  />
+                }
+              >
+                <MoreHorizontal />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem variant="destructive" onSelect={remove}>
+                  <Trash2 />
+                  Delete task
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {done ? (
-              <Button variant="outline" size="sm" onClick={() => void setStatus("in_progress")}>
+              <Button variant="outline" size="sm" onClick={() => reopen(task)}>
                 Reopen
               </Button>
             ) : (
               <Button size="sm" title="Mark done (x)" onClick={finish}>
-                Mark done
+                <Check className="sm:hidden" aria-hidden />
+                <span className="max-sm:sr-only">Mark done</span>
               </Button>
             )}
           </>
         }
       >
-        <h1 className="truncate text-sm font-medium">{task.title}</h1>
-        <MachineStatusBadge status={task.state} labels={taskStateLabels} className="shrink-0" />
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+          <TaskTitle key={task.id} task={task} onChanged={onChanged} />
+          <MachineStatusBadge status={task.state} labels={taskStateLabels} />
+        </div>
       </BackHeader>
 
-      <TaskThreadWithArtifacts task={task} onChanged={onChanged} />
+      {task.bot ? (
+        <TaskThreadWithArtifacts key={task.bot.id} task={task} onChanged={onChanged} />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <TaskFacts task={task} onChanged={onChanged} />
+        </div>
+      )}
     </div>
   );
 }
@@ -193,84 +196,6 @@ function TaskThreadWithArtifacts({
       </div>
       {artifactOpen && task.bot && <ArtifactPanel botId={task.bot.id} owner={owner} />}
     </div>
-  );
-}
-
-const FACT_LABEL = "text-muted-foreground py-1";
-const FACT_VALUE = "flex min-w-0 flex-wrap items-center gap-x-2 py-1";
-
-function TaskFacts({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
-  const mutations = useTaskMutations();
-  const allBots = useBotsStore((state) => state.bots);
-  const others = allBots.filter((bot) => bot.id !== task.bot?.id);
-  const brief = task.description.trim();
-
-  const move = async (botId: string) => {
-    try {
-      const moved = await mutations.move.mutateAsync({ id: task.id, botId });
-      await onChanged();
-      toast.success(`Moved to ${moved.bot?.name ?? "the other bot"}`);
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to move the task"));
-    }
-  };
-
-  return (
-    <dl className="border-border mx-auto grid w-full max-w-[46rem] shrink-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start border-b px-4 py-2 text-[13px]">
-      {task.bot && (
-        <>
-          <dt className={FACT_LABEL}>Bot</dt>
-          <dd className={FACT_VALUE}>
-            <Link to={`/chats/${task.bot.id}`} className="hover:underline">
-              {task.bot.name}
-            </Link>
-            {others.length > 0 && (
-              <Select value="" onValueChange={(botId: string) => void move(botId)}>
-                <SelectTrigger
-                  aria-label="Move to another bot"
-                  size="sm"
-                  className={cn(QUIET_SELECT, "-my-1")}
-                >
-                  <SelectValue placeholder="Move to…" />
-                </SelectTrigger>
-                <SelectContent position="popper" className="max-h-72">
-                  {others.map((bot) => (
-                    <SelectItem key={bot.id} value={bot.id}>
-                      {bot.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </dd>
-        </>
-      )}
-      <dt className={FACT_LABEL}>Started</dt>
-      <dd className={FACT_VALUE}>
-        <span>{formatDue(task.createdAt)}</span>
-        {task.origin === "schedule" ? (
-          <Link to={SCHEDULED_PATH} className="text-muted-foreground hover:underline">
-            {originLine(task)}
-          </Link>
-        ) : (
-          <span className="text-muted-foreground">{originLine(task)}</span>
-        )}
-      </dd>
-      {task.waitingFor && (
-        <>
-          <dt className={FACT_LABEL}>Waiting on</dt>
-          <dd className={FACT_VALUE}>{task.waitingFor}</dd>
-        </>
-      )}
-      {brief && brief !== task.title && (
-        <>
-          <dt className={FACT_LABEL}>Brief</dt>
-          <dd className="line-clamp-3 min-w-0 py-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {brief}
-          </dd>
-        </>
-      )}
-    </dl>
   );
 }
 

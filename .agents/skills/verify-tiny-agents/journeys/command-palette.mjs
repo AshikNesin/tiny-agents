@@ -5,9 +5,10 @@ import { journey, expect } from "../scripts/lib.mjs";
 
 await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Palette Bot ${stamp}`;
-  const palette = page.getByRole("dialog", { name: "Command menu" });
+  const palette = page.getByRole("dialog", { name: "Command palette" });
   const input = palette.getByRole("combobox", { name: "Type a command or search…" });
   let botId;
+  const botChat = () => palette.getByRole("option", { name: new RegExp(`^${name}\\s*Chat$`) });
 
   // Settings and the set-up pages have their own sidebar, with no Search button.
   const openWithKeyboard = async () => {
@@ -39,7 +40,7 @@ await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp
     await openWithButton();
     for (const group of ["Actions", "Bots", "Navigation", "Settings", "Theme", "Account"])
       await expect(palette.getByRole("group", { name: group }).first()).toBeVisible();
-    await expect(palette.getByRole("option", { name })).toBeVisible();
+    await expect(botChat()).toBeVisible();
   });
   await proof("open");
 
@@ -62,18 +63,19 @@ await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp
     await expect(palette).toHaveCount(0);
   });
 
-  await step("typing filters; nothing matches → No results found.", async () => {
+  await step("typing filters; nothing matches → only the quick actions for the words", async () => {
     await openWithButton();
     await input.fill(`zzz-no-such-thing-${stamp}`);
-    await expect(palette.getByText("No results found.")).toBeVisible();
-    await expect(palette.getByRole("option")).toHaveCount(0);
+    const quick = palette.getByRole("group", { name: "Quick actions" }).getByRole("option");
+    await expect(quick).toHaveCount(3);
+    await expect(palette.getByRole("option")).toHaveCount(3);
   });
   await proof("no-results");
 
   await step("filter to the bot and pick it with Enter: its chat opens", async () => {
     await input.fill(name);
-    await expect(palette.getByRole("option", { name })).toBeVisible();
-    await expect(palette.getByRole("option", { name })).toHaveAttribute("aria-selected", "true");
+    await expect(botChat()).toBeVisible();
+    await expect(botChat()).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expect(palette).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/chats/${botId}$`));

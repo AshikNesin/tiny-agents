@@ -4,10 +4,10 @@ The ⌘K / Ctrl+K search palette jumps anywhere from anywhere. It opens from the
 
 ## Sub-features
 
-- `palette-open` sidebar button `Search` (it shows `⌘K`) or Ctrl+K opens dialog `Command menu` with the combobox `Type a command or search…` (an ellipsis character) focused; groups `Actions`, `Bots`, `Navigation`, `Settings`, `Theme`, `Account`.
+- `palette-open` sidebar button `Search` (it shows `⌘K`) or Ctrl+K opens dialog `Command palette` with the combobox `Type a command or search…` (an ellipsis character) focused; groups `Actions`, `Bots`, `Navigation`, `Settings`, `Theme`, `Account`.
 - `palette-close` Escape, Ctrl+K again, and a pointer click outside the dialog close it.
-- `palette-filter` typing filters the options; nothing matching shows `No results found.`
-- `palette-bot` picking a bot (Enter on the highlighted option) opens `/chats/<botId>`.
+- `palette-filter` typing filters the options; when nothing matches, only the three `Quick actions` for the typed words remain (`Hand over`, `Hand over to a specific bot…`, `Add to-do`); a guest sees `No results found.`
+- `palette-bot` typing a bot's name puts its row (`<bot>` · `Chat`) first under `Best matches`; Enter opens `/chats/<botId>`.
 - `palette-page` picking a page (`Memory`, `Settings`, `Home`, …) navigates there.
 - `palette-new-bot` Actions → `New bot` opens the `New bot` dialog.
 - `palette-unique` each group and command is listed once.
@@ -22,9 +22,9 @@ Preconditions:
 
 - Baseline run, doctor OK, signed in. A bot of the journey's own to jump to (`setup:` via the API). Start on `/tasks` so the bot jump is a real navigation.
 
-- **Open.** Click `Search`: dialog `Command menu`, input focused, the six group headings, option `<bot>`.
+- **Open.** Click `Search`: dialog `Command palette`, input focused, the six group headings, option `<bot> Chat`.
 - **Close.** Escape → gone. Ctrl+K → open, Ctrl+K → gone. Open, `page.mouse.click(8, 400)` → gone.
-- **Empty.** Fill the input with nonsense: `No results found.`, no options.
+- **Empty.** Fill the input with nonsense: only the three options of group `Quick actions`.
 - **Bot.** Fill the bot's name: its option is `aria-selected=true`; Enter → URL `/chats/<botId>`, composer `Message <bot>`.
 - **Page.** Ctrl+K, type `Memory`, click option `Memory` → `/memory`. Ctrl+K again (Memory has no Search button), type `Settings`, Enter → `/settings/account`.
 - **New bot.** Option `New bot` → dialog `New bot`; `Cancel`.
@@ -35,6 +35,6 @@ Preconditions:
 
 - Regression check for #166 (fixed 2026-11): the shell used to list its built-in `Navigation`, `Theme` and `Account` groups next to the app's own, so every destination appeared twice The last step asserts one listing.
 - Headless Chromium on Linux: use `Control+k`, not `Meta+k`.
-- The dialog's accessible name is the screen-reader title `Command menu`, not the input's placeholder.
+- The dialog's accessible name is the screen-reader title `Command palette`, not the input's placeholder.
 - `Log out` in Account is covered by `auth.mjs`'s sign-out path, not run here (it would end the session).
 - The outside click must be a real pointer click on the overlay (left of the centred dialog), not a click on the sidebar behind it via a locator.

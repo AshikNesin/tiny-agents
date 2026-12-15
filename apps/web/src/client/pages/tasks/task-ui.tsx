@@ -1,8 +1,22 @@
 import type { ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import { isEditable } from "@groot/ui/hotkeys";
 import type { TaskState } from "../../../shared/task-state";
+
+export const FROM_HOME = { from: "home" } as const;
+
+export function useLeaveTask(): { fromHome: boolean; leave: () => void } {
+  const navigate = useNavigate();
+  const state: unknown = useLocation().state;
+  const fromHome =
+    typeof state === "object" && state !== null && "from" in state && state.from === "home";
+  return {
+    fromHome,
+    leave: () => (fromHome ? void navigate(-1) : void navigate("/tasks", { replace: true })),
+  };
+}
 
 export const ROW = "flex min-h-11 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60";
 

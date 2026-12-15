@@ -36,7 +36,7 @@ test.describe("Home", () => {
     await page.getByRole("textbox", { name: "What do you want done?" }).fill(title);
     await page.getByRole("button", { name: "Hand over" }).click();
 
-    const row = section(page, "Ready for review").getByRole("button", {
+    const row = section(page, "Ready for review").getByRole("link", {
       name: new RegExp(`^${title}`),
     });
     await expect(row).toBeVisible({ timeout: 60_000 });
@@ -60,7 +60,7 @@ test.describe("Home", () => {
     await page.getByRole("textbox", { name: "What do you want done?" }).fill(title);
     await page.getByRole("button", { name: "Start watching" }).click();
 
-    const row = section(page, "Waiting").getByRole("button", { name: new RegExp(`^${title}`) });
+    const row = section(page, "Waiting").getByRole("link", { name: new RegExp(`^${title}`) });
     await expect(row).toBeVisible({ timeout: 60_000 });
     await expect(row).toContainText("Waiting on its next look");
   });

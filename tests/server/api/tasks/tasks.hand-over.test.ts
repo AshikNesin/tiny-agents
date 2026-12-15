@@ -530,6 +530,34 @@ describe("handing a task over", () => {
     ).toBe(404);
   });
 
+  it("hands the owner's own to-do to a bot, keeping its due date and priority", async () => {
+    await open({ reply: (text) => `Did: ${text}` });
+    const travel = await bot("Travel");
+    const made = await call<Task>("/tasks", {
+      method: "POST",
+      json: {
+        title: "Renew the passport",
+        description: "Old one runs out in March",
+        priority: "high",
+        dueAt: "2026-11-06T17:00:00.000Z",
+      },
+    });
+    const id = made.body.data!.id;
+    expect(made.body.data!.state).toBe("todo");
+
+    const moved = await call<Task>(`/tasks/${id}/move`, {
+      method: "POST",
+      json: { botId: travel.id },
+    });
+
+    expect(moved.status).toBe(200);
+    expect(moved.body.data!.bot).toEqual({ id: travel.id, name: "Travel" });
+    const reviewed = await inState(id, "review");
+    expect(reviewed.result).toBe("Did: Renew the passport\n\nOld one runs out in March");
+    expect(reviewed.priority).toBe("high");
+    expect(reviewed.dueAt).toBe("2026-11-06T17:00:00.000Z");
+  });
+
   it("keeps one default bot at a time, and lets the owner clear it", async () => {
     await open({});
     const chief = await bot("Chief");

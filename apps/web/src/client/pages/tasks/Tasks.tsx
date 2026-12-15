@@ -28,7 +28,6 @@ import { HandoffSummary } from "../../components/HandoffSummary";
 import { PaneTabs } from "../../components/PaneTabs";
 import { HandOver } from "./HandOver";
 import { spotOf, useArrival, useInboxCursor, useListKeysAroundFields } from "./inbox-keys";
-import { TaskEditor } from "./TaskEditor";
 import { TaskScheduled, useScheduled } from "./TaskScheduled";
 import { BotWaitsInPlace, TaskWaitsInPlace } from "./TaskWaits";
 import { formatDue } from "./task-dates";
@@ -43,6 +42,7 @@ import {
   HIGHLIGHT,
   highlightProps,
   INBOX_LIST,
+  FROM_HOME,
 } from "./task-ui";
 
 type Tab = "inbox" | "scheduled" | "done";
@@ -88,7 +88,6 @@ export function Tasks() {
       { replace: true },
     );
   const setTab = (next: Tab) => setParam("tab", next === "inbox" ? null : next);
-  const [openId, setOpenId] = useState<string | null>(null);
 
   const tasks = resource.latest;
   const sections = useMemo(() => onlyBot(allSections, only), [allSections, only]);
@@ -99,12 +98,7 @@ export function Tasks() {
         .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "")),
     [tasks, only],
   );
-  const open = tasks?.find((task) => task.id === openId) ?? null;
-  const show = (id: string) => {
-    const task = tasks?.find((row) => row.id === id);
-    if (task && (task.bot || task.conversationId)) navigate(`/tasks/${id}`);
-    else setOpenId(id);
-  };
+  const show = (id: string) => navigate(`/tasks/${id}`, { state: FROM_HOME });
   const scheduled = useScheduled(only);
   const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
@@ -211,15 +205,6 @@ export function Tasks() {
 
   const suggestions = { onStart: startSuggested, onDismiss: dismiss };
 
-  const remove = async (id: string) => {
-    try {
-      await mutations.remove.mutateAsync(id);
-      await refresh();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to delete the task"));
-    }
-  };
-
   return (
     <div className="flex min-h-full flex-col">
       <PageKeys commands={commands} />
@@ -306,7 +291,7 @@ export function Tasks() {
           ) : (
             <ul role="list" className={ROW_LIST}>
               {done.map((task) => (
-                <TaskRow key={task.id} task={task} onOpen={show} onToggle={toggle} />
+                <TaskRow key={task.id} task={task} onToggle={toggle} />
               ))}
             </ul>
           )
@@ -334,7 +319,7 @@ export function Tasks() {
                         row={row}
                         highlighted={spotOf(section, row) === current?.spot}
                         state={section.state}
-                        onOpen={show}
+
                         onToggle={toggle}
                         onChanged={refresh}
                         suggestions={suggestions}
@@ -347,16 +332,6 @@ export function Tasks() {
           </div>
         )}
       </div>
-
-      <TaskEditor
-        task={open}
-        onClose={() => setOpenId(null)}
-        onSaved={async () => {
-          setOpenId(null);
-          await refresh();
-        }}
-        onDelete={remove}
-      />
     </div>
   );
 }
@@ -369,36 +344,25 @@ interface SuggestionActions {
 interface InboxItemProps {
   row: InboxRow;
   state: InboxSection["state"];
-  onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
   onChanged: () => Promise<void>;
   suggestions: SuggestionActions;
   highlighted: boolean;
 }
 
-function InboxItem({
-  row,
-  state,
-  highlighted,
-  onOpen,
-  onToggle,
-  onChanged,
-  suggestions,
-}: InboxItemProps) {
+function InboxItem({ row, state, highlighted, onToggle, onChanged, suggestions }: InboxItemProps) {
   if (row.kind === "task" && row.task.state === "suggested") {
     return <SuggestionRow task={row.task} highlighted={highlighted} {...suggestions} />;
   }
   if (row.kind === "task" && row.task.state === "needs_you") {
     return (
-      <NeedsYouTaskCard task={row.task} onOpen={onOpen} highlighted={highlighted}>
+      <NeedsYouTaskCard task={row.task} highlighted={highlighted}>
         <TaskWaitsInPlace task={row.task} onChanged={onChanged} aimed={highlighted} />
       </NeedsYouTaskCard>
     );
   }
   if (row.kind === "task") {
-    return (
-      <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} highlighted={highlighted} />
-    );
+    return <TaskRow task={row.task} onToggle={onToggle} highlighted={highlighted} />;
   }
   if (row.kind === "handoff") {
     return (
@@ -532,12 +496,10 @@ function SuggestionRow({
 
 function NeedsYouTaskCard({
   task,
-  onOpen,
   highlighted,
   children,
 }: {
   task: Task;
-  onOpen: (id: string) => void;
   highlighted?: boolean;
   children?: ReactNode;
 }) {
@@ -553,11 +515,7 @@ function NeedsYouTaskCard({
         <span className="flex h-5 items-center">
           <StateDot state="needs_you" />
         </span>
-        <button
-          type="button"
-          onClick={() => onOpen(task.id)}
-          className="group min-w-0 flex-1 text-left"
-        >
+        <Link to={`/tasks/${task.id}`} state={FROM_HOME} className="group min-w-0 flex-1 text-left">
           <span className="block text-sm font-medium text-foreground underline-offset-2 group-hover:underline [overflow-wrap:anywhere]">
             {task.title}
           </span>
@@ -572,7 +530,7 @@ function NeedsYouTaskCard({
               )}
             </span>
           )}
-        </button>
+        </Link>
         <span className="text-muted-foreground/70 flex shrink-0 items-center gap-1.5 text-xs">
           {flagged && (
             <span
@@ -584,15 +542,14 @@ function NeedsYouTaskCard({
               {task.priority}
             </span>
           )}
-          {task.bot && <span className="max-w-28 truncate">{task.bot.name}</span>}
+          {task.bot && <span className="max-w-28 truncate max-sm:hidden">{task.bot.name}</span>}
           <Button
-            type="button"
             size="icon-xs"
             variant="ghost"
             className="text-muted-foreground hover:text-foreground"
             aria-label={`Open "${task.title}"`}
             title={`Open "${task.title}"`}
-            onClick={() => onOpen(task.id)}
+            render={<Link to={`/tasks/${task.id}`} state={FROM_HOME} />}
           >
             <ArrowUpRight className="size-3.5" aria-hidden />
           </Button>
@@ -605,13 +562,11 @@ function NeedsYouTaskCard({
 
 function TaskRow({
   task,
-  onOpen,
   onToggle,
   highlighted,
   children,
 }: {
   task: Task;
-  onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
   highlighted?: boolean;
   children?: ReactNode;
@@ -644,7 +599,7 @@ function TaskRow({
             </span>
           </button>
         )}
-        <button type="button" onClick={() => onOpen(task.id)} className="min-w-0 flex-1 text-left">
+        <Link to={`/tasks/${task.id}`} state={FROM_HOME} className="min-w-0 flex-1 text-left">
           <span
             className={cn(
               "block text-sm [overflow-wrap:anywhere]",
@@ -667,7 +622,7 @@ function TaskRow({
               )}
             </span>
           )}
-        </button>
+        </Link>
         {(flagged || task.bot || task.state === "review") && (
           <span className="text-muted-foreground/70 flex shrink-0 items-center gap-2 text-xs">
             {flagged && (
@@ -680,7 +635,7 @@ function TaskRow({
                 {task.priority}
               </span>
             )}
-            {task.bot && <span className="max-w-32 truncate">{task.bot.name}</span>}
+            {task.bot && <span className="max-w-32 truncate max-sm:hidden">{task.bot.name}</span>}
             {task.state === "review" && (
               <Button
                 size="sm"

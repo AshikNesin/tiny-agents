@@ -18,7 +18,9 @@ meant visiting three screens.
 - **A task has a page, `/tasks/:id`.** It shows the task's thread, the
   steps the bot took (the tool names of each reply, `TaskThreadMessage.tools`),
   its approvals and questions, and the reply box. A plain to-do still
-  opens in the editor dialog.
+  opens in the editor dialog (superseded by
+  [0105](0105-every-task-has-one-page-and-delete-undoes.md): every task opens
+  on its page).
 - **Code is a tab of the task.** Each coding run of the task is a tab
   beside the thread. The tab mounts the Code app's own thread view,
   Changes pane and Pull request pane (`TaskCode`), so there is one

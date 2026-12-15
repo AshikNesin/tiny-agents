@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Brain, ChevronRight, History, Plus, Search, Trash2 } from "lucide-react";
@@ -45,6 +46,10 @@ export function MemoryPage() {
   const setMemoryEnabled = useSetMemoryEnabled();
   const mutations = useMemoryPageMutations();
   const [query, setQuery] = useState("");
+  const shownBot = useSearchParams()[0].get("bot");
+  useEffect(() => {
+    if (shownBot && bots) document.getElementById(`memory-bot-${shownBot}`)?.scrollIntoView();
+  }, [shownBot, bots]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [historyPage, setHistoryPage] = useState<MemoryPageRecord | null>(null);
   const [newTopic, setNewTopic] = useState<{
@@ -246,7 +251,11 @@ export function MemoryPage() {
                     const showCore = !searching || matchesQuery(memoryMd, query);
                     const learning = memoryEnabled[bot.id] ?? true;
                     return (
-                      <section key={bot.id} aria-label={`${bot.name} memory`}>
+                      <section
+                        key={bot.id}
+                        id={`memory-bot-${bot.id}`}
+                        aria-label={`${bot.name} memory`}
+                      >
                         <SectionBar title={bot.name} meta={topicCount(topics.length)}>
                           <label className="mr-1 flex items-center gap-2 text-xs text-muted-foreground">
                             <span aria-hidden className="max-sm:hidden">
