@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Check, CheckCircle2, ChevronDown } from "lucide-react";
+import { ArrowUpRight, Check, CheckCircle2, ChevronDown } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
@@ -30,7 +30,15 @@ import { TaskEditor } from "./TaskEditor";
 import { TaskScheduled, useScheduled } from "./TaskScheduled";
 import { TaskWaitsInPlace } from "./TaskWaits";
 import { formatDue } from "./task-dates";
-import { QUIET_SELECT, ROW, ROW_LIST, SectionLabel, StateDot } from "./task-ui";
+import {
+  QUIET_SELECT,
+  ROW,
+  ROW_LIST,
+  SectionLabel,
+  StateDot,
+  TRIAGE_LIST,
+  TriageCard,
+} from "./task-ui";
 
 type Tab = "inbox" | "scheduled" | "done";
 
@@ -231,24 +239,31 @@ export function Tasks() {
           />
         ) : (
           <div className="space-y-6">
-            {sections.map((section) => (
-              <section key={section.state} aria-label={section.label}>
-                <SectionLabel label={section.label} count={section.rows.length} />
-                <ul role="list" className={ROW_LIST}>
-                  {section.rows.map((row) => (
-                    <InboxItem
-                      key={row.key}
-                      row={row}
-                      state={section.state}
-                      onOpen={show}
-                      onToggle={toggle}
-                      onChanged={refresh}
-                      suggestions={suggestions}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
+            {sections.map((section) => {
+              const isTriage = section.state === "needs_you";
+              return (
+                <section key={section.state} aria-label={section.label}>
+                  <SectionLabel
+                    label={section.label}
+                    count={section.rows.length}
+                    accent={isTriage ? "warning" : undefined}
+                  />
+                  <ul role="list" className={isTriage ? TRIAGE_LIST : ROW_LIST}>
+                    {section.rows.map((row) => (
+                      <InboxItem
+                        key={row.key}
+                        row={row}
+                        state={section.state}
+                        onOpen={show}
+                        onToggle={toggle}
+                        onChanged={refresh}
+                        suggestions={suggestions}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
           </div>
         )}
       </div>
@@ -291,23 +306,23 @@ function InboxItem({
   }
   if (row.kind === "task" && row.task.state === "needs_you") {
     return (
-      <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle}>
+      <NeedsYouTaskCard task={row.task} onOpen={onOpen}>
         <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
-      </TaskRow>
+      </NeedsYouTaskCard>
     );
   }
   if (row.kind === "task") return <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />;
   if (row.kind === "handoff") {
     return (
-      <li className={cn(ROW, "items-start")}>
+      <TriageCard className="flex-row items-start gap-2.5 px-3.5 py-3">
         <span className="flex h-5 items-center">
           <StateDot state={state} />
         </span>
         <div className="min-w-0 flex-1">
-          <HandoffSummary handoff={row.handoff} by={row.handoff.bot.name} actions />
+          <HandoffSummary handoff={row.handoff} by={row.handoff.bot.name} actions compact />
         </div>
-        <span className="text-muted-foreground/70 shrink-0 text-xs">T3 Code</span>
-      </li>
+        <span className="text-muted-foreground/70 shrink-0 text-[11px] font-medium">T3 Code</span>
+      </TriageCard>
     );
   }
   const link =
@@ -319,6 +334,27 @@ function InboxItem({
           line: "Its sign-in ran out, so bots cannot hand coding work over.",
           where: "Settings",
         };
+  const isTriage = state === "needs_you";
+  if (isTriage) {
+    return (
+      <TriageCard>
+        <Link
+          to={link.to}
+          className="flex min-h-11 min-w-0 items-center gap-2.5 px-3.5 py-2.5 hover:bg-muted/40"
+        >
+          <StateDot state={state} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{link.title}</span>
+            <span className="text-muted-foreground block truncate text-xs">{link.line}</span>
+          </span>
+          <span className="text-muted-foreground/70 inline-flex shrink-0 items-center gap-1 text-xs">
+            {link.where}
+            <ArrowUpRight className="size-3.5" aria-hidden />
+          </span>
+        </Link>
+      </TriageCard>
+    );
+  }
   return (
     <li>
       <Link to={link.to} className={ROW}>
@@ -395,6 +431,77 @@ function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & Suggestion
         </Button>
       </span>
     </li>
+  );
+}
+
+function NeedsYouTaskCard({
+  task,
+  onOpen,
+  children,
+}: {
+  task: Task;
+  onOpen: (id: string) => void;
+  children?: ReactNode;
+}) {
+  const overdue = task.dueAt !== null && new Date(task.dueAt).getTime() < Date.now();
+  const hasInlineHandoff = task.code.some((handoff) => handoff.status === "needs_user");
+  const hasWaits = task.waits.approvals + task.waits.questions > 0;
+  const line =
+    hasInlineHandoff && !hasWaits && !task.trouble ? "T3 Code needs your reply" : taskLine(task);
+  const flagged = task.priority === "high" || task.priority === "urgent";
+  return (
+    <TriageCard>
+      <div className="flex min-w-0 items-start gap-2.5 px-3.5 py-2.5">
+        <span className="flex h-5 items-center">
+          <StateDot state="needs_you" />
+        </span>
+        <button
+          type="button"
+          onClick={() => onOpen(task.id)}
+          className="group min-w-0 flex-1 text-left"
+        >
+          <span className="block text-sm font-medium text-foreground underline-offset-2 group-hover:underline [overflow-wrap:anywhere]">
+            {task.title}
+          </span>
+          {(line || task.dueAt) && (
+            <span className="text-muted-foreground flex min-w-0 items-center gap-x-2 text-xs">
+              {line && <span className="truncate">{line}</span>}
+              {task.dueAt && (
+                <span className={cn("shrink-0", overdue && "text-destructive font-medium")}>
+                  {overdue ? "Overdue · " : "Due "}
+                  {formatDue(task.dueAt)}
+                </span>
+              )}
+            </span>
+          )}
+        </button>
+        <span className="text-muted-foreground/70 flex shrink-0 items-center gap-1.5 text-xs">
+          {flagged && (
+            <span
+              className={cn(
+                "font-medium capitalize",
+                task.priority === "urgent" ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {task.priority}
+            </span>
+          )}
+          {task.bot && <span className="max-w-28 truncate">{task.bot.name}</span>}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            className="text-muted-foreground hover:text-foreground"
+            aria-label={`Open "${task.title}"`}
+            title={`Open "${task.title}"`}
+            onClick={() => onOpen(task.id)}
+          >
+            <ArrowUpRight className="size-3.5" aria-hidden />
+          </Button>
+        </span>
+      </div>
+      {children}
+    </TriageCard>
   );
 }
 

@@ -1,9 +1,28 @@
+import type { ReactNode } from "react";
+import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import type { TaskState } from "../../../shared/task-state";
 
 export const ROW = "flex min-h-11 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60";
 
 export const ROW_LIST = "divide-y divide-border";
+
+export const TRIAGE_LIST = "flex flex-col gap-2.5";
+
+export function TriageCard({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <li>
+      <Card
+        className={cn(
+          "gap-0 overflow-hidden rounded-xl border border-border/80 py-0 ring-0",
+          className,
+        )}
+      >
+        {children}
+      </Card>
+    </li>
+  );
+}
 
 export const QUIET_SELECT =
   "h-7 w-auto max-w-48 gap-1 rounded-lg border-transparent bg-transparent px-2 py-0 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-transparent dark:hover:bg-muted/50";
@@ -26,12 +45,39 @@ export function StateDot({ state }: { state: TaskState }) {
   );
 }
 
-export function SectionLabel({ label, count }: { label: string; count?: number }) {
+export function SectionLabel({
+  label,
+  count,
+  accent,
+}: {
+  label: string;
+  count?: number;
+  accent?: "warning";
+}) {
   return (
-    <div className="flex items-center gap-1.5 px-2 pb-1.5">
-      <h2 className="text-muted-foreground text-xs font-medium">{label}</h2>
+    <div className="flex items-center gap-1.5 px-1 pb-2">
+      {accent === "warning" && (
+        <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden />
+      )}
+      <h2
+        className={cn(
+          "text-xs font-medium",
+          accent === "warning" ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {label}
+      </h2>
       {count !== undefined && (
-        <span className="text-muted-foreground/70 text-xs tabular-nums">{count}</span>
+        <span
+          className={cn(
+            "text-xs tabular-nums",
+            accent === "warning"
+              ? "rounded-full bg-warning/15 px-1.5 py-0.5 text-[11px] leading-none font-medium text-warning"
+              : "text-muted-foreground/70",
+          )}
+        >
+          {count}
+        </span>
       )}
     </div>
   );
