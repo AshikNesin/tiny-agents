@@ -18,7 +18,7 @@ import {
 import { TypingIndicator } from "../ui/transcript-parts";
 import { Message } from "../ui/message";
 import { MessageEnter, MessageMeta, isFresh } from "./message-chrome";
-import { ToolRow, ToolShot } from "./ToolRow";
+import { StepTitle, ToolRow, ToolShot, stepIcon } from "./ToolRow";
 
 function useNow(ticking: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -104,7 +104,14 @@ function WorkTrace({
     <TraceCollapsible data-testid="reply-work">
       <TraceCollapsibleTrigger className="aria-expanded:mb-1 aria-expanded:rounded-none aria-expanded:border-b aria-expanded:border-border/50 aria-expanded:pb-1.5">
         <TraceLine status={line.live ? "running" : undefined}>
-          <TraceTitle>{line.title}</TraceTitle>
+          {line.step ? (
+            <>
+              <TraceIcon>{stepIcon(line.step.name)}</TraceIcon>
+              <StepTitle step={line.step} />
+            </>
+          ) : (
+            <TraceTitle>{line.title}</TraceTitle>
+          )}
           {line.failed && (
             <TraceDescription className="text-destructive">{line.failed}</TraceDescription>
           )}

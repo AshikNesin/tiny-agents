@@ -6,7 +6,7 @@
  * surface once settled.
  */
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { ChatMessageView } from "@/components/ChatMessageView";
@@ -168,7 +168,7 @@ describe("a reply's work line", () => {
         {...base}
       />,
     );
-    expect(screen.getByTestId("reply-work")).toHaveTextContent("list tasks “todo”");
+    expect(screen.getByTestId("reply-work")).toHaveTextContent("list tasks todo");
     expect(screen.queryByTestId("work-steps")).not.toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "thinking…" })).not.toBeInTheDocument();
   });
@@ -333,5 +333,51 @@ describe("a task's report in the bot's chat", () => {
     );
     expect(screen.queryByTestId("task-report")).not.toBeInTheDocument();
     expect(screen.getByText("Digest ready.")).toBeInTheDocument();
+  });
+});
+
+describe("a one-step work line", () => {
+  const command =
+    "cd /home/exedev/tiny-agents-code/AshikNesin--tiny-agents/checkouts/main && pnpm install && pnpm test";
+
+  it("shows the whole command in monospace with the step's icon, no quotes, and the full text on hover", () => {
+    render(
+      <ChatMessageView
+        message={msg({
+          toolCalls: [
+            { id: "t1", name: "exec", args: { command }, status: "done", durationMs: 271 },
+          ],
+        })}
+        {...base}
+      />,
+    );
+    const work = screen.getByTestId("reply-work");
+    const header = within(work).getAllByRole("button")[0];
+    expect(header.querySelector('[data-slot="trace-icon"] svg')).not.toBeNull();
+    const title = header.querySelector('[data-slot="trace-title"]')!;
+    expect(title).toHaveAttribute("title", `exec ${command}`);
+    expect(title).toHaveTextContent(`exec ${command}`);
+    expect(title.textContent).not.toMatch(/[“”]/);
+    expect(within(title as HTMLElement).getByText(command)).toHaveClass("font-mono");
+    expect(header).toHaveTextContent("271ms");
+  });
+
+  it("renders the same title as the step row it opens to", () => {
+    render(
+      <ChatMessageView
+        message={msg({
+          toolCalls: [
+            { id: "t1", name: "exec", args: { command }, status: "done", durationMs: 271 },
+          ],
+        })}
+        {...base}
+      />,
+    );
+    fireEvent.click(within(screen.getByTestId("reply-work")).getAllByRole("button")[0]);
+    const titles = [...document.querySelectorAll('[data-slot="trace-title"]')].map((el) =>
+      el.outerHTML.replace(/ class="[^"]*"/, ""),
+    );
+    expect(titles).toHaveLength(2);
+    expect(titles[0]).toBe(titles[1]);
   });
 });
