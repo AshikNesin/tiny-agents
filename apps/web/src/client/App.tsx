@@ -25,6 +25,7 @@ import { SCHEDULED_PATH } from "../shared/routines-schedule";
 import { openSidebar } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
 import { onNotificationNavigate } from "./lib/pwa";
+import { DESKTOP_QUERY, useMediaQuery } from "./lib/media-query";
 
 function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
   return lazy(() => load().then((module) => ({ default: module[name] })));
@@ -59,9 +60,11 @@ const SHELL_CONFIG: ShellConfig = {
   ],
 };
 
-const TOASTER = { position: "top-center" } as const;
+const PHONE_TOASTER = { position: "top-center" } as const;
+const DESKTOP_TOASTER = { position: "bottom-right" } as const;
 
 function Root() {
+  const desktop = useMediaQuery(DESKTOP_QUERY);
   const restricted = viewerRole(useViewer()) !== "owner";
   const config = useMemo<ShellConfig>(
     () =>
@@ -84,7 +87,7 @@ function Root() {
   );
   return (
     <NuqsAdapter>
-      <GrootUIProvider toaster={TOASTER}>
+      <GrootUIProvider toaster={desktop ? DESKTOP_TOASTER : PHONE_TOASTER}>
         <ShellProvider config={config}>
           <Outlet />
         </ShellProvider>

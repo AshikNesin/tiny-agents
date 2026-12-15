@@ -23,6 +23,19 @@ const ORDER: InboxState[] = ["needs_you", "review", "working", "waiting", "sugge
 const newestFirst = (a: InboxRow, b: InboxRow) =>
   new Date(b.at).getTime() - new Date(a.at).getTime();
 
+export type WaitStarts = Map<string, string>;
+
+function oldestWaitFirst(rows: InboxRow[], waitStarts: WaitStarts): InboxRow[] {
+  const since = (row: InboxRow) => new Date(waitStarts.get(row.key) ?? row.at).getTime();
+  return rows.sort((a, b) => since(a) - since(b));
+}
+
+function rememberWaitStarts(rows: readonly InboxRow[], waitStarts: WaitStarts) {
+  const waiting = new Set(rows.map((row) => row.key));
+  for (const key of waitStarts.keys()) if (!waiting.has(key)) waitStarts.delete(key);
+  for (const row of rows) if (!waitStarts.has(row.key)) waitStarts.set(row.key, row.at);
+}
+
 function dueFirst(a: InboxRow, b: InboxRow): number {
   const dueA = a.kind === "task" ? a.task.dueAt : null;
   const dueB = b.kind === "task" ? b.task.dueAt : null;
@@ -36,6 +49,7 @@ export function inboxSections(
   bots: readonly BotListEntry[],
   handoffs: readonly CodeHandoff[],
   t3codeSignIn: { at: string } | null,
+  waitStarts: WaitStarts = new Map(),
 ): InboxSection[] {
   const byState = new Map<InboxState, InboxRow[]>();
   const add = (state: InboxState, row: InboxRow) => {
@@ -66,6 +80,7 @@ export function inboxSections(
   if (t3codeSignIn) {
     add("needs_you", { kind: "t3code_sign_in", key: "t3code-sign-in", at: t3codeSignIn.at });
   }
+  rememberWaitStarts(byState.get("needs_you") ?? [], waitStarts);
   return ORDER.flatMap((state) => {
     const rows = byState.get(state);
     if (!rows) return [];
@@ -73,7 +88,10 @@ export function inboxSections(
       {
         state,
         label: taskStateLabels[state].label,
-        rows: rows.sort(state === "todo" ? dueFirst : newestFirst),
+        rows:
+          state === "needs_you"
+            ? oldestWaitFirst(rows, waitStarts)
+            : rows.sort(state === "todo" ? dueFirst : newestFirst),
       },
     ];
   });

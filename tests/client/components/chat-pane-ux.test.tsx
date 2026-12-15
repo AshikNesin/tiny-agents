@@ -242,7 +242,7 @@ describe("ChatPane transcript", () => {
         ignore: "textarea, script, style",
       }),
     ).toBeInTheDocument();
-    expect(composer.value).toBe("also this");
+    expect(composer.value).toBe("");
     expect(screen.queryByTestId("queued-bubble")).toBeNull();
 
     const requestId = sends()[0]!.body.requestId;

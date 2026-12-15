@@ -47,6 +47,20 @@ export function useApprovalCardKeys(taskId: number, approve: () => void, deny: (
   return useApprovalKeys((s) => s.target === taskId);
 }
 
+export function useAimApprovals(candidates: readonly number[]) {
+  const cards = useApprovalKeys((s) => s.cards);
+  const aim = useApprovalKeys((s) => s.aim);
+  const target = candidates.find((taskId) => cards[taskId] !== undefined) ?? null;
+  useEffect(() => {
+    if (target === null) return;
+    aim(target);
+    return () => {
+      if (useApprovalKeys.getState().target === target) aim(null);
+    };
+  }, [aim, target]);
+  return target;
+}
+
 export function pendingApprovals(messages: readonly ChatMessage[]): number[] {
   return messages.flatMap((message) =>
     message.role === "assistant"

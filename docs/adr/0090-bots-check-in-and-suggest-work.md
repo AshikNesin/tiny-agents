@@ -35,9 +35,11 @@ it, and a bot that could see an obvious next step said nothing.
 - **A check-in follows up on stalled work.** A task that has waited on
   someone else longer than the follow-up delay gets one nudge in its
   thread (`tasks.followed_up_at`), a bounded number per check-in.
-- **Home opens with a brief**: one line counting what finished in the
-  last day and what is open (`briefOf`). It is computed from the task
-  list, not written by a model.
+- **The brief**: one line counting what finished in the last day and
+  what is open (`briefOf`). It is computed from the task list, not
+  written by a model. Home no longer shows it (ADR 0104): the section
+  headings and tab counts already say the same; the morning push still
+  sends it (ADR 0094).
 - **A task that needs the owner pushes to the phone** and the
   notification opens the task's page.
 

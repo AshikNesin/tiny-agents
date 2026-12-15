@@ -13,7 +13,7 @@ import type {
 } from "../../shared/api/tasks";
 import { TASKS_KEY, tasksApi } from "../lib/tasks-api";
 import { errorMessage } from "../lib/errors";
-import { inboxSections, needsYouCount } from "../lib/task-inbox";
+import { inboxSections, needsYouCount, type WaitStarts } from "../lib/task-inbox";
 import type { CodeHandoff } from "../../shared/api/t3code";
 import { onTasksChanged, useBotsStore } from "../store/bots";
 import { RESOURCE_MUTATION, useResource } from "./resource";
@@ -31,6 +31,8 @@ function useTasks(enabled = true) {
   return resource;
 }
 
+const WAIT_STARTS: WaitStarts = new Map();
+
 export function useTaskInbox(enabled = true) {
   const resource = useTasks(enabled);
   const bots = useBotsStore((s) => s.bots);
@@ -39,7 +41,14 @@ export function useTaskInbox(enabled = true) {
   const signInAt = t3code?.problem === "sign_in" ? (t3code.checkedAt ?? "") : null;
   const tasks = resource.latest;
   const sections = useMemo(
-    () => inboxSections(tasks ?? [], bots, handoffs, signInAt === null ? null : { at: signInAt }),
+    () =>
+      inboxSections(
+        tasks ?? [],
+        bots,
+        handoffs,
+        signInAt === null ? null : { at: signInAt },
+        WAIT_STARTS,
+      ),
     [tasks, bots, handoffs, signInAt],
   );
   return { resource, sections, needsYou: needsYouCount(sections) };

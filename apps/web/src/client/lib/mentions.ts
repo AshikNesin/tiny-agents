@@ -83,7 +83,7 @@ export interface MentionResolution {
 
 export function resolveMentions(
   text: string,
-  bots: MentionCandidate[],
+  bots: readonly MentionCandidate[],
   hostId: string,
   picked: PickedMention[] = [],
 ): MentionResolution {
@@ -126,9 +126,38 @@ export function resolveMentions(
 
 export function mentionedBotIds(
   text: string,
-  bots: MentionCandidate[],
+  bots: readonly MentionCandidate[],
   hostId: string,
   picked: PickedMention[] = [],
 ): string[] {
   return resolveMentions(text, bots, hostId, picked).ids;
+}
+
+export type LeadingMention = { botId: string; rest: string } | { ambiguous: string } | null;
+
+export function leadingMention(
+  text: string,
+  bots: readonly MentionCandidate[],
+  picked: PickedMention[] = [],
+): LeadingMention {
+  const start = text.length - text.trimStart().length;
+  const head = text.slice(start);
+  if (!head.startsWith("@")) return null;
+  const pick = picked.find((each) => each.start === start && pickStillInText(text, each));
+  const named = pick
+    ? { name: pick.name }
+    : bots
+        .filter((bot) => mentionRanges(head, bot.name).some((range) => range.start === 0))
+        .toSorted((a, b) => b.name.length - a.name.length)[0];
+  if (!named) return null;
+  const mention = head.slice(0, named.name.length + 1);
+  const { ids, ambiguous } = resolveMentions(
+    mention,
+    bots,
+    "",
+    pick ? [{ ...pick, start: 0 }] : [],
+  );
+  if (ambiguous.length > 0) return { ambiguous: ambiguous[0]! };
+  const botId = ids[0];
+  return botId ? { botId, rest: head.slice(mention.length).trim() } : null;
 }

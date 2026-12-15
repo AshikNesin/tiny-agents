@@ -17,7 +17,7 @@ import {
   EMPTY_TEXT,
   outgoing,
   putBackRefused,
-  unsentText,
+  keepRefusedText,
   type ComposerDraft,
   type OutgoingDraft,
 } from "./composer-draft";
@@ -163,7 +163,7 @@ export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions
     const sentTools = toolsMirror.current;
     const meanwhile = new Set<string>();
     pickedMeanwhile.current = meanwhile;
-    const submitted = stored.submit(() => deliver(sent, sentTools), unsentText);
+    const submitted = stored.submit(() => deliver(sent, sentTools), keepRefusedText);
     inflight.current = submitted;
     const outcome = await submitted.finally(() => {
       if (pickedMeanwhile.current === meanwhile) pickedMeanwhile.current = null;

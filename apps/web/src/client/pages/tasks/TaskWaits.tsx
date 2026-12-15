@@ -1,12 +1,10 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
-import { KeyRound, MessageCircleQuestion } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { Input } from "@groot/ui/input";
 import { cn } from "@groot/ui/lib/utils";
-import { MAX_ANSWER_TEXT } from "@tiny-agents/agent/wire";
 import type { Task } from "../../../shared/api/tasks";
-import type { ChatToolCall, OwnerAnswer, OwnerQuestion } from "../../lib/chat-types";
+import type { ChatToolCall } from "../../lib/chat-types";
 import {
   OwnerActionsProvider,
   type OwnerActions,
@@ -21,6 +19,8 @@ import { useToolLabels } from "../../lib/use-tool-labels";
 import { useTaskMutations, useTaskThread } from "../../queries/tasks";
 import { HandoffSummary } from "../../components/HandoffSummary";
 import { ToolRow } from "../../components/chat-message/ToolRow";
+import { QuestionCard } from "../../components/QuestionCard";
+import { useAimApprovals } from "../../lib/approval-keys";
 import { ApprovalDecision } from "../../components/chat-message/tool-cards";
 
 export function useTaskOwnerActions(
@@ -138,176 +138,14 @@ function InlineVaultApproval({
   );
 }
 
-interface QuestionDraft {
-  selected: string[];
-  text: string;
-}
-
-function InlineQuestion({
-  call,
-  actions,
-  botName,
-}: {
-  call: ChatToolCall & { taskId: number; questions: OwnerQuestion[] };
-  actions: OwnerActions;
-  botName: string;
-}) {
-  const { questions } = call;
-  const { busy, pending, run } = useOwnerDecision("Failed to send your answers", { settle: false });
-  const [drafts, setDrafts] = useState<QuestionDraft[]>(() =>
-    questions.map(() => ({ selected: [], text: "" })),
-  );
-
-  const toggleOption = (questionIndex: number, label: string, multiple: boolean) => {
-    setDrafts((current) =>
-      current.map((draft, index) => {
-        if (index !== questionIndex) return draft;
-        const exists = draft.selected.includes(label);
-        if (multiple) {
-          return {
-            ...draft,
-            selected: exists
-              ? draft.selected.filter((item) => item !== label)
-              : [...draft.selected, label],
-          };
-        }
-        return { ...draft, selected: exists ? [] : [label] };
-      }),
-    );
-  };
-
-  const setText = (questionIndex: number, text: string) => {
-    setDrafts((current) =>
-      current.map((draft, index) => (index === questionIndex ? { ...draft, text } : draft)),
-    );
-  };
-
-  const canSend = drafts.some((draft) => draft.selected.length > 0 || draft.text.trim().length > 0);
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSend || busy) return;
-    const answers: OwnerAnswer[] = drafts.map((draft) => {
-      const text = draft.text.trim();
-      return text ? { selected: draft.selected, text } : { selected: draft.selected };
-    });
-    void run(() => actions.answerQuestions(call.taskId, answers), "send");
-  };
-
-  return (
-    <form
-      role="group"
-      aria-label={`Questions from ${botName}`}
-      aria-busy={busy || undefined}
-      data-testid="question-card"
-      onSubmit={submit}
-      className={cn("flex min-w-0 flex-col gap-2.5 transition-opacity", busy && "opacity-70")}
-    >
-      <div className="flex min-w-0 flex-col gap-3">
-        {questions.map((question, questionIndex) => {
-          const draft = drafts[questionIndex] ?? { selected: [], text: "" };
-          const hasOptions = Boolean(question.options?.length);
-          return (
-            <div key={questionIndex} className="flex min-w-0 flex-col gap-2">
-              <div className="flex min-w-0 items-start justify-between gap-2">
-                <div className="flex min-w-0 items-start gap-2">
-                  <MessageCircleQuestion
-                    aria-hidden="true"
-                    className="mt-0.5 size-3.5 shrink-0 text-warning"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13px] leading-snug font-medium text-foreground wrap-anywhere">
-                      {question.question}
-                    </p>
-                    {question.description && (
-                      <p className="mt-0.5 text-xs text-muted-foreground wrap-anywhere">
-                        {question.description}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {questionIndex === 0 && (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="ghost"
-                    className="shrink-0 text-muted-foreground hover:text-foreground"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => actions.answerQuestions(call.taskId, null), "dismiss")
-                    }
-                    title="Let the bot go on without your answers"
-                  >
-                    Dismiss
-                  </Button>
-                )}
-              </div>
-              {hasOptions && (
-                <div className="flex min-w-0 flex-wrap gap-1.5">
-                  {question.options!.map((option) => {
-                    const selected = draft.selected.includes(option.label);
-                    return (
-                      <button
-                        key={option.label}
-                        type="button"
-                        aria-pressed={selected}
-                        disabled={busy}
-                        onClick={() =>
-                          toggleOption(questionIndex, option.label, Boolean(question.multiple))
-                        }
-                        title={option.description}
-                        className={cn(
-                          "max-w-full rounded-full border px-2.5 py-1 text-left text-xs font-medium wrap-anywhere focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50",
-                          selected
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border/80 bg-background text-foreground hover:bg-muted/70",
-                        )}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <Input
-                  aria-label={question.question}
-                  placeholder={hasOptions ? "Or type another answer…" : "Type your reply…"}
-                  maxLength={MAX_ANSWER_TEXT}
-                  autoComplete="off"
-                  className="h-8 min-w-36 flex-1 bg-background text-xs sm:text-[13px]"
-                  value={draft.text}
-                  disabled={busy}
-                  onChange={(event) => setText(questionIndex, event.target.value)}
-                />
-                {questionIndex === questions.length - 1 && (
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={busy || !canSend}
-                    aria-busy={pending === "send" || undefined}
-                  >
-                    {pending === "send" ? "Sending…" : "Send"}
-                  </Button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {actions.skipHint && (
-        <p className="text-[11px] text-muted-foreground/75">{actions.skipHint}</p>
-      )}
-    </form>
-  );
-}
-
 export function TaskWaitsInPlace({
   task,
   onChanged,
+  aimed = false,
 }: {
   task: Task;
   onChanged: () => Promise<void>;
+  aimed?: boolean;
 }) {
   const thread = useTaskThread(task.id);
   const { refresh } = thread;
@@ -359,11 +197,20 @@ export function TaskWaitsInPlace({
       handoffs={openHandoffs}
       actions={actions}
       botName={task.bot?.name ?? "The bot"}
+      aimed={aimed}
     />
   );
 }
 
-export function BotWaitsInPlace({ botId, botName }: { botId: string; botName: string }) {
+export function BotWaitsInPlace({
+  botId,
+  botName,
+  aimed = false,
+}: {
+  botId: string;
+  botName: string;
+  aimed?: boolean;
+}) {
   const session = useStore(chatSessions.store, (s) => s.sessions[botId]);
   useEffect(() => {
     chatSessions.open(botId, null);
@@ -390,7 +237,7 @@ export function BotWaitsInPlace({ botId, botName }: { botId: string; botName: st
       </div>
     );
   }
-  return <WaitCards calls={open} handoffs={[]} actions={actions} botName={botName} />;
+  return <WaitCards calls={open} handoffs={[]} actions={actions} botName={botName} aimed={aimed} />;
 }
 
 function WaitCards({
@@ -398,13 +245,25 @@ function WaitCards({
   handoffs,
   actions,
   botName,
+  aimed,
 }: {
   calls: ChatToolCall[];
   handoffs: Task["code"];
   actions: OwnerActions;
   botName: string;
+  aimed: boolean;
 }) {
   const labels = useToolLabels();
+  const approvals = useMemo(
+    () =>
+      aimed
+        ? calls.flatMap((call) =>
+            call.status === "awaiting_approval" && call.taskId !== undefined ? [call.taskId] : [],
+          )
+        : [],
+    [aimed, calls],
+  );
+  useAimApprovals(approvals);
   if (calls.length === 0 && handoffs.length === 0) return null;
   return (
     <OwnerActionsProvider actions={actions}>
@@ -427,7 +286,7 @@ function WaitCards({
                   botName={botName}
                 />
               ) : view.card === "question" ? (
-                <InlineQuestion
+                <QuestionCard
                   call={{ ...call, taskId: call.taskId!, questions: call.questions! }}
                   actions={actions}
                   botName={botName}

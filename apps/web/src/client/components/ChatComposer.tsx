@@ -52,6 +52,7 @@ import { MentionAutocomplete, type MentionableBot } from "./MentionAutocomplete"
 import { ComposerSendIcon } from "./composer-send-icon";
 import { DictationButton, useDictation } from "./DictationButton";
 import { ModelPicker } from "./ModelPicker";
+import { isKeyboardDriving } from "./keys";
 
 const ACCEPTED_FILES =
   "image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.json,.csv,.yaml,.yml,.xml,.html,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip,.tar,.gz,.tgz,.bz2,.7z,.rar,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov,.tsv,.log,.ts,.tsx,.js,.jsx,.mjs,.cjs,.py,.go,.rs,.java,.kt,.rb,.php,.sh,.sql,.toml,.ini,.cfg,.diff,.patch,.css,.c,.h,.cpp,.swift";
@@ -94,6 +95,7 @@ interface ChatComposerProps {
   draftKey?: string;
   placeholder?: string;
   mentions?: boolean;
+  autoFocus?: boolean | null;
 }
 
 function slashId(entry: SlashEntry): string {
@@ -115,6 +117,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     draftKey,
     placeholder,
     mentions: mentionsOn = true,
+    autoFocus = true,
   },
   ref,
 ) {
@@ -224,9 +227,12 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const showStop = busy && !canSend;
   const stopping = stopRequested && busy;
 
+  const focusDecided = useRef(false);
   useEffect(() => {
-    if (!coarsePointer && enabled) textareaRef.current?.focus({ preventScroll: true });
-  }, [coarsePointer, enabled, textareaRef]);
+    if (focusDecided.current || autoFocus === null || coarsePointer || !enabled) return;
+    focusDecided.current = true;
+    if (autoFocus && !isKeyboardDriving()) textareaRef.current?.focus({ preventScroll: true });
+  }, [autoFocus, coarsePointer, enabled, textareaRef]);
 
   const stageFiles = (files: FileList | File[]) => {
     void uploads.stage(files);
@@ -453,9 +459,10 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             }}
             onKeyDown={(e) => {
               if (menu.keyDown(e)) return;
-              if (e.key === "Escape" && busy) {
+              if (e.key === "Escape") {
                 e.preventDefault();
-                void stop();
+                if (busy && !stopping) void stop();
+                else e.currentTarget.blur();
                 return;
               }
               if (composer.isSendKey(e)) {

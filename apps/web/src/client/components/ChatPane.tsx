@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
@@ -23,7 +23,7 @@ import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTransc
 import { LIVE_CHAT } from "../lib/chat-mode";
 import { isEcho, type OutboxEntry } from "../lib/chat-session";
 import { waitsOnOwner } from "../lib/tool-call-view";
-import { pendingApprovals, useApprovalKeys } from "../lib/approval-keys";
+import { pendingApprovals, useAimApprovals } from "../lib/approval-keys";
 import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
 import { ApiError } from "@groot/shell/lib/api";
@@ -32,7 +32,7 @@ import { ModelWarning } from "./chat-pane/ChatPaneNotices";
 import { DropOverlay, useFileDrop } from "./chat-pane/file-drop";
 import { useLiveViews } from "./chat-pane/live-views";
 import { QueuedMessages } from "./chat-pane/QueuedMessages";
-import { PageKeys, useKeyCommands, type KeyCommand } from "./keys";
+import { PageKeys, useApprovalCommands, useKeyCommands, type KeyCommand } from "./keys";
 import { groupBots } from "../lib/bot-groups";
 import { lastTurn, type LastTurn } from "../lib/chat-history";
 import { LastTurnContext } from "./chat-message/last-turn";
@@ -180,15 +180,9 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
     [turn?.at, turn?.text],
   );
 
-  const approvalCards = useApprovalKeys((s) => s.cards);
-  const aimApprovalKeys = useApprovalKeys((s) => s.aim);
-  const approvalTarget = owner
-    ? (pendingApprovals(messages).find((taskId) => approvalCards[taskId] !== undefined) ?? null)
-    : null;
-  useEffect(() => {
-    aimApprovalKeys(approvalTarget);
-    return () => aimApprovalKeys(null);
-  }, [aimApprovalKeys, approvalTarget]);
+  const pending = useMemo(() => (owner ? pendingApprovals(messages) : []), [owner, messages]);
+  useAimApprovals(pending);
+  const approvalCommands = useApprovalCommands("Chat");
 
   const navigate = useNavigate();
   const bots = useBotsStore((s) => s.bots);
@@ -251,26 +245,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
         enabled: lastTurnActions !== null,
         run: () => lastTurnActions?.retry(),
       },
-      {
-        id: "approve",
-        group: "Chat",
-        keys: "a",
-        label: "Approve what the bot asks",
-        enabled: approvalTarget !== null,
-        run: () => {
-          if (approvalTarget !== null) approvalCards[approvalTarget]?.approve();
-        },
-      },
-      {
-        id: "deny",
-        group: "Chat",
-        keys: "d",
-        label: "Deny what the bot asks",
-        enabled: approvalTarget !== null,
-        run: () => {
-          if (approvalTarget !== null) approvalCards[approvalTarget]?.deny();
-        },
-      },
+      ...approvalCommands,
       {
         id: "reset",
         group: "Chat",
@@ -299,8 +274,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
     chat,
     setHelp,
     lastTurnActions,
-    approvalTarget,
-    approvalCards,
+    approvalCommands,
     owner,
     resetting,
     canReset,
@@ -389,6 +363,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
             model={model}
             canAnswer={canAnswer}
             busy={busy && !waitsOnOwner(messages)}
+            autoFocus={chat.health === "loading" ? null : !waitsOnOwner(messages)}
             onSend={send}
             onStop={chat.stop}
             onResetContext={owner ? resetContext : undefined}
