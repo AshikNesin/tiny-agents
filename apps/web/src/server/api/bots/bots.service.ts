@@ -39,6 +39,7 @@ export type BotAgentRuntime = Pick<
   | "dismissQuestions"
   | "isBusy"
   | "fork"
+  | "resetContext"
 >;
 
 function runtime(): BotAgentRuntime {

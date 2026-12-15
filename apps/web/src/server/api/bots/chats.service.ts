@@ -157,6 +157,16 @@ export async function resetConversation(id: string, rt: BotAgentRuntime = runtim
   return getBot(id);
 }
 
+export async function resetContext(id: string, rt: BotAgentRuntime = runtime()) {
+  const chat = await openBotChat(id, rt);
+  if (rt.isBusy(chat.ref)) {
+    throw Boom.conflict("Stop the reply before resetting context.");
+  }
+  await rt.resetContext(chat.ref);
+  publishBotChatEvent(chat.bot.id, { type: "yolo", on: false });
+  return getBot(id);
+}
+
 export async function rewindChat(id: string, at: string, rt: BotAgentRuntime = runtime()) {
   const old = await findBotRow(id);
   const ref = conversationRef(old.conversationId);

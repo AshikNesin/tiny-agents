@@ -79,6 +79,33 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
   const artifactOpen = useArtifactPanel((s) => s.open !== null);
 
   const [editing, setEditing] = useState<LastTurn | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const lastMessage = messages.at(-1);
+  const canReset =
+    messages.length > 0 &&
+    !busy &&
+    !(lastMessage?.role === "marker" && lastMessage.marker === "reset");
+  const resetContext = async () => {
+    if (busy) {
+      toast.error("Stop the reply before resetting context.");
+      return;
+    }
+    if (!canReset) {
+      toast("Context is already fresh.");
+      return;
+    }
+    if (resetting) return;
+    setResetting(true);
+    try {
+      adoptBot(await botsApi.resetContext({ params: { id: bot.id } }));
+      setEditing(null);
+      scroller.scrollToEnd({ behavior: "auto" });
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not reset context"));
+    } finally {
+      setResetting(false);
+    }
+  };
   const turn = owner && !busy ? lastTurn(messages) : null;
   const rewindTo = async (at: string) =>
     adoptBot(await botsApi.rewind({ params: { id: bot.id }, body: { at } }));
@@ -225,7 +252,9 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
           guest={!owner}
           onEditBot={onEditBot}
           live={live}
-          canStartNew={messages.length > 0 && !busy}
+          canReset={canReset}
+          resetting={resetting}
+          onResetContext={owner ? () => void resetContext() : undefined}
           actions={headerActions}
         />
 
@@ -269,6 +298,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
             busy={busy && !waitsOnOwner(messages)}
             onSend={send}
             onStop={chat.stop}
+            onResetContext={owner ? resetContext : undefined}
             onUseDefaultModel={
               owner && fallbackModel && fallbackModel !== bot.modelId
                 ? () => void changeModel(fallbackModel)

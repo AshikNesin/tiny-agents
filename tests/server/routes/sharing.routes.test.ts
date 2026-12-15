@@ -206,6 +206,7 @@ describe("shared bots", () => {
       ["PATCH", `/api/v1/bots/${shared.id}`],
       ["DELETE", `/api/v1/bots/${shared.id}`],
       ["POST", `/api/v1/bots/${shared.id}/reset`],
+      ["POST", `/api/v1/bots/${shared.id}/reset-context`],
       ["GET", `/api/v1/bots/${shared.id}/memories`],
     ] as const) {
       const response = await guest.asGuest(path, {

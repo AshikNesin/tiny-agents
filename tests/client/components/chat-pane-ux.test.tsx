@@ -427,7 +427,7 @@ describe("ChatPane composer — one action button", () => {
 });
 
 describe("ChatPane header", () => {
-  it("keeps the header to the menu, the bot menu, past chats, new chat and live view", async () => {
+  it("keeps the header to the menu, the bot menu, reset context and live view", async () => {
     seedStore();
     api.get("/features", (): FeaturesData => ({
       features: { sandbox: false, browser: true, computer: false, webSearch: false, voice: false },
@@ -444,7 +444,7 @@ describe("ChatPane header", () => {
       within(header)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Open menu", "Host Bot menu", "Past chats", "New chat", "Open live view"]);
+    ).toEqual(["Open menu", "Host Bot menu", "Reset context", "Open live view"]);
     expect(within(header).queryByText("Test Model")).toBeNull();
     expect(within(header).queryByText("Plans trips")).toBeNull();
   });
@@ -497,38 +497,49 @@ describe("ChatPane header", () => {
     );
   });
 
-  it("starts a new chat from the header once the chat has messages", async () => {
+  it("resets context from the header once the chat has messages and renders the reset divider", async () => {
     seedStore();
-    api.post("/bots/host/reset", (): Bot => ({ ...HOST, conversationId: "conv-2" }));
+    api.post("/bots/host/reset-context", (): Bot => HOST);
     await renderPane();
     snapshot([]);
-    const fresh = screen.getByRole("button", { name: "New chat" });
-    expect(fresh).toBeDisabled();
-    snapshot([done("u1", "user", "hi", 1_000), done("a1", "assistant", "hello", 2_000)]);
-    await waitFor(() => expect(fresh).toBeEnabled());
-    await user.click(fresh);
-    await waitFor(() => expect(api.sent("POST", "/bots/host/reset")).toHaveLength(1));
-    expect(useBotsStore.getState().fullBots.host?.conversationId).toBe("conv-2");
+    const reset = screen.getByRole("button", { name: "Reset context" });
+    expect(reset).toBeDisabled();
+    const prior = [done("e1", "user", "hi", 1_000), done("e2", "assistant", "hello", 2_000)];
+    snapshot(prior);
+    await waitFor(() => expect(reset).toBeEnabled());
+    await user.click(reset);
+    await waitFor(() => expect(api.sent("POST", "/bots/host/reset-context")).toHaveLength(1));
+
+    const resetAt = Date.parse("2026-04-10T14:30:00.000Z");
+    snapshot([
+      ...prior,
+      {
+        id: "e3",
+        role: "marker",
+        marker: "reset",
+        text: "Context reset",
+        status: "done",
+        createdAt: resetAt,
+      },
+    ]);
+    const divider = await screen.findByTestId("context-reset-divider");
+    expect(divider).toHaveTextContent("Context reset");
+    expect(divider).toHaveTextContent("2:30 PM");
+    expect(reset).toBeDisabled();
   });
 
-  it("lists past chats from the header and opens the one picked", async () => {
+  it("resets context via /clear in the composer", async () => {
     seedStore();
-    api.get("/bots/:id/chats", () => ({
-      chats: [
-        {
-          id: "c1",
-          title: "Trip to Lisbon",
-          startedAt: "2026-01-02T10:00:00.000Z",
-          endedAt: "2026-01-02T11:00:00.000Z",
-          messageCount: 4,
-          lastMessagePreview: null,
-        },
-      ],
-    }));
+    api.post("/bots/host/reset-context", (): Bot => HOST);
     await renderPane();
-    await user.click(screen.getByRole("button", { name: "Past chats" }));
-    await user.click(await screen.findByRole("menuitem", { name: /Trip to Lisbon/ }));
-    expect(window.location.pathname).toBe("/chats/host/history/c1");
+    snapshot([done("e1", "user", "hi", 1_000), done("e2", "assistant", "hello", 2_000)]);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/cl");
+    const option = await screen.findByRole("option", { name: /\/clear/ });
+    await user.click(option);
+    await waitFor(() => expect(api.sent("POST", "/bots/host/reset-context")).toHaveLength(1));
+    expect(api.sent("POST", "/bots/host/messages")).toHaveLength(0);
+    expect(box).toHaveValue("");
   });
 
   it("moves a bot whose model left the catalog to the default model in one tap", async () => {

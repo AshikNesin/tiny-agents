@@ -172,6 +172,11 @@ router.on(E.reset, "signedIn", async (c) => {
   return reply(c, await chatsService.resetConversation(id));
 });
 
+router.on(E.resetContext, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, await chatsService.resetContext(id));
+});
+
 router.on(E.rewind, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const { at } = await parseBody(c, rewindChatSchema);

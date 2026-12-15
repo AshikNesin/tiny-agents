@@ -126,7 +126,7 @@ export interface ChatMessage {
   error?: string;
   model?: string;
   createdAt: number;
-  marker?: "compaction";
+  marker?: "compaction" | "reset";
   quiet?: true;
   sent?: string[];
   posted?: true;

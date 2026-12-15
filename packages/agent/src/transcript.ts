@@ -347,6 +347,7 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
     CHAT_POST_ENTRY,
     "pi.assistant",
     "pi.compaction",
+    "pi.reset",
   ]);
   const visible = entries.filter((e) => visibleKinds.has(e.kind));
 
@@ -394,6 +395,22 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
           createdAt: 0,
         });
       }
+      continue;
+    }
+
+    if (entry.kind === "pi.reset") {
+      afterUser = false;
+      quiet = false;
+      const data = record(entry.data);
+      const createdAt = typeof data?.at === "number" ? data.at : 0;
+      out.push({
+        id: `e${entry.id}`,
+        role: "marker",
+        marker: "reset",
+        text: "Context reset",
+        status: "done",
+        createdAt,
+      });
       continue;
     }
 
@@ -445,14 +462,15 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
   for (let i = 0; i < out.length; i++) {
     const message = out[i];
     if (message.role !== "user") continue;
-    const next = out.slice(i + 1).find((m) => m.role !== "marker" && !m.posted);
+    const after = out.slice(i + 1);
+    const resetAt = after.findIndex((m) => m.role === "marker" && m.marker === "reset");
+    const segment = resetAt >= 0 ? after.slice(0, resetAt) : after;
+    const next = segment.find((m) => m.role !== "marker" && !m.posted);
     if (next?.role === "assistant") continue;
     const reasonCode = raw.unanswered.get(Number(message.id.slice(1)));
-    const reply = out
-      .slice(i + 1)
-      .find((m) => m.role !== "marker" && m.role !== "user" && !m.posted);
+    const reply = segment.find((m) => m.role !== "marker" && m.role !== "user" && !m.posted);
     if (!reasonCode && reply?.role === "assistant") continue;
-    if (reply === undefined && (raw.busy || raw.live)) continue;
+    if (reply === undefined && resetAt < 0 && (raw.busy || raw.live)) continue;
     out[i] = {
       ...message,
       status: "unanswered",

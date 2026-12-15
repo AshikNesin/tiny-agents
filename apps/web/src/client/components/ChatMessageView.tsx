@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import type { TimelineMessage } from "../lib/chat-timeline";
 import { NO_TOOL_LABELS, type ToolLabelCatalog } from "../lib/tool-call-text";
 import { ownerText } from "../lib/attachment-notes";
@@ -16,12 +17,46 @@ export interface ChatMessageViewProps {
   labels?: ToolLabelCatalog;
 }
 
+function resetTime(at: number): { short: string; full: string; iso: string } {
+  const d = dayjs(at);
+  return {
+    short: d.format("h:mm A"),
+    full: d.format("MMM D, YYYY · h:mm A"),
+    iso: d.toISOString(),
+  };
+}
+
 export function ChatMessageView({
   message,
   botName,
   labels = NO_TOOL_LABELS,
 }: ChatMessageViewProps) {
   if (message.role === "marker") {
+    if (message.marker === "reset") {
+      const stamp = message.createdAt > 0 ? resetTime(message.createdAt) : undefined;
+      return (
+        <div
+          className="text-muted-foreground/75 my-2 flex items-center gap-3 text-[11px] select-none"
+          role="separator"
+          aria-label={stamp ? `Context reset at ${stamp.short}` : "Context reset"}
+          data-testid="context-reset-divider"
+        >
+          <div className="border-border/70 grow border-t" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-normal">
+            <span>Context reset</span>
+            {stamp && (
+              <>
+                <span aria-hidden="true">·</span>
+                <time dateTime={stamp.iso} title={stamp.full} className="tabular-nums">
+                  {stamp.short}
+                </time>
+              </>
+            )}
+          </span>
+          <div className="border-border/70 grow border-t" />
+        </div>
+      );
+    }
     return (
       <div
         className="text-muted-foreground/70 flex items-center gap-3 text-[11px]"

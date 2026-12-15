@@ -601,6 +601,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/bots/:id/reset-context"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/bots/:id/rewind"
   },
   {

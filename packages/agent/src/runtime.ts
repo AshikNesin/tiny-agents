@@ -400,6 +400,10 @@ export class AgentRuntime {
     return this.#store.compact(ref, instructions);
   }
 
+  resetContext(ref: ConversationRef): Promise<void> {
+    return this.#store.resetContext(ref);
+  }
+
   continueReply(ref: ConversationRef): Promise<void> {
     return this.#store.continueReply(ref);
   }

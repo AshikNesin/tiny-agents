@@ -692,6 +692,61 @@ describe("AgentRuntime", () => {
     }
   });
 
+  it("resets model context in place while keeping prior transcript history and clearing YOLO", async () => {
+    const seenContexts: number[] = [];
+    const runtime = await openTestRuntime({
+      storePath: ":memory:",
+      respondWith: (context) => {
+        seenContexts.push(context.messages.length);
+        const last = context.messages.at(-1);
+        const text =
+          last && typeof last.content === "string"
+            ? last.content
+            : Array.isArray(last?.content)
+              ? last.content
+                  .filter((b): b is { type: "text"; text: string } => b.type === "text")
+                  .map((b) => b.text)
+                  .join("")
+              : "";
+        return fauxAssistantMessage(`Seen(${context.messages.length}): ${text}`);
+      },
+    });
+    try {
+      const ref = await runtime.createConversation({ modelId: TEST_MODEL, systemPrompt: "" });
+      await runtime.setYolo(ref, true, 1);
+      expect(await runtime.yolo(ref)).toBe(true);
+
+      await runtime.submit(ref, { requestId: "before-reset", text: "remember banana" });
+      await until(
+        async () =>
+          finishedReplyTo(await runtime.readChat(ref), "before-reset").status === "answered",
+        "first turn to finish",
+      );
+
+      await runtime.resetContext(ref);
+      expect(await runtime.yolo(ref)).toBe(false);
+
+      await runtime.submit(ref, { requestId: "after-reset", text: "what fruit?" });
+      await until(
+        async () =>
+          finishedReplyTo(await runtime.readChat(ref), "after-reset").status === "answered",
+        "second turn to finish",
+      );
+
+      expect(seenContexts).toEqual([2, 2]);
+      const { messages } = await runtime.readChat(ref);
+      expect(messages.map((m) => [m.role, m.marker ?? null, m.text])).toEqual([
+        ["user", null, "remember banana"],
+        ["assistant", null, "Seen(2): remember banana"],
+        ["marker", "reset", "Context reset"],
+        ["user", null, "what fruit?"],
+        ["assistant", null, "Seen(2): what fruit?"],
+      ]);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("rejects a second runtime that tries to own the same durable store", async () => {
     const directory = await mkdtemp(join(tmpdir(), "tiny-agents-lock-"));
     const storePath = join(directory, "agent.db");
@@ -787,6 +842,38 @@ describe("transcript derivation", () => {
 
     expect(messages[0]).toMatchObject({ id: "e1", status: "unanswered" });
     expect(messages[1]).toMatchObject({ id: "e2", status: "done" });
+  });
+
+  it("derives pi.reset entries as reset markers and scopes unanswered checks to each segment", () => {
+    const resetEntry: EntryRecord = {
+      id: 2 as EntryId,
+      conversationId: 1 as ConversationId,
+      kind: "pi.reset",
+      head: 2 as EntryId,
+      data: { at: 1_700_000_000_000 },
+    };
+    const messages = deriveChat(
+      rawChat([
+        userEntry(1, "left hanging"),
+        resetEntry,
+        userEntry(3, "fresh question"),
+        assistantEntry(4, "fresh answer"),
+      ]),
+    );
+
+    expect(messages).toMatchObject([
+      { id: "e1", role: "user", status: "unanswered" },
+      {
+        id: "e2",
+        role: "marker",
+        marker: "reset",
+        text: "Context reset",
+        status: "done",
+        createdAt: 1_700_000_000_000,
+      },
+      { id: "e3", role: "user", status: "done" },
+      { id: "e4", role: "assistant", status: "done" },
+    ]);
   });
 
   it("leaves trailing inputs alone while the bot is still working", () => {
