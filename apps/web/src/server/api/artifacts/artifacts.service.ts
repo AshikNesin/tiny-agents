@@ -290,7 +290,9 @@ export function artifactLibrary(): ArtifactListItem[] {
     .select({
       artifact: artifacts,
       botName: bots.name,
-      head: sql<string | null>`substr(${artifactVersions.content}, 1, ${PREVIEW_SOURCE_CHARS})`,
+      head: sql<
+        string | null
+      >`substr(${artifactVersions.content}, CASE WHEN ${artifacts.kind} = 'html' THEN max(1, instr(lower(${artifactVersions.content}), '<body')) ELSE 1 END, ${PREVIEW_SOURCE_CHARS})`,
     })
     .from(artifacts)
     .innerJoin(bots, eq(bots.id, artifacts.botId))
