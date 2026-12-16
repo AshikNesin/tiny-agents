@@ -5,7 +5,6 @@ import { cn } from "@groot/ui/lib/utils";
 import { useConfirm } from "@groot/ui/primitives";
 import { Text } from "@groot/ui/typography";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
-import { useStepUp } from "../../../components/vault/StepUp";
 import { errorMessage } from "../../../lib/errors";
 import { BACKEND_LABEL } from "../../../lib/vault-api";
 import type { Account, AccountModel } from "../../../../shared/api/models";
@@ -61,7 +60,6 @@ export function AccountCard({
   accounts: Account[];
   onEdit: () => void;
 }) {
-  const { run } = useStepUp();
   const confirm = useConfirm();
   const mutations = useModelMutations();
   const discovery = useModelDiscovery();
@@ -108,7 +106,7 @@ export function AccountCard({
     if (ok) {
       await deleteOrMove(
         account.name,
-        (to) => run(() => mutations.remove.mutateAsync({ id: account.id, moveTo: to })),
+        (to) => mutations.remove.mutateAsync({ id: account.id, moveTo: to }),
         "Couldn't delete the account",
       );
     }
@@ -134,8 +132,7 @@ export function AccountCard({
 
   const test = async (model: AccountModel) => {
     try {
-      const result = await run(() => discovery.test.mutateAsync({ modelId: model.id }));
-      if (!result) return;
+      const result = await discovery.test.mutateAsync({ modelId: model.id });
       if (result.ok) toast.success(`${model.name} answered in ${result.latencyMs} ms`);
       else toast.error(result.error ?? `${model.name} didn't answer`);
     } catch (error) {

@@ -174,14 +174,18 @@ minutes.
 ## Where a secret goes needs a fresh step-up
 
 `connections/connections.routes.ts`, `connections/connections.service.ts`,
-`models/models.routes.ts`, `vault/vault.stepup.ts`. Adding a
-connection or a model account, deleting one, and changing where it points
-need a fresh step-up token: a stolen session that could re-point a stored
-secret at its own host would receive it, or every prompt. Replacing a key
-or header value on the same host, probing an unsaved endpoint (discover,
-test) and setting a GitHub token send no stored value anywhere new, so they
-do not (owner's call, issue 623). Enabling models and assigning roles choose
-among accounts that already passed step-up, so they do not either.
+`models/models.routes.ts`, `vault/vault.stepup.ts`. Changing where a
+connection or a model account points (its URL, its linked vault item, a
+model account's base URL or reach settings) needs a fresh step-up token: a
+stolen session that could re-point a stored secret at its own host would
+receive it. Everything that sends no stored value anywhere new needs only
+sign-in (owner's call, issue 623 and Dec 2026): adding a connection or a
+model account with a key typed in the same request, deleting one, switching
+a connection to sign-in, replacing a key or header value on the same host,
+probing an unsaved endpoint (discover, test) and setting a GitHub token. A
+stolen session can already read every chat, so guarding where future
+prompts go adds a password prompt and no protection. Enabling models and
+assigning roles need only sign-in too.
 The step-up token travels in a custom header, which a cross-site form cannot
 set, so it is also the routes' CSRF guard. A connection moved to a new host
 loses the old host's header value, its own item deleted and a reference

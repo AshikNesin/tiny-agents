@@ -47,7 +47,6 @@ import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
 import groot.mobile.ui.components.StatusDot
 import groot.mobile.ui.components.rememberResource
-import groot.mobile.ui.components.rememberStepUpGate
 
 @Composable
 private fun statusColor(status: String): Color = when (status) {
@@ -67,7 +66,6 @@ private fun statusLabel(status: String): String = when (status) {
 fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
     val resource = rememberResource("connections") { container.api.connections() }
     val bots by container.bots.state.collectAsStateWithLifecycle()
-    val gate = rememberStepUpGate()
     var openId by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     ScreenScaffold(title = "Connections", onBack = onBack, actions = { IconBtn(AppIcons.Plus, "Add a connection", onClick = { creating = true }) }) {
@@ -108,10 +106,8 @@ fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
                     onDismiss = { openId = null },
                     onAct = { failure, block -> resource.act(failure, block = block) },
                     onDelete = {
-                        gate.run { token ->
-                            openId = null
-                            resource.act("Could not remove the connection.") { container.api.deleteConnection(connection.id, token) }
-                        }
+                        openId = null
+                        resource.act("Could not remove the connection.") { container.api.deleteConnection(connection.id) }
                     },
                 )
             }
@@ -137,11 +133,9 @@ fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
                 enabled = name.isNotBlank() && url.isNotBlank() && (headerName.isBlank() || secret.isNotEmpty()),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    gate.run { token ->
-                        creating = false
-                        resource.act("Could not add the connection.") {
-                            container.api.createConnection(name.trim(), url.trim(), headerName.trim().ifEmpty { null }, secret.ifEmpty { null }, token)
-                        }
+                    creating = false
+                    resource.act("Could not add the connection.") {
+                        container.api.createConnection(name.trim(), url.trim(), headerName.trim().ifEmpty { null }, secret.ifEmpty { null })
                     }
                 },
             )

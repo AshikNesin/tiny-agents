@@ -156,7 +156,7 @@ describe("Settings → Models", () => {
         models: ["claude-sonnet-4-6"],
       }),
     );
-    expect(created.headers.get("X-Vault-Step-Up")).toBe(STEP_UP.token);
+    expect(created.headers.get("X-Vault-Step-Up")).toBeNull();
   });
 
   it("connects a custom endpoint from its URL and key alone, following its list", async () => {
