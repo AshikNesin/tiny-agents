@@ -49,9 +49,9 @@ describe("golden: settings and owner tools", () => {
       json: { chat_title: "test-model-2" },
     });
     await r.http("roles after", "/api/v1/models/roles");
-    await r.http("add an account without step-up", "/api/v1/models/providers", {
-      method: "POST",
-      json: { kind: "anthropic", name: "Anthropic", apiKey: "sk-test" },
+    await r.http("re-point an account without step-up", "/api/v1/models/providers/a1/connection", {
+      method: "PUT",
+      json: { baseUrl: "https://llm.other.example" },
     });
     await r.http("capabilities", "/api/v1/capabilities");
   });
