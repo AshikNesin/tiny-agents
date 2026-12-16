@@ -13,9 +13,8 @@ import type {
   TaskUpdateBody,
 } from "../../shared/api/tasks";
 import type { TaskStatus } from "../../shared/machines/task";
-import { apiClient } from "@groot/shell/lib/api";
 import { TASKS_KEY, tasksApi } from "../lib/tasks-api";
-import { DELETE_HOLD_MS, holdDelete, isHeld } from "../lib/held-delete";
+import { isHeld, undoableDelete } from "../lib/held-delete";
 import { errorMessage } from "../lib/errors";
 import { inboxSections, needsYouCount, type WaitStarts } from "../lib/task-inbox";
 import type { CodeHandoff } from "../../shared/api/t3code";
@@ -262,32 +261,17 @@ export function useReopen(): (task: Task) => void {
 
 export function useDeleteTask(): (task: Task) => void {
   const client = useQueryClient();
-  return (task: Task) => {
-    const refresh = () => client.invalidateQueries({ queryKey: TASKS_KEY });
-    client.setQueryData<Task[]>(TASKS_KEY, (tasks) => tasks?.filter((row) => row.id !== task.id));
-    const hold = holdDelete(heldKey(task.id), (closing) => {
-      if (closing) {
-        void fetch(apiClient.url(`/tasks/${encodeURIComponent(task.id)}`), {
-          method: "DELETE",
-          credentials: "include",
-          keepalive: true,
-        });
-        return;
-      }
-      tasksApi
-        .remove({ params: { id: task.id } })
-        .catch((error: unknown) => toast.error(errorMessage(error, "Failed to delete the task")))
-        .finally(() => void refresh());
-    });
-    toast("Deleted", {
+  return (task: Task) =>
+    undoableDelete({
+      key: heldKey(task.id),
+      title: "Deleted",
       description: task.title,
-      duration: DELETE_HOLD_MS,
-      action: {
-        label: "Undo",
-        onClick: () => {
-          if (hold.undo()) void refresh();
-        },
-      },
+      hide: () =>
+        client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
+          tasks?.filter((row) => row.id !== task.id),
+        ),
+      remove: (options) => tasksApi.remove({ params: { id: task.id }, ...options }),
+      failed: "Failed to delete the task",
+      refresh: () => void client.invalidateQueries({ queryKey: TASKS_KEY }),
     });
-  };
 }

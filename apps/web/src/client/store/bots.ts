@@ -8,8 +8,7 @@ import type { EventsFeedEvent } from "../lib/chat-types";
 import { errorMessage } from "../lib/errors";
 import { chatSessions } from "./chats";
 import { latestList } from "../lib/latest-list";
-import { DELETE_HOLD_MS, holdDelete, isHeld } from "../lib/held-delete";
-import { apiClient } from "@groot/shell/lib/api";
+import { isHeld, undoableDelete } from "../lib/held-delete";
 
 const heldKey = (id: string) => `bot:${id}`;
 
@@ -252,56 +251,36 @@ export const useBotsStore = create<BotsState>((set, get) => {
       get().refreshBotsInBackground();
     },
 
-    deleteBot: (bot) => {
-      const hide = () =>
-        set((state) => ({ bots: state.bots.filter((entry) => entry.id !== bot.id) }));
-      const deleted = () => {
-        chatSessions.drop(bot.id);
-        set((state) => {
-          const fullBots = { ...state.fullBots };
-          delete fullBots[bot.id];
-          return { fullBots };
-        });
-        get().refreshBotsInBackground();
-        if (!bot.isDefault) return;
-        const next = get().bots[0];
-        toast("No default bot now", {
-          description: "Work no other bot covers waits until you pick one.",
-          ...(next
-            ? {
-                action: {
-                  label: `Use ${next.name}`,
-                  onClick: () => void get().setDefault(next.id, true),
-                },
-              }
-            : {}),
-        });
-      };
-      const hold = holdDelete(heldKey(bot.id), (closing) => {
-        if (closing) {
-          void fetch(apiClient.url(`/bots/${encodeURIComponent(bot.id)}`), {
-            method: "DELETE",
-            credentials: "include",
-            keepalive: true,
+    deleteBot: (bot) =>
+      undoableDelete({
+        key: heldKey(bot.id),
+        title: `Deleted ${bot.name}`,
+        hide: () => set((state) => ({ bots: state.bots.filter((entry) => entry.id !== bot.id) })),
+        remove: (options) => botsApi.remove({ params: { id: bot.id }, ...options }),
+        failed: `Failed to delete ${bot.name}`,
+        refresh: () => get().refreshBotsInBackground(),
+        deleted: () => {
+          chatSessions.drop(bot.id);
+          set((state) => {
+            const fullBots = { ...state.fullBots };
+            delete fullBots[bot.id];
+            return { fullBots };
           });
-          return;
-        }
-        botsApi.remove({ params: { id: bot.id } }).then(deleted, (error: unknown) => {
-          toast.error(errorMessage(error, `Failed to delete ${bot.name}`));
-          get().refreshBotsInBackground();
-        });
-      });
-      hide();
-      toast(`Deleted ${bot.name}`, {
-        duration: DELETE_HOLD_MS,
-        action: {
-          label: "Undo",
-          onClick: () => {
-            if (hold.undo()) get().refreshBotsInBackground();
-          },
+          if (!bot.isDefault) return;
+          const next = get().bots[0];
+          toast("No default bot now", {
+            description: "Work no other bot covers waits until you pick one.",
+            ...(next
+              ? {
+                  action: {
+                    label: `Use ${next.name}`,
+                    onClick: () => void get().setDefault(next.id, true),
+                  },
+                }
+              : {}),
+          });
         },
-      });
-    },
+      }),
 
     connectActivity: () => {
       if (activityConnection) return;

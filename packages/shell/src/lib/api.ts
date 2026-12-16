@@ -80,6 +80,7 @@ export interface RequestOptions extends ExtraOptions {
   params?: Params;
   body?: unknown;
   emptyOk?: boolean;
+  keepalive?: boolean;
 }
 
 async function readEnvelope<T>(response: Response): Promise<ApiResponse<T> | undefined> {
@@ -124,6 +125,7 @@ class ApiClient {
         headers,
         body,
         credentials: "include",
+        ...(options.keepalive ? { keepalive: true } : {}),
       });
     } catch (error) {
       if (error instanceof TypeError) throw new NetworkError(path, { cause: error });

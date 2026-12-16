@@ -13,6 +13,7 @@ type Input<P extends string, Body, Query> = ([keyof PathParams<P>] extends [neve
   ([Body] extends [undefined] ? { body?: undefined } : { body: Body }) &
   ([Query] extends [undefined] ? { query?: undefined } : { query?: Query }) & {
     headers?: Readonly<Record<string, string>>;
+    keepalive?: boolean;
   };
 
 type Call<E> =
@@ -31,11 +32,16 @@ type Sent = {
   body?: unknown;
   query?: object;
   headers?: Readonly<Record<string, string>>;
+  keepalive?: boolean;
 };
 
 function send<Res>(route: AnyEndpoint, input: Sent = {}): Promise<Res> {
   const url = fillPath(route.path, input.params ?? {});
-  const options = { params: { ...input.query }, headers: { ...input.headers } };
+  const options = {
+    params: { ...input.query },
+    headers: { ...input.headers },
+    ...(input.keepalive ? { keepalive: true } : {}),
+  };
   if (route.method === "get") return apiClient.request<Res>("get", url, options);
   return apiClient.request<Res>(route.method, url, {
     ...options,

@@ -15,9 +15,8 @@ import {
   useRoutines,
   type RoutinesPage,
 } from "../../queries/routines";
-import { apiClient } from "@groot/shell/lib/api";
 import { routinesApi } from "../../lib/routines-api";
-import { DELETE_HOLD_MS, holdDelete } from "../../lib/held-delete";
+import { undoableDelete } from "../../lib/held-delete";
 import { HookUrlDialog } from "./schedule/HookUrlDialog";
 import { RoutineRow } from "./schedule/RoutineRow";
 import { RoutineEditor } from "./schedule/RoutineEditor";
@@ -105,35 +104,19 @@ export function TaskScheduled({
     await refresh();
   };
 
-  const remove = (routine: Routine) => {
-    client.setQueryData<RoutinesPage>(ROUTINES_PAGE_KEY, (page) =>
-      page ? { ...page, routines: page.routines.filter((row) => row.id !== routine.id) } : page,
-    );
-    const hold = holdDelete(heldRoutineKey(routine.id), (closing) => {
-      if (closing) {
-        void fetch(apiClient.url(`/routines/${encodeURIComponent(routine.id)}`), {
-          method: "DELETE",
-          credentials: "include",
-          keepalive: true,
-        });
-        return;
-      }
-      routinesApi
-        .remove({ params: { id: routine.id } })
-        .catch((error: unknown) => toast.error(errorMessage(error, "Couldn't delete the schedule")))
-        .finally(() => void refresh());
-    });
-    toast("Deleted", {
+  const remove = (routine: Routine) =>
+    undoableDelete({
+      key: heldRoutineKey(routine.id),
+      title: "Deleted",
       description: routine.name,
-      duration: DELETE_HOLD_MS,
-      action: {
-        label: "Undo",
-        onClick: () => {
-          if (hold.undo()) void refresh();
-        },
-      },
+      hide: () =>
+        client.setQueryData<RoutinesPage>(ROUTINES_PAGE_KEY, (page) =>
+          page ? { ...page, routines: page.routines.filter((row) => row.id !== routine.id) } : page,
+        ),
+      remove: (options) => routinesApi.remove({ params: { id: routine.id }, ...options }),
+      failed: "Couldn't delete the schedule",
+      refresh: () => void refresh(),
     });
-  };
 
   const makeHook = async (routine: Routine, signed: boolean) => {
     let hook: RoutineHook | undefined;
