@@ -32,6 +32,7 @@ const ApprovalDoc = defineDoc<{
   grant?: string;
   expiresAt?: number;
   vault?: boolean;
+  personal?: boolean;
 }>({
   kind: "tiny.approval",
   version: 1,
@@ -168,7 +169,11 @@ export function recordYoloDecision(
       doc: ApprovalDoc,
       conversation,
       notPending: () => new ApprovalNotPendingError(taskId),
-      pending: (doc) => doc.asked === true && doc.status === "pending" && doc.vault !== true,
+      pending: (doc) =>
+        doc.asked === true &&
+        doc.status === "pending" &&
+        doc.vault !== true &&
+        doc.personal !== true,
       write: (doc) => {
         doc.status = "approved";
       },
@@ -180,6 +185,7 @@ export function recordYoloDecision(
 export interface GatePlan {
   refuse?: string;
   ask: boolean;
+  personal?: boolean;
   details?: JsonObject;
   grant?: string;
   expiresInMs?: number;
@@ -251,6 +257,7 @@ export async function waitForApproval(
     (value) => {
       value.asked = true;
       if (plan?.details?.vault) value.vault = true;
+      if (plan?.personal) value.personal = true;
       if (plan?.grant && value.grant === undefined) value.grant = plan.grant;
       if (plan?.expiresInMs && value.expiresAt === undefined) {
         value.expiresAt = Date.now() + plan.expiresInMs;

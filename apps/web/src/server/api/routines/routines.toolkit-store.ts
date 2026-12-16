@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import type {
+  ToolInfo,
   RoutineRecord,
   RoutineScheduleInput,
   RoutineStore,
@@ -10,6 +11,7 @@ import { db, routineRuns, routines } from "../../db";
 import { atFromLocalInput } from "../../../shared/routines-schedule";
 import type { RoutineData } from "../../../shared/api/routines";
 import { conversationOwner } from "../bots/bots.owner";
+import { getAgentRuntime } from "../bots/bots.runtime";
 import { formatIn, parseSchedule, scheduleSchema, timeZoneOf, tzSchema } from "./routines.schedule";
 import * as service from "./routines.service";
 
@@ -48,6 +50,7 @@ function toRecord(routine: RoutineData, tested?: RoutineRecord["tested"]): Routi
           .map((time) => formatIn(time, routine.timeZone))
       : [],
     nextRunAt: routine.nextRunAt?.toISOString() ?? null,
+    allow: routine.allowedTools,
     ...(tested ? { tested } : {}),
   };
 }
@@ -76,6 +79,29 @@ function checkedSchedule(schedule: RoutineScheduleInput, timeZone: string) {
     (issue) => `${issue.path.join(".") || "schedule"}: ${issue.message}`,
   );
   throw new Error(`Invalid schedule. ${notes.join(" ")}`);
+}
+
+function checkedAllow(
+  names: readonly string[],
+  tools: readonly ToolInfo[] = getAgentRuntime()
+    .listCapabilities()
+    .flatMap((capability) => capability.tools),
+): string[] {
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+  const problems: string[] = [];
+  for (const name of names) {
+    const tool = byName.get(name);
+    if (!tool) problems.push(`There is no tool named "${name}".`);
+    else if (tool.askOnly) problems.push(`${name} always asks, so a routine can't use it.`);
+    else if (tool.chatOnly) problems.push(`${name} works only in a chat, not in a routine run.`);
+    else if (tool.vault) {
+      problems.push(
+        `${name} fills a vault item; turn on Use in routines for that item in the Vault instead.`,
+      );
+    }
+  }
+  if (problems.length > 0) throw new Error(problems.join(" "));
+  return [...new Set(names)].sort();
 }
 
 async function ownBot(conversationId: number): Promise<string> {
@@ -116,6 +142,7 @@ export function createRoutineStore(): RoutineStore {
           tz,
           check: input.check ? { url: input.check } : null,
           ends: input.ends ?? null,
+          ...(input.allow ? { allowedTools: checkedAllow(input.allow) } : {}),
           enabled: true,
           test: true,
           ...(input.idempotencyKey ? { sourceKey: input.idempotencyKey } : {}),
@@ -140,13 +167,14 @@ export function createRoutineStore(): RoutineStore {
       try {
         const tz = checkedTz(raw.tz);
         const timeZone = timeZoneOf({ tz: tz === undefined ? row.tz : tz });
-        const { schedule, check, ...rest } = raw;
+        const { schedule, check, allow, ...rest } = raw;
         return toRecord(
           await service.update(id, {
             ...rest,
             ...(tz !== undefined ? { tz } : {}),
             ...(schedule !== undefined ? { schedule: checkedSchedule(schedule, timeZone) } : {}),
             ...(check !== undefined ? { check: check === null ? null : { url: check } } : {}),
+            ...(allow !== undefined ? { allowedTools: checkedAllow(allow) } : {}),
           }),
         );
       } catch (error) {

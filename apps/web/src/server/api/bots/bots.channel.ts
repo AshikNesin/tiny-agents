@@ -41,6 +41,7 @@ export function botChannel(rt: BotConversationRuntime & Pick<AgentRuntime, "post
             guidance: run.guidance,
             budgetTokens: run.budgetTokens,
             ...(run.tools ? { tools: run.tools } : {}),
+            ...(run.allow?.length ? { allow: run.allow } : {}),
             ...(run.model ? { modelId: run.model } : {}),
           },
         }),

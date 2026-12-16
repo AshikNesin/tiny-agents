@@ -171,7 +171,7 @@ function refusalReason(tools: string[], askOnly: ReadonlySet<string>): string {
   }
   if (allowable.length > 0) {
     parts.push(
-      `Needs approval for ${list(allowable)}; set ${allowable.length === 1 ? "it" : "them"} to Allow for this bot to use ${allowable.length === 1 ? "it" : "them"} in routines.`,
+      `Needs approval for ${list(allowable)}, and a routine run can't ask. Ask the bot to add ${allowable.length === 1 ? "it" : "them"} to this routine's allowed tools; you approve that once.`,
     );
   }
   if (never.length > 0) {

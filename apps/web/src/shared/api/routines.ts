@@ -43,6 +43,7 @@ export interface RoutineData {
   check: RoutineCheck | null;
   lastCheckedAt: Date | null;
   tools: string[] | null;
+  allowedTools: string[];
   model: string | null;
   ends: RoutineEnds | null;
   runCount: number;
