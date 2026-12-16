@@ -76,7 +76,7 @@ export interface ToolGateOptions {
 }
 
 interface HeldAnswer {
-  vault: boolean;
+  personal: boolean;
   grant?: string;
   settle(decision: ApprovalDecision | "expired"): void;
   abandon(): void;
@@ -219,10 +219,10 @@ export class ToolGate {
         `${name} needs the owner's approval, and nobody is here to give it: this is a scheduled routine run. It did not run. Finish without it and say what it was for.`,
       );
     }
-    const vault = Boolean(plan?.details?.vault);
-    const yoloed = ask && !vault ? await yoloOnce(call) : false;
+    const personal = Boolean(plan?.details?.vault) || plan?.personal === true;
+    const yoloed = ask && !personal ? await yoloOnce(call) : false;
     const verdict =
-      ask && !yoloed && this.#reviewer && !vault
+      ask && !yoloed && this.#reviewer && !personal
         ? await reviewOnce(call, this.#reviewer, this.#ownerUserId)
         : undefined;
     const auto = yoloed || verdict?.approve === true;
@@ -352,7 +352,7 @@ export class ToolGate {
     for (const taskId of this.#approvals.tasks(conversation)) {
       const held = this.#held.get(heldKey(conversation, taskId));
       if (held) {
-        if (held.vault) continue;
+        if (held.personal) continue;
         held.settle("approved");
         approved.push(taskId);
         continue;
@@ -415,7 +415,7 @@ export class ToolGate {
           resolve(decision);
         };
         this.#held.set(key, {
-          vault: Boolean(plan?.details?.vault),
+          personal: Boolean(plan?.details?.vault) || plan?.personal === true,
           ...(plan?.grant ? { grant: plan.grant } : {}),
           settle,
           abandon: () => {
@@ -483,6 +483,7 @@ const planMemo = durableMemo<GatePlan>(
   z.object({
     refuse: z.string().optional(),
     ask: z.boolean(),
+    personal: z.boolean().optional(),
     details: z.record(z.string(), z.json()).optional(),
     grant: z.string().optional(),
     expiresInMs: z.number().optional(),

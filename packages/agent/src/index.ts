@@ -30,6 +30,7 @@ export {
   type ActionClass,
   type Capability,
   type CapabilitySelection,
+  type ToolInfo,
   type ToolPermission,
   type TrustedClass,
 } from "./capabilities";

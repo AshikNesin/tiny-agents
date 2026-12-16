@@ -4,6 +4,7 @@ import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-d
 import { describe, expect, it } from "vite-plus/test";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
 import { defaultPermission } from "../../../../packages/agent/src/wire";
+import { gateHooksOf } from "../../../../packages/agent/src/approvals";
 import {
   createRoutinesToolkit,
   type RoutineRecord,
@@ -33,6 +34,7 @@ function record(overrides: Partial<RoutineRecord> = {}): RoutineRecord {
       "Fri, 23 Oct 2026, 09:00 IST",
     ],
     nextRunAt: "2026-10-21T03:30:00.000Z",
+    allow: [],
     ...overrides,
   };
 }
@@ -58,6 +60,7 @@ function memoryStore(): MemoryStore {
           input.schedule.kind === "at"
             ? { kind: "once", at: "2026-10-21T13:00:00.000Z" }
             : input.schedule,
+        allow: input.allow ?? [],
       });
       rows.set(row.id, row);
       void n;
@@ -73,8 +76,9 @@ function memoryStore(): MemoryStore {
       if (this.nextError) throw this.nextError;
       const row = rows.get(id);
       if (!row) return undefined;
-      const { schedule, check, tz: _tz, ends: _ends, ...rest } = input;
+      const { schedule, check, tz: _tz, ends: _ends, allow, ...rest } = input;
       return Object.assign(row, rest, {
+        ...(allow !== undefined ? { allow } : {}),
         ...(schedule && schedule.kind !== "at" ? { schedule } : {}),
         ...(check !== undefined ? { check } : {}),
       });
@@ -134,6 +138,35 @@ async function run(
 }
 
 describe("routines toolkit", () => {
+  it("leaves a routine's allowed tools to the owner's own click, and nothing else", async () => {
+    const routines = createRoutinesToolkit(memoryStore());
+    const plan = (name: string, args: Record<string, unknown>, toolAsks: boolean) => {
+      const tool = routines.extension.tools!.find((t) => t.name === name)!;
+      return gateHooksOf(tool)!.plan(args, api(), BACKGROUND_CONTEXT, toolAsks);
+    };
+    expect(await plan("create_routine", { allow: ["browser_run"] }, false)).toEqual({
+      ask: true,
+      personal: true,
+    });
+    expect(await plan("update_routine", { id: "r1", allow: ["browser_run"] }, false)).toEqual({
+      ask: true,
+      personal: true,
+    });
+    expect(await plan("update_routine", { id: "r1", allow: [] }, false)).toEqual({ ask: false });
+    expect(await plan("create_routine", { name: "x" }, true)).toEqual({ ask: true });
+  });
+
+  it("shows a routine's allowed tools on its card", async () => {
+    const routines = createRoutinesToolkit(memoryStore());
+    const created = await run(routines, "create_routine", {
+      name: "e2e",
+      prompt: "Check the app.",
+      schedule: { kind: "cron", expr: "0 9 * * *" },
+      allow: ["browser_run"],
+    });
+    expect(created.text).toContain("Runs without asking: browser_run");
+  });
+
   it("turns 'in N minutes' into a one-time instant, so the bot needs no clock", async () => {
     const store = memoryStore();
     const now = () => new Date("2026-10-23T10:00:00.000Z");

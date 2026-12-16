@@ -1,6 +1,7 @@
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { Type } from "typebox";
 import { isUnattendedConversation } from "../approvals";
+import type { GateHooks } from "../approvals";
 import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import { toolIdempotencyKey } from "./tasks";
@@ -36,6 +37,7 @@ export interface RoutineRecord {
   sentence: string;
   nextFireTimes: string[];
   nextRunAt: string | null;
+  allow: string[];
   tested?: { status: string; detail: string | null };
 }
 
@@ -48,6 +50,7 @@ export interface RoutineUpdateInput {
   check?: string | null;
   ends?: RoutineEnds | null;
   enabled?: boolean;
+  allow?: string[];
 }
 
 interface RoutineCreateInput {
@@ -59,6 +62,7 @@ interface RoutineCreateInput {
   tz?: string;
   check?: string;
   ends?: RoutineEnds;
+  allow?: string[];
 }
 
 export interface RoutineStore {
@@ -147,6 +151,20 @@ const endsSchema = Type.Unsafe<RoutineEnds>(
   ]),
 );
 
+const allowSchema = Type.Array(Type.String({ minLength: 1 }), {
+  maxItems: 20,
+  description:
+    'Tools this routine\'s runs may use without asking, e.g. ["browser_run"]. A routine run ' +
+    "has nobody to approve a call, so a tool on Ask is refused there. The owner approves this " +
+    "list themselves on this call's card. Only for this routine's runs, never the chat. " +
+    "On update it replaces the list; [] clears it.",
+});
+
+const grantsTools: GateHooks<{ allow?: string[] }> = {
+  plan: async (args, _api, _context, toolAsks) =>
+    args.allow && args.allow.length > 0 ? { ask: true, personal: true } : { ask: toolAsks },
+};
+
 function resolveSchedule(schedule: ScheduleInput, now: () => Date): RoutineScheduleInput {
   if (schedule.kind !== "in") return schedule;
   return { kind: "once", at: new Date(now().getTime() + schedule.minutes * 60_000).toISOString() };
@@ -173,6 +191,7 @@ function confirmationCard(routine: RoutineRecord): string {
     fires,
     `${routine.action === "say" ? "Says" : "Asks"}: ${routine.prompt.length > 200 ? `${routine.prompt.slice(0, 200)}...` : routine.prompt}`,
     ...(routine.check ? [`Runs only when this changes: ${routine.check}`] : []),
+    ...(routine.allow.length > 0 ? [`Runs without asking: ${routine.allow.join(", ")}`] : []),
     ...(routine.tested
       ? [
           `Test run: ${routine.tested.status}${routine.tested.detail ? ` (${routine.tested.detail})` : ""}`,
@@ -204,7 +223,8 @@ export function createRoutinesToolkit(
       "routine posts the prompt as written (reminders); an ask routine runs the prompt as a " +
       "fresh task and posts the reply, or stays silent when the reply is NOTHING_NEW. Write an " +
       "ask prompt as a self-contained task. An ask routine runs once right away as a test; " +
-      "if the test fails it is not kept. Show the owner the returned card.",
+      "if the test fails it is not kept. A run can't ask for approval, so list in allow any " +
+      "tool on Ask it needs (such as the browser). Show the owner the returned card.",
     parameters: Type.Object({
       name: nameSchema,
       prompt: promptSchema,
@@ -213,7 +233,9 @@ export function createRoutinesToolkit(
       check: Type.Optional(checkSchema),
       tz: Type.Optional(tzSchema),
       ends: Type.Optional(endsSchema),
+      allow: Type.Optional(allowSchema),
     }),
+    gate: grantsTools,
     replay: "safe",
     execute: async (args, api, context) =>
       attempt(async () => {
@@ -252,7 +274,8 @@ export function createRoutinesToolkit(
     askLabel: "update a routine",
     summary: "Update a routine",
     description:
-      "Update a routine by id; omit fields that stay. enabled false pauses, true resumes.",
+      "Update a routine by id; omit fields that stay. enabled false pauses, true resumes. " +
+      "When a run was refused a tool that needs approval, add that tool to allow.",
     parameters: Type.Object({
       id: idSchema,
       name: Type.Optional(nameSchema),
@@ -263,7 +286,9 @@ export function createRoutinesToolkit(
       tz: Type.Optional(Type.Union([tzSchema, Type.Null()])),
       ends: Type.Optional(Type.Union([endsSchema, Type.Null()])),
       enabled: Type.Optional(Type.Boolean()),
+      allow: Type.Optional(allowSchema),
     }),
+    gate: grantsTools,
     replay: "safe",
     execute: async (args, api) =>
       attempt(async () => {
@@ -324,7 +349,7 @@ export function createRoutinesToolkit(
     policy: { readOnly: true, unattendedOnly: true },
     description:
       "Only in a routine run: report that this run cannot do its job until the owner " +
-      "fixes something (a missing vault login, an approval routines can't get, an account it " +
+      "fixes something (a missing vault login, a tool the routine isn't allowed, an account it " +
       "can't reach). Give the reason as what the owner must do, e.g. \"Needs a vault login for " +
       'the Gmail account". The run shows as needing the owner, and the routine pauses after ' +
       "3 runs in a row go wrong. Don't use it when there was simply nothing new.",

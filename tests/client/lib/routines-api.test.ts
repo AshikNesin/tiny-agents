@@ -36,6 +36,7 @@ function routine(id: string, overrides: Partial<Routine> = {}): Routine {
     check: null,
     lastCheckedAt: null,
     tools: null,
+    allowedTools: [],
     model: null,
     ends: null,
     runCount: 0,

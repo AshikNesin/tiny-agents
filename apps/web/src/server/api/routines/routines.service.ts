@@ -69,6 +69,7 @@ function toApi(row: RoutineRow): RoutineData {
     check: checkOf(row.check),
     lastCheckedAt: lastCheckedAt === undefined ? null : new Date(lastCheckedAt),
     tools: row.tools ?? null,
+    allowedTools: row.allowedTools ?? [],
     model: row.model,
     ends: safeParseEnds(row.ends) ?? null,
     runCount: row.runCount,
@@ -155,7 +156,7 @@ function assertEnds(ends: RoutineEnds | null | undefined): void {
 }
 
 export async function create(
-  input: CreateRoutineDTO & { sourceKey?: string },
+  input: CreateRoutineDTO & { sourceKey?: string; allowedTools?: string[] },
 ): Promise<RoutineData> {
   await requireBot(input.botId, unknownBot);
   assertFutureOnce(input.schedule);
@@ -177,6 +178,7 @@ export async function create(
       check: input.check ?? null,
       model: input.model ?? null,
       ends: input.ends ?? null,
+      ...(input.allowedTools?.length ? { allowedTools: input.allowedTools } : {}),
       ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
     },
     input.enabled,
@@ -192,7 +194,10 @@ export async function create(
   return get(id);
 }
 
-export async function update(id: string, input: UpdateRoutineDTO): Promise<RoutineData> {
+export async function update(
+  id: string,
+  input: UpdateRoutineDTO & { allowedTools?: string[] },
+): Promise<RoutineData> {
   const row = await findRoutine(id);
   const schedule = input.schedule ?? safeParseSchedule(row.schedule);
   if (!schedule) throw Boom.badRequest("Routine has an invalid schedule");
@@ -226,6 +231,11 @@ export async function update(id: string, input: UpdateRoutineDTO): Promise<Routi
       ...(input.ends !== undefined ? { ends: input.ends, runCount: 0 } : {}),
       ...(input.progress !== undefined ? { progress: input.progress?.trim() || null } : {}),
       ...(promptChanged || botChanged ? { tools: null } : {}),
+      ...(botChanged
+        ? { allowedTools: null }
+        : input.allowedTools !== undefined
+          ? { allowedTools: input.allowedTools.length > 0 ? input.allowedTools : null }
+          : {}),
       updatedAt: new Date(),
     })
     .where(eq(routines.id, id));
