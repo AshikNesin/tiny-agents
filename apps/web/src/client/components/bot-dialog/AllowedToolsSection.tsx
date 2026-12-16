@@ -2,15 +2,19 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import type { ToolPermission } from "@tiny-agents/agent";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import type { Bot } from "../../../shared/api/bots";
 import { botsApi } from "../../lib/bots-api";
 import { errorMessage } from "../../lib/errors";
 import { toolLabel } from "../../lib/tool-call-text";
 import { useToolLabels } from "../../lib/use-tool-labels";
+import { useCapabilities } from "../../queries/capabilities";
 import { useBotsStore } from "../../store/bots";
 import { useResource } from "../../queries/resource";
 
 type Permissions = Record<string, ToolPermission>;
+
+const VAULT_FILL = "browser_fill_secret";
 
 const allowed = (permissions: Permissions) =>
   Object.entries(permissions)
@@ -34,8 +38,18 @@ function Chip({ label, onRevoke }: { label: string; onRevoke: () => void }) {
   );
 }
 
+function VaultFillNote({ tools }: { tools: string[] }) {
+  if (!tools.includes(VAULT_FILL)) return null;
+  return (
+    <p className="text-xs text-muted-foreground">
+      Vault fills still need Use in routines on the vault item.
+    </p>
+  );
+}
+
 export function AllowedToolsSection({ bot }: { bot: Bot }) {
   const labels = useToolLabels();
+  const capabilities = useCapabilities("Failed to load tools");
   const [own, setOwn] = useState<Permissions>(bot.toolPermissions ?? {});
   const everyBot = useResource(
     ["tool-permissions"],
@@ -45,28 +59,38 @@ export function AllowedToolsSection({ bot }: { bot: Bot }) {
   const shared = everyBot.latest ?? {};
   const ownAllowed = allowed(own);
   const sharedAllowed = allowed(shared).filter((tool) => !ownAllowed.includes(tool));
-  if (ownAllowed.length === 0 && sharedAllowed.length === 0) {
-    return (
-      <p className="py-2 text-sm text-muted-foreground">
-        Nothing yet. “Always allow” on an approval adds the tool here.
-      </p>
-    );
-  }
+  const taken = new Set([...ownAllowed, ...sharedAllowed]);
+  const addable = (capabilities.latest ?? [])
+    .filter(
+      (capability) =>
+        capability.kind !== "connection" || bot.connectionCapabilities.includes(capability.id),
+    )
+    .flatMap((capability) => capability.tools)
+    .filter(
+      (tool) => !tool.askOnly && !tool.chatOnly && !tool.unattendedOnly && !taken.has(tool.name),
+    )
+    .map((tool) => tool.name)
+    .filter((name, index, names) => names.indexOf(name) === index);
 
-  const forgetOwn = async (tool: string) => {
-    const { [tool]: _gone, ...rest } = own;
-    setOwn(rest);
+  const saveOwn = async (next: Permissions) => {
+    const before = own;
+    setOwn(next);
     try {
       const saved = await botsApi.update({
         params: { id: bot.id },
-        body: { toolPermissions: rest },
+        body: { toolPermissions: next },
       });
       useBotsStore.getState().adoptBot(saved);
     } catch (error) {
-      setOwn(own);
+      setOwn(before);
       toast.error(errorMessage(error, "Failed to update the bot"));
     }
   };
+  const forgetOwn = (tool: string) => {
+    const { [tool]: _gone, ...rest } = own;
+    return saveOwn(rest);
+  };
+  const allowOwn = (tool: string) => saveOwn({ ...own, [tool]: "allow" });
   const forgetShared = async (tool: string) => {
     try {
       await botsApi.forgetEveryBotTool({ params: { tool } });
@@ -78,16 +102,24 @@ export function AllowedToolsSection({ bot }: { bot: Bot }) {
 
   return (
     <div className="space-y-2 py-2">
+      {ownAllowed.length === 0 && sharedAllowed.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Nothing yet. “Always allow” on an approval adds the tool here.
+        </p>
+      )}
       {ownAllowed.length > 0 && (
-        <ul aria-label={`${bot.name} runs without asking`} className="flex flex-wrap gap-1.5">
-          {ownAllowed.map((tool) => (
-            <Chip
-              key={tool}
-              label={toolLabel(labels, tool)}
-              onRevoke={() => void forgetOwn(tool)}
-            />
-          ))}
-        </ul>
+        <>
+          <ul aria-label={`${bot.name} runs without asking`} className="flex flex-wrap gap-1.5">
+            {ownAllowed.map((tool) => (
+              <Chip
+                key={tool}
+                label={toolLabel(labels, tool)}
+                onRevoke={() => void forgetOwn(tool)}
+              />
+            ))}
+          </ul>
+          <VaultFillNote tools={ownAllowed} />
+        </>
       )}
       {sharedAllowed.length > 0 && (
         <>
@@ -101,7 +133,22 @@ export function AllowedToolsSection({ bot }: { bot: Bot }) {
               />
             ))}
           </ul>
+          <VaultFillNote tools={sharedAllowed} />
         </>
+      )}
+      {addable.length > 0 && (
+        <Select value="" onValueChange={(tool) => void allowOwn(tool)}>
+          <SelectTrigger aria-label="Add a tool" size="sm" className="w-48">
+            <SelectValue placeholder="Add a tool" />
+          </SelectTrigger>
+          <SelectContent>
+            {addable.map((tool) => (
+              <SelectItem key={tool} value={tool}>
+                {toolLabel(labels, tool)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
     </div>
   );
