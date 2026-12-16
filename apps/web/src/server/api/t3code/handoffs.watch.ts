@@ -8,7 +8,7 @@ import { submitToBot } from "../bots/bots.conversation";
 import { createDeliveries, relayText, type DeliveryRuntime } from "../bots/bots.delivery";
 import { conversationOwner } from "../bots/bots.owner";
 import { codeUpdate } from "../notifications/notifications.events";
-import { announceTasksChanged } from "../tasks/tasks.work";
+import { announceTasksChanged } from "../tasks/tasks.service";
 import { taskIdOfConversation } from "./handoffs.service";
 import {
   markReplyDelivered,

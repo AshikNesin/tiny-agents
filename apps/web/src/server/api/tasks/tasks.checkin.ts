@@ -35,13 +35,7 @@ import {
   type TaskRow,
 } from "./tasks.service";
 import { viewTasks } from "./tasks.view";
-import {
-  announceTasksChanged,
-  followUp,
-  lookAgain,
-  suggestTask,
-  type TasksHost,
-} from "./tasks.work";
+import { followUp, lookAgain, suggestTask, type TasksHost } from "./tasks.work";
 
 const CHECKIN_JOB = "tasks-checkin";
 const EVERY_TEN_MINUTES = "*/10 * * * *";
@@ -299,7 +293,7 @@ export async function tickMorning(
   if ((await briefs().get<string>(BRIEF_DAY)) === day) return undefined;
   await briefs().set(BRIEF_DAY, day);
   const room = SUGGESTIONS_PER_DAY - (await suggestionsSince(dayStart));
-  if ((await releaseHeld(room, now)) > 0) announceTasksChanged();
+  await releaseHeld(room, now);
   const text = briefOf(await viewTasks(await listTasks(), host.runtime), now.getTime());
   if (text) notify(text, day);
   return text;

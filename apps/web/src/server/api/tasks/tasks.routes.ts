@@ -51,18 +51,20 @@ router.on(E.handOver, "signedIn", async (c) => {
 
 router.on(E.create, "signedIn", async (c) => {
   const payload = await parseBody(c, createTaskSchema);
-  return reply(c, await viewTask(await taskService.create(payload), getAgentRuntime()));
+  return reply(c, await viewTask(await taskService.createTask(payload), getAgentRuntime()));
 });
 
 router.on(E.update, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, updateTaskSchema);
-  return reply(c, await viewTask(await taskService.update(id, payload), getAgentRuntime()));
+  const row = await taskService.updateTask(id, payload);
+  if (!row) throw Boom.notFound("Task not found");
+  return reply(c, await viewTask(row, getAgentRuntime()));
 });
 
 router.on(E.remove, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  await taskService.remove(id);
+  if (!(await taskService.removeTask(id))) throw Boom.notFound("Task not found");
   return reply(c, { deleted: true as const });
 });
 

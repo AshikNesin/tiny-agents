@@ -1,12 +1,13 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
+import { app } from "../../app-root";
 import { botSelfStarts, db, tasks } from "../../db";
 import { offerAgain, selfStartLimit, type SelfStartKind } from "../../../shared/checkin";
 import { option } from "../options/options";
 import type { TaskStatus } from "../../../shared/machines/task";
 import type { TaskPriority } from "../../../shared/api/tasks";
 import type { TaskOrigin } from "../../../shared/task-state";
-import type { CreateTaskDTO, UpdateTaskDTO } from "./tasks.schema";
 
 export interface TaskRow {
   id: string;
@@ -49,6 +50,27 @@ export type TaskPatch = Partial<
 type DbTask = typeof tasks.$inferSelect;
 
 const DISMISSED_KEPT = 30;
+
+export function onTasksChanged(listener: () => void): () => void {
+  const listeners = app().taskListeners;
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function announceTasksChanged(): void {
+  for (const listener of Array.from(app().taskListeners)) {
+    try {
+      listener();
+    } catch (error) {
+      logger.warn({ error }, "A tasks listener failed");
+    }
+  }
+}
+
+function announcedIf(changed: boolean): boolean {
+  if (changed) announceTasksChanged();
+  return changed;
+}
 
 function toRow(row: DbTask): TaskRow {
   return {
@@ -137,6 +159,7 @@ export async function releaseHeld(limit: number, now: Date): Promise<number> {
         rows.map((row) => row.id),
       ),
     );
+  announceTasksChanged();
   return rows.length;
 }
 
@@ -155,7 +178,7 @@ export async function dismissTask(id: string, reason: string | null): Promise<bo
     .set({ dismissedAt: new Date(), dismissReason: reason })
     .where(and(eq(tasks.id, id), isNull(tasks.conversationId), isNotNull(tasks.botId)))
     .returning({ id: tasks.id });
-  return dismissed.length > 0;
+  return announcedIf(dismissed.length > 0);
 }
 
 export interface TaskWork {
@@ -169,6 +192,56 @@ export interface TaskWork {
 
 export async function recordTaskWork(id: string, work: TaskWork): Promise<void> {
   await db.update(tasks).set(work).where(eq(tasks.id, id));
+  announceTasksChanged();
+}
+
+export async function reopenTask(id: string, options: { start?: boolean } = {}): Promise<void> {
+  await db
+    .update(tasks)
+    .set({
+      status: options.start
+        ? "in_progress"
+        : sql<TaskStatus>`CASE WHEN ${tasks.status} = 'done' THEN 'in_progress' ELSE ${tasks.status} END`,
+      completedAt: null,
+      trouble: null,
+      waitingFor: null,
+      closeProposed: false,
+    })
+    .where(eq(tasks.id, id));
+  announceTasksChanged();
+}
+
+export async function reassignTask(id: string, botId: string): Promise<void> {
+  await db
+    .update(tasks)
+    .set({
+      botId,
+      conversationId: null,
+      result: null,
+      trouble: null,
+      waitingFor: null,
+      closeProposed: false,
+    })
+    .where(eq(tasks.id, id));
+  announceTasksChanged();
+}
+
+export async function setWatchHook(id: string, hookTokenHash: string, at: Date): Promise<void> {
+  await db.update(tasks).set({ hookTokenHash, hookMadeAt: at }).where(eq(tasks.id, id));
+  announceTasksChanged();
+}
+
+export async function watchHookOf(id: string): Promise<{ exists: boolean; madeAt: Date | null }> {
+  const row = await db.query.tasks.findFirst({
+    where: eq(tasks.id, id),
+    columns: { hookTokenHash: true, hookMadeAt: true },
+  });
+  return { exists: Boolean(row?.hookTokenHash), madeAt: row?.hookMadeAt ?? null };
+}
+
+export async function findTaskByHook(hookTokenHash: string): Promise<TaskRow | undefined> {
+  const row = await db.query.tasks.findFirst({ where: eq(tasks.hookTokenHash, hookTokenHash) });
+  return row ? toRow(row) : undefined;
 }
 
 const routineTroubleKey = (routineId: string) => `routine:${routineId}:trouble`;
@@ -199,6 +272,7 @@ export async function openRoutineTrouble(input: {
     })
     .where(eq(tasks.id, row.id))
     .returning();
+  announceTasksChanged();
   return updated ? toRow(updated) : row;
 }
 
@@ -217,7 +291,7 @@ export async function closeRoutineTrouble(
     })
     .where(and(eq(tasks.sourceKey, routineTroubleKey(routineId)), ne(tasks.status, "done")))
     .returning({ id: tasks.id });
-  return closed.length > 0;
+  return announcedIf(closed.length > 0);
 }
 
 export async function findTaskByConversation(conversation: string): Promise<TaskRow | undefined> {
@@ -249,7 +323,10 @@ export async function createTask(input: NewTask): Promise<TaskRow> {
     })
     .onConflictDoNothing(input.sourceKey ? { target: tasks.sourceKey } : undefined)
     .returning();
-  if (row) return toRow(row);
+  if (row) {
+    announceTasksChanged();
+    return toRow(row);
+  }
   if (input.sourceKey) {
     const existing = await db.query.tasks.findFirst({
       where: eq(tasks.sourceKey, input.sourceKey),
@@ -277,25 +354,18 @@ export async function updateTask(id: string, patch: TaskPatch): Promise<TaskRow 
   };
   if (Object.keys(changes).length === 0) return findTask(id);
   const [row] = await db.update(tasks).set(changes).where(eq(tasks.id, id)).returning();
-  return row ? toRow(row) : undefined;
+  if (!row) return undefined;
+  announceTasksChanged();
+  return toRow(row);
 }
 
 export async function removeTask(id: string): Promise<boolean> {
   const deleted = await db.delete(tasks).where(eq(tasks.id, id)).returning({ id: tasks.id });
-  return deleted.length > 0;
+  return announcedIf(deleted.length > 0);
 }
 
-export const create = (input: CreateTaskDTO) => createTask(input);
 export async function requireTask(id: string): Promise<TaskRow> {
   const row = await findTask(id);
   if (!row) throw Boom.notFound("Task not found");
   return row;
-}
-export async function update(id: string, input: UpdateTaskDTO): Promise<TaskRow> {
-  const row = await updateTask(id, input);
-  if (!row) throw Boom.notFound("Task not found");
-  return row;
-}
-export async function remove(id: string): Promise<void> {
-  if (!(await removeTask(id))) throw Boom.notFound("Task not found");
 }

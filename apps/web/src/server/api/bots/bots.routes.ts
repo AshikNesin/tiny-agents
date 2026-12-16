@@ -37,7 +37,7 @@ import {
   updateBotSchema,
   sendMessageSchema,
 } from "./bots.schema";
-import { onTasksChanged } from "../tasks/tasks.work";
+import { onTasksChanged } from "../tasks/tasks.service";
 
 const router = routes();
 

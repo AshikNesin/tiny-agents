@@ -9,7 +9,7 @@ import { createId } from "@groot/core/utils/id.utils";
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { t3codeEndpoints as E, t3codeSignInCallback } from "../../../shared/api/t3code";
 import { reply, routes } from "../routes";
-import { announceTasksChanged } from "../tasks/tasks.work";
+import { announceTasksChanged } from "../tasks/tasks.service";
 import { followUp, getHandoff, listHandoffs, stop, viewHandoff } from "./handoffs.service";
 import { finishSignIn, startSignIn } from "./t3code.sign-in";
 import { checkT3Code, t3codeStatus } from "./t3code.status";

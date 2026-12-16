@@ -53,6 +53,3 @@ export const replySchema = z
   });
 
 export const taskApprovalSchema = approvalSchema;
-
-export type CreateTaskDTO = z.infer<typeof createTaskSchema>;
-export type UpdateTaskDTO = z.infer<typeof updateTaskSchema>;

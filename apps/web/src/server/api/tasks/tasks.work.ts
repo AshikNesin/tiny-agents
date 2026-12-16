@@ -7,7 +7,7 @@ import type { AgentRuntime, ChatState, OwnerAnswer } from "@tiny-agents/agent";
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { Channel } from "@tiny-agents/plugin";
 import { app } from "../../app-root";
-import { bots, db, tasks } from "../../db";
+import { bots, db } from "../../db";
 import type {
   TaskData,
   TaskHandOverData,
@@ -32,16 +32,22 @@ import { ownerUserId } from "../people/people.service";
 import type { SideCaller } from "../bots/side-call";
 import { routeRequest, type RecentTask, type RouteCandidate } from "./tasks.router";
 import {
+  announceTasksChanged,
   closeRoutineTrouble,
   createTask,
   dismissTask,
   dismissedSuggestions,
   findTaskByConversation,
+  findTaskByHook,
   listTasks,
   openRoutineTrouble,
+  reassignTask,
   recordTaskWork,
+  reopenTask,
   requireTask,
+  setWatchHook,
   updateTask,
+  watchHookOf,
   type TaskRow,
 } from "./tasks.service";
 import { viewTask } from "./tasks.view";
@@ -85,24 +91,6 @@ const DESCRIPTION_CHARS = 2_000;
 const REPORT_CHARS = 600;
 const THREAD_MESSAGES = 40;
 const PREVIEW_CHARS = 200;
-
-type Listener = () => void;
-
-export function onTasksChanged(listener: Listener): () => void {
-  const listeners = app().taskListeners;
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export function announceTasksChanged(): void {
-  for (const listener of Array.from(app().taskListeners)) {
-    try {
-      listener();
-    } catch (error) {
-      logger.warn({ error }, "A tasks listener failed");
-    }
-  }
-}
 
 function taskTitle(text: string): string {
   const line = text.trim().split("\n")[0]?.trim() ?? "";
@@ -217,7 +205,6 @@ export async function handOver(
     origin: input.watch ? "watch" : "you",
   });
   await start(host, row, botId, input.watch ? `${FIRST_LOOK_TEXT}\n\n${text}` : text);
-  announceTasksChanged();
   return { task: await viewTask(await requireTask(row.id), host.runtime), routed, alternative };
 }
 
@@ -241,7 +228,6 @@ export async function suggestTask(
     held: input.held,
   });
   if (input.start) await start(host, row, input.botId, requestOf(row));
-  announceTasksChanged();
   return row;
 }
 
@@ -252,7 +238,6 @@ export async function startSuggested(host: TasksHost, id: string): Promise<TaskD
   }
   await updateTask(id, { status: "in_progress" });
   await start(host, row, row.botId, requestOf(row));
-  announceTasksChanged();
   return viewTask(await requireTask(id), host.runtime);
 }
 
@@ -261,7 +246,6 @@ export async function dismissSuggestion(id: string, reason: string | null): Prom
   if (!(await dismissTask(id, reason))) {
     throw Boom.conflict("Only a suggestion that has not started can be dismissed");
   }
-  announceTasksChanged();
 }
 
 const FIRST_LOOK_TEXT =
@@ -313,7 +297,6 @@ export async function lookAgain(
     host.runtime,
     { ownConversationId: row.conversationId },
   );
-  announceTasksChanged();
 }
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -330,20 +313,13 @@ export async function rotateWatchHook(
 ): Promise<{ token: string; madeAt: Date }> {
   await requireWatch(id);
   const token = randomBytes(24).toString("base64url");
-  await db
-    .update(tasks)
-    .set({ hookTokenHash: sha256(token), hookMadeAt: now })
-    .where(eq(tasks.id, id));
+  await setWatchHook(id, sha256(token), now);
   return { token, madeAt: now };
 }
 
 export async function watchHookState(id: string): Promise<TaskHookStateData> {
   await requireWatch(id);
-  const row = await db.query.tasks.findFirst({
-    where: eq(tasks.id, id),
-    columns: { hookTokenHash: true, hookMadeAt: true },
-  });
-  return { exists: Boolean(row?.hookTokenHash), madeAt: row?.hookMadeAt ?? null };
+  return watchHookOf(id);
 }
 
 export async function fireWatchHook(
@@ -352,7 +328,7 @@ export async function fireWatchHook(
   payload: string,
   now: Date,
 ): Promise<boolean> {
-  const row = await db.query.tasks.findFirst({ where: eq(tasks.hookTokenHash, sha256(token)) });
+  const row = await findTaskByHook(sha256(token));
   if (!row) throw Boom.notFound("No watch has this webhook URL");
   if (row.status === "done") throw Boom.conflict("This watch has stopped");
   if (row.followedUpAt && now.getTime() - row.followedUpAt.getTime() < HOOK_GAP_MS) return false;
@@ -396,7 +372,6 @@ async function settleWatch(watch: TaskRow & { botId: string }, reply: string): P
     await recordTaskWork(watch.id, { result: reply, trouble: null, waitingFor: NEXT_LOOK });
     if (!first) await reportFinding(watch, reply);
   }
-  announceTasksChanged();
 }
 
 const FOLLOW_UP_TEXT =
@@ -413,7 +388,6 @@ export async function followUp(host: TasksHost, id: string, now: Date): Promise<
     host.runtime,
     { ownConversationId: row.conversationId },
   );
-  announceTasksChanged();
 }
 
 export async function moveTask(host: TasksHost, id: string, botId: string): Promise<TaskData> {
@@ -424,32 +398,19 @@ export async function moveTask(host: TasksHost, id: string, botId: string): Prom
     columns: { id: true },
   });
   if (!target) throw Boom.notFound("Bot not found");
+  await reassignTask(id, botId);
   if (row.botId === null) {
-    await db.update(tasks).set({ botId }).where(eq(tasks.id, id));
-    await updateTask(id, { status: "in_progress" });
+    await reopenTask(id, { start: true });
     await start(host, row, botId, requestOf(row));
-    announceTasksChanged();
     return viewTask(await requireTask(id), host.runtime);
   }
   const earlier = row.result
     ? `\n\nAnother bot worked on this before you and reported:\n\n${row.result}`
     : "";
-  await db
-    .update(tasks)
-    .set({
-      botId,
-      conversationId: null,
-      result: null,
-      trouble: null,
-      waitingFor: null,
-      closeProposed: false,
-    })
-    .where(eq(tasks.id, id));
   if (row.conversationId !== null) {
-    if (row.status === "done") await updateTask(id, { status: "in_progress" });
+    await reopenTask(id);
     await start(host, row, botId, `${requestOf(row)}${earlier}`);
   }
-  announceTasksChanged();
   return viewTask(await requireTask(id), host.runtime);
 }
 
@@ -466,10 +427,8 @@ async function startWithReply(host: TasksHost, row: TaskRow, text: string): Prom
   const what = row.trouble
     ? `${requestOf(row)}\n\nWhat went wrong: ${row.trouble}`
     : requestOf(row);
-  await updateTask(row.id, { status: "in_progress" });
-  await recordTaskWork(row.id, { trouble: null, waitingFor: null, closeProposed: false });
+  await reopenTask(row.id, { start: true });
   await start(host, row, row.botId, `${what}\n\nThe owner says: ${text.trim()}`);
-  announceTasksChanged();
   return viewTask(await requireTask(row.id), host.runtime);
 }
 
@@ -493,8 +452,7 @@ export async function replyToTask(
     return startWithReply(host, found, input.text);
   }
   const row = await delegated(id);
-  if (row.status === "done") await updateTask(id, { status: "in_progress" });
-  await recordTaskWork(id, { trouble: null, waitingFor: null, closeProposed: false });
+  await reopenTask(id);
   await submitToBot(
     row.botId,
     {
@@ -506,7 +464,6 @@ export async function replyToTask(
     host.runtime,
     { ownConversationId: row.conversationId },
   );
-  announceTasksChanged();
   return viewTask(await requireTask(id), host.runtime);
 }
 
@@ -651,7 +608,6 @@ export async function settleTask(
   if (!last || last.status === "streaming") return;
   if (last.status === "error") {
     await recordTaskWork(task.id, { trouble: last.error || "The model failed." });
-    announceTasksChanged();
     return;
   }
   if (task.origin === "watch" && task.botId !== null) {
@@ -664,7 +620,6 @@ export async function settleTask(
   }
   const { text, waitingFor, closeProposed } = splitReply(last.text);
   await recordTaskWork(task.id, { result: text || null, trouble: null, waitingFor, closeProposed });
-  announceTasksChanged();
   const waiting =
     host.runtime.pendingApprovals(conversationId) + host.runtime.pendingQuestions(conversationId);
   if (!text || waiting > 0 || task.botId === null) return;
@@ -709,19 +664,14 @@ export async function routineWentWrong(input: {
   reason: string;
 }): Promise<void> {
   await openRoutineTrouble(input);
-  announceTasksChanged();
 }
 
 export async function routineRanFine(routineId: string, now: Date): Promise<void> {
-  if (await closeRoutineTrouble(routineId, now, "The routine ran fine again.")) {
-    announceTasksChanged();
-  }
+  await closeRoutineTrouble(routineId, now, "The routine ran fine again.");
 }
 
 export async function routineDeleted(routineId: string, now: Date): Promise<void> {
-  if (await closeRoutineTrouble(routineId, now, "The schedule was deleted.")) {
-    announceTasksChanged();
-  }
+  await closeRoutineTrouble(routineId, now, "The schedule was deleted.");
 }
 
 export async function taskContext(conversationId: number): Promise<string | undefined> {

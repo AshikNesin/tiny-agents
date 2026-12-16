@@ -9,10 +9,8 @@ import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-c
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
 import { eq } from "drizzle-orm";
 import { bots, db, handoffs } from "../../../../apps/web/src/server/db";
-import {
-  onTasksChanged,
-  routineWentWrong,
-} from "../../../../apps/web/src/server/api/tasks/tasks.work";
+import { onTasksChanged } from "../../../../apps/web/src/server/api/tasks/tasks.service";
+import { routineWentWrong } from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,

@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { bots, db, tasks } from "../../../../apps/web/src/server/db";
 import * as service from "../../../../apps/web/src/server/api/tasks/tasks.service";
 import { createTaskStore } from "../../../../apps/web/src/server/api/tasks/tasks.store";
-import { createFakeRuntime, installFakeRuntime, resetAppTables } from "../../fixtures";
+import { api, createTestApp } from "../../helpers";
+import { authToken, createFakeRuntime, installFakeRuntime, resetAppTables } from "../../fixtures";
 
 const CHAT = 5;
 
@@ -41,7 +42,7 @@ describe("tasks module", () => {
   });
 
   it("gives done its completion time and reopening clears it, whichever side writes", async () => {
-    const task = await service.create({
+    const task = await service.createTask({
       title: "Review",
       description: "",
       status: "todo",
@@ -52,9 +53,9 @@ describe("tasks module", () => {
     vi.setSystemTime(Date.now() + 60_000);
     const again = await store.update(CHAT, task.id, { status: "done" });
     expect(again?.completedAt).toBe(done?.completedAt);
-    const reopened = await service.update(task.id, { status: "todo" });
-    expect(reopened.completedAt).toBeNull();
-    const created = await service.create({
+    const reopened = await service.updateTask(task.id, { status: "todo" });
+    expect(reopened?.completedAt).toBeNull();
+    const created = await service.createTask({
       title: "Already",
       description: "",
       status: "done",
@@ -66,12 +67,16 @@ describe("tasks module", () => {
   it("says when a task is gone: undefined to the tool, 404 to the page", async () => {
     expect(await store.update(CHAT, "missing", { title: "x" })).toBeUndefined();
     expect(await store.remove(CHAT, "missing")).toBe(false);
-    await expect(service.update("missing", { title: "x" })).rejects.toMatchObject({
-      output: { statusCode: 404 },
+    const token = await authToken("tasks-owner@example.com", 991_302);
+    const app = createTestApp();
+    const patched = await api(app, "/api/v1/tasks/missing", {
+      method: "PATCH",
+      json: { title: "x" },
+      token,
     });
-    await expect(service.remove("missing")).rejects.toMatchObject({
-      output: { statusCode: 404 },
-    });
+    expect(patched.status).toBe(404);
+    const removed = await api(app, "/api/v1/tasks/missing", { method: "DELETE", token });
+    expect(removed.status).toBe(404);
   });
 
   it("filters the tool's list by status and maps dates to ISO strings", async () => {
@@ -85,5 +90,41 @@ describe("tasks module", () => {
     const todo = await store.list(CHAT, { status: "todo" });
     expect(todo.map((t) => [t.title, t.dueAt])).toEqual([["A", "2026-11-02T09:00:00.000Z"]]);
     expect(await store.list(CHAT)).toHaveLength(2);
+  });
+
+  it("tells other tabs and the phone when the owner or a bot edits a task", async () => {
+    const token = await authToken("tasks-owner@example.com", 991_302);
+    const app = createTestApp();
+    let told = 0;
+    const off = service.onTasksChanged(() => {
+      told += 1;
+    });
+    try {
+      const made = await api<{ id: string }>(app, "/api/v1/tasks", {
+        method: "POST",
+        json: { title: "Pay rent" },
+        token,
+      });
+      expect(made.status).toBe(200);
+      expect(told).toBe(1);
+      const id = made.body.data!.id;
+
+      const renamed = await api(app, `/api/v1/tasks/${id}`, {
+        method: "PATCH",
+        json: { title: "Pay the rent" },
+        token,
+      });
+      expect(renamed.status).toBe(200);
+      expect(told).toBe(2);
+
+      await store.update(CHAT, id, { status: "done" });
+      expect(told).toBe(3);
+
+      const removed = await api(app, `/api/v1/tasks/${id}`, { method: "DELETE", token });
+      expect(removed.status).toBe(200);
+      expect(told).toBe(4);
+    } finally {
+      off();
+    }
   });
 });
