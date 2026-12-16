@@ -238,6 +238,22 @@ describe("artifacts", () => {
     expect(previews[page.slug]).toBe("Week at a glance\nMon & Tue: deep work");
   });
 
+  it("previews a page's body text even when its head is longer than the preview window", async () => {
+    const { bot } = await seedArtifact();
+    const page = await artifactStore.create(bot.conversationId!, {
+      idempotencyKey: "key-preview-long-head",
+      title: "Flow",
+      name: "flow.html",
+      content:
+        `<!doctype html><html><head><style>${".a{color:red}\n".repeat(600)}</style></head>` +
+        "<body><h1>Context mode</h1><p>One tool call, end to end</p></body></html>",
+    });
+
+    const listed = await asOwner("/api/v1/artifacts");
+    const preview = listed.body.data.find((a: Data) => a.slug === page.slug).preview;
+    expect(preview).toBe("Context mode\nOne tool call, end to end");
+  });
+
   it("does not show the Artifacts page's list to a guest", async () => {
     await seedArtifact();
     const email = `artifacts-list-guest-${Date.now()}@example.com`;

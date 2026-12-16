@@ -83,4 +83,15 @@ await journey("artifacts", async ({ page, step, proof, cleanup, api, stamp }) =>
     await expect(page.getByRole("option", { name: "v2 · rewritten" })).toBeVisible();
     await proof("markdown-history");
   });
+
+  await step("on the Artifacts page, the page fills the panel's height", async () => {
+    await page.goto("/artifacts");
+    await page.getByText("Counter page").first().click();
+    const frame = page.getByTestId("artifact-frame");
+    await expect(frame).toBeVisible({ timeout: 15_000 });
+    const box = await frame.boundingBox();
+    const viewport = page.viewportSize();
+    expect(box.height).toBeGreaterThan(viewport.height / 2);
+    await proof("html-artifact-on-artifacts-page");
+  });
 });

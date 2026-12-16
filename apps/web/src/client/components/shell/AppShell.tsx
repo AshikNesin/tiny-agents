@@ -283,7 +283,8 @@ function Shell() {
     if (!editingBot) navigate(`/chats/${bot.id}`);
   };
 
-  const inChats =
+  const fullHeight =
+    pathname === "/artifacts" ||
     matchPath("/tasks/:id", pathname) !== null ||
     pathname === "/chats" ||
     pathname.startsWith("/chats/");
@@ -307,14 +308,14 @@ function Shell() {
           ref={scroller}
           className="bg-background md:border-border h-full min-w-0 flex-1 overflow-y-auto md:rounded-xl md:border"
         >
-          <div className={cn("text-foreground min-h-full", inChats && "h-full")}>
+          <div className={cn("text-foreground min-h-full", fullHeight && "h-full")}>
             <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
             <main
               id="main"
               tabIndex={-1}
               className={cn(
                 "w-full outline-none",
-                inChats ? "h-full overflow-hidden" : "min-h-full",
+                fullHeight ? "h-full overflow-hidden" : "min-h-full",
               )}
             >
               <Suspense fallback={<PageSkeleton />}>
