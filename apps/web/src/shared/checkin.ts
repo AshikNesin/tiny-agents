@@ -46,14 +46,10 @@ export function selfStartLimit(setting: string | undefined): number {
     ? Number(setting)
     : SELF_STARTS_PER_DAY;
 }
-export const NOTHING_NEW = "NOTHING NEW";
+export const NOTHING_NEW = "NOTHING_NEW";
 export const NEXT_LOOK = "its next look";
 
 export type SelfStartKind = "suggestion" | "follow_up" | "look";
-
-export function isNothingNew(reply: string): boolean {
-  return /^\W*nothing new\W*$/i.test(reply.trim());
-}
 
 export function latestSlot(now: Date, timeZone: string): Date | null {
   const local = dayjs(now).tz(timeZone);

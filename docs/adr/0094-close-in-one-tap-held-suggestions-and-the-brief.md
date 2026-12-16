@@ -17,7 +17,7 @@ work went and offers a second bot when two fit.
 
 - **Proposing to close.** A task reply whose last line is exactly
   `READY TO CLOSE` (`CLOSE_MARK`, `splitReply` in
-  `shared/task-state.ts`) sets `tasks.close_proposed`. Home shows a
+  `server/api/tasks/tasks.protocol.ts`) sets `tasks.close_proposed`. Home shows a
   Done button on every row ready for review, outlined on that task's row. A reply from the owner clears it.
 - **Dismiss reasons.** Dismiss takes an optional reason from
   `DISMISS_REASONS` in `shared/checkin.ts`. The check-in prompt lists

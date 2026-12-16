@@ -46,29 +46,3 @@ export const taskStateLabels: StatusLabels<TaskState> = {
   todo: { label: "To do", tone: "neutral" },
   done: { label: "Done", tone: "success" },
 };
-
-const WAITING_LINE = /^\s*WAITING ON:\s*(.+?)\s*$/i;
-
-export const WAITING_MARK = "WAITING ON:";
-
-export const CLOSE_MARK = "READY TO CLOSE";
-
-const CLOSE_LINE = /^\W*ready to close\W*$/i;
-
-export interface SplitReply {
-  text: string;
-  waitingFor: string | null;
-  closeProposed: boolean;
-}
-
-export function splitReply(reply: string): SplitReply {
-  const lines = reply.trimEnd().split("\n");
-  const last = lines.at(-1) ?? "";
-  const rest = () => lines.slice(0, -1).join("\n").trim();
-  if (lines.length > 1 && CLOSE_LINE.test(last)) {
-    return { text: rest(), waitingFor: null, closeProposed: true };
-  }
-  const match = WAITING_LINE.exec(last);
-  if (!match) return { text: reply.trim(), waitingFor: null, closeProposed: false };
-  return { text: rest(), waitingFor: match[1] ?? null, closeProposed: false };
-}

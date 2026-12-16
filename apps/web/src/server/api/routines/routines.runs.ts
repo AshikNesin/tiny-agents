@@ -13,12 +13,11 @@ import {
   type SettledRoutineRunStatus,
 } from "../../../shared/machines/routine-run";
 import type { RoutineTrigger } from "../../../shared/api/routines";
+import { NOTHING_NEW } from "../../../shared/checkin";
 
 const KEEP_RUNS_PER_ROUTINE = 50;
 export const OUTPUT_PREVIEW_CHARS = 2000;
 const ERROR_PREVIEW_CHARS = 500;
-
-export const NOTHING_NEW = "NOTHING_NEW";
 
 export function runRequestId(routineId: string, scheduledFor: Date): string {
   return `routine:${routineId}:${scheduledFor.toISOString()}`;

@@ -4,7 +4,7 @@ import { botSelfStarts, db, tasks } from "../../../../apps/web/src/server/db";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import { checkIn, tickWatches } from "../../../../apps/web/src/server/api/tasks/tasks.checkin";
 import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work";
-import { isNothingNew } from "../../../../apps/web/src/shared/checkin";
+import { submitToBot } from "../../../../apps/web/src/server/api/bots/bots.conversation";
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
@@ -16,15 +16,6 @@ import {
   TEST_MODEL,
   until,
 } from "../../fixtures";
-
-describe("a look that found nothing", () => {
-  it("is the exact reply, whatever its case and punctuation", () => {
-    expect(isNothingNew("NOTHING NEW")).toBe(true);
-    expect(isNothingNew(" Nothing new.\n")).toBe(true);
-    expect(isNothingNew("Nothing new, but the invoice is late.")).toBe(false);
-    expect(isNothingNew("")).toBe(false);
-  });
-});
 
 const token = await authToken("watch-owner@example.com", 991_402);
 const MORNING = new Date("2026-12-14T09:00:00Z");
@@ -173,6 +164,28 @@ describe("a watch", () => {
 
     expect((await deliver("again")).body.data).toEqual({ fired: false });
     expect((await api(app, "/api/v1/watches/hooks/nope", { method: "POST" })).status).toBe(404);
+  });
+
+  it("shows a look asked in older words as a look, not as the prompt", async () => {
+    await open();
+    const botId = await bot("Books");
+    const id = await watch(botId);
+    const [row] = await db.select().from(tasks).where(eq(tasks.id, id));
+    await submitToBot(
+      botId,
+      { requestId: `task:${id}:look:1765700000000`, text: "Check-in: look again, older wording." },
+      tasksHost().runtime,
+      { ownConversationId: row!.conversationId! },
+    );
+    await until(async () => (await lastReply(id)) === "NOTHING NEW", "the look to finish");
+
+    const asked = (await call<TaskThread>(`/tasks/${id}/thread`)).body.data!.messages.filter(
+      (message) => message.role === "user",
+    );
+    expect(asked.map(({ text, watch }) => ({ text, watch }))).toEqual([
+      { text: "New invoices in the books inbox", watch: undefined },
+      { text: "", watch: { kind: "look" } },
+    ]);
   });
 
   it("says whether a webhook URL exists without making a new one", async () => {

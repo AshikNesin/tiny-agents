@@ -1,6 +1,6 @@
 import type { RoutineTrigger } from "../../../shared/api/routines";
 import { formatIn, formatLateness } from "./routines.schedule";
-import { NOTHING_NEW } from "./routines.runs";
+import { NOTHING_NEW } from "../../../shared/checkin";
 
 const ROUTINE_GUIDANCE =
   "This conversation runs one routine, and nobody watches it live: you cannot ask the owner " +
