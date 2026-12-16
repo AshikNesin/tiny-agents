@@ -449,6 +449,13 @@
       "when": 1797290000000,
       "tag": "0063_default_bot",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "6",
+      "when": 1797448977315,
+      "tag": "0064_routine_allowed_tools",
+      "breakpoints": true
     }
   ]
 }

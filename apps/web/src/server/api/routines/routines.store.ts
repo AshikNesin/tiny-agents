@@ -30,6 +30,7 @@ export interface NewRoutine {
   check?: RoutineCheck | null;
   model?: string | null;
   ends?: RoutineEnds | null;
+  allowedTools?: string[];
   sourceKey?: string;
 }
 

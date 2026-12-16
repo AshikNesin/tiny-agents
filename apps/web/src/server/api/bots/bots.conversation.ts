@@ -129,6 +129,7 @@ interface UnattendedRun {
   guidance: string;
   budgetTokens: number;
   tools?: readonly string[];
+  allow?: readonly string[];
   modelId?: string | null;
 }
 
@@ -171,6 +172,15 @@ function onlyTools(
   return off;
 }
 
+function allowed(
+  permissions: Record<string, ToolPermission>,
+  allow: readonly string[],
+): Record<string, ToolPermission> {
+  const granted: Record<string, ToolPermission> = {};
+  for (const name of allow) if (permissions[name] !== "off") granted[name] = "allow";
+  return granted;
+}
+
 export function sharedChatGuidance(names: string[]): string {
   const people =
     names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join("");
@@ -198,9 +208,10 @@ function agentConfig(
     },
     rt.catalog,
   );
-  const permissions = run?.tools
+  const limited = run?.tools
     ? { ...bot.toolPermissions, ...onlyTools(enabled, run.tools, rt) }
     : bot.toolPermissions;
+  const permissions = run?.allow ? { ...limited, ...allowed(limited, run.allow) } : limited;
   return {
     modelId: botModelId(rt.catalog, run?.modelId || bot.modelId),
     systemPrompt: run

@@ -284,6 +284,21 @@ describe("Tool gate", () => {
       expect(sent).toEqual([]);
     }, 20_000);
 
+    it("never auto-approves a call its plan leaves to the owner personally", async () => {
+      const reviewer = fakeReviewer(true);
+      const { runtime, ref, chat, send, sent } = await setup([], {
+        reviewer,
+        autoReview: true,
+      });
+      await send(ref, { requestId: "r1", text: "grant_send" });
+      const grant = await awaitingApproval(chat, "grant_send");
+      expect(reviewer.inputs).toEqual([]);
+      expect(sent).toEqual([]);
+      await runtime.decideApproval(ref, grant.taskId!, "approved");
+      expect(await until(() => chat.results()[0], "reply")).toBe("Granted");
+      expect(chat.toolCall("grant_send")).toMatchObject({ status: "done", approval: "approved" });
+    }, 15_000);
+
     it("leaves turns another bot started to the owner", async () => {
       const reviewer = fakeReviewer(true);
       const { ref, chat, send } = await setup([], { reviewer, autoReview: true });
@@ -402,6 +417,14 @@ describe("Tool gate", () => {
       await runtime.decideApproval(ref, pay.taskId!, "approved");
       expect(await until(() => chat.results()[0], "reply")).toBe("Paid");
       expect(chat.toolCall("pay_invoice")).toMatchObject({ approval: "approved" });
+    }, 15_000);
+
+    it("never runs a call its plan leaves to the owner personally", async () => {
+      const { runtime, ref, chat, send, sent } = await setup();
+      await runtime.setYolo(ref, true, OWNER);
+      await send(ref, { requestId: "r1", text: "grant_send" });
+      await awaitingApproval(chat, "grant_send");
+      expect(sent).toEqual([]);
     }, 15_000);
 
     it("leaves turns another bot started to the owner", async () => {

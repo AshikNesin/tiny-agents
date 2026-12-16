@@ -402,6 +402,7 @@ export const routines = sqliteTable(
     check: text("check", { mode: "json" }).$type<unknown>(),
     checkState: text("check_state", { mode: "json" }).$type<unknown>(),
     tools: text("tools", { mode: "json" }).$type<string[]>(),
+    allowedTools: text("allowed_tools", { mode: "json" }).$type<string[]>(),
     model: text("model"),
     enabled: bool("enabled").notNull().default(true),
     nextRunAt: ms("next_run_at"),

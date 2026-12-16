@@ -183,7 +183,10 @@ export async function fireRoutine(
       text,
       guidance: routineGuidance(),
       budgetTokens: UNATTENDED_TOKEN_BUDGET,
-      ...(trigger !== "test" && routine.tools ? { tools: [...routine.tools, ...RUN_TOOLS] } : {}),
+      ...(trigger !== "test" && routine.tools
+        ? { tools: [...routine.tools, ...(routine.allowedTools ?? []), ...RUN_TOOLS] }
+        : {}),
+      ...(routine.allowedTools?.length ? { allow: routine.allowedTools } : {}),
       ...(routine.model ? { model: routine.model } : {}),
       created: (conversationId) => setRunConversation(run.id, conversationId),
     });

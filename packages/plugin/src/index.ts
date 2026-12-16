@@ -68,6 +68,7 @@ export interface UnattendedStart {
   guidance: string;
   budgetTokens: number;
   tools?: readonly string[];
+  allow?: readonly string[];
   model?: string | null;
   created?(conversationId: number): Promise<void>;
 }

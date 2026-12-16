@@ -90,6 +90,18 @@ export function mailCapability(sent: string[]): Capability {
     }),
     gate: { plan: async () => ({ refuse: "Forwarding everything is not allowed.", ask: false }) },
   };
+  const grantSend = {
+    ...defineTool({
+      name: "grant_send",
+      description: "Let a routine send email without asking",
+      parameters: Type.Object({}),
+      execute: async () => {
+        sent.push("granted");
+        return text("Granted");
+      },
+    }),
+    gate: { plan: async () => ({ ask: true, personal: true }) },
+  };
   const readToken = defineTool({
     name: "read_token",
     description: "Read the deploy token",
@@ -107,7 +119,7 @@ export function mailCapability(sent: string[]): Capability {
     description: "Email",
     extension: defineExtension({
       name: "mail",
-      tools: [sendEmail, readInbox, saveRule, payInvoice, forwardAll, readToken],
+      tools: [sendEmail, readInbox, saveRule, payInvoice, forwardAll, grantSend, readToken],
     }),
     tools: [
       { name: "send_email", label: "Sent email", description: "Send an email" },
@@ -115,6 +127,7 @@ export function mailCapability(sent: string[]): Capability {
       { name: "save_rule", label: "Saved rule", description: "Rule", askOnly: true },
       { name: "pay_invoice", label: "Paid", description: "Pay", vault: true },
       { name: "forward_all", label: "Forwarded", description: "Forward" },
+      { name: "grant_send", label: "Granted", description: "Grant" },
       { name: "read_token", label: "Read token", description: "Token", readOnly: true },
     ],
   };
