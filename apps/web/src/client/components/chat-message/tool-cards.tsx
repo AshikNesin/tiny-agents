@@ -117,7 +117,7 @@ function Disclosure({
   );
 }
 
-export function ApprovalDecision({
+export function ApprovalCard({
   call,
   labels,
   actions,
@@ -318,23 +318,16 @@ export function ApprovalDecision({
   );
 }
 
-export function ApprovalCard(props: {
-  call: ChatToolCall & { taskId: number };
-  labels: ToolLabelCatalog;
-  actions: OwnerActions;
-  botName: string;
-}) {
-  return <ApprovalDecision {...props} />;
-}
-
 export function VaultApprovalCard({
   call,
   actions,
   botName,
+  variant = "card",
 }: {
   call: ChatToolCall & { taskId: number; vault: NonNullable<ChatToolCall["vault"]> };
   actions: OwnerActions;
   botName: string;
+  variant?: "card" | "inline";
 }) {
   const { busy, pending, run } = useOwnerDecision("Failed to answer", { settle: false });
   const decide = (key: string, decision: "approved" | "denied", grant?: boolean) =>
@@ -345,50 +338,84 @@ export function VaultApprovalCard({
     () => void decide("deny", "denied"),
   );
   const text = vaultApprovalText(call, botName);
-  return (
-    <DecisionCard label={text.title}>
-      <DecisionHeader icon={<KeyRound className="size-4 text-warning" />} title={text.title} />
+  const inline = variant === "inline";
+  const body = (
+    <>
+      <div className="flex min-w-0 items-start gap-2">
+        <KeyRound
+          aria-hidden="true"
+          className={cn("mt-0.5 shrink-0 text-warning", inline ? "size-3.5" : "size-4")}
+        />
+        <span
+          className={cn(
+            "min-w-0 leading-snug font-medium text-foreground wrap-anywhere",
+            inline ? "text-ui" : "text-sm",
+          )}
+        >
+          {text.title}
+        </span>
+      </div>
       {text.command !== undefined && (
         <DecisionSurface>
           <pre className={PAYLOAD_PRE}>{text.command}</pre>
         </DecisionSurface>
       )}
-      <p className="leading-relaxed wrap-anywhere text-muted-foreground select-text">
+      <p
+        className={cn(
+          "leading-relaxed wrap-anywhere text-muted-foreground select-text",
+          inline && "text-xs",
+        )}
+      >
         {text.description}
       </p>
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 pt-0.5">
         <DecisionButton
+          type="button"
           variant="outline"
           pending={pending === "deny"}
           disabled={busy}
-          onClick={() => decide("deny", "denied")}
+          onClick={() => void decide("deny", "denied")}
           hint={keyed ? "D" : undefined}
           title={keyed ? "Deny (d)" : undefined}
         >
-          Deny
+          {inline && pending === "deny" ? "Denying…" : "Deny"}
         </DecisionButton>
         {call.vault.grantable && (
           <DecisionButton
+            type="button"
             variant="outline"
             pending={pending === "grant"}
             disabled={busy}
-            onClick={() => decide("grant", "approved", true)}
+            onClick={() => void decide("grant", "approved", true)}
             title={text.grantHint}
           >
             For this chat
           </DecisionButton>
         )}
         <DecisionButton
+          type="button"
           pending={pending === "approve"}
           disabled={busy}
-          onClick={() => decide("approve", "approved")}
+          onClick={() => void decide("approve", "approved")}
           hint={keyed ? "A" : undefined}
           title={keyed ? "Approve once (a)" : undefined}
         >
-          Approve once
+          {inline && pending === "approve" ? "Approving…" : "Approve once"}
         </DecisionButton>
       </div>
-    </DecisionCard>
+    </>
+  );
+  return inline ? (
+    <div
+      role="group"
+      aria-label={text.title}
+      aria-busy={busy || undefined}
+      className={cn("flex min-w-0 flex-col gap-2 transition-opacity", busy && "opacity-70")}
+    >
+      {body}
+    </div>
+  ) : (
+    <DecisionCard label={text.title}>{body}</DecisionCard>
   );
 }
 

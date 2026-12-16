@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   isActive,
+  openWaits,
   viewOf,
   type ToolCallView,
 } from "../../../apps/web/src/client/lib/tool-call-view";
-import type { ChatToolCall, ChatToolStatus } from "../../../apps/web/src/client/lib/chat-types";
+import type {
+  ChatMessage,
+  ChatToolCall,
+  ChatToolStatus,
+} from "../../../apps/web/src/client/lib/chat-types";
 
 const call = (status: ChatToolStatus, extra: Partial<ChatToolCall> = {}): ChatToolCall => ({
   id: "t1",
@@ -155,5 +160,40 @@ describe("viewOf: cards of their own", () => {
       card: "code-handoff",
       foldable: false,
     });
+  });
+});
+
+describe("openWaits", () => {
+  const message = (toolCalls: ChatToolCall[]): ChatMessage => ({
+    id: "m1",
+    role: "assistant",
+    text: "",
+    status: "done",
+    createdAt: 1,
+    toolCalls,
+  });
+
+  it("lists approvals and questions the owner can still answer, oldest first", () => {
+    const messages = [
+      message([
+        call("awaiting_approval", { id: "a", taskId: 1 }),
+        call("done", { id: "b", taskId: 2 }),
+      ]),
+      message([call("awaiting_answer", { id: "c", taskId: 3, questions })]),
+    ];
+    expect(openWaits(messages).map((wait) => wait.id)).toEqual(["a", "c"]);
+  });
+
+  it("leaves out waits with no card to answer them on and ones already answered here", () => {
+    const messages = [
+      message([
+        call("awaiting_approval", { id: "a", taskId: undefined }),
+        call("awaiting_credentials", { id: "b", taskId: 2, credentials }),
+        call("awaiting_takeover", { id: "c", taskId: 3, takeover }),
+        call("awaiting_approval", { id: "d", taskId: 4 }),
+        call("awaiting_approval", { id: "e", taskId: 5 }),
+      ]),
+    ];
+    expect(openWaits(messages, [4]).map((wait) => wait.id)).toEqual(["e"]);
   });
 });

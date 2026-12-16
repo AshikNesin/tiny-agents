@@ -206,10 +206,12 @@ export function ToolRow({
   call,
   labels,
   botName,
+  variant = "card",
 }: {
   call: ChatToolCall;
   labels: ToolLabelCatalog;
   botName: string;
+  variant?: "card" | "inline";
 }) {
   const actions = useOwnerActions();
   const view = viewOf(call, { readOnly: !actions });
@@ -282,6 +284,7 @@ export function ToolRow({
             call={{ ...call, taskId: call.taskId!, vault: call.vault! }}
             actions={actions!}
             botName={botName}
+            variant={variant}
           />
         </div>
       );
@@ -293,6 +296,7 @@ export function ToolRow({
             labels={labels}
             actions={actions!}
             botName={botName}
+            variant={variant}
           />
         </div>
       );

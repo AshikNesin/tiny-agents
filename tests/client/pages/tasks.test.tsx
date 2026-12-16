@@ -671,6 +671,54 @@ describe("Tasks page", () => {
     );
   });
 
+  it("a approves the highlighted row's vault approval on Home", async () => {
+    tasksAre([handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } })]);
+    api.get("/tasks/:id/thread", () => ({
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          text: "",
+          status: "streaming",
+          createdAt: 1,
+          failed: false,
+          tools: ["http_request"],
+          toolCalls: [
+            {
+              id: "c2",
+              name: "http_request",
+              args: {},
+              status: "awaiting_approval",
+              taskId: 6,
+              vault: {
+                handle: "stripe-key",
+                label: "Stripe API key",
+                tool: "http_request",
+                target: "https://api.stripe.com",
+                grantable: false,
+              },
+            },
+          ],
+        },
+      ],
+      waits: [],
+      busy: true,
+    }));
+    api.post("/tasks/:id/approvals/:taskId", () => ({ decided: "approved" }));
+    const user = userEvent.setup();
+    mount();
+    const approve = await screen.findByRole("button", { name: /Approve once/ });
+    await waitFor(() => expect(approve).toHaveAttribute("title", "Approve once (a)"));
+
+    await user.keyboard("a");
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/approvals/6").map((request) => request.body)).toEqual([
+        { decision: "approved" },
+      ]),
+    );
+  });
+
   it("answers a bot's question on Home with the chat's stepped card, by number key", async () => {
     tasksAre([handed({ state: "needs_you", waits: { approvals: 0, questions: 1 } })]);
     api.get("/tasks/:id/thread", () => ({

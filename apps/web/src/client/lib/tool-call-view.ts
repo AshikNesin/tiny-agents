@@ -127,3 +127,19 @@ export function waitsOnOwner(messages: readonly ChatMessage[]): boolean {
   const last = messages.findLast((message) => message.role === "assistant");
   return Boolean(last?.toolCalls?.some((call) => viewOf(call).phase === "waiting"));
 }
+
+export type OpenWait = ChatToolCall & { taskId: number };
+
+export function openWaits(
+  messages: readonly ChatMessage[],
+  resolved: readonly number[] = [],
+): OpenWait[] {
+  return messages.flatMap((message) =>
+    (message.toolCalls ?? []).filter(
+      (call): call is OpenWait =>
+        (call.status === "awaiting_approval" || call.status === "awaiting_answer") &&
+        call.taskId !== undefined &&
+        !resolved.includes(call.taskId),
+    ),
+  );
+}
