@@ -30,3 +30,4 @@ or flag after `--` to narrow them (`pnpm test -- --changed`). Run
 - When the operator corrects you, fix it and add the lint, type or test that
   would have caught it, with a row in `docs/reference/rules.md`. Prose here is
   the last resort.
+- If you find a bug unrelated to the changes you're making, mention it briefly and open a new issue to track it. Don't stop to fix it.
