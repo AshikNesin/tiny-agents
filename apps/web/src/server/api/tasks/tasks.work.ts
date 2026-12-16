@@ -23,6 +23,7 @@ import { openConversation, type ApprovalChoice, type BotChat } from "../bots/bot
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
 import type { ApprovalIntent } from "../../../shared/api/bots";
+import type { RoutineHealth } from "../bots/bots.events";
 import { withPickedTools } from "../bots/chats.service";
 import type { Viewer } from "../people/access";
 import { ownerUserId } from "../people/people.service";
@@ -604,21 +605,16 @@ export async function taskConversationOwner(
   return bot ? { kind: "task", bot: conversationBot(bot), taskId: task.id } : undefined;
 }
 
-export async function routineWentWrong(input: {
-  routineId: string;
-  routineName: string;
-  botId: string;
-  reason: string;
-}): Promise<void> {
-  await openRoutineTrouble(input);
-}
-
-export async function routineRanFine(routineId: string, now: Date): Promise<void> {
-  await closeRoutineTrouble(routineId, now, "The routine ran fine again.");
-}
-
-export async function routineDeleted(routineId: string, now: Date): Promise<void> {
-  await closeRoutineTrouble(routineId, now, "The schedule was deleted.");
+export async function routineHealthChanged(health: RoutineHealth): Promise<void> {
+  if (health.state === "trouble") {
+    await openRoutineTrouble(health);
+    return;
+  }
+  await closeRoutineTrouble(
+    health.routineId,
+    health.at,
+    health.state === "fine" ? "The routine ran fine again." : "The schedule was deleted.",
+  );
 }
 
 export async function taskContext(conversationId: number): Promise<string | undefined> {

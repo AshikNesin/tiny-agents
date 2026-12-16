@@ -9,7 +9,7 @@ import { createId } from "@groot/core/utils/id.utils";
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { t3codeEndpoints as E, t3codeSignInCallback } from "../../../shared/api/t3code";
 import { reply, routes } from "../routes";
-import { announceTasksChanged } from "../tasks/tasks.service";
+import { announcePluginChange } from "../bots/bots.events";
 import { followUp, getHandoff, listHandoffs, stop, viewHandoff } from "./handoffs.service";
 import { finishSignIn, startSignIn } from "./t3code.sign-in";
 import { checkT3Code, t3codeStatus } from "./t3code.status";
@@ -33,7 +33,7 @@ router.on(E.reply, "signedIn", async (c) => {
   const { text } = await parseBody(c, replySchema);
   const failed = await followUp(row, text, createId());
   if (failed) throw Boom.upstreamFailed(failed.error);
-  announceTasksChanged();
+  announcePluginChange({ type: "tasks.changed" });
   return reply(c, await viewHandoff(row.id));
 });
 
@@ -41,7 +41,7 @@ router.on(E.stop, "signedIn", async (c) => {
   const row = await getHandoff(c.req.param("id"));
   const result = await stop(row);
   if ("error" in result) throw Boom.upstreamFailed(result.error);
-  announceTasksChanged();
+  announcePluginChange({ type: "tasks.changed" });
   return reply(c, await viewHandoff(row.id));
 });
 

@@ -18,11 +18,13 @@ its code should run here or in T3 Code.
 ## Decision
 
 - **Routine trouble is a task.** When a routine run fails or needs the
-  owner, `routineWentWrong` in `tasks.work.ts` opens one task per
+  owner, `routines.fire.ts` announces it (`announceRoutineHealth` in
+  `bots/bots.events.ts`), and the tasks plugin, which listens while it
+  runs (`routineHealthChanged` in `tasks.work.ts`), opens one task per
   routine (`openRoutineTrouble` in `tasks.service.ts`, source key
   `routine:<id>:trouble`, origin `schedule`) with the reason as its
-  trouble. A later failure reopens the same task. A run that goes well
-  closes it (`routineRanFine`). `routines.fire.ts` calls both.
+  trouble. A later failure reopens the same task. A run that goes well,
+  or deleting the routine, closes it. Neither plugin imports the other.
 - **Trouble needs the owner before a bot starts.** `taskState` in
   `shared/task-state.ts` checks trouble before "started", so a task
   that went wrong before any bot ran is Needs you, not Suggested. This
@@ -45,6 +47,9 @@ its code should run here or in T3 Code.
 
 - Routine trouble still pushes as before. The task is where the owner
   acts on it.
+- Amended 2026-12-16: routines used to call `tasks.work.ts` directly.
+  They now announce routine health and the tasks plugin listens, so
+  either plugin can be removed without editing the other (ADR 0060).
 - The engine choice is guidance in the task's context, not a hard
   block on `code_start`.
 - The Android Tasks screen does not list pull request reviews, so the

@@ -8,7 +8,7 @@ import type { TerminalService } from "@tiny-agents/sandbox/terminal";
 import type { ComputerSessions } from "@tiny-agents/sandbox/computer";
 import type { UpdateStatus } from "../shared/local-updates";
 import type { TurnBudget } from "./api/bots/bots.messaging";
-import type { BotChatEvent } from "./api/bots/bots.events";
+import type { BotChatEvent, PluginChange, RoutineHealth } from "./api/bots/bots.events";
 import type { SseStream } from "./api/bots/bots.sse";
 import type { SideCaller } from "./api/bots/side-call";
 import type { T3Code } from "@tiny-agents/t3code";
@@ -44,7 +44,6 @@ export interface App {
   mcpPrivateNetwork: boolean;
   routinesHost?: RoutinesHost;
   tasksHost?: TasksHost;
-  taskListeners: Set<() => void>;
   t3code: {
     client?: T3Code;
     fetch?: typeof fetch;
@@ -67,6 +66,8 @@ export interface App {
   toolIntents: Map<string, Promise<string | null>>;
   botChatListeners: Map<string, Set<(event: BotChatEvent) => void>>;
   chatPostListeners: Set<(conversation: string) => void>;
+  pluginChangeListeners: Set<(change: PluginChange) => void>;
+  routineHealthListeners: Set<(health: RoutineHealth) => Promise<void>>;
   openSseStreams: Set<SseStream<never>>;
   backgroundBotReleases: Set<Promise<void>>;
   liveAccess: Set<HeldLiveAccess>;
@@ -106,7 +107,6 @@ function emptyApp(): App {
     runtime: undefined,
     runtimeReady: false,
     mcpPrivateNetwork: env.NODE_ENV !== "production",
-    taskListeners: new Set(),
     t3code: { signIns: new Map() },
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),
@@ -117,6 +117,8 @@ function emptyApp(): App {
     toolIntents: new Map(),
     botChatListeners: new Map(),
     chatPostListeners: new Set(),
+    pluginChangeListeners: new Set(),
+    routineHealthListeners: new Set(),
     openSseStreams: new Set(),
     backgroundBotReleases: new Set(),
     liveAccess: new Set(),

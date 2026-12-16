@@ -5,9 +5,9 @@ import type { Channel } from "@tiny-agents/plugin";
 import { db, routineRuns, routines } from "../../db";
 import { UNATTENDED_TOKEN_BUDGET } from "../bots/bots.conversation";
 import { notifyRoutineRun } from "../notifications/notifications.wiring";
+import { announceRoutineHealth } from "../bots/bots.events";
 import type { RoutineRunRef } from "../notifications/notifications.events";
 import type { RoutineTrigger } from "../../../shared/api/routines";
-import { routineRanFine, routineWentWrong } from "../tasks/tasks.work";
 import { announceTrouble } from "./routines.cards";
 import {
   composeCheckSection,
@@ -248,19 +248,18 @@ async function trouble(
   const ref = refOf(runId, routine);
   notifyRoutineRun(ref, { status, reason, first, pausedReason });
   announceTrouble(runId);
-  await routineWentWrong({
+  await announceRoutineHealth({
+    state: "trouble",
     routineId: routine.id,
     routineName: routine.name,
     botId: routine.botId,
     reason: pausedReason ?? reason,
-  }).catch((error: unknown) => logger.warn({ error }, "Opening a task for routine trouble failed"));
+  });
 }
 
 async function recovered(routine: RoutineRow): Promise<void> {
   await clearTrouble(routine.id);
-  await routineRanFine(routine.id, new Date()).catch((error: unknown) =>
-    logger.warn({ error }, "Closing the routine trouble task failed"),
-  );
+  await announceRoutineHealth({ state: "fine", routineId: routine.id, at: new Date() });
 }
 
 type RunningRow = {

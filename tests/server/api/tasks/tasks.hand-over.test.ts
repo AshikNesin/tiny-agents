@@ -10,7 +10,7 @@ import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/sh
 import { eq } from "drizzle-orm";
 import { bots, db, handoffs } from "../../../../apps/web/src/server/db";
 import { onTasksChanged } from "../../../../apps/web/src/server/api/tasks/tasks.service";
-import { routineWentWrong } from "../../../../apps/web/src/server/api/tasks/tasks.work";
+import { announceRoutineHealth } from "../../../../apps/web/src/server/api/bots/bots.events";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,
@@ -628,7 +628,8 @@ describe("handing a task over", () => {
   it("starts a bot on a task that went wrong before it ran when the owner replies", async () => {
     await open({ reply: (text) => `Looked: ${text}` });
     const ops = await bot("Ops");
-    await routineWentWrong({
+    await announceRoutineHealth({
+      state: "trouble",
       routineId: "r1",
       routineName: "Backups",
       botId: ops.id,

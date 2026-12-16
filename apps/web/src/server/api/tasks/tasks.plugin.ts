@@ -1,12 +1,14 @@
 import { logger } from "@groot/core/logger";
 import { createTasksToolkit } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
+import { onRoutineHealth } from "../bots/bots.events";
 import type { AppPlugin } from "../../plugins";
 import { registerCheckinJobs, scheduleCheckins } from "./tasks.checkin";
 import { watchHookRouter } from "./tasks.hooks";
 import tasksRoutes from "./tasks.routes";
 import { taskStore } from "./tasks.store";
 import {
+  routineHealthChanged,
   setTasksHost,
   settleTask,
   taskContext,
@@ -31,6 +33,7 @@ export const tasksPlugin: AppPlugin = definePlugin({
   },
   start(host) {
     setTasksHost(host);
+    const offRoutineHealth = onRoutineHealth(routineHealthChanged);
     void scheduleCheckins().catch((error: unknown) =>
       logger.warn({ error }, "Scheduling the bot check-ins failed"),
     );
@@ -50,6 +53,7 @@ export const tasksPlugin: AppPlugin = definePlugin({
           quietly("a question answer", taskWaitChanged(conversationId)),
       },
       stop() {
+        offRoutineHealth();
         setTasksHost(undefined);
       },
     };

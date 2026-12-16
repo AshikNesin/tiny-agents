@@ -5,6 +5,7 @@ import { app as appRoot } from "../../../apps/web/src/server/app-root";
 import { db, botGuests, bots, guests, uploads } from "../../../apps/web/src/server/db";
 import { isBotWatched } from "../../../apps/web/src/server/api/bots/bots.viewers";
 import { botChannel } from "../../../apps/web/src/server/api/bots/bots.channel";
+import { announcePluginChange } from "../../../apps/web/src/server/api/bots/bots.events";
 import { api, createTestApp } from "../helpers";
 import {
   authToken,
@@ -385,6 +386,27 @@ describe("live follows", () => {
       "models.changed",
     );
     expect(seen.map((event) => event.type)).toEqual(["activity", "models.changed"]);
+  });
+
+  it("forwards a plugin's change to the owner, and not to a guest", async () => {
+    const owner = await readSse(
+      "/api/v1/events",
+      ownerToken,
+      () => announcePluginChange({ type: "tasks.changed" }),
+      "tasks.changed",
+    );
+    expect(owner.map((event) => event.type)).toEqual(["activity", "tasks.changed"]);
+
+    const guest = await readSse(
+      "/api/v1/events",
+      guestToken,
+      () => {
+        announcePluginChange({ type: "tasks.changed" });
+        for (const listener of appRoot().modelListeners) listener();
+      },
+      "models.changed",
+    );
+    expect(guest.map((event) => event.type)).toEqual(["activity", "models.changed"]);
   });
 
   it("tells a guest when a message is posted into a chat they follow, and only then", async () => {

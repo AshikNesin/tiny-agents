@@ -33,7 +33,7 @@ beforeEach(async () => {
       return answer(text);
     },
   });
-  stopSettled = startTestSettled(runtime);
+  stopSettled = startTestSettled(runtime, { plugins: ["routines", "tasks"] });
   await resetAppTables();
 });
 

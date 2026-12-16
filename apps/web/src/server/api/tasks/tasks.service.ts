@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import { logger } from "@groot/core/logger";
-import { app } from "../../app-root";
+import { announcePluginChange, onPluginChange } from "../bots/bots.events";
 import { botSelfStarts, db, tasks } from "../../db";
 import { offerAgain, selfStartLimit, type SelfStartKind } from "../../../shared/checkin";
 import { option } from "../options/options";
@@ -52,19 +51,13 @@ type DbTask = typeof tasks.$inferSelect;
 const DISMISSED_KEPT = 30;
 
 export function onTasksChanged(listener: () => void): () => void {
-  const listeners = app().taskListeners;
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return onPluginChange((change) => {
+    if (change.type === "tasks.changed") listener();
+  });
 }
 
 export function announceTasksChanged(): void {
-  for (const listener of Array.from(app().taskListeners)) {
-    try {
-      listener();
-    } catch (error) {
-      logger.warn({ error }, "A tasks listener failed");
-    }
-  }
+  announcePluginChange({ type: "tasks.changed" });
 }
 
 function announcedIf(changed: boolean): boolean {

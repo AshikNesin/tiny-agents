@@ -1,7 +1,7 @@
 import type { AppContext } from "@groot/core/types";
 import type { ToolImage } from "@tiny-agents/agent";
 import { onModelsChanged } from "../models/models.config";
-import { onChatPosted } from "./bots.events";
+import { onChatPosted, onPluginChange } from "./bots.events";
 import { reply, routes } from "../routes";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import { Boom } from "@groot/core/errors";
@@ -38,7 +38,6 @@ import {
   updateBotSchema,
   sendMessageSchema,
 } from "./bots.schema";
-import { onTasksChanged } from "../tasks/tasks.service";
 
 const router = routes();
 
@@ -91,7 +90,7 @@ router.on(S.events, (c) => {
       }),
     );
     if (viewer.kind === "owner") {
-      sse.onClose(onTasksChanged(() => sse.write({ type: "tasks.changed" })));
+      sse.onClose(onPluginChange((change) => sse.write(change)));
     }
     if (!seesConnections(viewer)) return;
     sse.onClose(

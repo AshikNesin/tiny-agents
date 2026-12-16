@@ -8,7 +8,7 @@ import { submitToBot } from "../bots/bots.conversation";
 import { createDeliveries, relayText, type DeliveryRuntime } from "../bots/bots.delivery";
 import { conversationOwner } from "../bots/bots.owner";
 import { codeUpdate } from "../notifications/notifications.events";
-import { announceTasksChanged } from "../tasks/tasks.service";
+import { announcePluginChange } from "../bots/bots.events";
 import { taskIdOfConversation } from "./handoffs.service";
 import {
   markReplyDelivered,
@@ -135,7 +135,7 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
         : { kind: "lost", note: reading.note, reply };
     const after = settleRun(runId, settlement);
     if (!after) return;
-    announceTasksChanged();
+    announcePluginChange({ type: "tasks.changed" });
     if (after.status === "done" || after.status === "failed" || after.status === "needs_user") {
       deps.notify(
         codeUpdate(
