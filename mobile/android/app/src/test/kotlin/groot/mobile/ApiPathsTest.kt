@@ -173,11 +173,11 @@ class ApiPathsTest {
         call("dreamBotMemory") { api.dreamBotMemory(id) }
         call("connections") { api.connections() }
         call("connection") { api.connection(id) }
-        call("createConnection") { api.createConnection("c", "https://mcp.test", null, null, "step") }
-        call("createConnection") { api.createConnection("c", "https://mcp.test", "x-api-key", "secret", "step") }
+        call("createConnection") { api.createConnection("c", "https://mcp.test", null, null) }
+        call("createConnection") { api.createConnection("c", "https://mcp.test", "x-api-key", "secret") }
         call("setConnectionBots") { api.setConnectionBots(id, listOf("b1")) }
         call("setConnectionAllBots") { api.setConnectionAllBots(id, true) }
-        call("deleteConnection") { api.deleteConnection(id, "step") }
+        call("deleteConnection") { api.deleteConnection(id) }
         call("reconnectConnection") { api.reconnectConnection(id) }
         call("authorizeConnection") { api.authorizeConnection(id) }
         call("setConnectionTool") { api.setConnectionTool(id, "server", true) }

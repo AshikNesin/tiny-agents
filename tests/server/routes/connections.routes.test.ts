@@ -209,7 +209,7 @@ describe("MCP connections (header auth, streamable http)", () => {
     await db.delete(vaultValues);
   });
 
-  it("needs a step-up to create, re-point or delete a connection, not to rename it or replace its key (S4)", async () => {
+  it("needs a step-up only to re-point a connection, not to add, rename, sign in, replace its key or delete it (S4)", async () => {
     const app = buildApp();
     const body = {
       name: "Gated",
@@ -218,23 +218,22 @@ describe("MCP connections (header auth, streamable http)", () => {
       headerName: "x-api-key",
       secret: "s3cret",
     };
-    const refused = await call(app, "/api/v1/connections", 403, {
+    const { data } = await call(app, "/api/v1/connections", 201, {
       method: "POST",
       json: body,
       stepUp: false,
     });
-    expect(refused.error?.details).toEqual({ code: "step_up_required" });
-    const { data } = await call(app, "/api/v1/connections", 201, { method: "POST", json: body });
     const path = `/api/v1/connections/${data.id}`;
 
     await call(app, path, 200, { method: "PATCH", json: { name: "Renamed" }, stepUp: false });
     await call(app, path, 200, { method: "PATCH", json: { secret: "other" }, stepUp: false });
     await call(app, path, 200, { method: "PATCH", json: { headerName: "x-key" }, stepUp: false });
-    for (const change of [{ url: mcpServer.url }, { secretRef: null }, { authType: "oauth" }]) {
-      await call(app, path, 403, { method: "PATCH", json: change, stepUp: false });
+    for (const change of [{ url: mcpServer.url }, { secretRef: null }]) {
+      const refused = await call(app, path, 403, { method: "PATCH", json: change, stepUp: false });
+      expect(refused.error?.details).toEqual({ code: "step_up_required" });
     }
-    await call(app, path, 403, { method: "DELETE", stepUp: false });
-    await call(app, path, 200, { method: "DELETE" });
+    await call(app, path, 200, { method: "PATCH", json: { authType: "oauth" }, stepUp: false });
+    await call(app, path, 200, { method: "DELETE", stepUp: false });
   });
 
   it("switches a connection to sign-in, so a server that answers 401 can be fixed in place", async () => {

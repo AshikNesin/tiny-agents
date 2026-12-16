@@ -8,7 +8,6 @@ import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { connectionAuth } from "../../lib/connection-auth";
 import { useConnection, useConnectionMutations, useSetConnection } from "../../queries/connections";
-import { useStepUp } from "../../components/vault/StepUp";
 import { BotsUsingSection } from "../../components/BotsUsingSection";
 import { onConnectionChange, useBotsStore } from "../../store/bots";
 import {
@@ -53,7 +52,6 @@ export function ConnectionDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [editing, setEditing] = useState(false);
-  const { run } = useStepUp();
   const confirm = useConfirm();
 
   useEffect(
@@ -97,10 +95,7 @@ export function ConnectionDetail({ id }: { id: string }) {
   const switchToSignIn = async () => {
     setBusy(true);
     try {
-      const saved = await run(() =>
-        mutations.update.mutateAsync({ id, input: { authType: "oauth" } }),
-      );
-      if (!saved) return;
+      const saved = await mutations.update.mutateAsync({ id, input: { authType: "oauth" } });
       setConnection(saved);
     } catch (error) {
       toast.error(errorMessage(error, "Failed to switch to sign-in"));
@@ -173,14 +168,7 @@ export function ConnectionDetail({ id }: { id: string }) {
     if (!confirmed) return;
     setRemoving(true);
     try {
-      const removed = await run(async () => {
-        await mutations.remove.mutateAsync(id);
-        return true;
-      });
-      if (!removed) {
-        setRemoving(false);
-        return;
-      }
+      await mutations.remove.mutateAsync(id);
       toast.success("Connection removed");
       navigate("/connections");
     } catch (error) {

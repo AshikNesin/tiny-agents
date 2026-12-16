@@ -76,7 +76,7 @@ router.on(E.test, "signedIn", async (c) => {
   return reply(c, await connectionsService.test(await parseBody(c, testConnectionSchema)));
 });
 
-router.on(E.create, "stepUp", async (c) => {
+router.on(E.create, "signedIn", async (c) => {
   const payload = await parseBody(c, createConnectionSchema);
   return reply(c, await connectionsService.create(payload), 201);
 });
@@ -88,17 +88,11 @@ router.on(E.get, async (c) => {
 router.on(E.update, "stepUpForSome", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, updateConnectionSchema);
-  if (
-    payload.url !== undefined ||
-    payload.secretRef !== undefined ||
-    payload.authType !== undefined
-  ) {
-    assertStepUp(c);
-  }
+  if (payload.url !== undefined || payload.secretRef !== undefined) assertStepUp(c);
   return reply(c, await connectionsService.update(id, payload));
 });
 
-router.on(E.remove, "stepUp", async (c) => {
+router.on(E.remove, "signedIn", async (c) => {
   await connectionsService.remove(parseStringParam(c.req.param("id"), "id"));
   return reply<Deleted>(c, { deleted: true });
 });

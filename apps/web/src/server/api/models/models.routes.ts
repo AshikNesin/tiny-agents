@@ -46,7 +46,7 @@ router.on(E.discover, "signedIn", async (c) =>
   reply(c, await discover(await parseBody(c, discoverSchema))),
 );
 
-router.on(E.create, "stepUp", async (c) =>
+router.on(E.create, "signedIn", async (c) =>
   reply(c, await service.createAccount(await parseBody(c, createAccountSchema)), 201),
 );
 
@@ -70,7 +70,7 @@ router.on(E.available, async (c) =>
 );
 router.on(E.refresh, "signedIn", async (c) => reply(c, await service.refreshAccount(idParam(c))));
 
-router.on(E.remove, "stepUp", async (c) =>
+router.on(E.remove, "signedIn", async (c) =>
   reply(c, await service.deleteAccount(idParam(c), parseQuery(c, moveToSchema).moveTo)),
 );
 

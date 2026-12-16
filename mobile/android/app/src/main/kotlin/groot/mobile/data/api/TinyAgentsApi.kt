@@ -408,7 +408,7 @@ class TinyAgentsApi(private val client: ApiClient) {
 
     suspend fun connection(id: String): Connection = Connection.from(client.getObject("/connections/${enc(id)}"))
 
-    suspend fun createConnection(name: String, url: String, headerName: String?, secret: String?, stepUp: String): Connection =
+    suspend fun createConnection(name: String, url: String, headerName: String?, secret: String?): Connection =
         Connection.from(
             client.postObject(
                 "/connections",
@@ -419,7 +419,6 @@ class TinyAgentsApi(private val client: ApiClient) {
                     "headerName" to headerName,
                     "secret" to secret,
                 ),
-                stepUpHeader(stepUp),
             ),
         )
 
@@ -429,8 +428,8 @@ class TinyAgentsApi(private val client: ApiClient) {
     suspend fun setConnectionAllBots(id: String, allBots: Boolean): Connection =
         Connection.from(client.patch("/connections/${enc(id)}", jsonOf("allBots" to allBots)) as? JSONObject ?: JSONObject())
 
-    suspend fun deleteConnection(id: String, stepUp: String) {
-        client.delete("/connections/${enc(id)}", headers = stepUpHeader(stepUp))
+    suspend fun deleteConnection(id: String) {
+        client.delete("/connections/${enc(id)}")
     }
 
     suspend fun reconnectConnection(id: String) {

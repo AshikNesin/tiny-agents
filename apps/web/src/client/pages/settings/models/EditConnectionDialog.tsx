@@ -37,21 +37,20 @@ export function EditConnectionDialog({
     if (busy) return;
     setBusy(true);
     try {
-      const saved = await run(() =>
+      const repoint = {
+        ...(account.kind !== "cloudflare-ai-gateway" && baseUrl.trim() !== (account.baseUrl ?? "")
+          ? { baseUrl: baseUrl.trim() }
+          : {}),
+        ...(allowPrivate !== account.allowPrivateNetwork
+          ? { allowPrivateNetwork: allowPrivate }
+          : {}),
+      };
+      const update = () =>
         updateConnection.mutateAsync({
           id: account.id,
-          input: {
-            ...(account.kind !== "cloudflare-ai-gateway" &&
-            baseUrl.trim() !== (account.baseUrl ?? "")
-              ? { baseUrl: baseUrl.trim() }
-              : {}),
-            ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
-            ...(allowPrivate !== account.allowPrivateNetwork
-              ? { allowPrivateNetwork: allowPrivate }
-              : {}),
-          },
-        }),
-      );
+          input: { ...repoint, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}) },
+        });
+      const saved = Object.keys(repoint).length > 0 ? await run(update) : await update();
       if (!saved) return;
       toast.success(`Saved ${saved.name}`);
       onClose();

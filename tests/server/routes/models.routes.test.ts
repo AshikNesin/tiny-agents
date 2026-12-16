@@ -211,7 +211,7 @@ async function assertNoSentinel(): Promise<void> {
 }
 
 describe("models routes", () => {
-  it("discovers without saving, then creates an account with step-up", async () => {
+  it("discovers without saving, then creates an account without step-up", async () => {
     const found = await call("/models/discover", {
       method: "POST",
       stepUp: await stepUp(),
@@ -221,8 +221,7 @@ describe("models routes", () => {
     expect(found.body.data.models.map((m: Data) => m.upstreamId)).toEqual(["model-a", "model-b"]);
     expect(await db.$count(providers, eq(providers.name, "Local"))).toBe(0);
 
-    expect((await createAccount("")).status).toBe(403);
-    const created = await createAccount(await stepUp());
+    const created = await createAccount("");
     expect(created.status).toBe(201);
     expect(created.body.data).toMatchObject({
       name: "Local",
@@ -486,7 +485,6 @@ describe("models routes", () => {
 
     const moved = await call(`/models/providers/${created.id}?moveTo=test-model`, {
       method: "DELETE",
-      stepUp: token1,
     });
     expect(moved.status).toBe(200);
     expect((await db.select().from(bots))[0]?.modelId).toBe("test-model");

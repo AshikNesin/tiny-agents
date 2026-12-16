@@ -245,9 +245,9 @@
     }
   },
   {
-    "http": "add an account without step-up",
-    "method": "POST",
-    "path": "/api/v1/models/providers",
+    "http": "re-point an account without step-up",
+    "method": "PUT",
+    "path": "/api/v1/models/providers/a1/connection",
     "status": 403,
     "body": {
       "success": false,

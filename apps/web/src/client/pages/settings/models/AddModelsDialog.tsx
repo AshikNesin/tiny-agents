@@ -17,7 +17,6 @@ import { Label } from "@groot/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@groot/ui/tabs";
 import { Text } from "@groot/ui/typography";
-import { useStepUp } from "../../../components/vault/StepUp";
 import { errorMessage } from "../../../lib/errors";
 import type {
   Account,
@@ -495,7 +494,6 @@ interface FormProps {
 }
 
 function AddModelsForm({ templates, template, onDone }: FormProps) {
-  const { run } = useStepUp();
   const { create } = useModelMutations();
   const { discover, test: testModel } = useModelDiscovery();
   const [tab, setTab] = useState<"connect" | "single">("connect");
@@ -540,12 +538,11 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
     busyWith(async () => {
       let found: Awaited<ReturnType<typeof discover.mutateAsync>> | undefined;
       try {
-        found = await run(() => discover.mutateAsync(connectionOf(draft)));
+        found = await discover.mutateAsync(connectionOf(draft));
       } catch (error) {
         setProblem(errorMessage(error, "Couldn't check the endpoint"));
         return;
       }
-      if (!found) return;
       const { models } = found;
       if (found.kind && found.baseUrl) {
         const detected = { kind: found.kind, baseUrl: found.baseUrl };
@@ -561,8 +558,7 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
 
   const save = (input: AccountCreateBody, done: (account: Account) => string, failed: string) =>
     busyWith(async () => {
-      const created = await run(() => create.mutateAsync(input));
-      if (!created) return;
+      const created = await create.mutateAsync(input);
       toast.success(done(created));
       onDone();
     }, failed);
@@ -595,14 +591,11 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
     busyWith(async () => {
       if (draft.kind === "auto") return;
       const endpoint: ModelEndpoint = { ...connectionOf(draft), kind: draft.kind };
-      const result = await run(() =>
-        testModel.mutateAsync({
-          ...endpoint,
-          upstreamId: single.upstreamId.trim(),
-          image: single.imageInput === "yes",
-        }),
-      );
-      if (!result) return;
+      const result = await testModel.mutateAsync({
+        ...endpoint,
+        upstreamId: single.upstreamId.trim(),
+        image: single.imageInput === "yes",
+      });
       setTested(result.ok ? `Works (${result.latencyMs} ms)` : null);
       if (result.ok) toast.success(`The model answered in ${result.latencyMs} ms`);
       else toast.error(result.error ?? "The model didn't answer");

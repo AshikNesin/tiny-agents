@@ -177,9 +177,8 @@ describe("skill page", () => {
 });
 
 describe("connection page", () => {
-  it("asks in the shared confirm dialog before removing the connection", async () => {
+  it("asks in the shared confirm dialog, not for a password, before removing the connection", async () => {
     api.delete("/connections/:id", () => ({ deleted: true }));
-    api.post("/vault/step-up", () => ({ token: "step-up-1", expiresAt: Date.now() + 300_000 }));
     renderConnectionDetail();
     await user.click(await screen.findByRole("button", { name: "Remove connection" }));
 
@@ -191,9 +190,8 @@ describe("connection page", () => {
       ),
     ).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
-    await user.type(await screen.findByLabelText("Password"), "hunter2");
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
     await settle();
+    expect(screen.queryByLabelText("Password")).toBeNull();
     expect(api.sent("DELETE", "/connections/c1")).toHaveLength(1);
   });
 

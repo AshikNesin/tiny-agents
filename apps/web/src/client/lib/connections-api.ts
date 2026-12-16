@@ -11,8 +11,6 @@ const updateStepped = steppedCall(connections.update);
 
 export const connectionsApi = {
   ...connections,
-  create: steppedCall(connections.create),
   update: (input: Parameters<typeof connections.update>[0]) =>
     repoints(input.body) ? updateStepped(input) : connections.update(input),
-  remove: steppedCall(connections.remove),
 };

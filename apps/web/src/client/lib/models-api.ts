@@ -11,8 +11,6 @@ const updateConnectionStepped = steppedCall(models.updateConnection);
 
 export const modelsApi = {
   ...models,
-  create: steppedCall(models.create),
   updateConnection: (input: Parameters<typeof models.updateConnection>[0]) =>
     movesReach(input.body) ? updateConnectionStepped(input) : models.updateConnection(input),
-  remove: steppedCall(models.remove),
 };

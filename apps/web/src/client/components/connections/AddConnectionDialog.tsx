@@ -159,7 +159,7 @@ export function AddConnectionDialog({
   const { run } = useStepUp();
   const saveEdit = async (current: Connection) => {
     const body = editBody(current, form);
-    const gated = body.url !== undefined || body.authType !== undefined;
+    const gated = body.url !== undefined;
     const update = () => mutations.update.mutateAsync({ id: current.id, input: body });
     try {
       const saved = gated ? await run(update) : await update();
@@ -188,24 +188,19 @@ export function AddConnectionDialog({
       void saveEdit(editing);
       return;
     }
-    const created = run(() =>
-      mutations.create.mutateAsync({
-        name: form.name.trim(),
-        url: form.url.trim(),
-        authType: form.authType,
-        ...(form.authType === "header"
-          ? { headerName: form.headerName.trim() || "x-api-key", secret: form.secret }
-          : {}),
-        ...(form.authType === "oauth" && form.clientId.trim()
-          ? {
-              clientId: form.clientId.trim(),
-              ...(form.clientSecret ? { clientSecret: form.clientSecret } : {}),
-            }
-          : {}),
-      }),
-    ).then((connection) => {
-      if (!connection) throw new Error("Confirm it's you to add a connection");
-      return connection;
+    const created = mutations.create.mutateAsync({
+      name: form.name.trim(),
+      url: form.url.trim(),
+      authType: form.authType,
+      ...(form.authType === "header"
+        ? { headerName: form.headerName.trim() || "x-api-key", secret: form.secret }
+        : {}),
+      ...(form.authType === "oauth" && form.clientId.trim()
+        ? {
+            clientId: form.clientId.trim(),
+            ...(form.clientSecret ? { clientSecret: form.clientSecret } : {}),
+          }
+        : {}),
     });
     const signIn =
       form.authType === "oauth"
