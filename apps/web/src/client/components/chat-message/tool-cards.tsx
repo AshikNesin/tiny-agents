@@ -295,11 +295,13 @@ export function ApprovalDecision({
           </DecisionButton>
         </div>
       </div>
-      {hint && (
-        <p data-testid="approval-hint" className="text-muted-foreground -mt-1 text-2xs">
-          {hint}.
-        </p>
-      )}
+      <p
+        data-testid="approval-hint"
+        aria-hidden={hint ? undefined : true}
+        className="text-muted-foreground -mt-1 truncate text-2xs"
+      >
+        {hint ? `${hint}.` : " "}
+      </p>
     </>
   );
   return inline ? (
