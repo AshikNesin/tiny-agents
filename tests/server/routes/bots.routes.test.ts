@@ -763,6 +763,19 @@ describe("Bots API routes", () => {
       expect(lastPermissions(bot)).toEqual({ send_email: "allow" });
     });
 
+    it("'always allow for every bot' reaches another bot's chat at once", async () => {
+      const deciding = await createBot();
+      const other = await createBot({ name: "Other helper" });
+      waitingCard("send_email");
+      agentRuntime.decideApproval.mockResolvedValueOnce(undefined);
+      const approved = await call(`/api/v1/bots/${deciding.id}/approvals/7`, {
+        method: "POST",
+        json: { decision: "approved", alwaysAllow: "send_email", everyBot: true },
+      });
+      expect(approved.status).toBe(200);
+      expect(lastPermissions(other)).toEqual({ send_email: "allow" });
+    });
+
     it("lists what every bot runs without asking, and forgetting one asks first on every bot", async () => {
       await setOwnerToolPermissions({ send_email: "allow", web_search: "allow" });
       const bot = await createBot();

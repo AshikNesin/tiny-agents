@@ -8,6 +8,7 @@ import { Boom } from "@groot/core/errors";
 import { getAgentRuntime } from "./bots.runtime";
 import { getConnectionManager } from "../connections/connections.manager";
 import * as botsService from "./bots.service";
+import * as toolPermissions from "./tool-permissions";
 import * as chatsService from "./chats.service";
 import * as pastChats from "./chats.history";
 import { openSse } from "./bots.sse";
@@ -285,12 +286,12 @@ router.on(E.setDefault, "signedIn", async (c) => {
 });
 
 router.on(E.everyBotTools, async (c) => {
-  return reply(c, await botsService.everyBotTools());
+  return reply(c, await toolPermissions.ownerToolPermissions());
 });
 
 router.on(E.forgetEveryBotTool, "signedIn", async (c) => {
   const tool = parseStringParam(c.req.param("tool"), "tool");
-  return reply(c, await botsService.forgetEveryBotTool(tool));
+  return reply(c, await toolPermissions.forget(tool, getAgentRuntime()));
 });
 
 router.on(E.setYolo, "signedIn", async (c) => {

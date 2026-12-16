@@ -15,7 +15,7 @@ import {
 } from "@tiny-agents/agent";
 import { db, bots } from "../../db";
 import { reachedConnections, reachedSkills } from "./bot-reach";
-import { botPermissions, ownerToolPermissions } from "./tool-permissions";
+import { effective } from "./tool-permissions";
 import type { BotData } from "../../../shared/api/bots";
 import type { BrowserProfile } from "../../../shared/api/live";
 import { resolveAttachments } from "../uploads/uploads.attach";
@@ -236,7 +236,7 @@ async function rowConfig(
   const participants =
     !unattended && (row.guests?.length ?? 0) > 0 ? await participantNames(row.id) : [];
   const bot = toBot(row);
-  const toolPermissions = botPermissions(await ownerToolPermissions(), bot.toolPermissions);
+  const toolPermissions = await effective(bot);
   return agentConfig(
     { ...bot, toolPermissions, connections: row.connections },
     rt,
@@ -248,7 +248,7 @@ async function rowConfig(
 export async function outsideCallerConfig(id: string, rt: ConfigRuntime): Promise<BotAgentConfig> {
   const row = await findBotRow(id);
   const bot = toBot(row);
-  const toolPermissions = botPermissions(await ownerToolPermissions(), bot.toolPermissions);
+  const toolPermissions = await effective(bot);
   const config = agentConfig(
     { ...bot, toolPermissions, systemPrompt: "", connections: row.connections },
     rt,

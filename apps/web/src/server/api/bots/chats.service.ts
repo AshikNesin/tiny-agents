@@ -1,4 +1,3 @@
-import { ownerToolPermissions } from "./tool-permissions";
 import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
@@ -36,7 +35,7 @@ import { withToolPicks } from "../../../shared/tool-picks";
 import type { ToolChoice } from "../../../shared/api/bots";
 import { getConnectionManager } from "../connections/connections.manager";
 import { reachedConnections } from "./bot-reach";
-import { botPermissions } from "./tool-permissions";
+import { effective } from "./tool-permissions";
 import { checkToolPicks, toolChoices, usableTools } from "./tool-choices";
 
 function runtime(): BotAgentRuntime {
@@ -45,10 +44,8 @@ function runtime(): BotAgentRuntime {
 
 export async function botToolChoices(id: string): Promise<ToolChoice[]> {
   const bot = await getBot(id);
-  const [rows, owner] = await Promise.all([reachedConnections(bot), ownerToolPermissions()]);
-  return toolChoices(
-    usableTools(rows, botPermissions(owner, bot.toolPermissions), getConnectionManager()),
-  );
+  const [rows, permissions] = await Promise.all([reachedConnections(bot), effective(bot)]);
+  return toolChoices(usableTools(rows, permissions, getConnectionManager()));
 }
 
 export async function withPickedTools(id: string, text: string, picks: string[] | undefined) {

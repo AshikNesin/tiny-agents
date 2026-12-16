@@ -15,13 +15,11 @@ import { requireApprovalAnswer, type Viewer } from "../people/access";
 import {
   conversationRef,
   findBotRow,
-  reconcileBotConversation,
   toBot,
   type Bot,
   type BotWithLinks,
 } from "./bots.conversation";
-import { updateBotRow } from "./bots.service";
-import { ownerToolPermissions, setOwnerToolPermissions } from "./tool-permissions";
+import { allow } from "./tool-permissions";
 import { writeIntent } from "./tool-intent";
 
 const OWNER_WAIT_ERRORS: ReadonlyArray<
@@ -93,11 +91,13 @@ async function rememberApproval(
   bot: Bot,
   input: ApprovalChoice,
   waitingCall: () => Promise<ChatToolCall | undefined>,
-): Promise<boolean> {
+  rt: BotChatRuntime,
+  ref: ConversationRef,
+): Promise<void> {
   const waiting =
     input.decision === "approved" && input.alwaysAllow ? await waitingCall() : undefined;
   const call = waiting && { ...waiting, name: gatedCall(waiting).name };
-  if (!call) return false;
+  if (!call) return;
   if (call.name !== input.alwaysAllow) {
     throw Boom.badRequest(
       `"Always allow" must name the tool being approved (${call.name})`,
@@ -106,15 +106,7 @@ async function rememberApproval(
     );
   }
   if (call.vault) throw Boom.badRequest("Vault uses can't be always allowed");
-  if (input.everyBot) {
-    await setOwnerToolPermissions({ ...(await ownerToolPermissions()), [call.name]: "allow" });
-    const { [call.name]: _own, ...toolPermissions } = bot.toolPermissions;
-    await updateBotRow(bot.id, { toolPermissions: JSON.stringify(toolPermissions) });
-  } else {
-    const toolPermissions = { ...bot.toolPermissions, [call.name]: "allow" as const };
-    await updateBotRow(bot.id, { toolPermissions: JSON.stringify(toolPermissions) });
-  }
-  return true;
+  await allow(bot, call.name, input.everyBot ? "everyBot" : "bot", rt, ref);
 }
 
 function conversationOf(row: BotWithLinks, conversationId: string, rt: BotChatRuntime): BotChat {
@@ -139,9 +131,7 @@ function conversationOf(row: BotWithLinks, conversationId: string, rt: BotChatRu
     async decide(taskId, choice, viewer) {
       const call = () => waitingCall(taskId);
       await requireApprovalAnswer(viewer, choice, call);
-      if (await rememberApproval(bot, choice, call)) {
-        await reconcileBotConversation(bot.id, rt, ref);
-      }
+      await rememberApproval(bot, choice, call, rt, ref);
       await onOwnerWait(() =>
         choice.grant
           ? rt.decideApproval(ref, taskId, choice.decision, { grant: true })
