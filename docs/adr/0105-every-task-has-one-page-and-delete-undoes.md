@@ -36,7 +36,7 @@ router pick, and only Home's toast offered the runner-up.
   closes first. Nothing is stored server-side, so no restore endpoint or
   migration is needed. Delete lives in the page's "⋯" menu.
 - **One reopen rule.** Reopening a bot's task returns it to its bot
-  (`in_progress`); a to-do goes back to `todo`. `useReopen` applies it
+  (`in_progress`); a to-do goes back to `todo`. `useTaskActions().reopen` applies it
   with a "Reopened" toast and Undo.
 - **Leaving a task does not stack history.** Marking done or deleting goes
   back to the Home entry the task was opened from, or replaces the page

@@ -52,7 +52,7 @@ mouse. Marking a task done waited for the server before the row moved.
   thread loads), nor on a page reached by a single-letter key
   (`markKeyboardDriving` in `components/keys.tsx`; a pointer press ends it),
   so the next key is a command, not text.
-- **Marking done is optimistic with Undo** (`useMarkDone` in
+- **Marking done is optimistic with Undo** (`useTaskActions().markDone` in
   `queries/tasks.ts`): the cached list changes first, rolls back if the
   server refuses, and the "Marked done" toast's Undo puts the old status
   back. It reads nothing from the page, so Undo works after the task page

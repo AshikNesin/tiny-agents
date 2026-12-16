@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Check, MoreHorizontal, Trash2, TriangleAlert } from "lucide-react";
@@ -29,14 +29,7 @@ import { TASK_THREAD } from "../../lib/chat-mode";
 import { waitsOnOwner } from "../../lib/tool-call-view";
 import { chatTimeline } from "../../lib/chat-timeline";
 import { taskDraftKey } from "../../lib/composer-browser";
-import {
-  useDeleteTask,
-  useMarkDone,
-  useReopen,
-  useTaskInbox,
-  useTaskMutations,
-  useTaskThread,
-} from "../../queries/tasks";
+import { useTaskActions, useTaskInbox, useTaskThread } from "../../queries/tasks";
 import { PageKeys, useApprovalCommands, type KeyCommand } from "../../components/keys";
 import { pendingApprovals, useAimApprovals } from "../../lib/approval-keys";
 import { useBotsStore } from "../../store/bots";
@@ -57,7 +50,7 @@ export function TaskPage() {
   const { id } = useParams();
   const { resource } = useTaskInbox();
   const task = resource.latest?.find((row) => row.id === id);
-  if (task) return <TaskView key={task.id} task={task} onChanged={resource.refresh} />;
+  if (task) return <TaskView key={task.id} task={task} />;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <BackHeader>
@@ -93,20 +86,18 @@ export function TaskPage() {
   );
 }
 
-function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
+function TaskView({ task }: { task: Task }) {
   const { leave } = useLeaveTask();
   const done = task.status === "done";
 
-  const markDone = useMarkDone();
-  const reopen = useReopen();
-  const deleteTask = useDeleteTask();
+  const actions = useTaskActions();
   const finish = () => {
-    markDone(task);
+    actions.markDone(task);
     leave();
   };
   const remove = () => {
     leave();
-    deleteTask(task);
+    actions.remove(task);
   };
   const keys = useMemo<KeyCommand[]>(
     () => [
@@ -151,7 +142,7 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
               </DropdownMenuContent>
             </DropdownMenu>
             {done ? (
-              <Button variant="outline" size="sm" onClick={() => reopen(task)}>
+              <Button variant="outline" size="sm" onClick={() => actions.reopen(task)}>
                 Reopen
               </Button>
             ) : (
@@ -164,49 +155,40 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
         }
       >
         <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-          <TaskTitle key={task.id} task={task} onChanged={onChanged} />
+          <TaskTitle key={task.id} task={task} />
           <MachineStatusBadge status={task.state} labels={taskStateLabels} />
         </div>
       </BackHeader>
 
       {task.bot ? (
-        <TaskThreadWithArtifacts key={task.bot.id} task={task} onChanged={onChanged} />
+        <TaskThreadWithArtifacts key={task.bot.id} task={task} />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <TaskFacts task={task} onChanged={onChanged} />
+          <TaskFacts task={task} />
         </div>
       )}
     </div>
   );
 }
 
-function TaskThreadWithArtifacts({
-  task,
-  onChanged,
-}: {
-  task: Task;
-  onChanged: () => Promise<void>;
-}) {
+function TaskThreadWithArtifacts({ task }: { task: Task }) {
   useArtifactUrl();
   const artifactOpen = useArtifactPanel((s) => s.open !== null);
   const owner = viewerRole(useViewer()) === "owner";
   return (
     <div className="flex min-h-0 flex-1">
       <div className="min-h-0 min-w-0 flex-1">
-        <TaskThread task={task} onChanged={onChanged} />
+        <TaskThread task={task} />
       </div>
       {artifactOpen && task.bot && <ArtifactPanel botId={task.bot.id} owner={owner} />}
     </div>
   );
 }
 
-function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
+function TaskThread({ task }: { task: Task }) {
   const thread = useTaskThread(task.id);
   const { refresh } = thread;
-  const changed = useCallback(async () => {
-    await Promise.all([refresh(), onChanged()]);
-  }, [refresh, onChanged]);
-  const actions = useTaskOwnerActions(task, changed);
+  const actions = useTaskOwnerActions(task);
   const timeline = useMemo(
     () => chatTimeline(thread.latest?.messages ?? [], []),
     [thread.latest?.messages],
@@ -222,17 +204,9 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
   const held = useMemo(() => queuedToOutbox(thread.latest?.queued ?? []), [thread.latest?.queued]);
   const botName = task.bot?.name ?? "The bot";
   const composerRef = useRef<ChatComposerHandle>(null);
-  const mutations = useTaskMutations();
-  const withdrawQueued = async (requestId: string): Promise<boolean> => {
-    try {
-      await mutations.withdraw.mutateAsync({ id: task.id, requestId });
-      await changed();
-      return true;
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to cancel the message"));
-      return false;
-    }
-  };
+  const { withdraw } = useTaskActions();
+  const withdrawQueued = async (requestId: string): Promise<boolean> =>
+    (await withdraw(task.id, requestId)) !== null;
   const editQueued = async (item: OutboxEntry) => {
     const withdrawn = await withdrawQueued(item.requestId);
     if (withdrawn) composerRef.current?.restoreText(item.text);
@@ -241,7 +215,7 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageKeys source="thread" commands={approvalCommands} />
-      <TaskFacts task={task} onChanged={onChanged} />
+      <TaskFacts task={task} />
       <TaskHandoffs task={task} />
       {task.trouble && (
         <div className="mx-auto w-full max-w-184 shrink-0 px-4 pt-3">
@@ -305,7 +279,6 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
           botId={task.bot.id}
           busy={busy}
           autoFocus={thread.status === "loading" ? null : !parked}
-          onChanged={changed}
         />
       )}
     </div>
@@ -339,16 +312,14 @@ function TaskComposer({
   botId,
   busy,
   autoFocus,
-  onChanged,
 }: {
   composerRef: React.RefObject<ChatComposerHandle | null>;
   task: Task;
   botId: string;
   busy: boolean;
   autoFocus: boolean | null;
-  onChanged: () => Promise<void>;
 }) {
-  const mutations = useTaskMutations();
+  const actions = useTaskActions();
   const bot = useBotsStore((s) => s.fullBots[botId]);
   const loadBot = useBotsStore((s) => s.loadBot);
   const models = useBotsStore((s) => s.models);
@@ -362,30 +333,18 @@ function TaskComposer({
   if (!bot) return null;
 
   const send = async (submission: OwnerSubmission): Promise<OwnerSendOutcome> => {
-    try {
-      await mutations.reply.mutateAsync({
-        id: task.id,
-        text: submission.body,
-        ...(submission.attachments.length > 0
-          ? { attachments: submission.attachments.map((ref) => ref.uploadId) }
-          : {}),
-        ...(submission.tools ? { tools: submission.tools } : {}),
-        whenBusy: submission.whenBusy,
-      });
-      await onChanged();
-      return "sent";
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to send your reply"));
-      return "kept";
-    }
+    const sent = await actions.reply(task.id, {
+      text: submission.body,
+      ...(submission.attachments.length > 0
+        ? { attachments: submission.attachments.map((ref) => ref.uploadId) }
+        : {}),
+      ...(submission.tools ? { tools: submission.tools } : {}),
+      whenBusy: submission.whenBusy,
+    });
+    return sent ? "sent" : "kept";
   };
   const stop = async () => {
-    try {
-      await mutations.stop.mutateAsync(task.id);
-      await onChanged();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to stop the bot"));
-    }
+    await actions.stop(task.id);
   };
 
   return (

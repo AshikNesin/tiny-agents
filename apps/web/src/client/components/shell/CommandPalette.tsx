@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -29,12 +28,10 @@ import {
 } from "@groot/ui/command-menu";
 import { cn } from "@groot/ui/lib/utils";
 import type { BotListEntry } from "../../../shared/api/bots";
-import { errorMessage } from "../../lib/errors";
 import { parseQuickTask, type QuickTask } from "../../lib/task-quick-add";
-import { TASKS_KEY } from "../../lib/tasks-api";
 import { formatDue } from "../../pages/tasks/task-dates";
 import { DEFAULT_BOT_HINT, defaultFirst } from "../DefaultBotMark";
-import { useTaskMutations } from "../../queries/tasks";
+import { useTaskActions } from "../../queries/tasks";
 import { useHandOver } from "../../lib/use-hand-over";
 
 const ALL_TAB = "all";
@@ -77,8 +74,7 @@ export function CommandPalette({
   const open = useCommandPaletteStore((state) => state.open);
   const setOpen = useCommandPaletteStore((state) => state.setOpen);
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const mutations = useTaskMutations();
+  const { addTodo } = useTaskActions();
   const query = useCommandPaletteStore((state) => state.query);
   const setQuery = useCommandPaletteStore((state) => state.setQuery);
   const [tab, setTab] = useState(ALL_TAB);
@@ -119,24 +115,16 @@ export function CommandPalette({
       if (!parsed.title || busy) return;
       setBusy(true);
       setOpen(false);
-      try {
-        const task = await mutations.create.mutateAsync({
-          title: parsed.title,
-          ...(parsed.priority ? { priority: parsed.priority } : {}),
-          ...(parsed.due ? { dueAt: parsed.due.toISOString() } : {}),
-        });
-        await queryClient.invalidateQueries({ queryKey: TASKS_KEY });
+      const task = await addTodo(parsed);
+      if (task) {
         toast.success("To-do added", {
           description: task.title,
           action: { label: "Open", onClick: () => navigate(`/tasks/${task.id}`) },
         });
-      } catch (error) {
-        toast.error(errorMessage(error, "Failed to add the to-do"));
-      } finally {
-        setBusy(false);
       }
+      setBusy(false);
     },
-    [busy, mutations.create, navigate, queryClient, setOpen],
+    [busy, addTodo, navigate, setOpen],
   );
 
   const { baseItems, groupOf, destructive, needsYouValues, tabs } = useMemo(() => {

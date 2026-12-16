@@ -10,36 +10,29 @@ import { chatSessions } from "../../store/chats";
 import { tasksApi } from "../../lib/tasks-api";
 import { openWaits, type OpenWait } from "../../lib/tool-call-view";
 import { useToolLabels } from "../../lib/use-tool-labels";
-import { useTaskMutations, useTaskThread } from "../../queries/tasks";
+import { useTaskActions, useTaskThread } from "../../queries/tasks";
 import { HandoffSummary } from "../../components/HandoffSummary";
 import { ToolRow } from "../../components/chat-message/ToolRow";
 import { useAimApprovals } from "../../lib/approval-keys";
 
 export function useTaskOwnerActions(
   task: Task,
-  onChanged: () => Promise<void>,
   onResolved?: (taskId: number) => void,
 ): OwnerActions {
-  const mutations = useTaskMutations();
+  const actions = useTaskActions();
   return useMemo<OwnerActions>(
     () => ({
       decideApproval: async (taskId, decision, options = {}) => {
-        await mutations.decide.mutateAsync({ id: task.id, taskId, decision, ...options });
+        await actions.decide(task.id, taskId, { decision, ...options });
         onResolved?.(taskId);
-        await onChanged();
       },
       answerQuestions: async (taskId, answers) => {
-        await mutations.answer.mutateAsync({
-          id: task.id,
-          taskId,
-          ...(answers ? { answers } : { dismissed: true }),
-        });
+        await actions.answer(task.id, taskId, answers ? { answers } : { dismissed: true });
         onResolved?.(taskId);
-        await onChanged();
       },
       approvalIntent: (taskId) => tasksApi.approvalIntent({ params: { id: task.id, taskId } }),
     }),
-    [mutations.decide, mutations.answer, task.id, onChanged, onResolved],
+    [actions, task.id, onResolved],
   );
 }
 
@@ -55,30 +48,15 @@ function WaitsSkeleton() {
   );
 }
 
-export function TaskWaitsInPlace({
-  task,
-  onChanged,
-  aimed = false,
-}: {
-  task: Task;
-  onChanged: () => Promise<void>;
-  aimed?: boolean;
-}) {
+export function TaskWaitsInPlace({ task, aimed = false }: { task: Task; aimed?: boolean }) {
   const thread = useTaskThread(task.id);
-  const { refresh } = thread;
   const [resolvedIds, setResolvedIds] = useState<number[]>([]);
   const markResolved = useMemo(
     () => (taskId: number) =>
       setResolvedIds((current) => (current.includes(taskId) ? current : [...current, taskId])),
     [],
   );
-  const changed = useMemo(
-    () => async () => {
-      await Promise.all([refresh(), onChanged()]);
-    },
-    [refresh, onChanged],
-  );
-  const taskActions = useTaskOwnerActions(task, changed, markResolved);
+  const taskActions = useTaskOwnerActions(task, markResolved);
   const actions = useMemo(
     () => ({ ...taskActions, skipHint: "Or open the task and reply to skip these questions." }),
     [taskActions],

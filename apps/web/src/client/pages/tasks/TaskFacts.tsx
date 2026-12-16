@@ -1,17 +1,13 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { cn } from "@groot/ui/lib/utils";
 import type { Task, TaskPriority, TaskUpdateBody } from "../../../shared/api/tasks";
-import { errorMessage } from "../../lib/errors";
 import { parseDue } from "../../lib/task-quick-add";
-import { TASKS_KEY } from "../../lib/tasks-api";
 import { originLine } from "../../lib/task-inbox";
-import { useTaskMutations } from "../../queries/tasks";
+import { useTaskActions } from "../../queries/tasks";
 import { useBotsStore } from "../../store/bots";
 import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { DefaultBotMark, defaultFirst } from "../../components/DefaultBotMark";
@@ -27,26 +23,13 @@ const PRIORITIES: { value: TaskPriority; label: string }[] = (
   ["low", "medium", "high", "urgent"] as const
 ).map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }));
 
-function useSaveTask(task: Task, onChanged: () => Promise<void>) {
-  const client = useQueryClient();
-  const { update } = useTaskMutations();
-  return async (input: TaskUpdateBody) => {
-    const before = client.getQueryData<Task[]>(TASKS_KEY);
-    client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
-      tasks?.map((row) => (row.id === task.id ? { ...row, ...input } : row)),
-    );
-    try {
-      await update.mutateAsync({ id: task.id, input });
-      await onChanged();
-    } catch (error) {
-      client.setQueryData(TASKS_KEY, before);
-      toast.error(errorMessage(error, "Failed to save the task"));
-    }
-  };
+function useSaveTask(task: Task) {
+  const { save } = useTaskActions();
+  return (input: TaskUpdateBody) => save(task, input);
 }
 
-export function TaskTitle({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
-  const save = useSaveTask(task, onChanged);
+export function TaskTitle({ task }: { task: Task }) {
+  const save = useSaveTask(task);
   const [draft, setDraft] = useState<string | null>(null);
   const settled = useRef(false);
   const finish = (keep: boolean) => {
@@ -234,23 +217,12 @@ function NotesField({
   );
 }
 
-function BotField({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
-  const mutations = useTaskMutations();
+function BotField({ task }: { task: Task }) {
+  const actions = useTaskActions();
   const allBots = useBotsStore((state) => state.bots);
   const others = defaultFirst(allBots.filter((bot) => bot.id !== task.bot?.id));
 
-  const move = async (botId: string) => {
-    try {
-      const moved = await mutations.move.mutateAsync({ id: task.id, botId });
-      await onChanged();
-      const name = moved.bot?.name ?? "the bot";
-      toast.success(task.bot ? `Moved to ${name}` : `Handed to ${name}`);
-    } catch (error) {
-      toast.error(
-        errorMessage(error, task.bot ? "Failed to move the task" : "Failed to hand it over"),
-      );
-    }
-  };
+  const move = (botId: string) => actions.move(task, botId);
 
   return (
     <>
@@ -283,13 +255,13 @@ function BotField({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
   );
 }
 
-export function TaskFacts({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
-  const save = useSaveTask(task, onChanged);
+export function TaskFacts({ task }: { task: Task }) {
+  const save = useSaveTask(task);
   return (
     <dl className="border-border mx-auto grid w-full max-w-184 shrink-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start border-b px-4 py-2 text-ui">
       <dt className={FACT_LABEL}>Bot</dt>
       <dd className={FACT_VALUE}>
-        <BotField task={task} onChanged={onChanged} />
+        <BotField task={task} />
       </dd>
       <dt className={FACT_LABEL}>Due</dt>
       <dd className={FACT_VALUE}>

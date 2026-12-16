@@ -14,12 +14,11 @@ import { Button } from "@groot/ui/button";
 import { Textarea } from "@groot/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { cn } from "@groot/ui/lib/utils";
-import { errorMessage } from "../../lib/errors";
 import { prefersCoarsePointer } from "../../lib/composer-browser";
 import { isMac } from "../../lib/platform";
 import { parseQuickTask } from "../../lib/task-quick-add";
 import { useHandOver } from "../../lib/use-hand-over";
-import { useTaskMutations } from "../../queries/tasks";
+import { useTaskActions } from "../../queries/tasks";
 import { useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
 import { DefaultBotMark, defaultFirst } from "../../components/DefaultBotMark";
@@ -40,19 +39,17 @@ const QUIET_BUTTON = "text-muted-foreground h-7 rounded-lg px-2 text-ui font-nor
 export function HandOver({
   bots,
   only,
-  onChanged,
   field,
   autoFocus,
   onArrowDown,
 }: {
   bots: readonly { id: string; name: string; isDefault: boolean }[];
   only: string | null;
-  onChanged: () => Promise<unknown>;
   field: RefObject<HTMLTextAreaElement | null>;
   autoFocus: boolean | null;
   onArrowDown?: () => void;
 }) {
-  const mutations = useTaskMutations();
+  const actions = useTaskActions();
   const [text, setTextState] = useState("");
   const [picks, setPicks] = useState<PickedMention[]>([]);
   const [caret, setCaret] = useState(0);
@@ -129,7 +126,6 @@ export function HandOver({
       setPicks([]);
       setBotId(null);
       setWatching(false);
-      await onChanged();
     }
     setBusy(false);
   };
@@ -138,20 +134,11 @@ export function HandOver({
     const parsed = parseQuickTask(text.trim());
     if (!parsed.title || busy) return;
     setBusy(true);
-    try {
-      await mutations.create.mutateAsync({
-        title: parsed.title,
-        ...(parsed.priority ? { priority: parsed.priority } : {}),
-        ...(parsed.due ? { dueAt: parsed.due.toISOString() } : {}),
-      });
+    if (await actions.addTodo(parsed)) {
       setTextState("");
       setPicks([]);
-      await onChanged();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to add the to-do"));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   return (

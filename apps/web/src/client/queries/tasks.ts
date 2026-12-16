@@ -1,13 +1,12 @@
 import type { DismissReason } from "../../shared/checkin";
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "zustand";
 import { toast } from "sonner";
 import type {
   Task,
   TaskAnswerBody,
   TaskApprovalBody,
-  TaskCreateBody,
   TaskHandOverBody,
   TaskReplyBody,
   TaskUpdateBody,
@@ -16,11 +15,13 @@ import type { TaskStatus } from "../../shared/machines/task";
 import { TASKS_KEY, tasksApi } from "../lib/tasks-api";
 import { isHeld, undoableDelete } from "../lib/held-delete";
 import { errorMessage } from "../lib/errors";
+import type { QuickTask } from "../lib/task-quick-add";
+import { taskState } from "../../shared/task-state";
 import { inboxSections, needsYouCount, type WaitStarts } from "../lib/task-inbox";
 import type { CodeHandoff } from "../../shared/api/t3code";
 import { onTasksChanged, useBotsStore } from "../store/bots";
 import { chatSessions } from "../store/chats";
-import { RESOURCE_MUTATION, RESOURCE_QUERY, useResource } from "./resource";
+import { RESOURCE_QUERY, useResource } from "./resource";
 import { useHandoffs, useT3CodeStatus } from "./t3code";
 
 const BUSY_POLL_MS = 3_000;
@@ -103,78 +104,6 @@ export function useTaskThread(id: string) {
   return resource;
 }
 
-export function useTaskMutations() {
-  const create = useMutation({
-    mutationFn: (input: TaskCreateBody) => tasksApi.create({ body: input }),
-    ...RESOURCE_MUTATION,
-  });
-  const update = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: TaskUpdateBody }) =>
-      tasksApi.update({ params: { id }, body: input }),
-    ...RESOURCE_MUTATION,
-  });
-  const remove = useMutation({
-    mutationFn: (id: string) => tasksApi.remove({ params: { id } }),
-    ...RESOURCE_MUTATION,
-  });
-  const handOver = useMutation({
-    mutationFn: (input: TaskHandOverBody) => tasksApi.handOver({ body: input }),
-    ...RESOURCE_MUTATION,
-  });
-  const reply = useMutation({
-    mutationFn: ({ id, ...body }: { id: string } & TaskReplyBody) =>
-      tasksApi.reply({ params: { id }, body }),
-    ...RESOURCE_MUTATION,
-  });
-  const withdraw = useMutation({
-    mutationFn: ({ id, requestId }: { id: string; requestId: string }) =>
-      tasksApi.withdraw({ params: { id, requestId } }),
-    ...RESOURCE_MUTATION,
-  });
-  const stop = useMutation({
-    mutationFn: (id: string) => tasksApi.stop({ params: { id } }),
-    ...RESOURCE_MUTATION,
-  });
-  const decide = useMutation({
-    mutationFn: ({ id, taskId, ...body }: { id: string; taskId: number } & TaskApprovalBody) =>
-      tasksApi.decide({ params: { id, taskId }, body }),
-    ...RESOURCE_MUTATION,
-  });
-  const answer = useMutation({
-    mutationFn: ({ id, taskId, ...body }: { id: string; taskId: number } & TaskAnswerBody) =>
-      tasksApi.answer({ params: { id, taskId }, body }),
-    ...RESOURCE_MUTATION,
-  });
-  const start = useMutation({
-    mutationFn: (id: string) => tasksApi.start({ params: { id } }),
-    ...RESOURCE_MUTATION,
-  });
-  const dismiss = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason?: DismissReason }) =>
-      tasksApi.dismiss({ params: { id }, body: reason ? { reason } : {} }),
-    ...RESOURCE_MUTATION,
-  });
-  const move = useMutation({
-    mutationFn: ({ id, botId }: { id: string; botId: string }) =>
-      tasksApi.move({ params: { id }, body: { botId } }),
-    ...RESOURCE_MUTATION,
-  });
-  return {
-    create,
-    update,
-    remove,
-    handOver,
-    reply,
-    withdraw,
-    stop,
-    decide,
-    answer,
-    start,
-    dismiss,
-    move,
-  };
-}
-
 const NO_BOTS: ReadonlySet<string> = new Set();
 
 export function useWorkingBotIds(enabled: boolean): ReadonlySet<string> {
@@ -189,7 +118,9 @@ export function useWorkingBotIds(enabled: boolean): ReadonlySet<string> {
 
 export const usePaletteTasks = (enabled: boolean) => useTasks(enabled).latest;
 
-function setTaskStatus(tasks: Task[] | undefined, id: string, patch: Partial<Task>) {
+const TASKS_PREFIX = ["tasks"] as const;
+
+function patchTask(tasks: Task[] | undefined, id: string, patch: Partial<Task>) {
   return tasks?.map((task) => (task.id === id ? { ...task, ...patch } : task));
 }
 
@@ -198,80 +129,145 @@ function reopenedStatus(task: Pick<Task, "bot">): TaskStatus {
 }
 
 function reopenedState(task: Task): Task["state"] {
-  if (!task.bot) return "todo";
-  return task.result ? "review" : "working";
+  return taskState({
+    status: reopenedStatus(task),
+    delegated: task.bot !== null || task.conversationId !== null,
+    started: task.conversationId !== null,
+    busy: false,
+    waits: task.waits.approvals + task.waits.questions,
+    trouble: task.trouble,
+    waitingFor: task.waitingFor,
+    result: task.result,
+  });
 }
 
-function useStatusChange(
-  label: string,
-  to: (task: Task) => Pick<Task, "status" | "state" | "completedAt">,
-): (task: Task) => void {
-  const client = useQueryClient();
-  return (task: Task) => {
-    const before = client.getQueryData<Task[]>(TASKS_KEY);
-    const refresh = () => client.invalidateQueries({ queryKey: TASKS_KEY });
-    const next = to(task);
-    client.setQueryData<Task[]>(TASKS_KEY, (tasks) => setTaskStatus(tasks, task.id, next));
-    const changed = tasksApi
-      .update({ params: { id: task.id }, body: { status: next.status } })
-      .then(
-        () => true,
-        (error: unknown) => {
-          client.setQueryData(TASKS_KEY, before);
-          toast.error(errorMessage(error, "Failed to update the task"));
-          return false;
-        },
-      )
-      .finally(() => void refresh());
-    const undo = async () => {
-      if (!(await changed)) return;
-      client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
-        setTaskStatus(tasks, task.id, {
-          status: task.status,
-          state: task.state,
-          completedAt: task.completedAt,
-        }),
-      );
-      try {
-        await tasksApi.update({ params: { id: task.id }, body: { status: task.status } });
-      } catch (error) {
-        toast.error(errorMessage(error, "Failed to undo"));
-      }
+function taskActions(client: QueryClient) {
+  const refresh = () => client.invalidateQueries({ queryKey: TASKS_PREFIX });
+  const patch = (id: string, change: Partial<Task>) =>
+    client.setQueryData<Task[]>(TASKS_KEY, (tasks) => patchTask(tasks, id, change));
+
+  const attempt = async <T>(failed: string, call: () => Promise<T>): Promise<T | null> => {
+    try {
+      const result = await call();
       await refresh();
+      return result;
+    } catch (error) {
+      toast.error(errorMessage(error, failed));
+      return null;
+    }
+  };
+  const settled = async <T>(call: () => Promise<T>): Promise<T> => {
+    const result = await call();
+    await refresh();
+    return result;
+  };
+  const done = () => true as const;
+
+  const changeStatus =
+    (label: string, to: (task: Task) => Pick<Task, "status" | "state" | "completedAt">) =>
+    (task: Task) => {
+      const before = client.getQueryData<Task[]>(TASKS_KEY);
+      const next = to(task);
+      patch(task.id, next);
+      const changed = tasksApi
+        .update({ params: { id: task.id }, body: { status: next.status } })
+        .then(
+          () => true,
+          (error: unknown) => {
+            client.setQueryData(TASKS_KEY, before);
+            toast.error(errorMessage(error, "Failed to update the task"));
+            return false;
+          },
+        )
+        .finally(() => void refresh());
+      const undo = async () => {
+        if (!(await changed)) return;
+        patch(task.id, { status: task.status, state: task.state, completedAt: task.completedAt });
+        const undone = await attempt("Failed to undo", () =>
+          tasksApi.update({ params: { id: task.id }, body: { status: task.status } }),
+        );
+        if (undone === null) await refresh();
+      };
+      toast(label, { action: { label: "Undo", onClick: () => void undo() } });
     };
-    toast(label, { action: { label: "Undo", onClick: () => void undo() } });
+
+  return {
+    markDone: changeStatus("Marked done", () => ({
+      status: "done",
+      state: "done",
+      completedAt: new Date().toISOString(),
+    })),
+    reopen: changeStatus("Reopened", (task) => ({
+      status: reopenedStatus(task),
+      state: reopenedState(task),
+      completedAt: null,
+    })),
+    remove: (task: Task) =>
+      undoableDelete({
+        key: heldKey(task.id),
+        title: "Deleted",
+        description: task.title,
+        hide: () =>
+          client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
+            tasks?.filter((row) => row.id !== task.id),
+          ),
+        remove: (options) => tasksApi.remove({ params: { id: task.id }, ...options }),
+        failed: "Failed to delete the task",
+        refresh: () => void refresh(),
+      }),
+    save: async (task: Task, input: TaskUpdateBody) => {
+      const before = client.getQueryData<Task[]>(TASKS_KEY);
+      patch(task.id, input);
+      const saved = await attempt("Failed to save the task", () =>
+        tasksApi.update({ params: { id: task.id }, body: input }),
+      );
+      if (saved === null) client.setQueryData(TASKS_KEY, before);
+    },
+    move: async (task: Pick<Task, "id" | "bot">, botId: string) => {
+      const moved = await attempt(
+        task.bot ? "Failed to move the task" : "Failed to hand it over",
+        () => tasksApi.move({ params: { id: task.id }, body: { botId } }),
+      );
+      if (!moved) return;
+      const name = moved.bot?.name ?? "the bot";
+      toast.success(task.bot ? `Moved to ${name}` : `Handed to ${name}`);
+    },
+    addTodo: (todo: QuickTask) =>
+      attempt("Failed to add the to-do", () =>
+        tasksApi.create({
+          body: {
+            title: todo.title,
+            ...(todo.priority ? { priority: todo.priority } : {}),
+            ...(todo.due ? { dueAt: todo.due.toISOString() } : {}),
+          },
+        }),
+      ),
+    handOver: (body: TaskHandOverBody) =>
+      attempt("Failed to hand this over", () => tasksApi.handOver({ body })),
+    start: (task: Task) =>
+      attempt("Failed to start it", () => tasksApi.start({ params: { id: task.id } })),
+    dismiss: (task: Task, reason?: DismissReason) =>
+      attempt("Failed to dismiss it", () =>
+        tasksApi.dismiss({ params: { id: task.id }, body: reason ? { reason } : {} }),
+      ),
+    reply: (id: string, body: TaskReplyBody) =>
+      attempt("Failed to send your reply", () =>
+        tasksApi.reply({ params: { id }, body }).then(done),
+      ),
+    stop: (id: string) =>
+      attempt("Failed to stop the bot", () => tasksApi.stop({ params: { id } }).then(done)),
+    withdraw: (id: string, requestId: string) =>
+      attempt("Failed to cancel the message", () =>
+        tasksApi.withdraw({ params: { id, requestId } }).then(done),
+      ),
+    decide: (id: string, taskId: number, body: TaskApprovalBody) =>
+      settled(() => tasksApi.decide({ params: { id, taskId }, body })),
+    answer: (id: string, taskId: number, body: TaskAnswerBody) =>
+      settled(() => tasksApi.answer({ params: { id, taskId }, body })),
   };
 }
 
-export function useMarkDone(): (task: Task) => void {
-  return useStatusChange("Marked done", () => ({
-    status: "done",
-    state: "done",
-    completedAt: new Date().toISOString(),
-  }));
-}
-
-export function useReopen(): (task: Task) => void {
-  return useStatusChange("Reopened", (task) => ({
-    status: reopenedStatus(task),
-    state: reopenedState(task),
-    completedAt: null,
-  }));
-}
-
-export function useDeleteTask(): (task: Task) => void {
+export function useTaskActions(): ReturnType<typeof taskActions> {
   const client = useQueryClient();
-  return (task: Task) =>
-    undoableDelete({
-      key: heldKey(task.id),
-      title: "Deleted",
-      description: task.title,
-      hide: () =>
-        client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
-          tasks?.filter((row) => row.id !== task.id),
-        ),
-      remove: (options) => tasksApi.remove({ params: { id: task.id }, ...options }),
-      failed: "Failed to delete the task",
-      refresh: () => void client.invalidateQueries({ queryKey: TASKS_KEY }),
-    });
+  return useMemo(() => taskActions(client), [client]);
 }

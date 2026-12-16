@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useHotkey } from "@groot/ui/hotkeys";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
 import { ArrowUpRight, Check, CheckCircle2, ChevronDown } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
@@ -17,16 +16,9 @@ import { cn } from "@groot/ui/lib/utils";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type { ReactNode } from "react";
 import type { Task } from "../../../shared/api/tasks";
-import { errorMessage } from "../../lib/errors";
 import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
-import {
-  useMarkDone,
-  useReopen,
-  useTaskInbox,
-  useTaskMutations,
-  useWaitsSettled,
-} from "../../queries/tasks";
+import { useTaskActions, useTaskInbox, useWaitsSettled } from "../../queries/tasks";
 import { PageKeys, useApprovalCommands, type KeyCommand } from "../../components/keys";
 import { useBotsStore } from "../../store/bots";
 import { PageHeader } from "@groot/shell/components/layout/PageHeader";
@@ -80,7 +72,7 @@ export function Tasks() {
   const navigate = useNavigate();
   const { resource, sections: allSections } = useTaskInbox();
   const { refresh } = resource;
-  const mutations = useTaskMutations();
+  const actions = useTaskActions();
   const bots = useBotsStore((s) => s.bots);
   const tab = tabOf(params.get("tab"));
   const setParam = (key: string, value: string | null) =>
@@ -108,29 +100,17 @@ export function Tasks() {
   const scheduled = useScheduled(only);
   const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
-  const markDone = useMarkDone();
-  const reopen = useReopen();
   const toggle = async (task: Task) => {
-    if (task.status !== "done") markDone(task);
-    else reopen(task);
+    if (task.status !== "done") actions.markDone(task);
+    else actions.reopen(task);
   };
 
   const startSuggested = async (task: Task) => {
-    try {
-      await mutations.start.mutateAsync(task.id);
-      await refresh();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to start it"));
-    }
+    await actions.start(task);
   };
 
   const dismiss = async (task: Task, reason?: DismissReason) => {
-    try {
-      await mutations.dismiss.mutateAsync({ id: task.id, ...(reason ? { reason } : {}) });
-      await refresh();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to dismiss it"));
-    }
+    await actions.dismiss(task, reason);
   };
 
   const rows = useMemo(
@@ -224,7 +204,6 @@ export function Tasks() {
         <HandOver
           bots={bots}
           only={only}
-          onChanged={refresh}
           field={box}
           autoFocus={arrival === null ? null : arrival === "box"}
           onArrowDown={rows.length > 0 ? enterList : undefined}
@@ -343,7 +322,6 @@ export function Tasks() {
                           state={section.state}
 
                           onToggle={toggle}
-                          onChanged={refresh}
                           suggestions={suggestions}
                         />
                       ))}
@@ -368,19 +346,18 @@ interface InboxItemProps {
   row: InboxRow;
   state: InboxSection["state"];
   onToggle: (task: Task) => Promise<void>;
-  onChanged: () => Promise<void>;
   suggestions: SuggestionActions;
   highlighted: boolean;
 }
 
-function InboxItem({ row, state, highlighted, onToggle, onChanged, suggestions }: InboxItemProps) {
+function InboxItem({ row, state, highlighted, onToggle, suggestions }: InboxItemProps) {
   if (row.kind === "task" && row.task.state === "suggested") {
     return <SuggestionRow task={row.task} highlighted={highlighted} {...suggestions} />;
   }
   if (row.kind === "task" && row.task.state === "needs_you") {
     return (
       <NeedsYouTaskCard task={row.task} highlighted={highlighted}>
-        <TaskWaitsInPlace task={row.task} onChanged={onChanged} aimed={highlighted} />
+        <TaskWaitsInPlace task={row.task} aimed={highlighted} />
       </NeedsYouTaskCard>
     );
   }
