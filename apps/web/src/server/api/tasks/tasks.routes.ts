@@ -122,7 +122,13 @@ router.on(E.dismiss, "signedIn", async (c) => {
 router.on(E.decide, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const choice = await parseBody(c, taskApprovalSchema);
-  await decideTaskApproval(tasksHost(), id, parseWaitId(c.req.param("taskId")), choice);
+  await decideTaskApproval(
+    tasksHost(),
+    id,
+    parseWaitId(c.req.param("taskId")),
+    choice,
+    c.get("viewer"),
+  );
   return reply(c, { decided: choice.decision });
 });
 

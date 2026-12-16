@@ -21,13 +21,12 @@ import { NEXT_LOOK, NOTHING_NEW, isNothingNew, sameTitle } from "../../../shared
 import { CLOSE_MARK, WAITING_MARK, splitReply } from "../../../shared/task-state";
 import { trustOf } from "../../../shared/autonomy";
 import { taskReportRequestId, taskReportText } from "../../../shared/task-report";
-import { onOwnerWait, withdrawFromConversation } from "../bots/bots.chat";
+import { openConversation, type ApprovalChoice, type BotChat } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
-import { getBot } from "../bots/bots.service";
-import { writeIntent } from "../bots/tool-intent";
 import type { ApprovalIntent } from "../../../shared/api/bots";
-import { rememberApproval, withPickedTools, type ApprovalChoice } from "../bots/chats.service";
+import { withPickedTools } from "../bots/chats.service";
+import type { Viewer } from "../people/access";
 import { ownerUserId } from "../people/people.service";
 import type { SideCaller } from "../bots/side-call";
 import { routeRequest, type RecentTask, type RouteCandidate } from "./tasks.router";
@@ -61,11 +60,13 @@ type TaskWorkRuntime = Pick<
   | "setYolo"
   | "listCapabilities"
   | "readChat"
+  | "readChatPage"
   | "busyConversations"
   | "pendingApprovals"
   | "pendingQuestions"
   | "decideApproval"
   | "answerQuestions"
+  | "dismissQuestions"
   | "abort"
   | "withdraw"
 >;
@@ -467,9 +468,13 @@ export async function replyToTask(
   return viewTask(await requireTask(id), host.runtime);
 }
 
-export async function stopTask(host: TasksHost, id: string): Promise<void> {
+async function taskConversation(host: TasksHost, id: string): Promise<BotChat> {
   const row = await delegated(id);
-  await host.runtime.abort(conversationRef(row.conversationId));
+  return openConversation(row.botId, row.conversationId, host.runtime);
+}
+
+export async function stopTask(host: TasksHost, id: string): Promise<void> {
+  await (await taskConversation(host, id)).abort();
   announceTasksChanged();
 }
 
@@ -478,12 +483,7 @@ export async function withdrawTaskMessage(
   id: string,
   requestId: string,
 ): Promise<{ withdrawn: true }> {
-  const row = await delegated(id);
-  const result = await withdrawFromConversation(
-    host.runtime,
-    conversationRef(row.conversationId),
-    requestId,
-  );
+  const result = await (await taskConversation(host, id)).withdraw(requestId);
   announceTasksChanged();
   return result;
 }
@@ -552,20 +552,10 @@ export async function decideTaskApproval(
   host: TasksHost,
   id: string,
   taskId: number,
-  choice: ApprovalChoice & { grant?: boolean },
+  choice: ApprovalChoice,
+  viewer: Viewer,
 ): Promise<void> {
-  const row = await delegated(id);
-  const ref = conversationRef(row.conversationId);
-  await rememberApproval(await getBot(row.botId), choice, async () =>
-    (await host.runtime.readChat(ref)).messages
-      .flatMap((message) => message.toolCalls ?? [])
-      .find((call) => call.taskId === taskId),
-  );
-  await onOwnerWait(() =>
-    choice.grant
-      ? host.runtime.decideApproval(ref, taskId, choice.decision, { grant: true })
-      : host.runtime.decideApproval(ref, taskId, choice.decision),
-  );
+  await (await taskConversation(host, id)).decide(taskId, choice, viewer);
   announceTasksChanged();
 }
 
@@ -574,13 +564,7 @@ export async function taskApprovalIntent(
   id: string,
   taskId: number,
 ): Promise<ApprovalIntent> {
-  const row = await delegated(id);
-  const call = (await host.runtime.readChat(conversationRef(row.conversationId))).messages
-    .flatMap((message) => message.toolCalls ?? [])
-    .find((toolCall) => toolCall.taskId === taskId);
-  if (!call) throw Boom.notFound("No such approval");
-  const bot = await getBot(row.botId);
-  return { intent: await writeIntent(call, { id: bot.id, modelId: bot.modelId }) };
+  return (await taskConversation(host, id)).intent(taskId);
 }
 
 export async function answerTaskQuestions(
@@ -589,10 +573,7 @@ export async function answerTaskQuestions(
   taskId: number,
   answers: OwnerAnswer[] | null,
 ): Promise<void> {
-  const row = await delegated(id);
-  await onOwnerWait(() =>
-    host.runtime.answerQuestions(conversationRef(row.conversationId), taskId, answers),
-  );
+  await (await taskConversation(host, id)).answer(taskId, answers);
   announceTasksChanged();
 }
 

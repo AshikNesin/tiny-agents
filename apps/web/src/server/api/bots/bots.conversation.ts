@@ -275,9 +275,13 @@ export async function startBotConversation(
 export async function reconcileBotConversation(
   id: string,
   rt: Pick<BotConversationRuntime, "configure" | "catalog">,
+  waiting?: ConversationRef,
 ): Promise<Bot> {
   const row = await findBotRow(id);
-  await rt.configure(conversationRef(row.conversationId), await rowConfig(row, rt));
+  const config = await rowConfig(row, rt);
+  const main = conversationRef(row.conversationId);
+  await rt.configure(main, config);
+  if (waiting !== undefined && waiting !== main) await rt.configure(waiting, config);
   return toBot(row);
 }
 

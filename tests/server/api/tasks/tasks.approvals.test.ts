@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
-import type { ChatState } from "@tiny-agents/agent";
+import type { AgentRuntime, ChatState } from "@tiny-agents/agent";
 import { bots, db } from "../../../../apps/web/src/server/db";
 import { conversationRef } from "../../../../apps/web/src/server/api/bots/bots.conversation";
 import {
@@ -12,7 +12,16 @@ import {
   taskApprovalIntent,
   type TasksHost,
 } from "../../../../apps/web/src/server/api/tasks/tasks.work";
-import { closeAppRuntime, openAppRuntime, resetAppTables, seedBot } from "../../fixtures";
+import {
+  closeAppRuntime,
+  createFakeRuntime,
+  installFakeRuntime,
+  resetAppTables,
+  seedBot,
+  type FakeRuntime,
+} from "../../fixtures";
+
+const OWNER = { kind: "owner", userId: 1 } as const;
 
 const waiting = (name: string, extra: Record<string, unknown> = {}): ChatState =>
   ({
@@ -30,19 +39,18 @@ const waiting = (name: string, extra: Record<string, unknown> = {}): ChatState =
     queued: [],
   }) as ChatState;
 
-function host(chat: ChatState) {
-  const decided: unknown[][] = [];
-  const fake = {
-    runtime: {
-      readChat: async () => chat,
-      decideApproval: async (...args: unknown[]) => {
-        decided.push(args);
-      },
+function host(chat: ChatState): { fake: TasksHost; runtime: FakeRuntime } {
+  const runtime = installFakeRuntime(
+    createFakeRuntime({ readChat: vi.fn<AgentRuntime["readChat"]>(async () => chat) }),
+  );
+  return {
+    fake: {
+      runtime,
+      sideCaller: undefined,
+      channel: { post: async () => ({ conversationId: 1 }) },
     },
-    sideCaller: undefined,
-    channel: { post: async () => undefined },
-  } as unknown as TasksHost;
-  return { fake, decided };
+    runtime,
+  };
 }
 
 async function handedTask(toolPermissions: Record<string, string> = {}) {
@@ -57,7 +65,6 @@ const permissionsOf = async (id: string) =>
 
 describe("answering a task's approval", () => {
   beforeEach(async () => {
-    await openAppRuntime();
     await resetAppTables();
   });
   afterEach(async () => {
@@ -76,32 +83,64 @@ describe("answering a task's approval", () => {
 
   it("allows the tool from then on when the owner says 'always allow'", async () => {
     const { bot, task } = await handedTask({ send_email: "ask" });
-    const { fake, decided } = host(waiting("send_email"));
+    const { fake, runtime } = host(waiting("send_email"));
 
-    await decideTaskApproval(fake, task.id, 7, { decision: "approved", alwaysAllow: "send_email" });
+    await decideTaskApproval(
+      fake,
+      task.id,
+      7,
+      { decision: "approved", alwaysAllow: "send_email" },
+      OWNER,
+    );
 
     expect(await permissionsOf(bot.id)).toEqual({ send_email: "allow" });
-    expect(decided).toEqual([[conversationRef("77"), 7, "approved"]]);
+    expect(runtime.decideApproval.mock.calls).toEqual([[conversationRef("77"), 7, "approved"]]);
+  });
+
+  it("lets the task's own running conversation use the tool at once after 'always allow'", async () => {
+    const { task } = await handedTask({ send_email: "ask" });
+    const { fake, runtime } = host(waiting("send_email"));
+
+    await decideTaskApproval(
+      fake,
+      task.id,
+      7,
+      { decision: "approved", alwaysAllow: "send_email" },
+      OWNER,
+    );
+
+    const taskConfigs = runtime.configure.mock.calls
+      .filter(([ref]) => ref === conversationRef("77"))
+      .map(([, config]) => config.capabilities?.permissions?.send_email);
+    expect(taskConfigs).toEqual(["allow"]);
   });
 
   it("refuses 'always allow' for a vault use and decides nothing", async () => {
     const { bot, task } = await handedTask({ send_email: "ask" });
-    const { fake, decided } = host(waiting("send_email", { vault: { item: "Bank" } }));
+    const { fake, runtime } = host(waiting("send_email", { vault: { item: "Bank" } }));
 
     await expect(
-      decideTaskApproval(fake, task.id, 7, { decision: "approved", alwaysAllow: "send_email" }),
+      decideTaskApproval(
+        fake,
+        task.id,
+        7,
+        { decision: "approved", alwaysAllow: "send_email" },
+        OWNER,
+      ),
     ).rejects.toThrow("Vault uses can't be always allowed");
 
     expect(await permissionsOf(bot.id)).toEqual({ send_email: "ask" });
-    expect(decided).toEqual([]);
+    expect(runtime.decideApproval).not.toHaveBeenCalled();
   });
 
   it("passes a vault grant through to the runtime", async () => {
     const { task } = await handedTask();
-    const { fake, decided } = host(waiting("send_email"));
+    const { fake, runtime } = host(waiting("send_email"));
 
-    await decideTaskApproval(fake, task.id, 7, { decision: "approved", grant: true });
+    await decideTaskApproval(fake, task.id, 7, { decision: "approved", grant: true }, OWNER);
 
-    expect(decided).toEqual([[conversationRef("77"), 7, "approved", { grant: true }]]);
+    expect(runtime.decideApproval.mock.calls).toEqual([
+      [conversationRef("77"), 7, "approved", { grant: true }],
+    ]);
   });
 });

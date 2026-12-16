@@ -1,12 +1,10 @@
-import { ownerToolPermissions, setOwnerToolPermissions } from "./tool-permissions";
+import { ownerToolPermissions } from "./tool-permissions";
 import { eq } from "drizzle-orm";
-import { gatedCall } from "@tiny-agents/agent/wire";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import {
   authoredText,
   type AgentRuntime,
-  type ChatToolCall,
   type OwnerAnswer,
   type ToolImage,
 } from "@tiny-agents/agent";
@@ -18,24 +16,22 @@ import {
   submitToBot,
   reconcileBotConversation,
 } from "./bots.conversation";
-import { openBotChat } from "./bots.chat";
+import { openBotChat, type ApprovalChoice } from "./bots.chat";
 import { conversationRef } from "./bots.conversation";
 import type { ChatHistoryDTO } from "./bots.schema";
 import { findPastChat, leaveChat } from "./chats.history";
 import { deliverMentions, type MentionSender } from "./bots.delivery";
 import { publishBotChatEvent } from "./bots.events";
 import { previewText } from "./bots.list";
-import { requireApprovalAnswer, type Viewer } from "../people/access";
+import type { Viewer } from "../people/access";
 import { authorOf } from "../people/people.service";
 import { getBot, updateBotRow, type BotAgentRuntime } from "./bots.service";
 import type {
   ApprovalIntent,
-  Bot,
   ChatSearchHit,
   ChatSearchResult,
   YoloState,
 } from "../../../shared/api/bots";
-import { writeIntent } from "./tool-intent";
 import { withToolPicks } from "../../../shared/tool-picks";
 import type { ToolChoice } from "../../../shared/api/bots";
 import { getConnectionManager } from "../connections/connections.manager";
@@ -270,75 +266,21 @@ export async function continuePastChat(
   return reconcileBotConversation(id, rt);
 }
 
-export interface ApprovalChoice {
-  decision: "approved" | "denied";
-  alwaysAllow?: string;
-  everyBot?: boolean;
-}
-
-export async function rememberApproval(
-  bot: Pick<Bot, "id" | "toolPermissions">,
-  input: ApprovalChoice,
-  waitingCall: () => Promise<ChatToolCall | undefined>,
-  rt: BotAgentRuntime = runtime(),
-): Promise<void> {
-  const waiting =
-    input.decision === "approved" && input.alwaysAllow ? await waitingCall() : undefined;
-  const call = waiting && { ...waiting, name: gatedCall(waiting).name };
-  if (!call) return;
-  if (call.name !== input.alwaysAllow) {
-    throw Boom.badRequest(
-      `"Always allow" must name the tool being approved (${call.name})`,
-      undefined,
-      "ALWAYS_ALLOW_MISMATCH",
-    );
-  }
-  if (call.vault) throw Boom.badRequest("Vault uses can't be always allowed");
-  if (input.everyBot) {
-    await setOwnerToolPermissions({ ...(await ownerToolPermissions()), [call.name]: "allow" });
-    const { [call.name]: _own, ...toolPermissions } = bot.toolPermissions;
-    await updateBotRow(bot.id, { toolPermissions: JSON.stringify(toolPermissions) });
-  } else {
-    const toolPermissions = { ...bot.toolPermissions, [call.name]: "allow" as const };
-    await updateBotRow(bot.id, { toolPermissions: JSON.stringify(toolPermissions) });
-  }
-  await reconcileBotConversation(bot.id, rt);
-}
-
 export async function decideApproval(
   id: string,
-  input: {
-    taskId: number;
-    decision: "approved" | "denied";
-    alwaysAllow?: string;
-    everyBot?: boolean;
-    grant?: boolean;
-  },
-  rt: BotAgentRuntime = runtime(),
+  input: ApprovalChoice & { taskId: number },
+  rt: BotAgentRuntime,
   viewer: Viewer,
 ) {
-  const chat = await openBotChat(id, rt);
-  const { bot } = chat;
-  const waitingCall = async () =>
-    (await chat.read()).messages
-      .flatMap((message) => message.toolCalls ?? [])
-      .find((toolCall) => toolCall.taskId === input.taskId);
-  await requireApprovalAnswer(viewer, input, waitingCall);
-  await rememberApproval(bot, input, waitingCall, rt);
-  await chat.decideApproval(input.taskId, input.decision, { grant: input.grant });
+  await (await openBotChat(id, rt)).decide(input.taskId, input, viewer);
 }
 
 export async function approvalIntent(
   id: string,
   taskId: number,
-  rt: BotAgentRuntime = runtime(),
+  rt: BotAgentRuntime,
 ): Promise<ApprovalIntent> {
-  const chat = await openBotChat(id, rt);
-  const call = (await chat.read()).messages
-    .flatMap((message) => message.toolCalls ?? [])
-    .find((toolCall) => toolCall.taskId === taskId);
-  if (!call) throw Boom.notFound("No such approval");
-  return { intent: await writeIntent(call, { id: chat.bot.id, modelId: chat.bot.modelId }) };
+  return (await openBotChat(id, rt)).intent(taskId);
 }
 
 export async function setYolo(
@@ -356,7 +298,7 @@ export async function setYolo(
 export async function answerQuestions(
   id: string,
   input: { taskId: number; answers: OwnerAnswer[] | null },
-  rt: BotAgentRuntime = runtime(),
+  rt: BotAgentRuntime,
   viewer: Viewer,
 ) {
   const chat = await openBotChat(id, rt);
@@ -364,5 +306,5 @@ export async function answerQuestions(
     viewer.kind === "guest" && chat.row.guests?.length
       ? `${(await authorOf(viewer.userId)).name} (guest)`
       : undefined;
-  await chat.answerQuestions(input.taskId, input.answers, answeredBy);
+  await chat.answer(input.taskId, input.answers, answeredBy);
 }

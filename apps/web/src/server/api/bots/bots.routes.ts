@@ -249,14 +249,14 @@ router.on(E.decideApproval, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const taskId = parseTaskId(c.req.param("taskId"));
   const payload = await parseBody(c, approvalSchema);
-  await chatsService.decideApproval(id, { taskId, ...payload }, undefined, c.get("viewer"));
+  await chatsService.decideApproval(id, { taskId, ...payload }, getAgentRuntime(), c.get("viewer"));
   return reply(c, { decided: payload.decision });
 });
 
 router.on(E.approvalIntent, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const taskId = parseTaskId(c.req.param("taskId"));
-  return reply(c, await chatsService.approvalIntent(id, taskId));
+  return reply(c, await chatsService.approvalIntent(id, taskId, getAgentRuntime()));
 });
 
 router.on(E.answerQuestions, "signedIn", async (c) => {
@@ -266,7 +266,7 @@ router.on(E.answerQuestions, "signedIn", async (c) => {
   await chatsService.answerQuestions(
     id,
     { taskId, answers: payload.answers ?? null },
-    undefined,
+    getAgentRuntime(),
     c.get("viewer"),
   );
   return reply(c, payload.answers ? { answered: true } : { dismissed: true });
