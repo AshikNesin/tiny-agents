@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.9
+
+### Patch Changes
+
+- Adding or removing a connection no longer asks for your password
+
 ## 0.33.8
 
 ### Patch Changes
