@@ -1,26 +1,67 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
-import type { OrchestratorOutput } from "@tiny-agents/t3code";
 import { handoffMachine, type HandoffStatus } from "../../../shared/machines/handoff";
-import type { HandoffPullRequest, HandoffThread } from "../../../shared/api/t3code";
+import type {
+  CheckClaim,
+  HandoffThread,
+  HandoffVerification,
+  PullClaim,
+  WorkerReport,
+} from "../../../shared/api/handoff-result";
 import { db, handoffRuns, handoffs, type HandoffRow, type HandoffRunRow } from "../../db";
 
-const Threads = z.array(z.object({ link: z.string(), threadId: z.string() }));
-const Pulls = z.array(
-  z.object({ url: z.string(), state: z.enum(["open", "draft", "merged", "closed"]) }),
-);
+const Thread = z.object({ link: z.string(), threadId: z.string() });
+const Pull = z
+  .object({
+    url: z.string(),
+    merged: z.boolean().optional(),
+    state: z.string().optional(),
+  })
+  .transform((pull): PullClaim => ({
+    url: pull.url,
+    merged: pull.merged ?? pull.state === "merged",
+  }));
+const Check = z.object({ command: z.string(), passed: z.boolean() });
+const Facts = z.object({
+  url: z.string(),
+  state: z.enum(["open", "draft", "merged", "closed"]),
+  headSha: z.string(),
+  ci: z.enum(["green", "red", "pending", "none"]),
+  autoMerge: z.boolean(),
+});
+const Verification: z.ZodType<HandoffVerification> = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("checking"), checkedAt: z.number(), pulls: z.array(Facts) }),
+  z.object({ state: z.literal("checked"), checkedAt: z.number(), pulls: z.array(Facts) }),
+  z.object({ state: z.literal("unchecked"), checkedAt: z.number(), reason: z.string() }),
+]);
+const Report: z.ZodType<WorkerReport> = z.object({
+  status: z.enum(["done", "failed", "needs_user"]),
+  summary: z.string(),
+  question: z.string().optional(),
+  threads: z.array(Thread),
+  pullRequests: z.array(z.object({ url: z.string(), merged: z.boolean() })),
+  checks: z.array(Check),
+});
 
-function listOf<T>(text: string, shape: z.ZodType<T[]>): T[] {
+function jsonOf<T>(text: string | null, shape: z.ZodType<T>): T | undefined {
+  if (text === null) return undefined;
   try {
     const parsed = shape.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data : [];
+    return parsed.success ? parsed.data : undefined;
   } catch {
-    return [];
+    return undefined;
   }
 }
 
-export const threadsOf = (row: HandoffRow): HandoffThread[] => listOf(row.threads, Threads);
-export const pullsOf = (row: HandoffRow): HandoffPullRequest[] => listOf(row.pullRequests, Pulls);
+export const threadsOf = (row: HandoffRow): HandoffThread[] =>
+  jsonOf(row.threads, z.array(Thread)) ?? [];
+export const pullsOf = (row: HandoffRow): PullClaim[] =>
+  jsonOf(row.pullRequests, z.array(Pull)) ?? [];
+export const checksOf = (row: HandoffRow): CheckClaim[] => jsonOf(row.checks, z.array(Check)) ?? [];
+export const verificationOf = (row: HandoffRow): HandoffVerification | null =>
+  jsonOf(row.verification, Verification) ?? null;
+export const reportOf = (run: HandoffRunRow): WorkerReport | undefined =>
+  jsonOf(run.report, Report);
 
 const into = (to: HandoffStatus) => inArray(handoffs.status, handoffMachine.sourcesOf(to));
 
@@ -58,17 +99,31 @@ export async function markUnsent(id: string, reason: string): Promise<void> {
     .where(and(eq(handoffs.id, id), into("unsent")));
 }
 
+export async function unsentSince(since: Date): Promise<HandoffRow[]> {
+  return db
+    .select()
+    .from(handoffs)
+    .where(and(eq(handoffs.status, "unsent"), gt(handoffs.createdAt, since)))
+    .orderBy(asc(handoffs.createdAt), asc(handoffs.id));
+}
+
 export function recordRun(
   handoffId: string,
   run: { sendKey: string; threadId: string; runId: string },
 ): void {
+  const firstSend = run.sendKey === handoffId;
   db.transaction((tx) => {
     tx.insert(handoffRuns)
       .values({ handoffId, ...run })
       .onConflictDoNothing()
       .run();
     tx.update(handoffs)
-      .set({ status: "running", question: null, updatedAt: new Date() })
+      .set({
+        status: "running",
+        question: null,
+        ...(firstSend ? { summary: null } : {}),
+        updatedAt: new Date(),
+      })
       .where(and(eq(handoffs.id, handoffId), into("running")))
       .run();
   });
@@ -84,6 +139,25 @@ export async function runsOf(handoffId: string): Promise<HandoffRunRow[]> {
     .from(handoffRuns)
     .where(eq(handoffRuns.handoffId, handoffId))
     .orderBy(asc(handoffRuns.createdAt), asc(handoffRuns.id));
+}
+
+export function holdReport(
+  runId: string,
+  report: WorkerReport,
+  verification: HandoffVerification,
+): void {
+  db.transaction((tx) => {
+    const run = tx.select().from(handoffRuns).where(eq(handoffRuns.id, runId)).get();
+    if (!run || run.settledAt) return;
+    tx.update(handoffRuns)
+      .set({ report: JSON.stringify(report) })
+      .where(eq(handoffRuns.id, runId))
+      .run();
+    tx.update(handoffs)
+      .set({ verification: JSON.stringify(verification), updatedAt: new Date() })
+      .where(eq(handoffs.id, run.handoffId))
+      .run();
+  });
 }
 
 export interface OpenRun {
@@ -106,9 +180,14 @@ function merged<T>(before: T[], after: T[], key: (item: T) => string): T[] {
   return [...byKey.values()];
 }
 
-export type Settlement =
-  | { kind: "output"; output: OrchestratorOutput; reply: string }
-  | { kind: "lost"; note: string; reply: string };
+export interface Settlement {
+  status: "done" | "failed" | "needs_user";
+  summary: string;
+  question: string | null;
+  report: WorkerReport | null;
+  verification: HandoffVerification | null;
+  reply: string;
+}
 
 export function settleRun(runId: string, settlement: Settlement): HandoffRow | undefined {
   return db.transaction((tx) => {
@@ -126,50 +205,67 @@ export function settleRun(runId: string, settlement: Settlement): HandoffRow | u
       .from(handoffRuns)
       .where(and(eq(handoffRuns.handoffId, handoff.id), isNull(handoffRuns.settledAt)))
       .all();
-    const status: HandoffStatus =
-      waiting.length > 0
-        ? "running"
-        : settlement.kind === "lost"
-          ? "failed"
-          : settlement.output.status;
-    const facts =
-      settlement.kind === "lost"
-        ? { summary: settlement.note, question: null }
-        : {
-            summary: settlement.output.summary,
-            question:
-              status === "needs_user"
-                ? settlement.output.question?.trim() || settlement.output.summary
-                : null,
-            threads: JSON.stringify(
-              merged(threadsOf(handoff), settlement.output.threads, (t) => t.threadId),
-            ),
-            pullRequests: JSON.stringify(
-              merged(pullsOf(handoff), settlement.output.pullRequests, (p) => p.url),
-            ),
-          };
+    const status: HandoffStatus = waiting.length > 0 ? "running" : settlement.status;
+    const { report } = settlement;
+    const facts = {
+      summary: settlement.summary,
+      question: status === "needs_user" ? settlement.question || settlement.summary : null,
+      ...(report && {
+        threads: JSON.stringify(merged(threadsOf(handoff), report.threads, (t) => t.threadId)),
+        pullRequests: JSON.stringify(merged(pullsOf(handoff), report.pullRequests, (p) => p.url)),
+        checks: JSON.stringify(report.checks),
+      }),
+      ...(settlement.verification && {
+        verification: JSON.stringify(settlement.verification),
+      }),
+    };
     tx.update(handoffs)
       .set({ ...facts, status, updatedAt: now })
-      .where(eq(handoffs.id, handoff.id))
+      .where(and(eq(handoffs.id, handoff.id), ne(handoffs.status, "stopping")))
       .run();
     return tx.select().from(handoffs).where(eq(handoffs.id, handoff.id)).get();
   });
 }
 
-export function stopHandoff(id: string): boolean {
+export function stoppingHandoff(
+  id: string,
+  cancel: { sendKey: string; threadId: string; runId: string },
+): boolean {
   return db.transaction((tx) => {
-    const stopped = tx
+    const stopping = tx
       .update(handoffs)
-      .set({ status: "stopped", question: null, updatedAt: new Date() })
-      .where(and(eq(handoffs.id, id), into("stopped")))
+      .set({ status: "stopping", question: null, updatedAt: new Date() })
+      .where(and(eq(handoffs.id, id), into("stopping")))
       .returning({ id: handoffs.id })
       .all();
-    if (stopped.length === 0) return false;
+    if (stopping.length === 0) return false;
     tx.update(handoffRuns)
       .set({ settledAt: new Date() })
       .where(and(eq(handoffRuns.handoffId, id), isNull(handoffRuns.settledAt)))
       .run();
+    tx.insert(handoffRuns)
+      .values({ handoffId: id, kind: "cancel", ...cancel })
+      .onConflictDoNothing()
+      .run();
     return true;
+  });
+}
+
+export function settleStop(runId: string): HandoffRow | undefined {
+  return db.transaction((tx) => {
+    const settled = tx
+      .update(handoffRuns)
+      .set({ settledAt: new Date() })
+      .where(and(eq(handoffRuns.id, runId), isNull(handoffRuns.settledAt)))
+      .returning({ handoffId: handoffRuns.handoffId })
+      .all();
+    const handoffId = settled[0]?.handoffId;
+    if (!handoffId) return undefined;
+    tx.update(handoffs)
+      .set({ status: "stopped", updatedAt: new Date() })
+      .where(and(eq(handoffs.id, handoffId), into("stopped")))
+      .run();
+    return tx.select().from(handoffs).where(eq(handoffs.id, handoffId)).get();
   });
 }
 

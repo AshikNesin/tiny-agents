@@ -1,17 +1,27 @@
 import type { Jsonified } from "../json";
 import type { HandoffStatus } from "../machines/handoff";
 import { endpoint, page } from "./endpoint";
-
-export interface HandoffThread {
-  link: string;
-  threadId: string;
-}
-
-export type HandoffPullState = "open" | "draft" | "merged" | "closed";
+import type {
+  CheckClaim,
+  HandoffPullState,
+  HandoffThread,
+  HandoffVerification,
+  PullCi,
+} from "./handoff-result";
 
 export interface HandoffPullRequest {
   url: string;
-  state: HandoffPullState;
+  state: HandoffPullState | "unchecked";
+  ci: PullCi | null;
+  headSha: string | null;
+  autoMerge: boolean;
+  claimedMerged: boolean;
+}
+
+interface HandoffGithub {
+  state: HandoffVerification["state"];
+  checkedAt: number;
+  reason: string | null;
 }
 
 export interface CodeHandoffData {
@@ -23,6 +33,8 @@ export interface CodeHandoffData {
   question: string | null;
   threads: HandoffThread[];
   pullRequests: HandoffPullRequest[];
+  checks: CheckClaim[];
+  github: HandoffGithub | null;
   bot: { id: string; name: string };
   conversationId: string | null;
   inTask: boolean;

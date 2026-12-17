@@ -10,7 +10,7 @@ import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import type { Task, TaskThread, TaskThreadMessage } from "../../../apps/web/src/shared/api/tasks";
 import { fakeApi } from "../fakes/api";
-import { handoff } from "../fakes/handoff";
+import { handoff, pull } from "../fakes/handoff";
 import { AppQueryProvider } from "../query-provider";
 
 let api: ReturnType<typeof fakeApi>;
@@ -282,7 +282,7 @@ describe("a task's page", () => {
         title: "Remove user ID",
         status: "running",
         threads: [{ threadId: "th1", link: "[Remove user ID](https://t3.test/threads/th1)" }],
-        pullRequests: [{ url: "https://github.com/acme/site/pull/12", state: "open" }],
+        pullRequests: [pull("https://github.com/acme/site/pull/12", { state: "open" })],
         inTask: true,
       }),
     );
@@ -445,7 +445,7 @@ describe("a task's page", () => {
             title: "Rework billing",
             status: "running",
             inTask: true,
-            pullRequests: [{ url: "https://github.com/acme/site/pull/12", state: "draft" }],
+            pullRequests: [pull("https://github.com/acme/site/pull/12", { state: "draft" })],
           }),
           handoff("h2", {
             title: "Fix the footer",

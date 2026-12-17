@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const PROTOCOL = "2025-06-18";
+const MCP_REQUEST_TIMEOUT_MS = 30_000;
 const SESSION_HEADER = "mcp-session-id";
 const NEW_TOKEN =
   "Sign in again from Settings, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.";
@@ -35,6 +36,7 @@ export interface McpOptions {
   url: () => string | undefined;
   token: () => string | undefined;
   fetch?: typeof fetch;
+  requestTimeoutMs?: number;
 }
 
 export interface McpClient {
@@ -84,6 +86,7 @@ function failureOf(content: readonly { text?: string }[] | undefined): string {
 }
 
 export function createMcpClient(options: McpOptions): McpClient {
+  const timeoutMs = options.requestTimeoutMs ?? MCP_REQUEST_TIMEOUT_MS;
   let nextId = 0;
   let session: { key: string; id: Promise<string | undefined> } | undefined;
 
@@ -92,11 +95,13 @@ export function createMcpClient(options: McpOptions): McpClient {
     token: string,
     sessionId: string | undefined,
     body: Record<string, unknown>,
+    signal: AbortSignal,
   ): Promise<Response> {
     const doFetch = options.fetch ?? fetch;
     try {
       return await doFetch(endpoint, {
         method: "POST",
+        signal,
         headers: {
           authorization: `Bearer ${token}`,
           "content-type": "application/json",
@@ -106,11 +111,21 @@ export function createMcpClient(options: McpOptions): McpClient {
         body: JSON.stringify({ jsonrpc: "2.0", ...body }),
       });
     } catch (error) {
-      throw new T3Offline(
-        `Could not reach T3 Code at ${endpoint} (${String(error)}). Check that the server is running and the URL in Settings, T3 Code is right.`,
+      throw offline(endpoint, error, signal);
+    }
+  }
+
+  function offline(endpoint: string, error: unknown, signal: AbortSignal): T3Offline {
+    if (signal.aborted) {
+      return new T3Offline(
+        `T3 Code at ${endpoint} did not answer within ${timeoutMs / 1000}s. Check that the server is running and not overloaded.`,
         { cause: error },
       );
     }
+    return new T3Offline(
+      `Could not reach T3 Code at ${endpoint} (${String(error)}). Check that the server is running and the URL in Settings, T3 Code is right.`,
+      { cause: error },
+    );
   }
 
   async function request(
@@ -121,8 +136,14 @@ export function createMcpClient(options: McpOptions): McpClient {
     params: Record<string, unknown>,
   ): Promise<{ status: number; sessionId?: string; reply?: Reply }> {
     const id = ++nextId;
-    const response = await post(endpoint, token, sessionId, { id, method, params });
-    const body = await response.text();
+    const signal = AbortSignal.timeout(timeoutMs);
+    const response = await post(endpoint, token, sessionId, { id, method, params }, signal);
+    let body: string;
+    try {
+      body = await response.text();
+    } catch (error) {
+      throw offline(endpoint, error, signal);
+    }
     const eventStream = (response.headers.get("content-type") ?? "").includes("text/event-stream");
     return {
       status: response.status,
@@ -151,7 +172,13 @@ export function createMcpClient(options: McpOptions): McpClient {
     });
     if (opened.status !== 200 || !opened.reply?.result)
       refuse(opened.status, endpoint, opened.reply);
-    await post(endpoint, token, opened.sessionId, { method: "notifications/initialized" });
+    await post(
+      endpoint,
+      token,
+      opened.sessionId,
+      { method: "notifications/initialized" },
+      AbortSignal.timeout(timeoutMs),
+    );
     return opened.sessionId;
   }
 

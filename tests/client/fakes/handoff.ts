@@ -1,4 +1,16 @@
-import type { CodeHandoff } from "../../../apps/web/src/shared/api/t3code";
+import type { CodeHandoff, HandoffPullRequest } from "../../../apps/web/src/shared/api/t3code";
+
+export function pull(url: string, overrides: Partial<HandoffPullRequest> = {}): HandoffPullRequest {
+  return {
+    url,
+    state: "unchecked",
+    ci: null,
+    headSha: null,
+    autoMerge: false,
+    claimedMerged: false,
+    ...overrides,
+  };
+}
 
 export function handoff(id: string, overrides: Partial<CodeHandoff> = {}): CodeHandoff {
   return {
@@ -10,6 +22,8 @@ export function handoff(id: string, overrides: Partial<CodeHandoff> = {}): CodeH
     question: null,
     threads: [],
     pullRequests: [],
+    checks: [],
+    github: null,
     bot: { id: "b1", name: "Travel" },
     conversationId: null,
     inTask: false,

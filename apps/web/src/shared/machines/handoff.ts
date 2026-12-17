@@ -3,13 +3,14 @@ import type { StatusLabels } from "./status-label";
 
 export const handoffMachine = defineMachine({
   name: "code hand-off",
-  states: ["starting", "unsent", "running", "needs_user", "done", "failed", "stopped"],
+  states: ["starting", "unsent", "running", "needs_user", "done", "failed", "stopping", "stopped"],
   initial: ["starting"],
   transitions: {
     starting: ["running", "unsent"],
-    unsent: [],
-    running: ["needs_user", "done", "failed", "stopped"],
-    needs_user: ["running", "done", "failed", "stopped"],
+    unsent: ["running"],
+    running: ["needs_user", "done", "failed", "stopping"],
+    needs_user: ["running", "done", "failed", "stopping"],
+    stopping: ["stopped"],
     done: ["running"],
     failed: ["running"],
     stopped: ["running"],
@@ -27,5 +28,6 @@ export const handoffStatusLabels: StatusLabels<HandoffStatus> = {
   needs_user: { label: "Needs you", tone: "warning" },
   done: { label: "Done", tone: "success" },
   failed: { label: "Failed", tone: "danger" },
+  stopping: { label: "Stopping", tone: "info" },
   stopped: { label: "Stopped", tone: "neutral" },
 };

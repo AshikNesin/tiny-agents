@@ -47,7 +47,9 @@ export function fakeT3() {
   const runs = new Map<string, string>();
   const outputs = new Map<string, unknown>();
   const ended = new Map<string, string>();
+  const hung = new Map<string, Array<() => void>>();
   const state = { status: 200, unreachable: false, bearer: "bearer-for-tests" };
+  const busy = (runId: string) => !outputs.has(runId) && !ended.has(runId);
 
   function tool(name: string, args: Record<string, unknown>): Record<string, unknown> {
     if (args.threadId !== ORCHESTRATOR) {
@@ -56,6 +58,17 @@ export function fakeT3() {
     if (name === "t3_thread_read") return ok({ thread: { status: "idle" } });
     if (name === "t3_thread_send") {
       const send = args as unknown as Send;
+      if (send.mode === "steer") {
+        const turn = [...runs.values()].findLast(busy);
+        if (!turn) {
+          return refused(
+            "thread_not_sendable",
+            `Thread ${ORCHESTRATOR} has no running turn that can be steered. Send with mode: "auto" or "queue" to start a new turn there.`,
+          );
+        }
+        queued.push(send);
+        return ok({ threadId: ORCHESTRATOR, runId: turn, status: "running", delivery: "steered" });
+      }
       const known = runs.get(send.clientRequestId);
       const runId = known ?? runOf(runs.size + 1);
       if (!known) {
@@ -77,15 +90,29 @@ export function fakeT3() {
       if (outputs.has(runId)) {
         return ok({ ...base, status: "completed", timedOut: false, output: outputs.get(runId) });
       }
-      if (ended.has(runId)) return ok({ ...base, status: ended.get(runId), timedOut: false });
+      if (ended.has(runId)) {
+        return ok({ ...base, status: ended.get(runId), timedOut: args.untilOutput === true });
+      }
       return ok({ ...base, status: "running", timedOut: true });
     }
     return refused("unknown_tool", `No tool ${name}.`);
   }
 
+  function hang(signal: AbortSignal | null | undefined, release: Array<() => void>) {
+    return new Promise<never>((_, reject) => {
+      const abort = () => reject(new DOMException("The operation timed out.", "TimeoutError"));
+      if (signal?.aborted) abort();
+      signal?.addEventListener("abort", abort);
+      release.push(() => reject(new TypeError("fetch failed")));
+    });
+  }
+
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (state.unreachable) throw new TypeError("fetch failed");
     const body = JSON.parse(String(init?.body)) as Sent["body"];
+    const waitsOn = (body.params?.arguments as { runId?: string } | undefined)?.runId;
+    const release = waitsOn === undefined ? undefined : hung.get(waitsOn);
+    if (body.params?.name === "t3_thread_wait" && release) return hang(init?.signal, release);
     const headers = init?.headers as Record<string, string>;
     sent.push({ url: String(input), headers, body });
     if (headers.authorization !== `Bearer ${state.bearer}`) {
@@ -129,6 +156,13 @@ export function fakeT3() {
     },
     end(runId: string, status: string) {
       ended.set(runId, status);
+    },
+    hang(runId: string) {
+      hung.set(runId, []);
+    },
+    release(runId: string) {
+      for (const fail of hung.get(runId) ?? []) fail();
+      hung.delete(runId);
     },
   };
 }

@@ -78,7 +78,7 @@ export async function viewTasks(rows: TaskRow[], rt: TaskViewRuntime): Promise<T
         started: row.conversationId !== null,
         busy:
           (row.conversationId !== null && busy.has(row.conversationId)) ||
-          code.some((handoff) => handoff.status === "starting" || handoff.status === "running"),
+          code.some((handoff) => ["starting", "running", "stopping"].includes(handoff.status)),
         waits: waits.approvals + waits.questions + needsOwner(code),
         trouble: row.trouble,
         waitingFor: row.waitingFor,

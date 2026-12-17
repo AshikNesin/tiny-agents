@@ -456,6 +456,13 @@
       "when": 1797448977315,
       "tag": "0064_routine_allowed_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "6",
+      "when": 1797500109172,
+      "tag": "0065_handoff_checked_results",
+      "breakpoints": true
     }
   ]
 }

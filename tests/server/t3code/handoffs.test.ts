@@ -13,7 +13,7 @@ import {
 } from "../../../apps/web/src/server/db";
 import { app as appRoot } from "../../../apps/web/src/server/app-root";
 import { coreOptionDef, saveSetting } from "../../../apps/web/src/server/api/options/options";
-import { codeStore } from "../../../apps/web/src/server/api/t3code/handoffs.service";
+import { codeStore, viewHandoff } from "../../../apps/web/src/server/api/t3code/handoffs.service";
 import {
   deliverHandoffReply,
   startHandoffWatch,
@@ -34,10 +34,14 @@ import {
   TEST_MODEL,
   type SeededBot,
 } from "../fixtures";
+import { fakeGitHub, type FakeGitHub } from "./fake-github";
 import { fakeT3, ORCHESTRATOR, runOf, type FakeT3 } from "./fake-t3";
+
+const PR = "https://github.com/acme/shop/pull/12";
 
 let runtime: AgentRuntime;
 let t3: FakeT3;
+let github: FakeGitHub;
 let notes: Notification[];
 const watches: HandoffWatch[] = [];
 
@@ -49,6 +53,8 @@ beforeEach(async () => {
   await resetAppTables();
   runtime = await openAppRuntime();
   t3 = fakeT3();
+  github = fakeGitHub();
+  github.set(PR);
   notes = [];
   appRoot().t3code = { signIns: new Map(), fetch: t3.fetch };
   set("t3codeUrl", "https://t3.example.com");
@@ -70,7 +76,9 @@ function watch(deliver: WatchDeps["deliver"] = intoChat) {
   const started = startHandoffWatch({
     deliver,
     notify: (notification) => void notes.push(notification),
+    github: github.reader,
     pollMs: 3_600_000,
+    recheckMs: 0,
   });
   watches.push(started);
   return async () => {
@@ -108,7 +116,8 @@ const result = (requestId: string, more: Record<string, unknown> = {}) => ({
   status: "done",
   summary: "Discounts now count in the cart total.",
   threads: [{ link: "[Fix cart](t3://threads/a1b2)", threadId: "mcp:launch:a1b2" }],
-  pullRequests: [{ url: "https://github.com/acme/shop/pull/12", state: "merged" }],
+  pullRequests: [{ url: PR, merged: true }],
+  checks: [{ command: "pnpm test", passed: true }],
   ...more,
 });
 
@@ -143,7 +152,7 @@ describe("starting a coding task", () => {
             "\n" +
             "Asked by: Shop bot (a tiny-agents bot)\n" +
             "Repository: acme/shop\n" +
-            `Return the result through this message's structured output (t3_submit_output), with requestId "${started.task}". You may submit it in a later turn, after your delegates finish. Use status "needs_user" with a question when only the owner can decide, "failed" when the work cannot be done, and list every thread and pull request you used.\n` +
+            `Return the result through this message's structured output (t3_submit_output), with requestId "${started.task}". You may submit it in a later turn, after your delegates finish. Use status "needs_user" with a question when only the owner can decide, "failed" when the work cannot be done, list every thread and pull request you used, and the checks you ran. tiny-agents reads each pull request's state and CI from GitHub.\n` +
             "\n" +
             "Request:\n" +
             "Goal: Fix the cart total\n\nDone when: the cart tests pass",
@@ -204,7 +213,7 @@ describe("starting a coding task", () => {
     const failed = await startFrom(bot, "k1");
     expect(failed).toEqual({
       error:
-        "T3 Code is offline or not set up, so this coding task was not started. T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings, T3 Code. Tell the owner, and try again later.",
+        "T3 Code is offline or not set up, so this coding task was not started. T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings, T3 Code. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
     });
     expect(await startFrom(bot, "k1")).toEqual(failed);
     expect(t3.sent).toEqual([]);
@@ -218,21 +227,21 @@ describe("starting a coding task", () => {
     set("t3codeToken", "");
     expect(await startFrom(bot, "k1")).toEqual({
       error:
-        "T3 Code is offline or not set up, so this coding task was not started. T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings, T3 Code. Tell the owner, and try again later.",
+        "T3 Code is offline or not set up, so this coding task was not started. T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings, T3 Code. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
     });
 
     set("t3codeToken", "bearer-for-tests");
     t3.state.unreachable = true;
     expect(await startFrom(bot, "k2")).toEqual({
       error:
-        "T3 Code is offline or not set up, so this coding task was not started. Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings, T3 Code is right. Tell the owner, and try again later.",
+        "T3 Code is offline or not set up, so this coding task was not started. Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings, T3 Code is right. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
     });
 
     t3.state.unreachable = false;
     t3.state.bearer = "another-bearer";
     expect(await startFrom(bot, "k3")).toEqual({
       error:
-        "T3 Code is offline or not set up, so this coding task was not started. T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine. Tell the owner, and try again later.",
+        "T3 Code is offline or not set up, so this coding task was not started. T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
     });
     expect(t3.queued).toEqual([]);
   });
@@ -274,16 +283,20 @@ describe("a coding task's result", () => {
 
     expect(await repliesIn(bot)).toEqual([
       `**Reply from T3 Code:** T3 Code finished **Fix the cart total** (${task}).\n\n` +
-        "Discounts now count in the cart total.\n\n" +
-        "- Thread: [Fix cart](t3://threads/a1b2)\n" +
-        "- Pull request (merged): https://github.com/acme/shop/pull/12",
+        "Checked on GitHub:\n" +
+        "- https://github.com/acme/shop/pull/12: merged, CI green, head 4f2a9c1\n\n" +
+        "T3 Code's own words: Discounts now count in the cart total.\n\n" +
+        "Checks T3 Code says it ran:\n" +
+        "- pnpm test: passed\n\n" +
+        "- Thread: [Fix cart](t3://threads/a1b2)",
     ]);
     expect(await rowOf(task)).toMatchObject({
       status: "done",
       summary: "Discounts now count in the cart total.",
       question: null,
       threads: '[{"link":"[Fix cart](t3://threads/a1b2)","threadId":"mcp:launch:a1b2"}]',
-      pullRequests: '[{"url":"https://github.com/acme/shop/pull/12","state":"merged"}]',
+      pullRequests: '[{"url":"https://github.com/acme/shop/pull/12","merged":true}]',
+      checks: '[{"command":"pnpm test","passed":true}]',
     });
     expect(notes).toMatchObject([
       {
@@ -293,23 +306,28 @@ describe("a coding task's result", () => {
         path: `/chats/${bot.id}`,
       },
     ]);
-    expect(ok(await codeStore.read({ conversationId: Number(bot.conversationId) }))).toEqual({
-      task,
-      title: "Fix the cart total",
-      repo: null,
-      state: "done",
-      summary: "Discounts now count in the cart total.",
-      question: null,
-      threads: ["[Fix cart](t3://threads/a1b2)"],
-      pullRequests: ["https://github.com/acme/shop/pull/12 (merged)"],
+    expect(await viewHandoff(task)).toMatchObject({
+      status: "done",
+      pullRequests: [
+        {
+          url: PR,
+          state: "merged",
+          ci: "green",
+          headSha: "4f2a9c1e5d7b",
+          autoMerge: false,
+          claimedMerged: true,
+        },
+      ],
+      checks: [{ command: "pnpm test", passed: true }],
+      github: { state: "checked", reason: null },
     });
+    expect(github.reads).toEqual([PR]);
   });
 
-  it("marks the task failed when T3 Code says so, or when its turn ends with no result", async () => {
+  it("marks the task failed when T3 Code says so", async () => {
     const bot = await seedBot();
     const turn = watch();
     const said = ok(await startFrom(bot, "k1"));
-    const lost = ok(await startFrom(bot, "k2"));
     t3.finish(
       runOf(1),
       result(said.task, {
@@ -317,27 +335,33 @@ describe("a coding task's result", () => {
         summary: "The repository is gone.",
         threads: [],
         pullRequests: [],
+        checks: [],
       }),
     );
-    t3.end(runOf(2), "interrupted");
     await turn();
 
-    await eventually(async () => expect(await repliesIn(bot)).toHaveLength(2));
-    expect((await repliesIn(bot)).sort()).toEqual(
-      [
-        `**Reply from T3 Code:** T3 Code could not finish **Fix the cart total** (${said.task}).\n\nThe repository is gone.`,
-        `**Reply from T3 Code:** T3 Code lost track of **Fix the cart total** (${lost.task}): T3 Code's turn for this request ended (interrupted) without returning a result. Tell the owner; code_send can ask it again.`,
-      ].sort(),
-    );
+    expect(await repliesIn(bot)).toEqual([
+      `**Reply from T3 Code:** T3 Code could not finish **Fix the cart total** (${said.task}).\n\nT3 Code's own words: The repository is gone.`,
+    ]);
     expect((await rowOf(said.task)).status).toBe("failed");
-    expect(await rowOf(lost.task)).toMatchObject({
-      status: "failed",
-      summary: "T3 Code's turn for this request ended (interrupted) without returning a result.",
-    });
     expect(notes.map((note) => [note.event, note.title])).toEqual([
       ["code.update", "⚠️ T3 Code could not finish Fix the cart total"],
-      ["code.update", "⚠️ T3 Code could not finish Fix the cart total"],
     ]);
+  });
+
+  it("keeps waiting when T3 Code's turn ends with no result, and takes the one a later turn submits", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.end(runOf(1), "completed");
+    await turn();
+    expect((await rowOf(task)).status).toBe("running");
+    expect(await repliesIn(bot)).toEqual([]);
+
+    t3.finish(runOf(1), result(task));
+    await turn();
+    expect((await rowOf(task)).status).toBe("done");
+    expect(await repliesIn(bot)).toHaveLength(1);
   });
 
   it("asks the owner T3 Code's question, and sends their answer back as a reply to the same request", async () => {
@@ -369,7 +393,9 @@ describe("a coding task's result", () => {
     ]);
     expect((await repliesIn(bot))[0]).toBe(
       `**Reply from T3 Code:** T3 Code needs the owner's answer on **Fix the cart total** (${task}): Round the total up or down? Ask the owner, then pass their answer on with code_send.\n\n` +
-        "There are two ways to round.\n\n" +
+        "T3 Code's own words: There are two ways to round.\n\n" +
+        "Checks T3 Code says it ran:\n" +
+        "- pnpm test: passed\n\n" +
         "- Thread: [Fix cart](t3://threads/a1b2)",
     );
 
@@ -389,7 +415,7 @@ describe("a coding task's result", () => {
       message:
         `[tiny-agents reply ${task}]\n` +
         `The owner answers about the tiny-agents request ${task}.\n` +
-        `Return the result through this message's structured output (t3_submit_output), with requestId "${task}". You may submit it in a later turn, after your delegates finish. Use status "needs_user" with a question when only the owner can decide, "failed" when the work cannot be done, and list every thread and pull request you used.\n` +
+        `Return the result through this message's structured output (t3_submit_output), with requestId "${task}". You may submit it in a later turn, after your delegates finish. Use status "needs_user" with a question when only the owner can decide, "failed" when the work cannot be done, list every thread and pull request you used, and the checks you ran. tiny-agents reads each pull request's state and CI from GitHub.\n` +
         "\n" +
         "Round down.",
     });
@@ -404,6 +430,7 @@ describe("a coding task's result", () => {
   it("delivers both results when a follow-up is sent while the first run still works", async () => {
     const bot = await seedBot();
     const turn = watch();
+    github.set("https://github.com/acme/shop/pull/13", { state: "open" });
     const { task } = ok(await startFrom(bot, "k1"));
     expect(
       await codeStore.send({
@@ -423,7 +450,7 @@ describe("a coding task's result", () => {
       result(task, {
         summary: "Tax line fixed too.",
         threads: [{ link: "[Fix tax](t3://threads/c3d4)", threadId: "mcp:launch:c3d4" }],
-        pullRequests: [{ url: "https://github.com/acme/shop/pull/13", state: "open" }],
+        pullRequests: [{ url: "https://github.com/acme/shop/pull/13", merged: false }],
       }),
     );
     await turn();
@@ -438,7 +465,7 @@ describe("a coding task's result", () => {
       '[{"link":"[Fix cart](t3://threads/a1b2)","threadId":"mcp:launch:a1b2"},{"link":"[Fix tax](t3://threads/c3d4)","threadId":"mcp:launch:c3d4"}]',
     );
     expect(row.pullRequests).toBe(
-      '[{"url":"https://github.com/acme/shop/pull/12","state":"merged"},{"url":"https://github.com/acme/shop/pull/13","state":"open"}]',
+      '[{"url":"https://github.com/acme/shop/pull/12","merged":true},{"url":"https://github.com/acme/shop/pull/13","merged":false}]',
     );
   });
 
@@ -478,24 +505,31 @@ describe("a coding task's result", () => {
 });
 
 describe("stopping a coding task", () => {
-  it("tells the orchestrator to cancel the request, and drops a result that arrives afterwards", async () => {
+  it("steers the cancel into the orchestrator's running turn, shows stopping until that turn ends, and drops a later result", async () => {
     const bot = await seedBot();
     const turn = watch();
     const { task } = ok(await startFrom(bot, "k1"));
 
     expect(await codeStore.stop({ conversationId: Number(bot.conversationId), task })).toEqual({
       task,
-      stopped: true,
+      stopping: true,
     });
     expect(t3.queued).toHaveLength(2);
     expect(t3.queued[1]).toMatchObject({
       threadId: ORCHESTRATOR,
-      mode: "queue",
+      mode: "steer",
       message:
         `[tiny-agents cancel ${task}]\n` +
         `The owner stopped the tiny-agents request ${task}. Stop the work you started for it and do not open or merge anything more for it. No structured output is needed.`,
     });
     expect(t3.queued[1]).not.toHaveProperty("outputSchema");
+    expect((await rowOf(task)).status).toBe("stopping");
+
+    await turn();
+    expect((await rowOf(task)).status).toBe("stopping");
+
+    t3.end(runOf(1), "completed");
+    await turn();
     expect((await rowOf(task)).status).toBe("stopped");
 
     t3.finish(runOf(1), result(task));
@@ -506,9 +540,202 @@ describe("stopping a coding task", () => {
 
     expect(await codeStore.stop({ conversationId: Number(bot.conversationId), task })).toEqual({
       task,
-      stopped: false,
+      stopping: false,
     });
     expect(t3.queued).toHaveLength(2);
+  });
+
+  it("queues the cancel when the orchestrator has no running turn to steer", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.end(runOf(1), "completed");
+
+    ok(await codeStore.stop({ conversationId: Number(bot.conversationId), task }));
+    expect(t3.queued.map((send) => send.mode)).toEqual(["queue", "queue"]);
+    expect(t3.queued[1]!.message).toContain(`[tiny-agents cancel ${task}]`);
+    expect((await rowOf(task)).status).toBe("stopping");
+
+    t3.end(runOf(2), "completed");
+    await turn();
+    expect((await rowOf(task)).status).toBe("stopped");
+  });
+});
+
+describe("a result is checked against GitHub", () => {
+  it("asks the owner when T3 Code says done but CI is red", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    github.set(PR, { ci: "red" });
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(runOf(1), result(task));
+    await turn();
+
+    expect(await rowOf(task)).toMatchObject({
+      status: "needs_user",
+      question: "CI is red on https://github.com/acme/shop/pull/12",
+      summary: "Discounts now count in the cart total.",
+    });
+    expect((await repliesIn(bot))[0]).toBe(
+      `**Reply from T3 Code:** T3 Code says it finished **Fix the cart total** (${task}), but GitHub disagrees: CI is red on https://github.com/acme/shop/pull/12. Tell the owner; code_send can ask T3 Code to fix it.\n\n` +
+        "Checked on GitHub:\n" +
+        "- https://github.com/acme/shop/pull/12: merged, CI red, head 4f2a9c1\n\n" +
+        "T3 Code's own words: Discounts now count in the cart total.\n\n" +
+        "Checks T3 Code says it ran:\n" +
+        "- pnpm test: passed\n\n" +
+        "- Thread: [Fix cart](t3://threads/a1b2)",
+    );
+    expect(notes).toMatchObject([
+      {
+        event: "code.needs_you",
+        message: "CI is red on [link]",
+      },
+    ]);
+  });
+
+  it("asks the owner when T3 Code says it merged a pull request GitHub shows open", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    github.set(PR, { state: "open" });
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(runOf(1), result(task));
+    await turn();
+
+    expect(await rowOf(task)).toMatchObject({
+      status: "needs_user",
+      question:
+        "it was reported merged, but GitHub shows https://github.com/acme/shop/pull/12 open",
+    });
+    expect((await viewHandoff(task)).pullRequests).toMatchObject([
+      { url: PR, state: "open", claimedMerged: true },
+    ]);
+  });
+
+  it("waits while CI runs, then reports done with green CI", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    github.set(PR, { state: "open", ci: "pending", autoMerge: true });
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(runOf(1), result(task));
+    await turn();
+
+    expect((await rowOf(task)).status).toBe("running");
+    expect((await viewHandoff(task)).github).toMatchObject({ state: "checking" });
+    expect(await repliesIn(bot)).toEqual([]);
+    const readsOfT3 = t3.calls().filter((call) => call.name === "t3_thread_wait").length;
+
+    await turn();
+    expect((await rowOf(task)).status).toBe("running");
+
+    github.set(PR, { state: "merged", ci: "green" });
+    await turn();
+    expect((await rowOf(task)).status).toBe("done");
+    expect((await viewHandoff(task)).github).toMatchObject({ state: "checked" });
+    expect((await repliesIn(bot))[0]).toContain(
+      "- https://github.com/acme/shop/pull/12: merged, CI green, head 4f2a9c1",
+    );
+    expect(t3.calls().filter((call) => call.name === "t3_thread_wait")).toHaveLength(readsOfT3);
+    expect(github.reads.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("says CI was not checked, and never claims green, when gh cannot read GitHub", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    github.fail(PR, "gh failed on https://github.com/acme/shop/pull/12: gh auth login required");
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(runOf(1), result(task));
+    await turn();
+
+    expect((await rowOf(task)).status).toBe("done");
+    expect((await viewHandoff(task)).github).toMatchObject({
+      state: "unchecked",
+      reason: "gh failed on https://github.com/acme/shop/pull/12: gh auth login required",
+    });
+    expect((await viewHandoff(task)).pullRequests).toMatchObject([
+      { url: PR, state: "unchecked", ci: null },
+    ]);
+    const reply = (await repliesIn(bot))[0]!;
+    expect(reply).toContain(
+      "CI not checked: gh failed on https://github.com/acme/shop/pull/12: gh auth login required\n" +
+        "- Pull request: https://github.com/acme/shop/pull/12",
+    );
+    expect(reply).not.toContain("green");
+  });
+});
+
+describe("the watch never hangs", () => {
+  it("settles other runs while one T3 Code read hangs", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const stuck = ok(await startFrom(bot, "k1"));
+    const quick = ok(await startFrom(bot, "k2"));
+    t3.hang(runOf(1));
+    t3.finish(runOf(2), result(quick.task));
+
+    const ticking = turn();
+    await eventually(async () => expect((await rowOf(quick.task)).status).toBe("done"));
+    expect((await rowOf(stuck.task)).status).toBe("running");
+    t3.release(runOf(1));
+    await ticking;
+  });
+
+  it("asks the owner when T3 Code gives no answer before the run's deadline", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    await turn();
+    expect((await rowOf(task)).status).toBe("running");
+
+    await db.update(handoffRuns).set({ createdAt: new Date(Date.now() - 6 * 60 * 60_000 - 1) });
+    await turn();
+
+    expect(await rowOf(task)).toMatchObject({
+      status: "needs_user",
+      question: "No answer from T3 Code in 6h.",
+    });
+    expect(await repliesIn(bot)).toEqual([
+      `**Reply from T3 Code:** T3 Code gave no result for **Fix the cart total** (${task}): No answer from T3 Code in 6h. Tell the owner; code_send can ask it again.`,
+    ]);
+  });
+
+  it("asks the owner when CI is still pending at the deadline, with the real state", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    github.set(PR, { state: "open", ci: "pending" });
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(runOf(1), result(task, { pullRequests: [{ url: PR, merged: false }] }));
+    await turn();
+    expect((await rowOf(task)).status).toBe("running");
+
+    await db.update(handoffRuns).set({ createdAt: new Date(Date.now() - 6 * 60 * 60_000 - 1) });
+    await turn();
+    expect(await rowOf(task)).toMatchObject({
+      status: "needs_user",
+      question: "CI is still running on https://github.com/acme/shop/pull/12 after 6h",
+    });
+  });
+
+  it("sends a task T3 Code missed while it was down once it answers again, under the same id", async () => {
+    const bot = await seedBot();
+    t3.state.unreachable = true;
+    const failed = await startFrom(bot, "k1");
+    expect(failed).toHaveProperty("error");
+    const [row] = await db.select().from(handoffs);
+    expect(row!.status).toBe("unsent");
+
+    const turn = watch();
+    await turn();
+    expect((await rowOf(row!.id)).status).toBe("unsent");
+
+    t3.state.unreachable = false;
+    await turn();
+    expect(await rowOf(row!.id)).toMatchObject({ status: "running", summary: null });
+    expect(t3.queued.map((send) => send.clientRequestId)).toEqual([row!.id]);
+
+    t3.finish(runOf(1), result(row!.id));
+    await turn();
+    expect((await rowOf(row!.id)).status).toBe("done");
+    expect(await repliesIn(bot)).toHaveLength(1);
   });
 });
 
@@ -588,7 +815,7 @@ describe("the hand-off routes", () => {
         status: "needs_user",
         question: "Up or down?",
         threads: [{ link: "[Fix cart](t3://threads/a1b2)", threadId: "mcp:launch:a1b2" }],
-        pullRequests: [{ url: "https://github.com/acme/shop/pull/12", state: "merged" }],
+        pullRequests: [{ url: PR, state: "merged", ci: "green", claimedMerged: true }],
         bot: { id: bot.id, name: "Shop bot" },
         inTask: false,
       },
@@ -604,7 +831,7 @@ describe("the hand-off routes", () => {
     expect(t3.queued[1]!.message.endsWith("\nDown.")).toBe(true);
 
     const stopped = await call<CodeHandoffData>(`/handoffs/${task}/stop`, { method: "POST" });
-    expect(stopped.body.data).toMatchObject({ status: "stopped" });
+    expect(stopped.body.data).toMatchObject({ status: "stopping" });
     expect(t3.queued[2]!.message).toContain(`[tiny-agents cancel ${task}]`);
 
     expect((await call("/handoffs/nope")).status).toBe(404);

@@ -14,6 +14,9 @@ const OPEN_POLL_MS = 4_000;
 
 export const isOpenHandoff = (handoff: CodeHandoff) => OPEN_HANDOFF_STATES.includes(handoff.status);
 
+const isChangingHandoff = (handoff: CodeHandoff) =>
+  isOpenHandoff(handoff) || handoff.status === "stopping";
+
 export const useHandoff = (id: string) =>
   useResource(
     handoffKey(id),
@@ -21,7 +24,7 @@ export const useHandoff = (id: string) =>
     "Could not load the hand-off",
     {
       refetchInterval: (query) =>
-        query.state.data && isOpenHandoff(query.state.data) ? OPEN_POLL_MS : false,
+        query.state.data && isChangingHandoff(query.state.data) ? OPEN_POLL_MS : false,
     },
   );
 
@@ -32,7 +35,8 @@ export function useHandoffs(enabled = true) {
     "Could not load the hand-offs to T3 Code",
     {
       enabled,
-      refetchInterval: (query) => (query.state.data?.some(isOpenHandoff) ? OPEN_POLL_MS : false),
+      refetchInterval: (query) =>
+        query.state.data?.some(isChangingHandoff) ? OPEN_POLL_MS : false,
     },
   );
   const { refresh } = resource;

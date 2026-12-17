@@ -2,11 +2,12 @@ import { eq, inArray } from "drizzle-orm";
 import type { CodeStore, CodeTaskRecord } from "@tiny-agents/agent";
 import { Boom } from "@groot/core/errors";
 import { handoffStatusLabels } from "../../../shared/machines/handoff";
-import type { CodeHandoffData } from "../../../shared/api/t3code";
+import type { CodeHandoffData, HandoffPullRequest } from "../../../shared/api/t3code";
 import { bots, db, tasks, type HandoffRow } from "../../db";
 import { conversationOwner, type ConversationBot } from "../bots/bots.owner";
 import { isT3CodeDown, t3code } from "./t3code.client";
 import {
+  checksOf,
   claimHandoff,
   handoffById,
   handoffByKey,
@@ -17,8 +18,9 @@ import {
   recordRun,
   runBySendKey,
   runsOf,
-  stopHandoff,
+  stoppingHandoff,
   threadsOf,
+  verificationOf,
 } from "./handoffs.store";
 
 const TITLE_MAX = 80;
@@ -27,7 +29,7 @@ const SHARED_MSG =
   "Coding work is the owner's: it can't be started, steered or read from a chat shared with " +
   "guests. Ask the owner to do it from one of their own chats.";
 
-const NO_TASK = "There is no such task. Use code_list.";
+const NO_TASK = "There is no such task. Pass the task id code_start gave.";
 
 function titleOf(brief: string): string {
   const line =
@@ -40,7 +42,7 @@ function titleOf(brief: string): string {
 
 function unsentMessage(error: unknown): string {
   const reason = error instanceof Error ? error.message : String(error);
-  return `T3 Code is offline or not set up, so this coding task was not started. ${reason} Tell the owner, and try again later.`;
+  return `T3 Code is offline or not set up, so this coding task was not started. ${reason} Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.`;
 }
 
 function recordOf(row: HandoffRow): CodeTaskRecord {
@@ -52,7 +54,7 @@ function recordOf(row: HandoffRow): CodeTaskRecord {
     summary: row.summary,
     question: row.question,
     threads: threadsOf(row).map((thread) => thread.link),
-    pullRequests: pullsOf(row).map((pull) => `${pull.url} (${pull.state})`),
+    pullRequests: pullsOf(row).map((pull) => pull.url),
   };
 }
 
@@ -74,7 +76,15 @@ async function taskOf(
   const latest = (await handoffsOfBot(bot.id)).find(
     (row) => row.conversationId === String(conversationId),
   );
-  return latest ?? { error: "This chat has no task yet. Pass task (see code_list)." };
+  return latest ?? { error: "This chat has no coding task yet. Start one with code_start." };
+}
+
+export async function resend(row: HandoffRow): Promise<HandoffRow | { error: string }> {
+  const bot = await db.query.bots.findFirst({
+    where: eq(bots.id, row.botId),
+    columns: { name: true },
+  });
+  return send(row, bot?.name ?? "a bot");
 }
 
 async function send(row: HandoffRow, requester: string): Promise<HandoffRow | { error: string }> {
@@ -101,7 +111,10 @@ export async function followUp(
   key: string,
 ): Promise<{ error: string } | undefined> {
   if (row.status === "starting" || row.status === "unsent") {
-    return { error: `${row.id} never reached T3 Code. Start it again with code_start.` };
+    return { error: `${row.id} has not reached T3 Code yet. It is sent once T3 Code answers.` };
+  }
+  if (row.status === "stopping") {
+    return { error: `${row.id} is being stopped. Send this once it shows stopped.` };
   }
   const sendKey = `${row.id}-reply-${key}`;
   if (await runBySendKey(sendKey)) return undefined;
@@ -119,21 +132,22 @@ export async function followUp(
   return undefined;
 }
 
-export async function stop(row: HandoffRow): Promise<{ stopped: boolean } | { error: string }> {
-  if (row.status !== "running" && row.status !== "needs_user") return { stopped: false };
-  const runs = await runsOf(row.id);
-  const last = runs.at(-1);
-  if (last) {
-    try {
-      await t3code().cancel(last.threadId, row.id, `${row.id}-cancel-${last.id}`);
-    } catch (error) {
-      if (!isT3CodeDown(error)) throw error;
-      return {
-        error: `T3 Code could not be told to stop it. ${error instanceof Error ? error.message : String(error)}`,
-      };
-    }
+export async function stop(row: HandoffRow): Promise<{ stopping: boolean } | { error: string }> {
+  if (row.status !== "running" && row.status !== "needs_user") return { stopping: false };
+  const last = (await runsOf(row.id)).at(-1);
+  if (!last) return { stopping: false };
+  const sendKey = `${row.id}-cancel-${last.id}`;
+  try {
+    const sent = await t3code().cancel(last.threadId, row.id, sendKey);
+    return {
+      stopping: stoppingHandoff(row.id, { sendKey, threadId: last.threadId, runId: sent.runId }),
+    };
+  } catch (error) {
+    if (!isT3CodeDown(error)) throw error;
+    return {
+      error: `T3 Code could not be told to stop it. ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
-  return { stopped: stopHandoff(row.id) };
 }
 
 export const codeStore: CodeStore = {
@@ -164,19 +178,6 @@ export const codeStore: CodeStore = {
     return (await followUp(row, input.message, input.idempotencyKey)) ?? { task: row.id };
   },
 
-  async read(input) {
-    const turn = await turnOf(input.conversationId);
-    if (turn.shared) return { error: SHARED_MSG };
-    const row = await taskOf(turn.bot, input.conversationId, input.task);
-    return "error" in row ? row : recordOf(row);
-  },
-
-  async list(conversationId) {
-    const turn = await turnOf(conversationId);
-    if (turn.shared) return [];
-    return (await handoffsOfBot(turn.bot.id)).map(recordOf);
-  },
-
   async stop(input) {
     const turn = await turnOf(input.conversationId);
     if (turn.shared) return { error: SHARED_MSG };
@@ -186,6 +187,32 @@ export const codeStore: CodeStore = {
     return "error" in result ? result : { task: row.id, ...result };
   },
 };
+
+function pullsView(row: HandoffRow): HandoffPullRequest[] {
+  const verification = verificationOf(row);
+  const facts = verification && verification.state !== "unchecked" ? verification.pulls : [];
+  return pullsOf(row).map((claim) => {
+    const fact = facts.find((one) => one.url === claim.url);
+    return {
+      url: claim.url,
+      state: fact?.state ?? "unchecked",
+      ci: fact?.ci ?? null,
+      headSha: fact?.headSha ?? null,
+      autoMerge: fact?.autoMerge ?? false,
+      claimedMerged: claim.merged,
+    };
+  });
+}
+
+function githubView(row: HandoffRow): CodeHandoffData["github"] {
+  const verification = verificationOf(row);
+  if (!verification) return null;
+  return {
+    state: verification.state,
+    checkedAt: verification.checkedAt,
+    reason: verification.state === "unchecked" ? verification.reason : null,
+  };
+}
 
 export async function viewHandoffs(rows: HandoffRow[]): Promise<CodeHandoffData[]> {
   if (rows.length === 0) return [];
@@ -211,7 +238,9 @@ export async function viewHandoffs(rows: HandoffRow[]): Promise<CodeHandoffData[
     summary: row.summary,
     question: row.question,
     threads: threadsOf(row),
-    pullRequests: pullsOf(row),
+    pullRequests: pullsView(row),
+    checks: checksOf(row),
+    github: githubView(row),
     bot: { id: row.botId, name: names.find((bot) => bot.id === row.botId)?.name ?? "" },
     conversationId: row.conversationId,
     inTask: row.conversationId !== null && taskConversations.has(row.conversationId),

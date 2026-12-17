@@ -3,6 +3,7 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
 import { codeStore } from "./handoffs.service";
+import { sandboxPullReader } from "./handoffs.github";
 import { deliverHandoffReply, startHandoffWatch } from "./handoffs.watch";
 import t3codeRoutes, { t3codeOpenRoutes } from "./t3code.routes";
 
@@ -15,6 +16,7 @@ export const t3codePlugin: AppPlugin = definePlugin({
     const watch = startHandoffWatch({
       deliver: (owed) => deliverHandoffReply(runtime, owed),
       notify: (notification) => notificationService.notify(notification),
+      github: sandboxPullReader(),
     });
     return { stop: () => watch.stop() };
   },

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.11
+
+### Patch Changes
+
+- A coding hand-off that is being stopped shows Stopping.
+
 ## 0.33.10
 
 ### Patch Changes
