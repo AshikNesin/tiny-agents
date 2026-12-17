@@ -233,6 +233,37 @@ describe("Tool gate", () => {
       expect(reviewer.inputs).toHaveLength(1);
     }, 15_000);
 
+    it("runs a call it approves in a scheduled run nobody watches", async () => {
+      const reviewer = fakeReviewer(true);
+      const { runtime, ref, chat, send, sent } = await setup([], {
+        reviewer,
+        autoReview: true,
+        unattended: true,
+      });
+      await send(ref, { requestId: "r1", text: "send_email jy@x.dev" });
+      expect(await until(() => chat.results()[0], "reply")).toBe("Sent to jy@x.dev");
+
+      expect(sent).toEqual(["jy@x.dev"]);
+      expect(chat.toolCall("send_email")).toMatchObject({ approval: "auto" });
+      expect(runtime.pendingApprovals(ref)).toBe(0);
+    }, 15_000);
+
+    it("refuses in a scheduled run when the reviewer does not approve", async () => {
+      const reviewer = fakeReviewer(false);
+      const { runtime, ref, chat, send, sent } = await setup([], {
+        reviewer,
+        autoReview: true,
+        unattended: true,
+      });
+      await send(ref, { requestId: "r1", text: "send_email ky@x.dev" });
+      expect(await until(() => chat.results()[0], "reply")).toMatch(/nobody is here/);
+
+      expect(sent).toEqual([]);
+      expect(chat.toolCall("send_email")).toMatchObject({ approval: "refused" });
+      expect(reviewer.inputs).toHaveLength(1);
+      expect(runtime.pendingApprovals(ref)).toBe(0);
+    }, 15_000);
+
     it("falls back to asking the owner when no classifier model is configured", async () => {
       const calls: ReviewInput[] = [];
       const reviewer: Reviewer = async (input) => {
