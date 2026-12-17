@@ -50,6 +50,11 @@ function holdDelete(
   };
 }
 
+export function dropHeldDeletes(): void {
+  for (const entry of held.values()) clearTimeout(entry.timer);
+  held.clear();
+}
+
 export function isHeld(key: string): boolean {
   return held.has(key);
 }

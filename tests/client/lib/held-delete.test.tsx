@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Toaster } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { DELETE_HOLD_MS, undoableDelete } from "@/lib/held-delete";
+import { DELETE_HOLD_MS, dropHeldDeletes, isHeld, undoableDelete } from "@/lib/held-delete";
 import { tasksApi } from "@/lib/tasks-api";
 import { ApiFailure, fakeApi } from "../fakes/api";
 
@@ -40,6 +40,19 @@ describe("undoableDelete", () => {
     shown = ["t1", "t2"];
     refreshes = 0;
     render(<Toaster />);
+  });
+
+  it("drops every held delete without sending it, so none outlives its test", async () => {
+    act(() => remove("t1"));
+    expect(isHeld("task:t1")).toBe(true);
+
+    dropHeldDeletes();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DELETE_HOLD_MS);
+    });
+
+    expect(isHeld("task:t1")).toBe(false);
+    expect(api.sent("DELETE", "/tasks/t1")).toEqual([]);
   });
 
   it("hides the row at once and sends the delete only once the hold ends", async () => {

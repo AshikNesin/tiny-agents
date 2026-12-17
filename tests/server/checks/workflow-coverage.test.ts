@@ -1,8 +1,9 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { GATE_JOBS, gates, selectGates } from "../../../scripts/gates.mjs";
-import { RUN_BUDGETS, verdict } from "../../../scripts/ci-budget.mjs";
+import { RUN_BUDGETS } from "../../../scripts/ci-budget.mjs";
 import { workflowProblems, type Workflow } from "../../../scripts/lib/workflow-coverage";
 
 const FILE = ".github/workflows/test.yml";
@@ -112,11 +113,27 @@ describe("gate selection", () => {
 });
 
 describe("budgets", () => {
-  it("passes a phase within its budget and fails one past it, saying by how much", () => {
-    expect(verdict("lint", 5, 5)).toEqual({ over: false, line: "✓ lint: 5s of a 5s budget" });
-    expect(verdict("server", 64, 60)).toEqual({
-      over: true,
-      line: "✗ server: 64s of a 60s budget, 4s over",
+  const timed = (startedSecondsAgo: number) =>
+    spawnSync(process.execPath, ["scripts/ci-budget.mjs", "run", "lint"], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        CI_PHASE_AT: String(Math.floor(vi.getRealSystemTime() / 1000) - startedSecondsAgo),
+      },
     });
+
+  it("prints the time against the budget and passes a phase within it", () => {
+    const result = timed(0);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/^✓ lint: [01]s of a 10s budget\n$/);
+  });
+
+  it("warns about a phase past its budget, saying by how much, and still exits 0", () => {
+    const result = timed(100);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toMatch(
+      /^✗ lint: 10[01]s of a 10s budget, 9[01]s over\n::warning::lint took 10[01]s, over its 10s budget \(scripts\/ci-budget\.mjs\)\.\n$/,
+    );
   });
 });

@@ -106,6 +106,7 @@ names the removing commit in plain text instead of a link.
 | 0109 | [Outtrue lints the UI, with a shrink-only baseline](0109-outtrue-ui-lint.md)                                                                                | accepted                                                                       |
 | 0110 | [A routine carries its own allowed tools](0110-a-routine-carries-its-own-allowed-tools.md)                                                                  | accepted                                                                       |
 | 0111 | [Auto-review judges scheduled runs too](0111-auto-review-judges-scheduled-runs.md)                                                                          | accepted                                                                       |
+| 0112 | [A red check means a broken change](0112-a-red-check-means-a-broken-change.md)                                                                              | accepted                                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                                    |
 

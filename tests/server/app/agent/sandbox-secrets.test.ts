@@ -32,6 +32,7 @@ import {
   type VaultUse,
 } from "../../../../packages/agent/src/vault";
 import { fakeSandboxConnection } from "./sandbox-connection-fake";
+import { has } from "../../../capabilities";
 
 const CANARY = "canary-ghp-7f3Kq91x";
 
@@ -116,77 +117,82 @@ describe("the confinement script", () => {
       env: { PATH: path, HOME: tmpdir() },
     });
 
-  it("launches a detached command as its own unit that outlives the wrapper", () => {
-    const marker = `ta-detach-audit-${process.pid}`;
-    const detachBin = mkdtempSync(join(tmpdir(), "ta-egress-detach-"));
-    for (const tool of [
-      "bash",
-      "sh",
-      "mktemp",
-      "getent",
-      "awk",
-      "sort",
-      "chmod",
-      "rm",
-      "id",
-      "printf",
-      "true",
-      "sleep",
-      "setsid",
-      "nohup",
-    ]) {
-      const real = spawnSync("bash", ["-c", `type -P ${tool}`], { encoding: "utf8" }).stdout.trim();
-      expect(real, `${tool} must exist for the detached-run check`).toMatch(/^\//);
-      symlinkSync(real, join(detachBin, tool));
-    }
-    symlinkSync(join(bin, "sudo"), join(detachBin, "sudo"));
-    writeFileSync(
-      join(detachBin, "systemd-run"),
-      [
-        "#!/bin/bash",
-        `printf '%s\\n' "$@" > ${JSON.stringify(argsFile)}`,
-        'while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done',
-        "shift",
-        `setsid nohup "$@" >/dev/null 2>&1 &`,
-        'echo "Running as unit: ta-detach-$$.service"',
-      ].join("\n"),
-    );
-    chmodSync(join(detachBin, "systemd-run"), 0o755);
-    const script = confinedScript({
-      command: `sleep 5 # ${marker}`,
-      allow: [{ host: "registry.npmjs.org" }],
-      timeoutSecs: 10,
-      detached: true,
-    });
-    expect(() => execFileSync("bash", ["-n", "-c", script])).not.toThrow();
-    try {
-      const result = runScript(script, "", detachBin);
-      expect(result.status).toBe(0);
-      expect(result.stdout).toContain("Running as unit: ta-detach-");
-      const args = readFileSync(argsFile, "utf8");
-      expect(args).toContain("--unit=ta-detach-");
-      expect(args).not.toContain("--wait");
-      expect(args).not.toContain("--pipe");
-      expect(args).not.toContain("RuntimeMaxSec");
-      expect(args).toContain("IPAddressDeny=any");
-      expect(args).toContain("NoNewPrivileges=yes");
-      const alive = spawnSync(
+  it.skipIf(!has("getent", "setsid"))(
+    "launches a detached command as its own unit that outlives the wrapper",
+    () => {
+      const marker = `ta-detach-audit-${process.pid}`;
+      const detachBin = mkdtempSync(join(tmpdir(), "ta-egress-detach-"));
+      for (const tool of [
         "bash",
+        "sh",
+        "mktemp",
+        "getent",
+        "awk",
+        "sort",
+        "chmod",
+        "rm",
+        "id",
+        "printf",
+        "true",
+        "sleep",
+        "setsid",
+        "nohup",
+      ]) {
+        const real = spawnSync("bash", ["-c", `type -P ${tool}`], {
+          encoding: "utf8",
+        }).stdout.trim();
+        expect(real, `${tool} must exist for the detached-run check`).toMatch(/^\//);
+        symlinkSync(real, join(detachBin, tool));
+      }
+      symlinkSync(join(bin, "sudo"), join(detachBin, "sudo"));
+      writeFileSync(
+        join(detachBin, "systemd-run"),
         [
-          "-c",
-          `for i in $(seq 50); do pgrep -f ${JSON.stringify(marker)} | grep -vx $$ && exit 0; sleep 0.1; done; exit 1`,
-        ],
-        { encoding: "utf8" },
+          "#!/bin/bash",
+          `printf '%s\\n' "$@" > ${JSON.stringify(argsFile)}`,
+          'while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done',
+          "shift",
+          `setsid nohup "$@" >/dev/null 2>&1 &`,
+          'echo "Running as unit: ta-detach-$$.service"',
+        ].join("\n"),
       );
-      expect(alive.status).toBe(0);
-      expect(alive.stdout.trim().split("\n")).toEqual(
-        expect.arrayContaining([expect.stringMatching(/^\d+$/)]),
-      );
-    } finally {
-      spawnSync("bash", ["-c", `pkill -f ${JSON.stringify(marker)}`]);
-      rmSync(detachBin, { recursive: true, force: true });
-    }
-  });
+      chmodSync(join(detachBin, "systemd-run"), 0o755);
+      const script = confinedScript({
+        command: `sleep 5 # ${marker}`,
+        allow: [{ host: "registry.npmjs.org" }],
+        timeoutSecs: 10,
+        detached: true,
+      });
+      expect(() => execFileSync("bash", ["-n", "-c", script])).not.toThrow();
+      try {
+        const result = runScript(script, "", detachBin);
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain("Running as unit: ta-detach-");
+        const args = readFileSync(argsFile, "utf8");
+        expect(args).toContain("--unit=ta-detach-");
+        expect(args).not.toContain("--wait");
+        expect(args).not.toContain("--pipe");
+        expect(args).not.toContain("RuntimeMaxSec");
+        expect(args).toContain("IPAddressDeny=any");
+        expect(args).toContain("NoNewPrivileges=yes");
+        const alive = spawnSync(
+          "bash",
+          [
+            "-c",
+            `for i in $(seq 50); do pgrep -f ${JSON.stringify(marker)} | grep -vx $$ && exit 0; sleep 0.1; done; exit 1`,
+          ],
+          { encoding: "utf8" },
+        );
+        expect(alive.status).toBe(0);
+        expect(alive.stdout.trim().split("\n")).toEqual(
+          expect.arrayContaining([expect.stringMatching(/^\d+$/)]),
+        );
+      } finally {
+        spawnSync("bash", ["-c", `pkill -f ${JSON.stringify(marker)}`]);
+        rmSync(detachBin, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("is valid bash", () => {
     const script = confinedScript({

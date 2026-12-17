@@ -1,4 +1,5 @@
 import { afterEach } from "vite-plus/test";
+import { dropHeldDeletes } from "@/lib/held-delete";
 import { vaultApi } from "@/lib/vault-api";
 
 type Store = { getInitialState(): unknown; setState(state: unknown, replace: true): void };
@@ -15,5 +16,6 @@ const stores = Object.values(
 
 afterEach(() => {
   vaultApi.forgetStepUp();
+  dropHeldDeletes();
   for (const store of stores) store.setState(store.getInitialState(), true);
 });

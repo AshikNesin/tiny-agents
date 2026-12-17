@@ -1,10 +1,13 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
   endpointProblems,
   scanSites,
   type Endpoints,
 } from "../../../scripts/check-endpoint-ratchet";
-import { readEndpoints } from "../../../scripts/lint/endpoints.mjs";
 
 const BOTS = "apps/web/src/server/api/bots/bots.routes.ts";
 const CLIENT = "apps/web/src/client/lib/bots-api.ts";
@@ -15,9 +18,21 @@ const listed = (unconverted: Endpoints["unconverted"]): Endpoints => ({
 });
 
 describe("endpoint ratchet", () => {
-  it("lists every hand-written endpoint left at head", () => {
-    const endpoints = readEndpoints() as Endpoints;
-    expect(endpointProblems(scanSites(process.cwd()), endpoints, null)).toEqual([]);
+  it("counts each hand-written site in the app's sources, and nothing outside them", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "endpoint-ratchet-"));
+    try {
+      const write = (file: string, source: string) => {
+        mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        writeFileSync(path.join(root, file), source);
+      };
+      const routes = 'router.get("/streams", (c) => c.body(null));\n';
+      write(BOTS, routes + routes);
+      write("scripts/server.ts", routes);
+      execFileSync("git", ["init", "-q"], { cwd: root });
+      expect(scanSites(root)).toEqual({ [BOTS]: { 'GET "/streams"': 2 } });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("fails a hand-written site the list does not have, though the file's count is unchanged", () => {

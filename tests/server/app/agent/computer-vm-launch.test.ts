@@ -20,16 +20,7 @@ import {
   WINDOW_MISMATCH_EXIT,
   DESKTOP_GONE_EXIT,
 } from "../../../../packages/computer-sdk/src/x11";
-
-const hasPython = (() => {
-  try {
-    execFileSync("python3", ["--version"], { stdio: "pipe" });
-    return true;
-  } catch {
-    return false;
-  }
-})();
-const runIfPython = hasPython ? describe : describe.skip;
+import { has } from "../../../capabilities";
 
 const FAKES: Record<string, string> = {
   Xtigervnc: `#!/usr/bin/env python3
@@ -62,37 +53,6 @@ exec sleep 600
   wmctrl: `#!/bin/sh
 [ "$1" = "-m" ] && exit 0
 exit 0
-`,
-};
-
-const SHIMS: Record<string, string> = {
-  setsid: `#!/bin/sh
-[ "$1" = "-f" ] && shift
-exec "$@"
-`,
-  flock: `#!/usr/bin/env python3
-import fcntl, sys, time
-
-args = sys.argv[1:]
-wait, nonblock = None, False
-while args and args[0].startswith("-"):
-    flag = args.pop(0)
-    if flag == "-w":
-        wait = float(args.pop(0))
-    elif flag == "-n":
-        nonblock = True
-    else:
-        sys.exit(64)
-fd = int(args[0])
-deadline = None if wait is None else time.monotonic() + wait
-while True:
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        sys.exit(0)
-    except BlockingIOError:
-        if nonblock or (deadline is not None and time.monotonic() >= deadline):
-            sys.exit(1)
-        time.sleep(0.05)
 `,
 };
 
@@ -159,7 +119,7 @@ function run(
   });
 }
 
-runIfPython("desktop launch script", () => {
+describe.skipIf(!has("python3", "bash-4", "flock", "setsid"))("desktop launch script", () => {
   let tools: string;
   let root: string;
   let home: string;
@@ -169,14 +129,9 @@ runIfPython("desktop launch script", () => {
 
   beforeAll(() => {
     tools = mkdtempSync(join(tmpdir(), "ta-desk-tools-"));
-    for (const [dir, files] of [
-      ["bin", FAKES],
-      ["shims", SHIMS],
-    ] as const) {
-      mkdirSync(join(tools, dir));
-      for (const [name, body] of Object.entries(files)) {
-        writeFileSync(join(tools, dir, name), body, { mode: 0o755 });
-      }
+    mkdirSync(join(tools, "bin"));
+    for (const [name, body] of Object.entries(FAKES)) {
+      writeFileSync(join(tools, "bin", name), body, { mode: 0o755 });
     }
   });
 
@@ -191,7 +146,7 @@ runIfPython("desktop launch script", () => {
       ...process.env,
       HOME: home,
       FAKE_X11_DIR: x11,
-      PATH: `${join(tools, "bin")}:${process.env.PATH}:${join(tools, "shims")}`,
+      PATH: `${join(tools, "bin")}:${process.env.PATH}`,
     };
     profiles = [];
   });

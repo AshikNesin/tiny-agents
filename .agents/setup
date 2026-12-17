@@ -150,10 +150,13 @@ fi
 log "dependencies ready"
 
 # --- Playwright Chromium (e2e + the verify skill) ----------------------------
-# Match by major revision dirs: playwright-core looks up its exact revision
-# (e.g. chromium-1248) and errors with "Executable doesn't exist" otherwise,
-# so a version bump reinstalls cleanly.
-if ! ls "$HOME"/.cache/ms-playwright/chromium-*/chrome-linux*/chrome >/dev/null 2>&1; then
+# Ask playwright-core for the executable it will launch: its exact revision
+# (e.g. chromium-1248) in this platform's cache, chrome-linux under
+# ~/.cache on the orb and chrome-mac under ~/Library/Caches on a Mac. A
+# version bump then installs the new revision, and one already there is never
+# fetched again.
+chromium=$(node -e 'import("playwright-core").then(({ chromium }) => console.log(chromium.executablePath()))' 2>/dev/null || true)
+if [ -z "$chromium" ] || [ ! -x "$chromium" ]; then
   log "installing Playwright Chromium"
   pnpm exec playwright install chromium
 else

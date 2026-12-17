@@ -643,7 +643,7 @@ describe("http_request against DNS rebinding (S7c)", () => {
     expect(server.hits).toEqual(["/x"]);
 
     await expect(
-      pinnedFetch(new URL(`http://localhost:${server.port}/y`), ["127.0.0.3"], { method: "GET" }),
+      pinnedFetch(new URL(`http://localhost:${server.port}/y`), ["::1"], { method: "GET" }),
     ).rejects.toThrow();
     expect(server.hits).toEqual(["/x"]);
   });

@@ -21,6 +21,7 @@ import {
 } from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { fakeSandboxConnection } from "./sandbox-connection-fake";
+import { until } from "../../fixtures/until";
 
 describe("CDP forwarder", () => {
   const TOKEN = "cdp-token-0123456789abcdef";
@@ -36,6 +37,7 @@ describe("CDP forwarder", () => {
 
   async function forwarderToEcho(dialMs: number) {
     const vmSide: net.Socket[] = [];
+    const dialed: net.Socket[] = [];
     const echo = net.createServer((socket) => {
       vmSide.push(socket);
       socket.pipe(socket);
@@ -44,7 +46,9 @@ describe("CDP forwarder", () => {
     const forwarder = createForwardingServer(
       async () => {
         await new Promise((resolve) => setTimeout(resolve, dialMs));
-        return net.connect(echoPort, "127.0.0.1");
+        const channel = net.connect(echoPort, "127.0.0.1");
+        dialed.push(channel);
+        return channel;
       },
       { header: "x-cdp-token", token: TOKEN },
     );
@@ -52,13 +56,25 @@ describe("CDP forwarder", () => {
     cleanups.push(() => {
       forwarder.close();
       echo.close();
-      for (const socket of vmSide) socket.destroy();
+      for (const socket of [...vmSide, ...dialed]) socket.destroy();
     });
-    return { port, vmSide, forwarder };
+    return { port, vmSide, dialed, forwarder };
   }
 
   const nextData = (socket: net.Socket) =>
     new Promise<string>((resolve) => socket.once("data", (data) => resolve(data.toString())));
+
+  const dataUntil = (socket: net.Socket, text: string) =>
+    new Promise<string>((resolve) => {
+      let got = "";
+      const read = (data: Buffer) => {
+        got += data.toString();
+        if (!got.includes(text)) return;
+        socket.off("data", read);
+        resolve(got);
+      };
+      socket.on("data", read);
+    });
 
   const closed = (socket: net.Socket) =>
     new Promise<void>((resolve) => {
@@ -100,9 +116,34 @@ describe("CDP forwarder", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(vmSide).toEqual([]);
     client.write("\r\n\r\nping");
-    expect(await nextData(client)).toContain("ping");
+    expect(await dataUntil(client, "ping")).toContain("ping");
     expect(vmSide).toHaveLength(1);
     client.destroy();
+  });
+
+  it("drops a client that resets the connection, before or after it is let through", async () => {
+    const { port, vmSide } = await forwarderToEcho(0);
+    const early = connect(port);
+    early.write("GET /json/version HTTP/1.1\r\nX-Cdp-");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    early.resetAndDestroy();
+
+    const admitted = connect(port);
+    admitted.write(`X-Cdp-Token: ${TOKEN}\r\nGET / HTTP/1.1\r\n\r\n`);
+    await nextData(admitted);
+    admitted.resetAndDestroy();
+    await closed(vmSide[0]!);
+    expect(vmSide).toHaveLength(1);
+  });
+
+  it("closes the VM side when the client resets while the channel opens", async () => {
+    const { port, dialed } = await forwarderToEcho(60);
+    const client = connect(port);
+    client.write(`X-Cdp-Token: ${TOKEN}\r\nGET / HTTP/1.1\r\n\r\n`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    client.resetAndDestroy();
+    await until(() => dialed.length === 1, "the channel to the VM to open", 2_000);
+    await closed(dialed[0]!);
   });
 
   it("replays what the client wrote before the channel was open, then carries both ways", async () => {

@@ -145,7 +145,7 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
     const sandbox = createSandboxToolkit({ connection });
     const result = await run(sandbox, "exec", { command: "npm run build", background: true });
     expect(result.isError).toBeUndefined();
-    expect(connection.execs[0]!.command).toMatch(/^setsid nohup bash -c /);
+    expect(connection.execs[0]!.command).toContain("then setsid nohup bash -c ");
     expect(result.text).toContain("4242");
     expect(result.text).toContain("task_");
     expect(result.text).toContain("/tmp/ta-task_");

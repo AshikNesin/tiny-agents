@@ -65,7 +65,8 @@ export class SandboxProcessRegistry {
       command,
     ].join("\n");
     const runner = `${inner}\nprintf '%s' "$?" > ${shQuote(exitPath)}`;
-    const launch = `setsid nohup bash -c ${shQuote(runner)} > ${shQuote(logPath)} 2>&1 < /dev/null & printf '%s' "$!"`;
+    const detached = `nohup bash -c ${shQuote(runner)} > ${shQuote(logPath)} 2>&1 < /dev/null &`;
+    const launch = `if command -v setsid >/dev/null 2>&1; then setsid ${detached} else set -m; ${detached} fi; printf '%s' "$!"`;
     const res = await connection.exec(launch, { timeoutMs: 15_000, maxBytes: 4096 });
     const pid = Number(res.stdout.toString("utf8").trim());
     const entry: TrackedProcess = {
