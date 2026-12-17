@@ -12,11 +12,10 @@ These decisions came out of the comment sweep under
 comment beside the code it governs. Only choices a reader could not recover
 from the code, its tests or an earlier ADR are kept here. The engine seam and
 the Tool gate's order are in [ADR 0014](0014-tool-gate-and-engine-seam.md),
-the worker's lockdown and setup in [ADR 0008](0008-claude-code-engine.md) and
-[ADR 0010](0010-claude-worker-runs-on-the-sandbox.md), the coding mode in
-[ADR 0012](0012-claude-code-coding-mode.md), model rows in
+the worker's lockdown and setup in ADR 0008 and ADR 0010, the coding mode in
+ADR 0012 (all three removed in ae397f53), model rows in
 [ADR 0016](0016-models-are-owner-data.md) and the Claude plan transcript in
-[ADR 0018](0018-claude-plan-transcripts-are-durable-entries.md).
+ADR 0018, removed in ae397f53.
 
 ## Prompt cache: what goes into a request
 

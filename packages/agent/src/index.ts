@@ -80,13 +80,6 @@ export {
   type VaultToolkitOptions,
   type VaultToolSinks,
 } from "./toolkits/vault";
-export {
-  bindVaultSecretsToProxy,
-  type BindVaultSecretsOptions,
-  type BoundVaultProxySession,
-  type ProxyVaultBindingSpec,
-  type VaultEgressProxy,
-} from "./toolkits/vault-proxy";
 export type { SecretFillField } from "@tiny-agents/sandbox/browser";
 export { InvalidAnswersError } from "./toolkits/questions";
 export { createTasksToolkit, type TaskRecord, type TaskStore } from "./toolkits/tasks";

@@ -1049,10 +1049,6 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const year = (d: Date) => d.getUTCFullYear();\n",
     rules: [],
   },
-  "packages/sandbox-sdk/src/proxy/tls-ca.ts": {
-    source: "export const year = (d: Date) => d.getUTCFullYear();\n",
-    rules: [],
-  },
   "tests/server/r21-elsewhere-pass.test.ts": {
     source: 'import { vi } from "vite-plus/test";\nvi.mock("@/lib/bots-api");\n',
     rules: [],

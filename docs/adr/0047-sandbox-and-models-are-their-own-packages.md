@@ -33,8 +33,8 @@ the pi-durable boundary package with it.
 - Package dependencies make the layering real: `packages/sandbox` and
   `packages/models` cannot list `@tiny-agents/agent`.
 - Lint R11 (`scripts/lint/boundaries.ts`) refuses the imports, with the
-  same rule for `packages/code` ([ADR 0020](0020-native-code-harness.md)) and
-  `packages/github` ([ADR 0022](0022-github-through-gh-or-a-token.md)).
+  same rule for `packages/code` (ADR 0020, removed in d46b2002) and
+  `packages/github` (ADR 0022, removed in d46b2002).
 - `pnpm check:old-modules` (`scripts/old-modules.json`) fails when code in
   this repo imports a deprecated re-export.
 

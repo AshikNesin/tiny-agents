@@ -668,7 +668,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       "packages/jobs/**",
       "packages/shell/**",
       "packages/ui/**",
-      "packages/sandbox-sdk/src/proxy/tls-ca.ts",
     ],
     enabled: true,
   },

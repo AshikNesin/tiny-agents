@@ -1,6 +1,6 @@
 # ADR 0098: The Code app, the Routines and Traces pages, past chats and the bot's tool settings are removed
 
-- Status: **accepted** (amends [0039](0039-code-threads-and-runs.md),
+- Status: **accepted** (amends 0039, removed in d46b2002,
   [0074](0074-bots-search-past-chats-on-demand.md),
   [0086](0086-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md),
   [0093](0093-answer-on-home-and-the-fourth-level.md) and

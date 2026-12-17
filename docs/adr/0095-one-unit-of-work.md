@@ -2,7 +2,7 @@
 
 - Status: **accepted**, the review verdicts and "where code runs" are removed by the move to T3 Code only ([Code](../features/code.md)) (builds on [0093](0093-answer-on-home-and-the-fourth-level.md) and
   [0094](0094-close-in-one-tap-held-suggestions-and-the-brief.md); amended by
-  [0100](0100-code-work-goes-to-t3-code-by-default.md): `auto` means T3 Code
+  0100, removed in d46b2002: `auto` means T3 Code
   when reachable, and `code_start` applies the engine itself)
 - Date: 2026-12-14
 

@@ -55,7 +55,7 @@ if [ -d /etc/tiny-agents/ssh ]; then
   done
 fi
 
-# The prerequisite CLIs (gh, codex): checked on every start and installed
+# The prerequisite CLI (gh): checked on every start and installed
 # when missing, e.g. when the image was built without network. In the
 # background, so sshd isn't held up; the log is install-clis.log in exedev's
 # ~/.tiny-agents. SANDBOX_CLIS=0 skips the check.
@@ -64,7 +64,7 @@ if [ "${SANDBOX_CLIS:-1}" != 0 ]; then
   mkdir -p /home/exedev/.tiny-agents
   touch "$CLIS_LOG"
   chown exedev:exedev /home/exedev/.tiny-agents "$CLIS_LOG"
-  /usr/local/lib/tiny-agents/install-clis "${SANDBOX_CODEX_VERSION:-latest}" </dev/null >>"$CLIS_LOG" 2>&1 &
+  /usr/local/lib/tiny-agents/install-clis </dev/null >>"$CLIS_LOG" 2>&1 &
 fi
 
 exec /usr/sbin/sshd -D -e

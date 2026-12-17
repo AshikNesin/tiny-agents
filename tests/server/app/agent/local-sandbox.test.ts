@@ -46,12 +46,13 @@ describe("the local sandbox image", () => {
     expect(dockerfile).toContain(`ARG COMPUTER_STACK_VERSION=${COMPUTER_STACK_VERSION}`);
   });
 
-  it("installs gh and codex at build time and again on start when missing", () => {
-    expect(dockerfile).toContain('/usr/local/lib/tiny-agents/install-clis "$CODEX_VERSION"');
+  it("installs gh, and only gh, at build time and again on start when missing", () => {
+    expect(dockerfile).toMatch(/^\s+\/usr\/local\/lib\/tiny-agents\/install-clis \\$/m);
     const install = readFileSync(join(dir, "install-clis.sh"), "utf8");
-    expect(install).toMatch(/for tool in gh codex; do\n\s+if have "\$tool"/);
     expect(install).toContain("https://cli.github.com/packages");
-    expect(install).toContain("github.com/openai/codex/releases/latest/download");
+    for (const file of [dockerfile, install, readFileSync(join(dir, "compose.yml"), "utf8")]) {
+      expect(file).not.toMatch(/codex/i);
+    }
     const entrypoint = readFileSync(join(dir, "entrypoint.sh"), "utf8");
     expect(entrypoint).toMatch(/SANDBOX_CLIS:-1\}" != 0/);
     expect(entrypoint).toMatch(/install-clis [^\n]*&$/m);

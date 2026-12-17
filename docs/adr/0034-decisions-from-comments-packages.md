@@ -12,8 +12,8 @@ the comments from `packages/core`, `packages/jobs`, `packages/shell`,
 reader could not get back from the code, its tests or an existing ADR, so
 they move here. Decisions already written elsewhere stay there: the sandbox
 connection pool and the tailscaled rule ([ADR 0013](0013-one-sandbox-connection.md)),
-the git read flags ([ADR 0025](0025-steady-code-diffs.md)), the Shelley
-request header ([ADR 0009](0009-shelley-is-the-coding-agent.md)), and the
+the git read flags (ADR 0025, removed in d46b2002), the Shelley
+request header (ADR 0009, removed in 6cf0805d), and the
 live-session and VM-stack drifts (each pinned by
 `tests/server/app/agent/live-sessions-drift.test.ts` and
 `tests/server/app/agent/vm-stack-drift.test.ts`).
