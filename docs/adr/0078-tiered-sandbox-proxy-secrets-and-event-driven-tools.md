@@ -2,7 +2,8 @@
 
 - Status: **accepted** (amends [0013](0013-one-sandbox-connection.md), [0054](0054-a-sandbox-machine-below-the-connection.md), [0058](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md), [0071](0071-where-the-sandbox-runs-is-a-plugin.md), [0072](0072-provider-machines-live-in-the-sandbox-sdk.md))
 - Date: 2026-12-10
-- Implementation status: Phase 1 (new sandbox tools, shared read/edit/truncation IO, background process registry), QuickJS `codemode`, local OS-isolated runtime (`bwrap`/`Seatbelt`) + `local` sandbox place plugin, and the host-side HTTP/CONNECT egress proxy are implemented. Follow-ups still planned: `libkrun` microVM backend, TLS-intercepting HTTPS credential substitution, and runtime-pushed process wake-ups.
+- Implementation status: Phase 1 (new sandbox tools, shared read/edit/truncation IO, background process registry), QuickJS `codemode`, and the local OS-isolated runtime (`bwrap`/`Seatbelt`) + `local` sandbox place plugin are implemented. Follow-ups still planned: `libkrun` microVM backend and runtime-pushed process wake-ups.
+- Not in force: pillar 2 and Phase 3, the host-side egress and credential proxy. It was built in `packages/sandbox-sdk/src/proxy/` but never wired into the app (the sandbox plugin passed no proxy to `createSandboxToolkit`), so it was removed. `exec` still passes secrets over stdin into a confined `systemd-run` with an egress allowlist (`packages/agent/src/toolkits/sandbox-egress.ts`), and `systemd-run` confinement stays. The design question is open in issue #765.
 
 ## Context
 

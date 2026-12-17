@@ -27,12 +27,6 @@ import {
   type VaultUse,
 } from "../vault";
 import { fail } from "./result";
-import {
-  bindVaultSecretsToProxy,
-  type BoundVaultProxySession,
-  type ProxyVaultBindingSpec,
-  type VaultEgressProxy,
-} from "./vault-proxy";
 
 const VAULT_APPROVAL_TTL_MS = 10 * 60_000;
 
@@ -82,7 +76,6 @@ export interface VaultToolSinks {
 
 export interface VaultToolkitOptions {
   broker?: VaultBroker;
-  proxy?: VaultEgressProxy;
   sinks?: VaultToolSinks;
 }
 
@@ -327,27 +320,22 @@ export function safeMessage(error: unknown): string {
 
 export function createVaultToolkit(options: VaultToolkitOptions = {}): Capability {
   const broker = options.broker;
-  const proxy = options.proxy;
   const sinks = options.sinks;
-  const proxySessions = new Map<number, BoundVaultProxySession>();
 
   const vaultTool = tool({
     name: "vault",
     label: "Used the vault",
     askLabel: "use the vault",
-    summary:
-      "Search handles, fill credentials, request/capture secrets, or bind API keys to the proxy",
+    summary: "Search handles, fill credentials, or request/capture secrets",
     vault: true,
     description:
       "Unified vault tool. Actions: `search` (filter handles by query/tool/origin), " +
-      "`bind` (bind permitted API key handles as proxy placeholders for the sandbox), " +
       "`fill` (fill a login, card, or 2FA code into the current browser/desktop target), " +
       "`request` (open a secure owner credential sheet), `capture` (capture a newly generated secret). " +
       VAULT_RULE,
     parameters: Type.Object({
       action: Type.Union([
         Type.Literal("search"),
-        Type.Literal("bind"),
         Type.Literal("fill"),
         Type.Literal("request"),
         Type.Literal("capture"),
@@ -369,17 +357,6 @@ export function createVaultToolkit(options: VaultToolkitOptions = {}): Capabilit
       ref: Type.Optional(Type.String({ minLength: 2, maxLength: 32 })),
       window_class: Type.Optional(Type.String({ maxLength: 120 })),
       window_title: Type.Optional(Type.String({ maxLength: 200 })),
-      bindings: Type.Optional(
-        Type.Array(
-          Type.Object({
-            handle: Type.String({ minLength: 1, maxLength: 64 }),
-            env: Type.String({ minLength: 1, maxLength: 64 }),
-            methods: Type.Optional(Type.Array(Type.String({ maxLength: 16 }))),
-            pathPrefixes: Type.Optional(Type.Array(Type.String({ maxLength: 200 }))),
-          }),
-          { minItems: 1, maxLength: 8 },
-        ),
-      ),
       title: Type.Optional(Type.String({ maxLength: 80 })),
       purpose: Type.Optional(Type.String({ maxLength: 200 })),
       fields: Type.Optional(
@@ -420,44 +397,6 @@ export function createVaultToolkit(options: VaultToolkitOptions = {}): Capabilit
           return {
             output: [{ type: "text", text: items.map(describeItem).join("\n") }],
             details: { handles: items.map((item) => item.handle) },
-          };
-        }
-
-        if (args.action === "bind") {
-          if (!proxy) return fail("Proxy-custody binding is not configured for this sandbox.");
-          if (!args.bindings?.length) return fail("Provide at least one { handle, env } binding.");
-          const previous = proxySessions.get(conversation);
-          previous?.revokeAll();
-          const specs: ProxyVaultBindingSpec[] = args.bindings.map((b) => ({
-            handle: b.handle,
-            env: b.env,
-            ...(b.methods ? { methods: b.methods } : {}),
-            ...(b.pathPrefixes ? { pathPrefixes: b.pathPrefixes } : {}),
-          }));
-          const session = await bindVaultSecretsToProxy({
-            broker,
-            proxy,
-            conversation,
-            bindings: specs,
-            readOnly: specs.every((s) =>
-              (s.methods ?? ["GET"]).every(
-                (m) => m.toUpperCase() === "GET" || m.toUpperCase() === "HEAD",
-              ),
-            ),
-          });
-          proxySessions.set(conversation, session);
-          return {
-            output: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  bound: session.boundHandles,
-                  env_vars: specs.map((s) => s.env),
-                  proxy_url: proxy.url,
-                }),
-              },
-            ],
-            details: { bound: session.boundHandles, envVars: specs.map((s) => s.env) },
           };
         }
 

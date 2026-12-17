@@ -23,24 +23,6 @@ export {
   type SshEndpoint,
 } from "./subpaths/ssh";
 export {
-  PROXY_PLACEHOLDER_PREFIX,
-  startEgressProxy,
-  type BoundSecret,
-  type EgressProxy,
-  type EgressProxyExplanation,
-  type EgressProxyOptions,
-  type ProxySecretBinding,
-} from "./proxy/egress-proxy";
-export { generateLocalCa, type LeafCertificate, type LocalCa } from "./proxy/tls-ca";
-export {
-  startSshAgentProxy,
-  type RegisteredSshKey,
-  type SshAgentKeySpec,
-  type SshAgentProxy,
-  type SshAgentProxyOptions,
-  type SshAgentSignEvent,
-} from "./proxy/ssh-agent-proxy";
-export {
   createLocalSandboxConnection,
   detectLocalIsolation,
   type LocalIsolationKind,

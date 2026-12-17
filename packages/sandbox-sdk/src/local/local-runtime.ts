@@ -32,7 +32,6 @@ export type LocalIsolationKind = "bwrap" | "seatbelt" | "process";
 export interface LocalSandboxOptions {
   workspaceDir: string;
   workspaceAccess?: WorkspaceAccess;
-  egressProxyUrl?: string;
   isolation?: LocalIsolationKind | "auto";
   pathEnv?: string;
 }
@@ -43,7 +42,6 @@ export interface LocalSandboxExplanation {
   workspaceDir: string;
   scratchDir: string;
   workspaceAccess: WorkspaceAccess;
-  egressProxyUrl?: string;
 }
 
 export interface LocalSandboxConnection extends SandboxConnection {
@@ -208,7 +206,6 @@ export function createLocalSandboxConnection(options: LocalSandboxOptions): Loca
         workspaceDir,
         scratchDir,
         workspaceAccess,
-        ...(options.egressProxyUrl ? { egressProxyUrl: options.egressProxyUrl } : {}),
       };
     },
 
@@ -223,15 +220,6 @@ export function createLocalSandboxConnection(options: LocalSandboxOptions): Loca
         TMPDIR: scratchDir,
         TA_WORKSPACE: workspaceDir,
         TA_SCRATCH: scratchDir,
-        ...(options.egressProxyUrl
-          ? {
-              HTTP_PROXY: options.egressProxyUrl,
-              HTTPS_PROXY: options.egressProxyUrl,
-              http_proxy: options.egressProxyUrl,
-              https_proxy: options.egressProxyUrl,
-              NO_PROXY: "localhost,127.0.0.1",
-            }
-          : {}),
       };
 
       return new Promise<SandboxExecResult>((resolvePromise, rejectPromise) => {

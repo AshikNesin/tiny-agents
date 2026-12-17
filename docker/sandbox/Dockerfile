@@ -115,7 +115,7 @@ RUN userdel -r ubuntu 2>/dev/null || true \
  && mkdir -p /run/sshd /etc/ssh/host-keys /etc/ssh/authorized-keys
 
 # Node.js (the latest LTS, from nodejs.org) and pnpm on the PATH for bots'
-# commands and Code threads. NODE_VERSION pins one (e.g. 24.22.2); empty
+# commands. NODE_VERSION pins one (e.g. 24.22.2); empty
 # resolves the newest LTS at build time.
 ARG NODE_VERSION=""
 RUN set -e; \
@@ -138,18 +138,15 @@ COPY --chmod=755 chrome-wrapper.sh /usr/local/lib/tiny-agents/google-chrome-stab
 RUN dpkg-divert --local --rename --add /usr/bin/google-chrome-stable \
  && ln -s /usr/local/lib/tiny-agents/google-chrome-stable /usr/bin/google-chrome-stable
 
-# The prerequisite CLIs: gh (GitHub's CLI, from its signed apt repository)
-# and codex (OpenAI's Codex CLI, from its GitHub release). A failed download
-# doesn't fail the build: the entrypoint checks for both on
-# every start and installs whichever is missing. CODEX_VERSION is a release
-# tag or `latest`; build with INSTALL_CLIS=0 to leave both to the first start
-# (unless SANDBOX_CLIS=0).
+# The prerequisite CLI: gh (GitHub's CLI, from its signed apt repository).
+# A failed download doesn't fail the build: the entrypoint checks for it on
+# every start and installs it when missing. Build with INSTALL_CLIS=0 to leave
+# it to the first start (unless SANDBOX_CLIS=0).
 ARG INSTALL_CLIS=1
-ARG CODEX_VERSION=latest
 COPY --chmod=755 install-clis.sh /usr/local/lib/tiny-agents/install-clis
 RUN if [ "$INSTALL_CLIS" = 1 ]; then \
-      /usr/local/lib/tiny-agents/install-clis "$CODEX_VERSION" \
-      || echo "gh or codex was not installed at build time; the entrypoint will install it on start." >&2; \
+      /usr/local/lib/tiny-agents/install-clis \
+      || echo "gh was not installed at build time; the entrypoint will install it on start." >&2; \
     fi
 
 # The install markers the app checks (STACK_VERSION, COMPUTER_STACK_VERSION).

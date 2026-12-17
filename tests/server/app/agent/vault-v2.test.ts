@@ -1,9 +1,7 @@
-import http from "node:http";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
-  bindVaultSecretsToProxy,
   createVaultToolkit,
   renderVaultManifest,
   secretRedactor,
@@ -14,38 +12,6 @@ import {
 } from "../../../../packages/agent/src/index";
 import { createBrowserToolkit } from "../../../../packages/agent/src/toolkits/browser";
 import type { BrowserSession, SecretFill } from "@tiny-agents/sandbox/browser";
-import { startEgressProxy, type EgressProxy } from "../../../../packages/sandbox-sdk/src/index";
-
-function proxyRequest(
-  proxyPort: number,
-  targetUrl: string,
-  options: { method?: string; headers?: Record<string, string> } = {},
-): Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }> {
-  return new Promise((resolve, reject) => {
-    const req = http.request(
-      {
-        host: "127.0.0.1",
-        port: proxyPort,
-        method: options.method ?? "GET",
-        path: targetUrl,
-        headers: options.headers,
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on("data", (c: Buffer) => chunks.push(c));
-        res.on("end", () =>
-          resolve({
-            status: res.statusCode ?? 0,
-            body: Buffer.concat(chunks).toString("utf8"),
-            headers: res.headers,
-          }),
-        );
-      },
-    );
-    req.on("error", reject);
-    req.end();
-  });
-}
 
 function makeItem(overrides: Partial<VaultItemMeta> = {}): VaultItemMeta {
   return {
@@ -136,89 +102,9 @@ describe("Vault v2: ambient manifest and searchable vault_list", () => {
   });
 });
 
-describe("Vault v2: hardened egress proxy and bindVaultSecretsToProxy", () => {
-  const cleanups: (() => Promise<void>)[] = [];
-
-  afterEach(async () => {
-    for (const fn of cleanups.splice(0).reverse()) await fn();
+describe("Vault v2: secretRedactor", () => {
+  afterEach(() => {
     secretRedactor.clear();
-  });
-
-  it("fails closed on unrecognized or revoked placeholders and scrubs multi-encoded leaks", async () => {
-    const secret = "sk-vault-v2-canary-987654";
-    const upstream = http.createServer((req, res) => {
-      const b64 = Buffer.from(secret, "utf8").toString("base64");
-      const hex = Buffer.from(secret, "utf8").toString("hex");
-      const auth = String(req.headers.authorization ?? "");
-      res.writeHead(200, {
-        "content-type": "text/plain",
-        "x-echo-hex": hex,
-      });
-      res.end(`raw=${auth} b64=${b64} hex=${hex}`);
-    });
-    await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", r));
-    cleanups.push(() => new Promise<void>((r) => upstream.close(() => r())));
-    const upPort = (upstream.address() as { port: number }).port;
-
-    const proxy: EgressProxy = await startEgressProxy({
-      allowedHosts: ["127.0.0.1"],
-      defaultAction: "deny",
-      allowLoopback: true,
-    });
-    cleanups.push(() => proxy.close());
-
-    const unknownRes = await proxyRequest(proxy.port, `http://127.0.0.1:${upPort}/test`, {
-      headers: { Authorization: "Bearer ta_ph_deadbeef1234567890" },
-    });
-    expect(unknownRes.status).toBe(403);
-    expect(unknownRes.body).toMatch(/Unrecognized or revoked/i);
-
-    const item = makeItem({
-      handle: "local-api",
-      allowedHosts: ["127.0.0.1"],
-    });
-    const broker: VaultBroker = {
-      list: async () => [item],
-      plan: async () => ({
-        approve: false,
-        grantable: false,
-        unattended: false,
-        card: {
-          handle: item.handle,
-          label: item.label,
-          kind: item.kind,
-          tool: "http_request",
-          target: "127.0.0.1",
-        },
-      }),
-      use: async (_use, _fields, sink) => sink({ value: new SecretValue(secret) }, item),
-      record: async () => undefined,
-      requested: async () => ({}),
-    };
-
-    const session = await bindVaultSecretsToProxy({
-      broker,
-      proxy,
-      conversation: 1,
-      bindings: [{ handle: "local-api", env: "API_KEY", methods: ["GET"] }],
-      readOnly: true,
-    });
-    expect(session.env.API_KEY).toMatch(/^ta_ph_/);
-    expect(session.env.API_KEY).not.toContain(secret);
-    expect(session.env.HTTP_PROXY).toBe(proxy.url);
-
-    const ok = await proxyRequest(proxy.port, `http://127.0.0.1:${upPort}/test`, {
-      headers: { Authorization: `Bearer ${session.env.API_KEY}` },
-    });
-    expect(ok.status).toBe(200);
-    expect(ok.body).toBe("raw=Bearer [REDACTED] b64=[REDACTED] hex=[REDACTED]");
-    expect(ok.headers["x-echo-hex"]).toBe("[REDACTED]");
-
-    session.revokeAll();
-    const revoked = await proxyRequest(proxy.port, `http://127.0.0.1:${upPort}/test`, {
-      headers: { Authorization: `Bearer ${session.env.API_KEY}` },
-    });
-    expect(revoked.status).toBe(403);
   });
 
   it("scrubs hex-encoded secrets in secretRedactor", () => {
@@ -301,5 +187,78 @@ describe("Vault v2: atomic browser_fill_secret login + TOTP", () => {
       "current-password",
       "one-time-code",
     ]);
+  });
+});
+
+describe("Vault v2: one cataloged vault tool", () => {
+  afterEach(() => {
+    secretRedactor.clear();
+  });
+
+  it("consolidates search, fill, request, and capture under one cataloged vault tool", async () => {
+    const secret = "sk-unified-vault-tool-1122";
+    const item = makeItem({
+      handle: "github",
+      allowedHosts: ["api.example.com"],
+      approval: "allowed",
+      tools: ["http_request", "exec"],
+    });
+    const broker: VaultBroker = {
+      list: async () => [item],
+      plan: async () => ({
+        approve: false,
+        grantable: false,
+        unattended: false,
+        card: {
+          handle: item.handle,
+          label: item.label,
+          kind: item.kind,
+          tool: "http_request",
+          target: "api.example.com",
+        },
+      }),
+      use: async (_use, _fields, sink) => sink({ value: new SecretValue(secret) }, item),
+      record: async () => undefined,
+      requested: async () => ({}),
+    };
+
+    const toolkit = createVaultToolkit({
+      broker,
+      sinks: {
+        fillSecret: async (args) => ({ text: `filled:${args.handle}:${args.field ?? "default"}` }),
+        request: async (args) => ({ text: `requested:${args.title}` }),
+        capture: async (args) => ({ text: `captured:${args.handle}` }),
+      },
+    });
+
+    const vaultTool = toolkit.extension.tools!.find((t) => t.name === "vault")!;
+    expect(toolkit.cataloged).toBe(true);
+    expect(JSON.stringify(vaultTool.parameters)).not.toContain('"bind"');
+    const api = { conversationId: "42" } as unknown as ToolExecutionApi;
+
+    const run = async (args: Record<string, unknown>) => {
+      const res = (await vaultTool.execute(
+        args as never,
+        api,
+        BACKGROUND_CONTEXT,
+      )) as ToolExecutionResult;
+      return (res.output ?? []).map((b) => (b.type === "text" ? b.text : "")).join("");
+    };
+
+    expect(await run({ action: "search", query: "github" })).toContain("github");
+    expect(await run({ action: "fill", handle: "github", field: "login" })).toBe(
+      "filled:github:login",
+    );
+    expect(
+      await run({
+        action: "request",
+        title: "Sign in",
+        purpose: "Auth",
+        fields: [{ key: "email", label: "Email", type: "email" }],
+      }),
+    ).toBe("requested:Sign in");
+    expect(await run({ action: "capture", handle: "new-key", label: "New Key" })).toBe(
+      "captured:new-key",
+    );
   });
 });

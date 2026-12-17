@@ -1,17 +1,13 @@
 # ADR 0102: The Claude subscription harness and the Amp worker are removed
 
-- Status: **accepted** (supersedes [0008](0008-claude-code-engine.md),
-  [0010](0010-claude-worker-runs-on-the-sandbox.md),
-  [0012](0012-claude-code-coding-mode.md),
-  [0018](0018-claude-plan-transcripts-are-durable-entries.md) and
-  [0069](0069-a-plugin-declares-its-provider-kind.md); supersedes the Claude
-  parts of [0014](0014-tool-gate-and-engine-seam.md),
+- Status: **accepted** (supersedes 0008, 0010, 0012, 0018 and 0069, whose code
+  was removed in ae397f53; supersedes the Claude parts of
+  [0014](0014-tool-gate-and-engine-seam.md),
   [0016](0016-models-are-owner-data.md),
   [0033](0033-decisions-from-comments-agent.md),
-  [0042](0042-code-threads-use-shared-connections.md),
-  [0057](0057-drop-shelley.md) and
+  0042 and 0057 (both removed in d46b2002) and
   [0060](0060-a-small-core-and-plugins.md), and the Amp worker of
-  [0084](0084-code-workers-and-app-enforced-finish.md))
+  0084, removed in d46b2002)
 - Date: 2026-12-14
 
 ## Context

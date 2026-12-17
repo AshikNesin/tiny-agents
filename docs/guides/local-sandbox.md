@@ -21,7 +21,7 @@ tiny-agents-sandbox container (Debian 13, user exedev, passwordless sudo)
   ├─ Browser: Google Chrome (Chromium on arm64) on an Xtigervnc display (CDP + VNC via SSH tunnels)
   ├─ Computer: an XFCE desktop per profile (AT-SPI, xdotool, scrot, VNC)
   ├─ Node.js (latest LTS) and pnpm, both on the PATH
-  └─ CLIs: gh and codex, installed at build time or on the first start
+  └─ CLI: gh, installed at build time or on the first start
 ```
 
 ## Setup
@@ -80,22 +80,18 @@ key. Turn on Sandbox in Settings → Features: the card shows the public key.
 Add that line to `~/.ssh/authorized_keys` for the sandbox user on the VM, and
 set the host there.
 
-## gh and codex
+## gh
 
-The image also installs two command-line tools, for bots' commands and your
-own shell (`pnpm sandbox:shell`):
+The image also installs **gh**, [GitHub's CLI](https://cli.github.com), from
+GitHub's signed apt repository, for bots' commands and your own shell
+(`pnpm sandbox:shell`). Run `gh auth login` once; the login lives on the
+`home` volume.
 
-- **gh**, [GitHub's CLI](https://cli.github.com), from GitHub's signed apt
-  repository (`gh auth login` once; the login lives on the `home` volume).
-- **codex**, [OpenAI's Codex CLI](https://github.com/openai/codex), the
-  latest release's binary at `/usr/local/bin/codex` (`codex login` once).
-
-A failed download doesn't fail the build: on every start the
-container checks for both and installs whichever is missing, in the
-background, logging to `~/.tiny-agents/install-clis.log`. A copy you put in
-`~/.local/bin` counts as installed. `SANDBOX_CODEX_VERSION` pins the Codex
-release tag (default `latest`); `--build-arg INSTALL_CLIS=0` leaves both to
-the first start; `SANDBOX_CLIS=0` turns off the start-up check.
+A failed download doesn't fail the build: on every start the container
+checks for gh and installs it when missing, in the background, logging to
+`~/.tiny-agents/install-clis.log`. A copy you put in `~/.local/bin` counts as
+installed. `--build-arg INSTALL_CLIS=0` leaves it to the first start;
+`SANDBOX_CLIS=0` turns off the start-up check.
 
 ## Mounting host files
 

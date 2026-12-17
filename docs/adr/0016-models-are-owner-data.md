@@ -1,6 +1,6 @@
 # 0016 — Models are owner data
 
-- Status: accepted (amends [0008](0008-claude-code-engine.md) and
+- Status: accepted (amends 0008, removed in ae397f53, and
   [0014](0014-tool-gate-and-engine-seam.md)); the `claude-plan` kind and the `engine` on kinds and models superseded by
   [0102](0102-remove-claude-and-amp.md)
 - Date: 2026-11-07

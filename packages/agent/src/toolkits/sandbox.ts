@@ -14,13 +14,7 @@ import {
   parseEgressList,
   type EgressEntry,
 } from "./sandbox-egress";
-import {
-  exitSentinel,
-  shQuote,
-  type EgressProxy,
-  type SandboxConnection,
-  type SshAgentProxy,
-} from "@tiny-agents/sandbox";
+import { exitSentinel, shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
 import { errorText as message } from "../tool-text";
 import {
   annotateExit,
@@ -51,8 +45,6 @@ export interface SandboxToolkitOptions {
   defaultTimeoutSecs?: number;
   vault?: VaultBroker;
   egressAllowlist?: string;
-  egressProxy?: EgressProxy;
-  sshAgentProxy?: SshAgentProxy;
   maxOutputChars?: number;
 }
 
@@ -60,8 +52,6 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
   const connection = options.connection;
   const processes = new SandboxProcessRegistry();
   const maxOutputChars = options.maxOutputChars ?? OUTPUT_CHARS;
-  const proxy = options.egressProxy;
-  const sshAgent = options.sshAgentProxy;
 
   const sandbox = () => sandboxOrThrow(connection, options.setupHint);
 
@@ -315,45 +305,6 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
               const lines = values.map((value) => value.value!.reveal());
               if (lines.some((line) => /[\r\n\0]/.test(line))) {
                 throw new Error("A multi-line secret can't be passed as an env var.");
-              }
-              if (proxy) {
-                const boundIds: string[] = [];
-                const envExports: string[] = [
-                  `export HTTP_PROXY=${shQuote(proxy.url)}`,
-                  `export HTTPS_PROXY=${shQuote(proxy.url)}`,
-                  `export http_proxy=${shQuote(proxy.url)}`,
-                  `export https_proxy=${shQuote(proxy.url)}`,
-                ];
-                if (proxy.caCertPem) {
-                  const caPath = "/tmp/ta-proxy-ca.pem";
-                  await sandbox().writeFile(caPath, proxy.caCertPem);
-                  envExports.push(
-                    `export NODE_EXTRA_CA_CERTS=${shQuote(caPath)}`,
-                    `export SSL_CERT_FILE=${shQuote(caPath)}`,
-                    `export CURL_CA_BUNDLE=${shQuote(caPath)}`,
-                    `export REQUESTS_CA_BUNDLE=${shQuote(caPath)}`,
-                  );
-                }
-                if (sshAgent) {
-                  envExports.push(`export SSH_AUTH_SOCK=${shQuote(sshAgent.socketPath)}`);
-                }
-                try {
-                  for (let i = 0; i < env.length; i++) {
-                    const item = items[i];
-                    const hosts = item?.allowedHosts ?? [];
-                    const bound = proxy.bindSecret({
-                      secret: lines[i]!,
-                      hosts,
-                    });
-                    boundIds.push(bound.id);
-                    envExports.push(`export ${env[i]!}=${shQuote(bound.placeholder)}`);
-                  }
-                  return await runRaw(`${envExports.join("\n")}\n${shape(args.command)}`, {
-                    timeoutMs,
-                  });
-                } finally {
-                  for (const id of boundIds) proxy.revoke(id);
-                }
               }
               return run(allowedFor(items), env, `${lines.join("\n")}\n`);
             },

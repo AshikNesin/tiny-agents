@@ -1,8 +1,8 @@
 # ADR 0014: One Tool gate for both engines, behind a real AgentEngine seam
 
-- Status: **accepted** (amends [0008](0008-claude-code-engine.md); amended by
+- Status: **accepted** (amends 0008, removed in ae397f53; amended by
   [0016](0016-models-are-owner-data.md): the engine comes from the model's
-  provider kind; amended by [0018](0018-claude-plan-transcripts-are-durable-entries.md):
+  provider kind; amended by 0018, removed in ae397f53:
   the Claude plan's transcript is durable entries in the conversation, and its
   `submit` returns on admit. Its turns and owner waits still do not survive a
   restart; rewrite step 2.5 made the seam the runtime's only way into an
@@ -122,6 +122,6 @@ YOLO state after every configure, and have `setYolo` write both engines.
 
 ## Links
 
-- [ADR 0008](0008-claude-code-engine.md)
+- ADR 0008 (removed in ae397f53)
 - YOLO mode, Auto-review
 - [ADR 0102](0102-remove-claude-and-amp.md) (the Claude subscription harness was removed)

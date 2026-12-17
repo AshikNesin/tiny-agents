@@ -109,6 +109,16 @@
       "path": "packages/agent/src/toolkits/public-url.ts",
       "replacedBy": "packages/browser-sdk/src/public-url.ts",
       "step": "3.4"
+    },
+    {
+      "path": "packages/sandbox-sdk/src/proxy/",
+      "replacedBy": "packages/agent/src/toolkits/sandbox-egress.ts",
+      "note": "the vault egress/SSH-agent proxy (ADR 0078 tier 2), never wired into the app; exec passes secrets over stdin into a confined systemd-run with an egress allowlist"
+    },
+    {
+      "path": "packages/agent/src/toolkits/vault-proxy.ts",
+      "replacedBy": "packages/agent/src/toolkits/sandbox-egress.ts",
+      "note": "vault(action: 'bind') and its proxy placeholders; exec passes secrets over stdin into a confined systemd-run with an egress allowlist"
     }
   ],
   "symbols": [
@@ -135,6 +145,31 @@
       "replacedBy": "packages/agent/src/conversation-store.ts",
       "note": "PiEngine's extras (create, configure, attachment ids, the task graph) moved into the runtime's conversation store",
       "step": "2.5"
+    },
+    {
+      "symbol": "bindVaultSecretsToProxy",
+      "replacedBy": "packages/agent/src/toolkits/sandbox-egress.ts",
+      "note": "the vault egress/SSH-agent proxy (ADR 0078 tier 2), never wired into the app; exec passes secrets over stdin into a confined systemd-run with an egress allowlist"
+    },
+    {
+      "symbol": "VaultEgressProxy",
+      "replacedBy": "packages/agent/src/toolkits/sandbox-egress.ts",
+      "note": "the vault egress/SSH-agent proxy (ADR 0078 tier 2), never wired into the app; exec passes secrets over stdin into a confined systemd-run with an egress allowlist"
+    },
+    {
+      "symbol": "startSshAgentProxy",
+      "replacedBy": "packages/agent/src/toolkits/sandbox-egress.ts",
+      "note": "the vault egress/SSH-agent proxy (ADR 0078 tier 2), never wired into the app; exec passes secrets over stdin into a confined systemd-run with an egress allowlist"
+    },
+    {
+      "symbol": "sshAgentProxy",
+      "replacedBy": "packages/agent/src/toolkits/sandbox-egress.ts",
+      "note": "the vault egress/SSH-agent proxy (ADR 0078 tier 2), never wired into the app; exec passes secrets over stdin into a confined systemd-run with an egress allowlist"
+    },
+    {
+      "symbol": "generateLocalCa",
+      "replacedBy": "packages/agent/src/toolkits/sandbox-egress.ts",
+      "note": "the vault egress/SSH-agent proxy (ADR 0078 tier 2), never wired into the app; exec passes secrets over stdin into a confined systemd-run with an egress allowlist"
     }
   ],
   "moduleState": [
