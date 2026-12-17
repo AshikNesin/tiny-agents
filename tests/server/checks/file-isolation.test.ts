@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, stat } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import { settle, trackOpenedResources } from "../fixtures/file-isolation";
 
 type Report = {
   testResults: { name: string; status: string; message: string }[];
@@ -72,5 +73,40 @@ describe("isolation between server test files", () => {
       "This file left state behind for the next file in its worker",
     );
     expect(result?.message).toContain(leak);
+  });
+});
+
+function stallThenSettle(open: Parameters<typeof settle>[0]): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    stat(".", () => {
+      const end = performance.now() + 20;
+      while (performance.now() < end);
+      settle(open, 0).then(resolve, reject);
+    });
+  });
+}
+
+describe("the end-of-file timer check", () => {
+  it("lets a timer that came due while the worker stalled run before it judges the file", async () => {
+    const opened = trackOpenedResources();
+    try {
+      setTimeout(() => {}, 1);
+      expect(await stallThenSettle(opened.open)).toEqual([]);
+    } finally {
+      opened.stop();
+    }
+  });
+
+  it("still names a timer due after the deadline", async () => {
+    const opened = trackOpenedResources();
+    const timer = setTimeout(() => {}, 60_000);
+    try {
+      expect(await stallThenSettle(opened.open)).toEqual([
+        "1 timer (setTimeout/setInterval) still due: close or clear it",
+      ]);
+    } finally {
+      clearTimeout(timer);
+      opened.stop();
+    }
   });
 });
