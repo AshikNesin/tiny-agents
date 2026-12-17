@@ -10,6 +10,7 @@ import { env } from "@groot/core/env";
 import { config } from "@groot/core/config";
 import { logger, scrubValue } from "@groot/core/logger";
 import { shipLogsToSentry } from "./sentry";
+import { applyLogExport, stopLogExport } from "./api/observability/log-export";
 import { redactSecretPath } from "@groot/core/utils/redact-path";
 import { markShuttingDown } from "@groot/core/app";
 import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
@@ -125,6 +126,15 @@ async function main(): Promise<void> {
     },
   });
   const add = lifecycle.add;
+
+  add({
+    name: "log export",
+    start: () =>
+      applyLogExport().catch((error: unknown) =>
+        logger.warn({ error }, "Log export could not start"),
+      ),
+    stop: () => stopLogExport(),
+  });
 
   add({ name: "sandbox connection", stop: () => closeSandboxConnections() });
 

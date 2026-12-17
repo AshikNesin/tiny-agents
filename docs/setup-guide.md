@@ -84,6 +84,10 @@ folder of `DATABASE_URL`, else `DATA_DIR`, else `./data` in development). `apply
 Models are not env: add provider accounts and their keys in **Settings →
 Models** after first sign-in, with no restart. Keys are kept in the vault.
 
+Log export (optional): send the server's logs to an OpenTelemetry collector
+from **Settings → Observability**, or with the standard `OTEL_EXPORTER_OTLP_*`
+variables. See [Log export](./guides/log-export.md).
+
 Coding (optional): bots hand coding work to T3 Code once it is set up in
 **Settings → T3 Code**. See [Code](./features/code.md).
 

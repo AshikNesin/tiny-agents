@@ -64,6 +64,13 @@ const appEnvSchema = z.object({
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().optional(),
   ANDROID_APP_CERT_SHA256: z.string().optional(),
   ANDROID_APP_PACKAGE: z.string().optional(),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: z.string().optional(),
+  OTEL_EXPORTER_OTLP_HEADERS: z.string().optional(),
+  OTEL_EXPORTER_OTLP_LOGS_HEADERS: z.string().optional(),
+  OTEL_EXPORTER_OTLP_PROTOCOL: z.string().optional(),
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: z.string().optional(),
+  OTEL_LOGS_EXPORTER: z.string().optional(),
 });
 
 declare const READ_THROUGH_APP_ENV: unique symbol;

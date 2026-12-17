@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   addBreadcrumb,
+  addLogForwarder,
   configureLogger,
   createLogger,
   getBreadcrumbs,
@@ -59,20 +60,28 @@ describe("logger", () => {
     expect(lines).toHaveLength(1);
   });
 
-  it("forwards every record through the global forward hook, even below the console level", () => {
-    const forwarded: LogRecord[] = [];
+  it("forwards every record to each forwarder, even below the console level, until removed", () => {
+    const first: LogRecord[] = [];
+    const second: LogRecord[] = [];
     const lines: string[] = [];
-    configureLogger({
-      level: "info",
-      write: (_level, line) => lines.push(line),
-      forward: (record) => forwarded.push(record),
-    });
+    configureLogger({ level: "info", write: (_level, line) => lines.push(line) });
+    const removeFirst = addLogForwarder((record) => first.push(record));
+    const removeSecond = addLogForwarder((record) => second.push(record));
     logger.warn({ code: 1 }, "kept");
     logger.child({ component: "jobs" }).debug("below level, still forwarded");
-    expect(forwarded.map((r) => r.msg)).toEqual(["kept", "below level, still forwarded"]);
-    expect(forwarded[0]).toMatchObject({ level: "warn", code: 1 });
-    expect(forwarded[1]).toMatchObject({ component: "jobs" });
-    expect(lines).toHaveLength(1);
+    removeFirst();
+    logger.info("only the second");
+    removeSecond();
+    logger.info("nobody");
+    expect(first.map((r) => r.msg)).toEqual(["kept", "below level, still forwarded"]);
+    expect(second.map((r) => r.msg)).toEqual([
+      "kept",
+      "below level, still forwarded",
+      "only the second",
+    ]);
+    expect(first[0]).toMatchObject({ level: "warn", code: 1 });
+    expect(first[1]).toMatchObject({ component: "jobs" });
+    expect(lines).toHaveLength(3);
   });
 
   it("scrubs messages, fields and secret-named values", () => {

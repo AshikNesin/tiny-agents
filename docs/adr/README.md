@@ -109,6 +109,7 @@ names the removing commit in plain text instead of a link.
 | 0112 | [A red check means a broken change](0112-a-red-check-means-a-broken-change.md)                                                                              | accepted                                                                       |
 | 0113 | [A coding result is checked against GitHub, and every hand-off ends](0113-a-coding-result-is-checked-against-github.md)                                     | accepted (amends 0101)                                                         |
 | 0114 | [Coding work can run in the sandbox, as one checked conversation](0114-coding-work-can-run-in-the-sandbox.md)                                               | accepted (amends 0101, 0113)                                                   |
+| 0115 | [Logs export over OTLP, set up in Settings or the standard env](0115-logs-export-over-otlp-from-settings.md)                                                | accepted                                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                                    |
 

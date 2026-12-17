@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { configureLogger, getLoggerSettings, logger } from "@groot/core/logger";
+import { logger } from "@groot/core/logger";
 import { shipLogsToSentry, type SentryClient } from "../../../apps/web/src/server/sentry";
 
-const original = { ...getLoggerSettings() };
+let stopShipping = () => {};
 afterEach(() => {
-  configureLogger(original);
+  stopShipping();
+  stopShipping = () => {};
 });
 
 function fakeSentry() {
@@ -24,7 +25,7 @@ function fakeSentry() {
 describe("Sentry log shipping", () => {
   it("ships error and fatal logs as Sentry errors", () => {
     const { client, calls } = fakeSentry();
-    shipLogsToSentry(client);
+    stopShipping = shipLogsToSentry(client);
     logger.error("boom");
     logger.fatal("fatal boom");
     expect(calls.messages.map((m) => m.message)).toEqual(["boom", "fatal boom"]);
@@ -37,7 +38,7 @@ describe("Sentry log shipping", () => {
 
   it("captures Error log data as an exception", () => {
     const { client, calls } = fakeSentry();
-    shipLogsToSentry(client);
+    stopShipping = shipLogsToSentry(client);
     const error = new Error("exploded");
     logger.error(error);
     expect(calls.exceptions).toHaveLength(1);
@@ -47,7 +48,7 @@ describe("Sentry log shipping", () => {
 
   it("ships non-error logs as breadcrumbs with a mapped level", () => {
     const { client, calls } = fakeSentry();
-    shipLogsToSentry(client);
+    stopShipping = shipLogsToSentry(client);
     logger.info("started");
     logger.warn("careful");
     logger.debug("detail");
@@ -62,10 +63,9 @@ describe("Sentry log shipping", () => {
     expect(calls.breadcrumbs.every((b) => b.category === "log")).toBe(true);
   });
 
-  it("leaves log shipping unset when Sentry is not wired", () => {
-    const { calls } = fakeSentry();
-    configureLogger({ forward: undefined });
-    expect(getLoggerSettings().forward).toBeUndefined();
+  it("stops shipping once the forwarder is removed", () => {
+    const { client, calls } = fakeSentry();
+    shipLogsToSentry(client)();
     logger.error("boom");
     expect(calls.exceptions).toEqual([]);
     expect(calls.messages).toEqual([]);
