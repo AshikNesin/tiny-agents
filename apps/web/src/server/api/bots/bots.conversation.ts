@@ -200,7 +200,7 @@ function agentConfig(
   options: { autoReview?: boolean } = {},
 ): BotAgentConfig {
   const run = unattendedRun(unattended);
-  const autoReview = options.autoReview ?? !run;
+  const autoReview = options.autoReview ?? unattended !== "bot-message";
   const enabled = botToolkits(
     {
       modelId: bot.modelId,

@@ -105,7 +105,7 @@ export function compilePolicy(
         hideFromModel.push(registration);
       }
       if (permission === "allow") allow.push(tool.name);
-      else if (selection.autoReview && !selection.unattended && !tool.askOnly) {
+      else if (selection.autoReview && !tool.askOnly) {
         review.push(tool.name);
       }
     }

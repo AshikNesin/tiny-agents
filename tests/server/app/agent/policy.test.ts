@@ -80,10 +80,10 @@ describe("compilePolicy", () => {
       ["report_blocked"],
     ],
     [
-      "unattended: review is off, unattended-only tools are offered, chat-only and ask-only ones removed",
+      "unattended: review still lists the asking tools, unattended-only tools are offered, chat-only and ask-only ones removed",
       { autoReview: true, unattended: true },
       ["read_inbox", "report_blocked"],
-      undefined,
+      ["send_email"],
       ["save_skill", "ask_owner"],
     ],
   ] as const)("%s", (_case, selection, allow, review, removed) => {

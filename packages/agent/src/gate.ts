@@ -214,18 +214,19 @@ export class ToolGate {
       (plan ? plan.ask : await mustAsk(name, api, context)) || before.ask,
       context,
     );
-    if (ask && (await unattendedOnce(api, context))) {
-      return refuseUnattended(
-        `${name} needs the owner's approval, and nobody is here to give it: this is a scheduled routine run. It did not run. Finish without it and say what it was for.`,
-      );
-    }
     const personal = Boolean(plan?.details?.vault) || plan?.personal === true;
-    const yoloed = ask && !personal ? await yoloOnce(call) : false;
+    const unattended = ask ? await unattendedOnce(api, context) : false;
+    const yoloed = ask && !personal && !unattended ? await yoloOnce(call) : false;
     const verdict =
       ask && !yoloed && this.#reviewer && !personal
         ? await reviewOnce(call, this.#reviewer, this.#ownerUserId)
         : undefined;
     const auto = yoloed || verdict?.approve === true;
+    if (ask && !auto && unattended) {
+      return refuseUnattended(
+        `${name} needs the owner's approval, and nobody is here to give it: this is a scheduled routine run. It did not run. Finish without it and say what it was for.`,
+      );
+    }
     let waitedMs: number | undefined;
     if (ask && !auto) {
       const waitStarted = await api.memo("gate:wait-started", Date.now(), context);
