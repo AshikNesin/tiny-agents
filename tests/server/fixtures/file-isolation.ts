@@ -32,7 +32,7 @@ const READABLE: Record<string, string> = {
 
 type Opened = Map<number, { type: string; resource: WeakRef<object> }>;
 
-function trackOpenedResources(): { open: Opened; stop(): void } {
+export function trackOpenedResources(): { open: Opened; stop(): void } {
   const open: Opened = new Map();
   const hook = createHook({
     init(id, type, _trigger, resource) {
@@ -84,12 +84,14 @@ function changedProcessState(before: Snapshot): string[] {
   return leaks;
 }
 
-async function settle(open: Opened, ms = 250): Promise<string[]> {
+export async function settle(open: Opened, ms = 250): Promise<string[]> {
   const until = vi.getRealSystemTime() + ms;
   for (;;) {
+    const lastLook = vi.getRealSystemTime() >= until;
+    await new Promise((resolve) => setTimeout(resolve, 0).unref());
     await new Promise((resolve) => setImmediate(resolve));
     const left = stillOpen(open);
-    if (left.length === 0 || vi.getRealSystemTime() >= until) return left;
+    if (left.length === 0 || lastLook) return left;
     await new Promise((resolve) => setTimeout(resolve, 10).unref());
   }
 }
