@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.10
+
+### Patch Changes
+
+- The Android wire checks match the server again: routines' allowed tools are ignored, and App started is off by default
+
 ## 0.33.9
 
 ### Patch Changes
