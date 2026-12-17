@@ -229,7 +229,7 @@ function TaskThread({ task }: { task: Task }) {
         </div>
       )}
       <ChatScrollerProvider mode={TASK_THREAD}>
-        <div className="relative min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1 flex-col">
           {thread.status === "loading" ? (
             <div className="text-muted-foreground absolute inset-0 flex items-center justify-center">
               <Spinner className="size-5" />

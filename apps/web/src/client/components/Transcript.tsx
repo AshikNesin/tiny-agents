@@ -129,10 +129,10 @@ export function Transcript({
 
   return (
     <OwnerActionsProvider actions={actions}>
-      <MessageScroller className="h-full">
-        <MessageScrollerViewport ref={viewport} className="px-4 pt-7 pb-6">
+      <MessageScroller className="min-h-0 flex-1">
+        <MessageScrollerViewport ref={viewport} className="px-4">
           <MessageScrollerContent
-            className="mx-auto w-full max-w-184 gap-4.5"
+            className="mx-auto w-full max-w-184 gap-4.5 pt-7 pb-6"
             data-testid={contentTestId}
           >
             {hasMore && (
@@ -218,12 +218,7 @@ export function Transcript({
             {tail}
           </MessageScrollerContent>
         </MessageScrollerViewport>
-        <MessageScrollerButton
-          direction="end"
-          variant="outline"
-          className="bg-popover/95 bottom-3 rounded-full shadow-sm backdrop-blur-xs sm:inset-s-auto sm:end-[max(1rem,calc(50%-23rem))] sm:translate-x-0 sm:rtl:translate-x-0"
-          aria-label="Jump to the latest message"
-        />
+        <MessageScrollerButton direction="end" aria-label="Jump to the latest message" />
       </MessageScroller>
     </OwnerActionsProvider>
   );
