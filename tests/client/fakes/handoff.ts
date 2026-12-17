@@ -24,6 +24,8 @@ export function handoff(id: string, overrides: Partial<CodeHandoff> = {}): CodeH
     pullRequests: [],
     checks: [],
     github: null,
+    worker: "t3",
+    workerNote: null,
     bot: { id: "b1", name: "Travel" },
     conversationId: null,
     inTask: false,

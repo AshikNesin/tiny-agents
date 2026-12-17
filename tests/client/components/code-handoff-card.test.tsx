@@ -100,6 +100,31 @@ describe("CodeHandoffCard", () => {
     ).toBeTruthy();
   });
 
+  it("says the sandbox ran it, why, and that the checks are the app's own", async () => {
+    api.get("/t3code/handoffs/:id", () =>
+      handoff("h1", {
+        status: "done",
+        worker: "sandbox",
+        workerNote: "T3 Code was unreachable",
+        summary: "Billing reworked.",
+        checks: [{ command: "pnpm run verify", passed: true }],
+        pullRequests: [
+          pull("https://github.com/acme/site/pull/12", { state: "open", ci: "green" }),
+        ],
+        github: { state: "checked", checkedAt: 1_765_000_000_000, reason: null },
+      }),
+    );
+    render(<CodeHandoffCard handoff={STARTED} />);
+
+    const card = await screen.findByTestId("code-handoff");
+    expect(
+      await within(card).findByText("Ran in the sandbox: T3 Code was unreachable"),
+    ).toBeTruthy();
+    expect(within(card).getByText("The sandbox run says: Billing reworked.")).toBeTruthy();
+    expect(within(card).getByText("Checks tiny-agents ran: pnpm run verify passed")).toBeTruthy();
+    expect(card.textContent).not.toContain("T3 Code says");
+  });
+
   it("says CI was not checked, and why, when GitHub could not be read", async () => {
     api.get("/t3code/handoffs/:id", () =>
       handoff("h1", {

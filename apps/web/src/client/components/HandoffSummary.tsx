@@ -40,9 +40,24 @@ function githubNote(handoff: CodeHandoff): string | null {
   return null;
 }
 
+const SAYS: Record<CodeHandoff["worker"], string> = {
+  t3: "T3 Code says",
+  sandbox: "The sandbox run says",
+};
+
+const CHECKS: Record<CodeHandoff["worker"], string> = {
+  t3: "Checks T3 Code reports",
+  sandbox: "Checks tiny-agents ran",
+};
+
+function ranIn(handoff: Pick<CodeHandoff, "worker" | "workerNote">): string {
+  if (handoff.worker === "t3") return "Ran in T3 Code";
+  return handoff.workerNote ? `Ran in the sandbox: ${handoff.workerNote}` : "Ran in the sandbox";
+}
+
 function workerWords(handoff: CodeHandoff): string | null {
   if (handoff.status !== "done" && handoff.status !== "failed") return null;
-  return handoff.summary ? `T3 Code says: ${handoff.summary}` : null;
+  return handoff.summary ? `${SAYS[handoff.worker]}: ${handoff.summary}` : null;
 }
 
 const LINK =
@@ -116,6 +131,7 @@ export function HandoffSummary({
       data-handoff={handoff.id}
     >
       <HandoffHeading title={handoff.title} repo={handoff.repo} by={by} status={handoff.status} />
+      <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">{ranIn(handoff)}</p>
       {note && (
         <p
           className={cn(
@@ -172,7 +188,7 @@ export function HandoffSummary({
       )}
       {handoff.checks.length > 0 && (
         <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
-          {`Checks T3 Code reports: ${handoff.checks
+          {`${CHECKS[handoff.worker]}: ${handoff.checks
             .map((check) => `${check.command} ${check.passed ? "passed" : "failed"}`)
             .join(", ")}`}
         </p>
@@ -196,7 +212,7 @@ function HandoffActions({ handoff, compact }: { handoff: CodeHandoff; compact: b
       await reply.mutateAsync({ id: handoff.id, text: body });
       setText("");
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to send your reply to T3 Code"));
+      toast.error(errorMessage(error, "Failed to send your reply"));
     }
   };
   const end = async () => {
@@ -217,7 +233,9 @@ function HandoffActions({ handoff, compact }: { handoff: CodeHandoff; compact: b
         <>
           <Input
             aria-label="Your reply"
-            placeholder="Reply to T3 Code…"
+            placeholder={
+              handoff.worker === "t3" ? "Reply to T3 Code…" : "Reply to the sandbox run…"
+            }
             autoComplete="off"
             className={cn("min-w-36 flex-1", compact && "h-8 bg-background text-xs sm:text-ui")}
             value={text}

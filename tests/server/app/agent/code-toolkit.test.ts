@@ -44,11 +44,17 @@ const RECORD: CodeTaskRecord = {
   question: null,
   threads: [],
   pullRequests: [],
+  worker: "t3",
+  note: null,
 };
 
 function fakeStore() {
   const calls: Array<{ method: string; input: unknown }> = [];
   const store: CodeStore = {
+    route: async (input) => {
+      calls.push({ method: "route", input });
+      return { where: "t3" };
+    },
     start: async (input) => {
       calls.push({ method: "start", input });
       return { ...RECORD, repo: input.repo ?? null };
@@ -56,11 +62,11 @@ function fakeStore() {
     send: async (input) => {
       calls.push({ method: "send", input });
       if (input.task === "hX") return { error: "There is no such task." };
-      return { task: input.task ?? "hLatest" };
+      return { task: input.task ?? "hLatest", worker: "t3" };
     },
     stop: async (input) => {
       calls.push({ method: "stop", input });
-      return { task: input.task ?? "hLatest", stopping: true };
+      return { task: input.task ?? "hLatest", stopping: true, worker: "t3" };
     },
   };
   return { store, calls };
@@ -82,12 +88,14 @@ describe("code toolkit", () => {
       pointers: "tests/login.test.ts",
       repo: "acme/web",
     });
-    expect(calls[0]!.input).toEqual({
+    expect(calls.map((call) => call.method)).toEqual(["route", "start"]);
+    expect(calls[1]!.input).toEqual({
       conversationId: 7,
       brief:
         "Goal: fix the login test\n\nDone when: pnpm test passes\n\nConstraints: no new dependencies\n\nPointers: tests/login.test.ts",
       repo: "acme/web",
       idempotencyKey: "pi:session-1:3",
+      route: { where: "t3" },
     });
     expect(result.text).toBe(
       'T3 Code has "fix the login test" (h1) for acme/web. The result arrives here as "Reply from T3 Code"; do not poll.',
@@ -100,10 +108,11 @@ describe("code toolkit", () => {
   it("starts with no repository when the bot names none", async () => {
     const { store, calls } = fakeStore();
     const result = await run(store, "code_start", { goal: "tidy the readme" });
-    expect(calls[0]!.input).toEqual({
+    expect(calls[1]!.input).toEqual({
       conversationId: 7,
       brief: "tidy the readme",
       idempotencyKey: "pi:session-1:3",
+      route: { where: "t3" },
     });
     expect(result.text).toBe(
       'T3 Code has "fix the login test" (h1). The result arrives here as "Reply from T3 Code"; do not poll.',
@@ -157,7 +166,7 @@ describe("code toolkit", () => {
       "h1: T3 Code was told to stop. It shows stopped once T3 Code's turn ends.",
     );
     const idle = await run(
-      { ...store, stop: async () => ({ task: "h1", stopping: false }) },
+      { ...store, stop: async () => ({ task: "h1", stopping: false, worker: "t3" }) },
       "code_stop",
       { task: "h1" },
     );

@@ -85,6 +85,7 @@ export function liveToolRow(slot: LiveTool): ToolCallRow {
   const credentials = credentialsOf(slot.details);
   const takeover = takeoverOf(slot.details);
   const vault = approval?.vault;
+  const asking = approval?.asking;
   const expiresAt = approval?.expiresAt ?? credentialExpiry(slot.details);
   return {
     status: waiting
@@ -102,6 +103,7 @@ export function liveToolRow(slot: LiveTool): ToolCallRow {
     ...(slot.output ? { output: clip(slot.output) } : {}),
     ...(asked.pending ? { questions: asked.questions } : {}),
     ...(vault ? { vault } : {}),
+    ...(asking ? { asking } : {}),
     ...(credentials ? { credentials } : {}),
     ...(takeover ? { takeover } : {}),
     ...(expiresAt !== undefined ? { expiresAt } : {}),

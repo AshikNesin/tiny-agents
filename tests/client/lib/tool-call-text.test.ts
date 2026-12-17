@@ -125,6 +125,21 @@ describe("argument summary and step titles", () => {
 });
 
 describe("approval cards", () => {
+  it("puts what the tool says it asks in the title, so a sandbox run names its repository", () => {
+    const text = approvalText(
+      {
+        ...call("code_start", { args: { goal: "Fix the cart total", repo: "acme/shop" } }),
+        asking: "code in the sandbox on acme/shop: “Fix the cart total”",
+      },
+      "Shop bot",
+      { done: {}, ask: { code_start: "hand coding work to a worker" }, toolkit: {} },
+    );
+    expect(text.title).toBe(
+      "Shop bot wants to code in the sandbox on acme/shop: “Fix the cart total”",
+    );
+    expect(text.wantsWrittenIntent).toBe(false);
+  });
+
   it("says what the bot wants to do, with the summary and the always-allow hint", () => {
     const text = approvalText(
       call("browser_navigate", { args: { url: "https://example.com" } }),

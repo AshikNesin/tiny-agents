@@ -13,7 +13,7 @@ export function CodeHandoffCard({ handoff }: { handoff: NonNullable<ChatToolCall
     >
       <Code2 className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-muted-foreground text-xs">T3 Code</p>
+        <p className="text-muted-foreground text-xs">Coding work</p>
         {live ? (
           <HandoffSummary handoff={live} />
         ) : (

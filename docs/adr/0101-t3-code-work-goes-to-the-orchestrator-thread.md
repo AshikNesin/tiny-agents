@@ -1,6 +1,6 @@
 # ADR 0101: T3 Code work goes to the owner's orchestrator thread
 
-- Status: **accepted**, the orchestrator thread is now the only path: the thread per task, the Native fallback and the branch tiny-agents picked are removed by the move to T3 Code only ([Code](../features/code.md)) (builds on 0100, removed in d46b2002); amended by [0113](0113-a-coding-result-is-checked-against-github.md): GitHub gives each pull request's state, a stop is steered, and a turn without output is waiting, not lost
+- Status: **accepted**, the orchestrator thread is now the only path: the thread per task, the Native fallback and the branch tiny-agents picked are removed by the move to T3 Code only ([Code](../features/code.md)) (builds on 0100, removed in d46b2002); amended by [0113](0113-a-coding-result-is-checked-against-github.md): GitHub gives each pull request's state, a stop is steered, and a turn without output is waiting, not lost; amended by [0114](0114-coding-work-can-run-in-the-sandbox.md): the sandbox is a second worker, used when asked or when T3 Code cannot take the work
 - Date: 2026-12-14
 
 ## Context

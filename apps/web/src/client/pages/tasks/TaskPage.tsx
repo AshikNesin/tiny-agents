@@ -289,10 +289,10 @@ function TaskHandoffs({ task }: { task: Task }) {
   if (task.code.length === 0) return null;
   return (
     <section
-      aria-label="Handed to T3 Code"
+      aria-label="Coding work"
       className="border-border mx-auto w-full max-w-184 shrink-0 border-b px-4 py-2"
     >
-      <h2 className="text-muted-foreground py-1 text-ui">Handed to T3 Code</h2>
+      <h2 className="text-muted-foreground py-1 text-ui">Coding work</h2>
       <ul role="list" className="divide-border divide-y">
         {task.code.map((handoff) => (
           <li key={handoff.id} className="py-2">

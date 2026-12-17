@@ -55,6 +55,7 @@ export interface ApprovalView {
   waitedMs?: number;
   expiresAt?: number;
   vault?: ChatVaultUse;
+  asking?: string;
   result?: unknown;
   interrupted?: boolean;
 }
@@ -99,6 +100,7 @@ export function approvalOf(details: unknown): ApprovalView | undefined {
     ...(typeof own?.waitedMs === "number" ? { waitedMs: own.waitedMs } : {}),
     ...(typeof own?.expiresAt === "number" ? { expiresAt: own.expiresAt } : {}),
     ...(vault?.success ? { vault: vault.data } : {}),
+    ...(state === "pending" && typeof own?.asking === "string" ? { asking: own.asking } : {}),
     ...(own && "result" in own ? { result: own.result } : {}),
     ...(own?.interrupted === true ? { interrupted: true } : {}),
   };
@@ -229,9 +231,10 @@ function vaultSubject(plan: GatePlan | undefined): { subject?: string } {
 
 export function approvalWaitInfo(tool: string, plan: GatePlan | undefined): WaitInfo {
   const vault = plan?.details?.vault as { grantable?: unknown } | undefined;
+  const asking = plan?.details?.asking;
   return {
     tool,
-    ...vaultSubject(plan),
+    ...(typeof asking === "string" ? { subject: asking } : vaultSubject(plan)),
     ...(vault ? { vault: { grantable: vault.grantable === true } } : {}),
   };
 }

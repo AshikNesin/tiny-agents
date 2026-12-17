@@ -173,7 +173,7 @@ export function approvalText(
   const ask = toolAskLabel(labels, call.name);
   const stated = statedIntent(call);
   const script = codeArg(call);
-  const intent = stated ?? written ?? (script ? draftIntent(call, ask) : undefined);
+  const intent = call.asking ?? stated ?? written ?? (script ? draftIntent(call, ask) : undefined);
   const summary = argSummaryParts(call, APPROVAL_SUMMARY_CAP).text;
   const payload = approvalPayload(call);
   const target = intentTarget(call);
@@ -183,7 +183,8 @@ export function approvalText(
       : `${botName} wants to ${ask}${summary ? `: “${summary}”` : ""}`,
     tool: call.name,
     ...(target ? { target } : {}),
-    wantsWrittenIntent: !stated && (script !== null || !labelled(labels, call.name)),
+    wantsWrittenIntent:
+      !call.asking && !stated && (script !== null || !labelled(labels, call.name)),
     ...(script
       ? {
           disclosure: {
