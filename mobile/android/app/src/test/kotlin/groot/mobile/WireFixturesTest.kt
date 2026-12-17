@@ -250,7 +250,7 @@ class WireFixturesTest {
         assertEquals("pushover", view.settings.deliverTo)
         assertEquals("system.started", view.events.first().event)
         assertEquals("system", view.events.first().category)
-        assertTrue(view.events.first().defaultEnabled)
+        assertFalse(view.events.first().defaultEnabled)
     }
 
     @Test
@@ -403,7 +403,7 @@ class WireFixturesTest {
             "get-notifications-status" to setOf("$.channel"),
             "get-people" to setOf("$.guests[].createdAt"),
             "get-routines" to setOf(
-                "$[].action", "$[].check", "$[].createdAt", "$[].ends", "$[].hasHook", "$[].lastCheckedAt", "$[].model",
+                "$[].action", "$[].allowedTools", "$[].check", "$[].createdAt", "$[].ends", "$[].hasHook", "$[].lastCheckedAt", "$[].model",
                 "$[].progress", "$[].request", "$[].runCount", "$[].timeZone", "$[].tools", "$[].tz", "$[].updatedAt",
             ),
             "get-routines-id-runs" to setOf(
