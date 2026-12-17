@@ -74,6 +74,7 @@ fun handoffStatusLabel(status: String): String = when (status) {
     "needs_user" -> "Needs you"
     "done" -> "Done"
     "failed" -> "Failed"
+    "stopping" -> "Stopping"
     "stopped" -> "Stopped"
     else -> status
 }

@@ -78,8 +78,8 @@ class TaskInboxTest {
     @Test
     fun `a hand-off's status reads as what T3 Code is doing`() {
         assertEquals(
-            listOf("Sending", "Not sent", "Working", "Needs you", "Done", "Failed", "Stopped"),
-            listOf("starting", "unsent", "running", "needs_user", "done", "failed", "stopped").map(::handoffStatusLabel),
+            listOf("Sending", "Not sent", "Working", "Needs you", "Done", "Failed", "Stopping", "Stopped"),
+            listOf("starting", "unsent", "running", "needs_user", "done", "failed", "stopping", "stopped").map(::handoffStatusLabel),
         )
     }
 

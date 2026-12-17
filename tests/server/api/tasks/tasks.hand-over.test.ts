@@ -401,7 +401,14 @@ describe("handing a task over", () => {
         {
           status: "done",
           summary: "Billing reworked.",
-          pullRequests: [{ url: "https://github.com/acme/web/pull/7", state: "open" }],
+          pullRequests: [
+            {
+              url: "https://github.com/acme/web/pull/7",
+              state: "unchecked",
+              ci: null,
+              claimedMerged: false,
+            },
+          ],
         },
       ],
     });

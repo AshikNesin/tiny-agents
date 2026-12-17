@@ -5,19 +5,45 @@ import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
-import type { CodeHandoff, HandoffPullState } from "../../shared/api/t3code";
+import type { CodeHandoff, HandoffPullRequest } from "../../shared/api/t3code";
 import { handoffStatusLabels } from "../../shared/machines/handoff";
 import { errorMessage } from "../lib/errors";
 import { handoffLink, isWebHref } from "../lib/handoff-link";
 import { isOpenHandoff, useHandoffActions, useT3CodeStatus } from "../queries/t3code";
 import { MachineStatusBadge } from "./MachineStatusBadge";
 
-const PULL_STATE: Record<HandoffPullState, string> = {
+const PULL_STATE: Record<HandoffPullRequest["state"], string> = {
   open: "Open",
   draft: "Draft",
   merged: "Merged",
   closed: "Closed",
+  unchecked: "Not checked",
 };
+
+const PULL_CI: Record<NonNullable<HandoffPullRequest["ci"]>, string> = {
+  green: "CI green",
+  red: "CI red",
+  pending: "CI pending",
+  none: "No CI",
+};
+
+function pullFacts(pull: HandoffPullRequest): string {
+  const facts = [PULL_STATE[pull.state]];
+  if (pull.ci) facts.push(PULL_CI[pull.ci]);
+  if (pull.autoMerge && pull.state !== "merged") facts.push("Auto-merge on");
+  return facts.join(" · ");
+}
+
+function githubNote(handoff: CodeHandoff): string | null {
+  if (handoff.github?.state === "unchecked") return `CI not checked: ${handoff.github.reason}`;
+  if (handoff.github?.state === "checking") return "Waiting for CI on GitHub…";
+  return null;
+}
+
+function workerWords(handoff: CodeHandoff): string | null {
+  if (handoff.status !== "done" && handoff.status !== "failed") return null;
+  return handoff.summary ? `T3 Code says: ${handoff.summary}` : null;
+}
 
 const LINK =
   "hover:text-foreground inline-flex min-w-0 items-center gap-1 underline-offset-2 hover:underline";
@@ -80,6 +106,8 @@ export function HandoffSummary({
   compact?: boolean;
 }) {
   const note = handoffNote(handoff);
+  const github = githubNote(handoff);
+  const words = workerWords(handoff);
   const hasT3Thread = handoff.threads.some((thread) => thread.link.includes("t3-thread://"));
   const baseUrl = useT3CodeStatus(hasT3Thread).latest?.baseUrl ?? null;
   return (
@@ -129,10 +157,25 @@ export function HandoffSummary({
           {handoff.pullRequests.map((pull) => (
             <li key={pull.url} className="flex min-w-0 items-center gap-2">
               <OutLink href={pull.url}>{pull.url.replace(/^https?:\/\//, "")}</OutLink>
-              <span className="shrink-0">{PULL_STATE[pull.state]}</span>
+              <span className={cn("shrink-0", pull.ci === "red" && "text-destructive")}>
+                {pullFacts(pull)}
+              </span>
             </li>
           ))}
         </ul>
+      )}
+      {github && <p className="text-muted-foreground text-xs">{github}</p>}
+      {words && (
+        <p className="text-muted-foreground line-clamp-3 text-xs [overflow-wrap:anywhere]">
+          {words}
+        </p>
+      )}
+      {handoff.checks.length > 0 && (
+        <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+          {`Checks T3 Code reports: ${handoff.checks
+            .map((check) => `${check.command} ${check.passed ? "passed" : "failed"}`)
+            .join(", ")}`}
+        </p>
       )}
       {actions && isOpenHandoff(handoff) && <HandoffActions handoff={handoff} compact={compact} />}
     </div>

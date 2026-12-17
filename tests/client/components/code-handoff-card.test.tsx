@@ -5,11 +5,11 @@
  * and shows its state, what it asks, its thread links and its pull requests.
  */
 import React from "react";
-import { render as renderBare, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { act, render as renderBare, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { CodeHandoffCard } from "@/components/CodeHandoffCard";
 import { ApiFailure, fakeApi } from "../fakes/api";
-import { handoff } from "../fakes/handoff";
+import { handoff, pull } from "../fakes/handoff";
 import { AppQueryProvider } from "../query-provider";
 
 const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: AppQueryProvider });
@@ -19,6 +19,10 @@ let api: ReturnType<typeof fakeApi>;
 
 beforeEach(() => {
   api = fakeApi();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("CodeHandoffCard", () => {
@@ -32,7 +36,15 @@ describe("CodeHandoffCard", () => {
           { threadId: "th2", link: "[Billing tests](https://t3.test/threads/th2)" },
           { threadId: "th3", link: "thread th3 on the office Mac" },
         ],
-        pullRequests: [{ url: "https://github.com/acme/site/pull/12", state: "merged" }],
+        pullRequests: [
+          pull("https://github.com/acme/site/pull/12", {
+            state: "merged",
+            ci: "green",
+            headSha: "4f2a9c1e",
+            claimedMerged: true,
+          }),
+        ],
+        github: { state: "checked", checkedAt: 1_765_000_000_000, reason: null },
       }),
     );
     render(<CodeHandoffCard handoff={STARTED} />);
@@ -53,7 +65,76 @@ describe("CodeHandoffCard", () => {
       ["github.com/acme/site/pull/12", "https://github.com/acme/site/pull/12", "_blank"],
     ]);
     expect(within(card).getByText("thread th3 on the office Mac").closest("a")).toBeNull();
-    expect(within(card).getByText("Merged")).toBeTruthy();
+    expect(within(card).getByText("Merged · CI green")).toBeTruthy();
+  });
+
+  it("shows what GitHub says next to T3 Code's own words and the checks it reports", async () => {
+    api.get("/t3code/handoffs/:id", () =>
+      handoff("h1", {
+        status: "needs_user",
+        question: "CI is red on https://github.com/acme/site/pull/12",
+        summary: "Billing reworked, all green.",
+        pullRequests: [
+          pull("https://github.com/acme/site/pull/12", {
+            state: "open",
+            ci: "red",
+            headSha: "4f2a9c1e",
+          }),
+        ],
+        checks: [
+          { command: "pnpm test", passed: true },
+          { command: "pnpm lint", passed: false },
+        ],
+        github: { state: "checked", checkedAt: 1_765_000_000_000, reason: null },
+      }),
+    );
+    render(<CodeHandoffCard handoff={STARTED} />);
+
+    const card = await screen.findByTestId("code-handoff");
+    expect(await within(card).findByText("Open · CI red")).toBeTruthy();
+    expect(
+      within(card).getByText("CI is red on https://github.com/acme/site/pull/12"),
+    ).toBeTruthy();
+    expect(
+      within(card).getByText("Checks T3 Code reports: pnpm test passed, pnpm lint failed"),
+    ).toBeTruthy();
+  });
+
+  it("says CI was not checked, and why, when GitHub could not be read", async () => {
+    api.get("/t3code/handoffs/:id", () =>
+      handoff("h1", {
+        status: "done",
+        summary: "Billing reworked.",
+        pullRequests: [pull("https://github.com/acme/site/pull/12", { claimedMerged: true })],
+        github: {
+          state: "unchecked",
+          checkedAt: 1_765_000_000_000,
+          reason: "no sandbox is set up to run gh",
+        },
+      }),
+    );
+    render(<CodeHandoffCard handoff={STARTED} />);
+
+    const card = await screen.findByTestId("code-handoff");
+    expect(
+      await within(card).findByText("CI not checked: no sandbox is set up to run gh"),
+    ).toBeTruthy();
+    expect(within(card).getByText("Not checked")).toBeTruthy();
+    expect(within(card).getByText("T3 Code says: Billing reworked.")).toBeTruthy();
+    expect(card.textContent).not.toContain("CI green");
+  });
+
+  it("keeps reading a stopping hand-off until it shows stopped, with no stop button meanwhile", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+    let status: "stopping" | "stopped" = "stopping";
+    api.get("/t3code/handoffs/:id", () => handoff("h1", { status }));
+    render(<CodeHandoffCard handoff={STARTED} />);
+
+    expect(await screen.findByText("Stopping")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Stop/ })).toBeNull();
+    status = "stopped";
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(await screen.findByText("Stopped")).toBeTruthy();
   });
 
   it("shows the question while the hand-off needs the owner", async () => {

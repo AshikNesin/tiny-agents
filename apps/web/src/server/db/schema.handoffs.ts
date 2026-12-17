@@ -3,6 +3,8 @@ import { id, createdAt, ms } from "./schema.columns";
 import { bots } from "./schema";
 import type { HandoffStatus } from "../../shared/machines/handoff";
 
+export type HandoffRunKind = "work" | "cancel";
+
 export const handoffs = sqliteTable(
   "handoffs",
   {
@@ -20,6 +22,8 @@ export const handoffs = sqliteTable(
     question: text("question"),
     threads: text("threads").notNull().default("[]"),
     pullRequests: text("pull_requests").notNull().default("[]"),
+    checks: text("checks").notNull().default("[]"),
+    verification: text("verification"),
     createdAt: createdAt(),
     updatedAt: ms("updated_at")
       .notNull()
@@ -39,10 +43,12 @@ export const handoffRuns = sqliteTable(
     handoffId: text("handoff_id")
       .notNull()
       .references(() => handoffs.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<HandoffRunKind>().notNull().default("work"),
     sendKey: text("send_key").notNull().unique(),
     threadId: text("thread_id").notNull(),
     runId: text("run_id").notNull(),
     createdAt: createdAt(),
+    report: text("report"),
     settledAt: ms("settled_at"),
     reply: text("reply"),
     deliveredAt: ms("delivered_at"),

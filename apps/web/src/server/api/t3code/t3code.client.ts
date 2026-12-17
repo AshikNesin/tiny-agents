@@ -76,6 +76,7 @@ export function t3code(): T3Code {
     reply: (...args) => renewing(() => raw.reply(...args)),
     cancel: (...args) => renewing(() => raw.cancel(...args)),
     read: (...args) => renewing(() => raw.read(...args)),
+    ended: (...args) => renewing(() => raw.ended(...args)),
   };
 }
 
