@@ -6,6 +6,7 @@ import type {
   HandoffPullState,
   HandoffThread,
   HandoffVerification,
+  HandoffWorker,
   PullCi,
 } from "./handoff-result";
 
@@ -35,6 +36,8 @@ export interface CodeHandoffData {
   pullRequests: HandoffPullRequest[];
   checks: CheckClaim[];
   github: HandoffGithub | null;
+  worker: HandoffWorker;
+  workerNote: string | null;
   bot: { id: string; name: string };
   conversationId: string | null;
   inTask: boolean;

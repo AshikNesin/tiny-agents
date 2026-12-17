@@ -18,6 +18,8 @@ import {
   routineRuns,
   routines,
   handoffRuns,
+  sandboxChecks,
+  sandboxRuns,
   handoffs,
   skills,
   tasks,
@@ -58,6 +60,8 @@ export async function seedBot(
 }
 
 export async function resetAppTables(): Promise<void> {
+  await db.delete(sandboxChecks);
+  await db.delete(sandboxRuns);
   await db.delete(handoffRuns);
   await db.delete(handoffs);
   await db.delete(routineRuns);

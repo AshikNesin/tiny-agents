@@ -307,8 +307,8 @@ describe("a task's page", () => {
     mount();
 
     const card = await screen.findByTestId("code-handoff");
-    expect(card).toHaveTextContent("T3 Code");
     expect(await within(card).findByText("Working")).toBeInTheDocument();
+    expect(within(card).getByText("Ran in T3 Code")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: "Remove user ID" })).toHaveAttribute(
       "href",
       "https://t3.test/threads/th1",
@@ -460,7 +460,7 @@ describe("a task's page", () => {
     mount();
 
     expect(await screen.findByText("Suggested by Travel")).toBeInTheDocument();
-    const handoffs = screen.getByRole("region", { name: "Handed to T3 Code" });
+    const handoffs = screen.getByRole("region", { name: "Coding work" });
     const [working, unsent] = Array.from(
       handoffs.querySelectorAll<HTMLElement>(":scope > ul > li"),
     );
@@ -489,7 +489,7 @@ describe("a task's page", () => {
     const user = userEvent.setup();
     mount();
 
-    const handoffs = await screen.findByRole("region", { name: "Handed to T3 Code" });
+    const handoffs = await screen.findByRole("region", { name: "Coding work" });
     expect(within(handoffs).getByText("Approve running the migration?")).toBeInTheDocument();
     await user.type(within(handoffs).getByRole("textbox", { name: "Your reply" }), "Go ahead");
     api.get("/tasks", () => [handed({ code: [{ ...asking, status: "running", question: null }] })]);

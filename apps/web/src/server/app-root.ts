@@ -14,6 +14,7 @@ import type { SideCaller } from "./api/bots/side-call";
 import type { T3Code } from "@tiny-agents/t3code";
 import type { T3CodeHealth } from "./api/t3code/t3code.client";
 import type { SignInAttempt } from "./api/t3code/t3code.sign-in";
+import type { SandboxWorker } from "./api/t3code/handoffs.sandbox";
 import type { ConnectionManager } from "./api/connections/connections.manager";
 import type { HeldLiveAccess } from "./api/people/live-access";
 import type { VaultAlertSink } from "./api/vault/vault.alerts";
@@ -51,6 +52,7 @@ export interface App {
     signIns: Map<string, SignInAttempt>;
     renewing?: Promise<boolean>;
     warnedExpiry?: number;
+    sandbox?: SandboxWorker;
   };
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;

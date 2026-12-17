@@ -463,6 +463,13 @@
       "when": 1797500109172,
       "tag": "0065_handoff_checked_results",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "6",
+      "when": 1797502882793,
+      "tag": "0066_sandbox_worker",
+      "breakpoints": true
     }
   ]
 }

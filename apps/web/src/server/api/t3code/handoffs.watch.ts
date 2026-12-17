@@ -38,6 +38,7 @@ import {
 } from "./handoffs.verify";
 import { isT3CodeDown, t3code } from "./t3code.client";
 import { keepSignedIn } from "./t3code.status";
+import type { SandboxWorker } from "./handoffs.sandbox";
 
 const POLL_MS = 2_000;
 const DOWN_POLL_MS = 15_000;
@@ -49,11 +50,36 @@ const NO_ANSWER = `No answer from ${FROM} in ${RUN_DEADLINE_TEXT}.`;
 
 type FinalVerdict = Extract<Verdict, { kind: "final" }>;
 
-function clipped(text: string): string {
+interface Voice {
+  from: string;
+  ranIn: string | null;
+  words: string;
+  checks: string;
+  rest: string;
+}
+
+function voiceOf(handoff: Pick<HandoffRow, "worker" | "workerNote">): Voice {
+  if (handoff.worker === "sandbox") {
+    return {
+      from: "the sandbox",
+      ranIn: `Ran in the sandbox${handoff.workerNote ? `: ${handoff.workerNote}` : ""}.`,
+      words: "The sandbox run's own words",
+      checks: "Checks tiny-agents ran itself",
+      rest: "the rest is in the pull request",
+    };
+  }
+  return {
+    from: FROM,
+    ranIn: null,
+    words: `${FROM}'s own words`,
+    checks: `Checks ${FROM} says it ran`,
+    rest: "the rest is in T3 Code",
+  };
+}
+
+function clipped(text: string, rest = "the rest is in T3 Code"): string {
   const clean = sanitizePeerText(text);
-  return clean.length > SUMMARY_MAX
-    ? `${clean.slice(0, SUMMARY_MAX).trimEnd()}… (the rest is in T3 Code)`
-    : clean;
+  return clean.length > SUMMARY_MAX ? `${clean.slice(0, SUMMARY_MAX).trimEnd()}… (${rest})` : clean;
 }
 
 function reportOfOutput(output: OrchestratorOutput): WorkerReport {
@@ -94,23 +120,27 @@ function githubBlock(report: WorkerReport, verification: HandoffVerification | n
 }
 
 function reportReply(
-  handoff: Pick<HandoffRow, "id" | "title">,
+  handoff: Pick<HandoffRow, "id" | "title" | "worker" | "workerNote">,
   report: WorkerReport,
   verdict: FinalVerdict,
 ): string {
+  const voice = voiceOf(handoff);
+  const from = voice.from[0]!.toUpperCase() + voice.from.slice(1);
   const name = `**${handoff.title}** (${handoff.id})`;
   const head = verdict.reason
-    ? `${FROM} says it finished ${name}, but GitHub disagrees: ${verdict.reason}. Tell the owner; code_send can ask ${FROM} to fix it.`
+    ? `${from} says it finished ${name}, but GitHub disagrees: ${verdict.reason}. Tell the owner; code_send can ask ${voice.from} to fix it.`
     : {
-        done: `${FROM} finished ${name}.`,
-        failed: `${FROM} could not finish ${name}.`,
-        needs_user: `${FROM} needs the owner's answer on ${name}: ${clipped(report.question || report.summary)} Ask the owner, then pass their answer on with code_send.`,
+        done: `${from} finished ${name}.`,
+        failed: `${from} could not finish ${name}.`,
+        needs_user: `${from} needs the owner's answer on ${name}: ${clipped(report.question || report.summary, voice.rest)} Ask the owner, then pass their answer on with code_send.`,
       }[report.status];
-  const words = report.summary.trim() ? [`${FROM}'s own words: ${clipped(report.summary)}`] : [];
+  const words = report.summary.trim()
+    ? [`${voice.words}: ${clipped(report.summary, voice.rest)}`]
+    : [];
   const checks = report.checks.length
     ? [
         [
-          `Checks ${FROM} says it ran:`,
+          `${voice.checks}:`,
           ...report.checks.map(
             (check) =>
               `- ${sanitizePeerText(check.command)}: ${check.passed ? "passed" : "failed"}`,
@@ -120,9 +150,10 @@ function reportReply(
     : [];
   const threads = report.threads.map((thread) => `- Thread: ${thread.link}`);
   return relayText(
-    FROM,
+    voice.from,
     [
       head,
+      ...(voice.ranIn ? [voice.ranIn] : []),
       ...githubBlock(report, verdict.verification),
       ...words,
       ...checks,
@@ -141,7 +172,7 @@ function noteReply(handoff: Pick<HandoffRow, "id" | "title">, note: string): str
 export async function deliverHandoffReply(rt: DeliveryRuntime, owed: OwedReply): Promise<void> {
   const { handoff } = owed;
   const requestId = `code-${owed.runId}`;
-  const peer = { kind: "reply" as const, name: FROM };
+  const peer = { kind: "reply" as const, name: voiceOf(handoff).from };
   const submission = { requestId, text: owed.reply, peer };
   const conversationId = handoff.conversationId;
   const owner = conversationId ? await conversationOwner(conversationId) : undefined;
@@ -179,6 +210,7 @@ export interface WatchDeps {
   deliver(owed: OwedReply): Promise<void>;
   notify(notification: Notification): void;
   github: PullReader;
+  sandbox?: SandboxWorker;
   pollMs?: number;
   recheckMs?: number;
 }
@@ -257,6 +289,7 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
     }
     const held = reportOf(run);
     if (held) return check(run, handoff, held);
+    if (run.worker === "sandbox") return deps.sandbox?.advance(handoff.id);
     const late = pastDeadline(run);
     const reading = await t3code()
       .read(run.threadId, run.runId)
@@ -349,6 +382,7 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
     await poll();
     await retryUnsent();
     await sweep();
+    await deps.sandbox?.sweep();
   }
 
   function tick(): Promise<void> {

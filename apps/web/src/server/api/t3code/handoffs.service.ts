@@ -1,11 +1,16 @@
 import { eq, inArray } from "drizzle-orm";
-import type { CodeStore, CodeTaskRecord } from "@tiny-agents/agent";
+import type { CodeRoute, CodeStore, CodeTaskRecord } from "@tiny-agents/agent";
+import { T3Refused } from "@tiny-agents/t3code";
 import { Boom } from "@groot/core/errors";
+import { app } from "../../app-root";
 import { handoffStatusLabels } from "../../../shared/machines/handoff";
 import type { CodeHandoffData, HandoffPullRequest } from "../../../shared/api/t3code";
 import { bots, db, tasks, type HandoffRow } from "../../db";
 import { conversationOwner, type ConversationBot } from "../bots/bots.owner";
-import { isT3CodeDown, t3code } from "./t3code.client";
+import { isT3CodeDown, problemOf, t3code } from "./t3code.client";
+import { branchOf, repoRef } from "./handoffs.sandbox-shell";
+import { openSandboxRound } from "./handoffs.sandbox-store";
+import type { SandboxWorker } from "./handoffs.sandbox";
 import {
   checksOf,
   claimHandoff,
@@ -42,7 +47,50 @@ function titleOf(brief: string): string {
 
 function unsentMessage(error: unknown): string {
   const reason = error instanceof Error ? error.message : String(error);
-  return `T3 Code is offline or not set up, so this coding task was not started. ${reason} Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.`;
+  return `T3 Code is offline or not set up, and the sandbox could not take this coding task instead (it needs a sandbox and repo as owner/name), so it was not started. ${reason} Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.`;
+}
+
+const NO_REPO =
+  'A sandbox run needs repo as owner/name, for example "acme/shop". Ask the owner which repository, then call code_start again.';
+
+const NO_SANDBOX =
+  'No sandbox is set up, so the sandbox cannot take this. Tell the owner; they set the sandbox host in Settings → Features. Or use where: "t3".';
+
+function sandboxWorker(): SandboxWorker | undefined {
+  return app().t3code.sandbox;
+}
+
+function downReason(error: unknown): string {
+  if (error instanceof T3Refused) return "refusing work";
+  return {
+    not_set_up: "not set up",
+    no_orchestrator: "not set up: it has no orchestrator thread",
+    sign_in: "signed out",
+    unreachable: "unreachable",
+  }[problemOf(error)];
+}
+
+async function route(input: {
+  conversationId: number;
+  where: "t3" | "sandbox";
+  repo?: string;
+}): Promise<CodeRoute | { error: string }> {
+  const turn = await turnOf(input.conversationId);
+  if (turn.shared) return { error: SHARED_MSG };
+  const repo = input.repo ? repoRef(input.repo) : undefined;
+  const sandbox = sandboxWorker()?.ready() === true;
+  if (input.where === "sandbox") {
+    if (!repo) return { error: NO_REPO };
+    return sandbox ? { where: "sandbox", note: null } : { error: NO_SANDBOX };
+  }
+  try {
+    await t3code().check();
+    return { where: "t3" };
+  } catch (error) {
+    if (!isT3CodeDown(error)) throw error;
+    if (repo && sandbox) return { where: "sandbox", note: `T3 Code was ${downReason(error)}` };
+    return { where: "t3" };
+  }
 }
 
 function recordOf(row: HandoffRow): CodeTaskRecord {
@@ -55,6 +103,8 @@ function recordOf(row: HandoffRow): CodeTaskRecord {
     question: row.question,
     threads: threadsOf(row).map((thread) => thread.link),
     pullRequests: pullsOf(row).map((pull) => pull.url),
+    worker: row.worker,
+    note: row.workerNote,
   };
 }
 
@@ -110,6 +160,10 @@ export async function followUp(
   message: string,
   key: string,
 ): Promise<{ error: string } | undefined> {
+  if (row.worker === "sandbox") {
+    const worker = sandboxWorker();
+    return worker ? worker.send(row, message, key) : { error: NO_SANDBOX };
+  }
   if (row.status === "starting" || row.status === "unsent") {
     return { error: `${row.id} has not reached T3 Code yet. It is sent once T3 Code answers.` };
   }
@@ -133,6 +187,10 @@ export async function followUp(
 }
 
 export async function stop(row: HandoffRow): Promise<{ stopping: boolean } | { error: string }> {
+  if (row.worker === "sandbox") {
+    const worker = sandboxWorker();
+    return worker ? { stopping: await worker.stop(row) } : { error: NO_SANDBOX };
+  }
   if (row.status !== "running" && row.status !== "needs_user") return { stopping: false };
   const last = (await runsOf(row.id)).at(-1);
   if (!last) return { stopping: false };
@@ -150,10 +208,27 @@ export async function stop(row: HandoffRow): Promise<{ stopping: boolean } | { e
   }
 }
 
+async function startInSandbox(row: HandoffRow): Promise<CodeTaskRecord | { error: string }> {
+  const worker = sandboxWorker();
+  if (!worker) return { error: NO_SANDBOX };
+  if (row.status === "starting") {
+    openSandboxRound(row.id, {
+      sendKey: row.id,
+      branch: branchOf(row.title, row.id),
+      prompt: null,
+    });
+    worker.begin(row.id);
+  }
+  return recordOf((await handoffById(row.id)) ?? row);
+}
+
 export const codeStore: CodeStore = {
+  route,
+
   async start(input) {
     const turn = await turnOf(input.conversationId);
     if (turn.shared) return { error: SHARED_MSG };
+    const sandbox = input.route.where === "sandbox" ? input.route : undefined;
     const row =
       (await handoffByKey(input.idempotencyKey)) ??
       (await claimHandoff({
@@ -163,7 +238,9 @@ export const codeStore: CodeStore = {
         title: titleOf(input.brief),
         brief: input.brief,
         ...(input.repo ? { repo: input.repo } : {}),
+        ...(sandbox ? { worker: "sandbox" as const, workerNote: sandbox.note } : {}),
       }));
+    if (row.worker === "sandbox") return startInSandbox(row);
     if (row.status === "unsent") return { error: row.summary ?? unsentMessage("") };
     if (row.status !== "starting") return recordOf(row);
     const sent = await send(row, turn.bot.name);
@@ -175,7 +252,12 @@ export const codeStore: CodeStore = {
     if (turn.shared) return { error: SHARED_MSG };
     const row = await taskOf(turn.bot, input.conversationId, input.task);
     if ("error" in row) return row;
-    return (await followUp(row, input.message, input.idempotencyKey)) ?? { task: row.id };
+    return (
+      (await followUp(row, input.message, input.idempotencyKey)) ?? {
+        task: row.id,
+        worker: row.worker,
+      }
+    );
   },
 
   async stop(input) {
@@ -184,7 +266,7 @@ export const codeStore: CodeStore = {
     const row = await taskOf(turn.bot, input.conversationId, input.task);
     if ("error" in row) return row;
     const result = await stop(row);
-    return "error" in result ? result : { task: row.id, ...result };
+    return "error" in result ? result : { task: row.id, worker: row.worker, ...result };
   },
 };
 
@@ -241,6 +323,8 @@ export async function viewHandoffs(rows: HandoffRow[]): Promise<CodeHandoffData[
     pullRequests: pullsView(row),
     checks: checksOf(row),
     github: githubView(row),
+    worker: row.worker,
+    workerNote: row.workerNote,
     bot: { id: row.botId, name: names.find((bot) => bot.id === row.botId)?.name ?? "" },
     conversationId: row.conversationId,
     inTask: row.conversationId !== null && taskConversations.has(row.conversationId),

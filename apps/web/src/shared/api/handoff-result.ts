@@ -1,3 +1,5 @@
+export type HandoffWorker = "t3" | "sandbox";
+
 export type HandoffPullState = "open" | "draft" | "merged" | "closed";
 
 export interface HandoffThread {

@@ -18,6 +18,7 @@ export type ConversationOwner =
   | { kind: "routine"; bot: ConversationBot; routineId: string }
   | { kind: "task"; bot: ConversationBot; taskId: string }
   | { kind: "delivery"; bot: ConversationBot; deliveryId: string }
+  | { kind: "coding"; bot: ConversationBot; handoffId: string }
   | { kind: "outside"; bot: ConversationBot; caller: string };
 
 export function ownerAttends(owner: ConversationOwner): boolean {
@@ -104,7 +105,13 @@ export async function isUnattended(
 ): Promise<boolean> {
   try {
     const resolved = owner === undefined ? await conversationOwner(conversation) : owner;
-    if (resolved?.kind === "routine" || resolved?.kind === "delivery") return true;
+    if (
+      resolved?.kind === "routine" ||
+      resolved?.kind === "delivery" ||
+      resolved?.kind === "coding"
+    ) {
+      return true;
+    }
     if (resolved?.kind === "outside") return false;
     const state = await runtime.readChat(conversation);
     const last = state.messages.findLast((message) => message.role === "user");

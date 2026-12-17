@@ -39,6 +39,7 @@ export interface ChatToolCall {
   exitCode?: number;
   expiresAt?: number;
   vault?: ChatVaultUse;
+  asking?: string;
   credentials?: ChatCredentialRequest;
   takeover?: { status: "pending" | "released" | "expired"; reason: string };
   sources?: { url: string; title: string }[];

@@ -4,6 +4,7 @@ import { handoffMachine, type HandoffStatus } from "../../../shared/machines/han
 import type {
   CheckClaim,
   HandoffThread,
+  HandoffWorker,
   HandoffVerification,
   PullClaim,
   WorkerReport,
@@ -72,6 +73,8 @@ export interface HandoffClaim {
   title: string;
   brief: string;
   repo?: string;
+  worker?: HandoffWorker;
+  workerNote?: string | null;
 }
 
 export async function handoffByKey(key: string): Promise<HandoffRow | undefined> {
@@ -85,7 +88,13 @@ export async function handoffById(id: string): Promise<HandoffRow | undefined> {
 export async function claimHandoff(claim: HandoffClaim): Promise<HandoffRow> {
   await db
     .insert(handoffs)
-    .values({ ...claim, repo: claim.repo ?? null, status: "starting" })
+    .values({
+      ...claim,
+      repo: claim.repo ?? null,
+      worker: claim.worker ?? "t3",
+      workerNote: claim.workerNote ?? null,
+      status: "starting",
+    })
     .onConflictDoNothing();
   const row = await handoffByKey(claim.idempotencyKey);
   if (!row) throw new Error("A hand-off row is missing right after it was written");

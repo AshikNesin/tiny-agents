@@ -106,6 +106,7 @@ const startFrom = (ref: SeededBot | number, idempotencyKey: string, repo?: strin
     idempotencyKey,
     brief: "Goal: Fix the cart total\n\nDone when: the cart tests pass",
     ...(repo ? { repo } : {}),
+    route: { where: "t3" },
   });
 
 const rowOf = async (id: string) =>
@@ -137,6 +138,8 @@ describe("starting a coding task", () => {
       question: null,
       threads: [],
       pullRequests: [],
+      worker: "t3",
+      note: null,
     });
     expect(t3.calls()).toEqual([
       {
@@ -213,7 +216,7 @@ describe("starting a coding task", () => {
     const failed = await startFrom(bot, "k1");
     expect(failed).toEqual({
       error:
-        "T3 Code is offline or not set up, so this coding task was not started. T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings, T3 Code. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
+        "T3 Code is offline or not set up, and the sandbox could not take this coding task instead (it needs a sandbox and repo as owner/name), so it was not started. T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings, T3 Code. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
     });
     expect(await startFrom(bot, "k1")).toEqual(failed);
     expect(t3.sent).toEqual([]);
@@ -227,21 +230,21 @@ describe("starting a coding task", () => {
     set("t3codeToken", "");
     expect(await startFrom(bot, "k1")).toEqual({
       error:
-        "T3 Code is offline or not set up, so this coding task was not started. T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings, T3 Code. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
+        "T3 Code is offline or not set up, and the sandbox could not take this coding task instead (it needs a sandbox and repo as owner/name), so it was not started. T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings, T3 Code. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
     });
 
     set("t3codeToken", "bearer-for-tests");
     t3.state.unreachable = true;
     expect(await startFrom(bot, "k2")).toEqual({
       error:
-        "T3 Code is offline or not set up, so this coding task was not started. Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings, T3 Code is right. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
+        "T3 Code is offline or not set up, and the sandbox could not take this coding task instead (it needs a sandbox and repo as owner/name), so it was not started. Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings, T3 Code is right. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
     });
 
     t3.state.unreachable = false;
     t3.state.bearer = "another-bearer";
     expect(await startFrom(bot, "k3")).toEqual({
       error:
-        "T3 Code is offline or not set up, so this coding task was not started. T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
+        "T3 Code is offline or not set up, and the sandbox could not take this coding task instead (it needs a sandbox and repo as owner/name), so it was not started. T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine. Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.",
     });
     expect(t3.queued).toEqual([]);
   });
@@ -404,8 +407,8 @@ describe("a coding task's result", () => {
       idempotencyKey: "answer-1",
       message: "Round down.",
     };
-    expect(await codeStore.send(answer)).toEqual({ task });
-    expect(await codeStore.send(answer)).toEqual({ task });
+    expect(await codeStore.send(answer)).toEqual({ task, worker: "t3" });
+    expect(await codeStore.send(answer)).toEqual({ task, worker: "t3" });
     expect(t3.queued).toHaveLength(2);
     expect(t3.queued[1]).toEqual({
       threadId: ORCHESTRATOR,
@@ -439,7 +442,7 @@ describe("a coding task's result", () => {
         task,
         message: "Also fix the tax line.",
       }),
-    ).toEqual({ task });
+    ).toEqual({ task, worker: "t3" });
 
     t3.finish(runOf(1), result(task, { summary: "Cart total fixed." }));
     await turn();
@@ -513,6 +516,7 @@ describe("stopping a coding task", () => {
     expect(await codeStore.stop({ conversationId: Number(bot.conversationId), task })).toEqual({
       task,
       stopping: true,
+      worker: "t3",
     });
     expect(t3.queued).toHaveLength(2);
     expect(t3.queued[1]).toMatchObject({
@@ -541,6 +545,7 @@ describe("stopping a coding task", () => {
     expect(await codeStore.stop({ conversationId: Number(bot.conversationId), task })).toEqual({
       task,
       stopping: false,
+      worker: "t3",
     });
     expect(t3.queued).toHaveLength(2);
   });
