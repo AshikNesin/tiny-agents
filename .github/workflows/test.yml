@@ -147,6 +147,9 @@ jobs:
       - run: pnpm test:repo-typecheck --shard=${{ matrix.part }}/2 ${{ steps.select-repo-typecheck.outputs.args }}
       - run: node scripts/ci-budget.mjs run repo-typecheck
       # Shard i/2 of the Playwright e2e suite (tests/e2e), against its own
-      # faux-model dev server on :3000 (playwright.config.ts).
+      # faux-model dev server on :3000 (playwright.config.ts). A shard takes
+      # about 3 minutes; the limit ends a hang while its log is still kept,
+      # before the runner VM's own cap kills the job and loses the log.
       - run: pnpm test:e2e --shard=${{ matrix.part }}/2 --reporter=line
+        timeout-minutes: 8
       - run: node scripts/ci-budget.mjs run e2e
