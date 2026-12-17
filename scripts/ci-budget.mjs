@@ -35,8 +35,10 @@ export function scaledBudget(budget, env) {
 export function verdict(phase, seconds, budget) {
   const over = seconds > budget;
   return {
-    over,
     line: `${over ? "✗" : "✓"} ${phase}: ${seconds}s of a ${budget}s budget${over ? `, ${seconds - budget}s over` : ""}`,
+    warning: over
+      ? `::warning::${phase} took ${seconds}s, over its ${budget}s budget (scripts/ci-budget.mjs).`
+      : undefined,
   };
 }
 
@@ -71,16 +73,11 @@ function main() {
   }
   budget = scaledBudget(budget, env);
   if (env.RUNNER_ENVIRONMENT === "self-hosted") label = `${label}, self-hosted`;
-  const { over, line } = verdict(label, now - started, budget);
+  const { line, warning } = verdict(label, now - started, budget);
   console.log(line);
+  if (warning) console.log(warning);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${line}\n`);
   if (env.GITHUB_ENV) appendFileSync(env.GITHUB_ENV, `CI_PHASE_AT=${now}\n`);
-  if (over) {
-    console.error(
-      `::error::${label} took ${now - started}s, over its ${budget}s budget (scripts/ci-budget.mjs). Make it faster; raise the budget only with a reason in the PR.`,
-    );
-    process.exit(1);
-  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

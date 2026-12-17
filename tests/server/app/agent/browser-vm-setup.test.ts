@@ -12,6 +12,7 @@ import {
   teardownStackCommand,
   wipeProfileCommand,
 } from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
+import { has } from "../../../capabilities";
 
 function assertValidShell(command: string) {
   expect(command.startsWith("bash -c ")).toBe(true);
@@ -65,22 +66,25 @@ describe("browser VM setup commands", () => {
     expect(script.indexOf("echo ready")).toBeLessThan(script.indexOf("apt-get update"));
   });
 
-  it("finishes installing on an arm64 sandbox that already has Chrome", () => {
-    const bin = join(dir, "bin");
-    mkdirSync(bin);
-    const stub = (name: string, body: string) =>
-      writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
-    stub("dpkg", "echo arm64");
-    stub("sudo", "exit 0");
-    stub("google-chrome-stable", "exit 0");
-    stub("Xtigervnc", "exit 0");
-    const out = execSync(installStackCommand(), {
-      encoding: "utf8",
-      env: { ...process.env, HOME: dir, PATH: `${bin}:${process.env.PATH}` },
-    }).trim();
-    expect(out).toBe("installed");
-    expect(existsSync(join(dir, ".tiny-agents", "browser-stack-v2"))).toBe(true);
-  });
+  it.skipIf(!has("flock"))(
+    "finishes installing on an arm64 sandbox that already has Chrome",
+    () => {
+      const bin = join(dir, "bin");
+      mkdirSync(bin);
+      const stub = (name: string, body: string) =>
+        writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      stub("dpkg", "echo arm64");
+      stub("sudo", "exit 0");
+      stub("google-chrome-stable", "exit 0");
+      stub("Xtigervnc", "exit 0");
+      const out = execSync(installStackCommand(), {
+        encoding: "utf8",
+        env: { ...process.env, HOME: dir, PATH: `${bin}:${process.env.PATH}` },
+      }).trim();
+      expect(out).toBe("installed");
+      expect(existsSync(join(dir, ".tiny-agents", "browser-stack-v2"))).toBe(true);
+    },
+  );
 
   it("launches VNC and CDP on loopback only, with no VNC password", () => {
     const script = launchStackCommand({

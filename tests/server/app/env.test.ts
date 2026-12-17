@@ -71,10 +71,11 @@ describe("browser profiles directory", () => {
 
 describe("generated secrets", () => {
   const dataDir = () => mkdtempSync(path.join(tmpdir(), "secrets-"));
+  const NO_KEYCHAIN = { SECRETS_DISABLE_OS_KEYCHAIN: "1" };
 
   it("makes the production secrets once, keeps them in the data folder, and boots with them", () => {
     const dir = dataDir();
-    const first: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir };
+    const first: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir, ...NO_KEYCHAIN };
     applyGeneratedSecrets(first);
     expect(first.JWT_SECRET_KEY?.length).toBeGreaterThanOrEqual(32);
     expect(first.ADMIN_AUTH_KEY?.length).toBeGreaterThanOrEqual(32);
@@ -83,7 +84,7 @@ describe("generated secrets", () => {
     expect(statSync(path.join(dir, "secrets.json")).mode & 0o777).toBe(0o600);
     expect(() => parseEnv({ ...first, ORIGIN: "https://app.example.com" })).not.toThrow();
 
-    const second: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir };
+    const second: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir, ...NO_KEYCHAIN };
     applyGeneratedSecrets(second);
     expect(second.JWT_SECRET_KEY).toBe(first.JWT_SECRET_KEY);
     expect(second.ADMIN_AUTH_KEY).toBe(first.ADMIN_AUTH_KEY);
@@ -99,6 +100,7 @@ describe("generated secrets", () => {
       base: "http://localhost:1",
       port: 1,
     });
+    Object.assign(vars, NO_KEYCHAIN);
     expect(vars.JWT_SECRET_KEY).toBeUndefined();
     applyGeneratedSecrets(vars);
     expect(parseEnv(vars).NODE_ENV).toBe("production");
@@ -112,9 +114,14 @@ describe("generated secrets", () => {
       ADMIN_AUTH_KEY: "a".repeat(40),
       SECRETS_KEY: '"mine"',
     };
-    const env: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir, ...set };
+    const env: NodeJS.ProcessEnv = {
+      NODE_ENV: "production",
+      DATA_DIR: dir,
+      ...NO_KEYCHAIN,
+      ...set,
+    };
     applyGeneratedSecrets(env);
-    expect(env).toEqual({ NODE_ENV: "production", DATA_DIR: dir, ...set });
+    expect(env).toEqual({ NODE_ENV: "production", DATA_DIR: dir, ...NO_KEYCHAIN, ...set });
     expect(existsSync(path.join(dir, "secrets.json"))).toBe(false);
     rmSync(dir, { recursive: true });
   });
@@ -123,6 +130,7 @@ describe("generated secrets", () => {
     const dir = dataDir();
     const env: NodeJS.ProcessEnv = {
       NODE_ENV: "production",
+      ...NO_KEYCHAIN,
       DATABASE_URL: `file:${path.join(dir, "app.db")}`,
       DATA_DIR: path.join(dir, "elsewhere"),
     };
@@ -135,7 +143,7 @@ describe("generated secrets", () => {
   it("makes an older file private when it adds a secret to it", () => {
     const dir = dataDir();
     writeFileSync(path.join(dir, "secrets.json"), '{"SECRETS_KEY":"x"}', { mode: 0o644 });
-    const env: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir };
+    const env: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir, ...NO_KEYCHAIN };
     applyGeneratedSecrets(env);
     expect(env.SECRETS_KEY).toBe("x");
     expect(statSync(path.join(dir, "secrets.json")).mode & 0o777).toBe(0o600);
@@ -144,9 +152,14 @@ describe("generated secrets", () => {
 
   it("makes only the secrets key in development, and nothing in tests", () => {
     const dir = dataDir();
-    const dev: NodeJS.ProcessEnv = { NODE_ENV: "development", DATA_DIR: dir };
+    const dev: NodeJS.ProcessEnv = { NODE_ENV: "development", DATA_DIR: dir, ...NO_KEYCHAIN };
     applyGeneratedSecrets(dev);
-    expect(Object.keys(dev).sort()).toEqual(["DATA_DIR", "NODE_ENV", "SECRETS_KEY"]);
+    expect(Object.keys(dev).sort()).toEqual([
+      "DATA_DIR",
+      "NODE_ENV",
+      "SECRETS_DISABLE_OS_KEYCHAIN",
+      "SECRETS_KEY",
+    ]);
     const quiet = dataDir();
     const test: NodeJS.ProcessEnv = { NODE_ENV: "test", DATA_DIR: quiet };
     applyGeneratedSecrets(test);

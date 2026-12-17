@@ -33,12 +33,17 @@ export function createForwardingServer(
 ): Server {
   const server = createServer();
   server.on("connection", (socket) => {
+    socket.on("error", hungUp);
     const early: Buffer[] = [];
     const onData = (d: Buffer) => early.push(d);
     socket.on("data", onData);
     const admit = () => {
       openChannel()
         .then((channel) => {
+          if (socket.destroyed) {
+            channel.destroy();
+            return;
+          }
           socket.removeListener("data", onData);
           socket.removeListener("data", scan);
           for (const d of early) channel.write(d);
@@ -50,6 +55,7 @@ export function createForwardingServer(
           };
           socket.on("close", done);
           channel.on("close", done);
+          channel.on("error", done);
         })
         .catch((error: unknown) => {
           reportFailure("forwarding a local connection to the VM failed, dropping it", error);
@@ -80,6 +86,8 @@ export function createForwardingServer(
   });
   return server;
 }
+
+function hungUp(): void {}
 
 function refuse(socket: Socket, onData: (d: Buffer) => void, scan: () => void): void {
   socket.removeListener("data", onData);

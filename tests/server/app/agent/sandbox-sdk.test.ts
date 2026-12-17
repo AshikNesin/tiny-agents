@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   utimesSync,
@@ -27,6 +28,7 @@ import type {
   SandboxExecResult,
 } from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
 import { startFakeSandboxServer } from "../../../../packages/sandbox/src/testing-ssh-server";
+import { has } from "../../../capabilities";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -34,7 +36,7 @@ afterEach(() => {
 });
 
 function tempHome(): string {
-  const home = mkdtempSync(join(tmpdir(), "ta-sdk-home-"));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "ta-sdk-home-")));
   cleanups.push(() => rmSync(home, { recursive: true, force: true }));
   return home;
 }
@@ -211,7 +213,7 @@ describe("files", () => {
     expect(Array.from(await box.files.read("app/logo.bin", { as: "bytes" }))).toEqual([0, 255, 7]);
   });
 
-  it("sets the mode it is given", async () => {
+  it.skipIf(!has("gnu-chmod"))("sets the mode it is given", async () => {
     const { home, box } = localBox();
     await box.files.write("run.sh", "#!/bin/sh\n", { mode: 0o750 });
     expect(statSync(join(home, "run.sh")).mode & 0o777).toBe(0o750);
@@ -244,32 +246,35 @@ describe("files", () => {
     ).toBe("edit_not_unique");
   });
 
-  it("lists a folder, or all of it, with each entry's type and size", async () => {
-    const { home, box } = localBox();
-    mkdirSync(join(home, "app/src"), { recursive: true });
-    writeFileSync(join(home, "app/package.json"), "{}");
-    writeFileSync(join(home, "app/src/index.ts"), "export {};\n");
-    const top = await box.files.list("app");
-    expect(
-      top.map(({ path, type, size }) => ({ path, type, ...(type === "file" ? { size } : {}) })),
-    ).toEqual([
-      { path: "app/package.json", type: "file", size: 2 },
-      { path: "app/src", type: "directory" },
-    ]);
-    const stamp = new Date("2026-01-02T03:04:05.678Z");
-    utimesSync(join(home, "app/package.json"), stamp, stamp);
-    expect((await box.files.stat("app/package.json")).modifiedAt).toBe(1767323045678);
-    const all = await box.files.list("app", { recursive: true });
-    expect(all.map((entry) => entry.path)).toEqual([
-      "app/package.json",
-      "app/src",
-      "app/src/index.ts",
-    ]);
-    expect((await rejection(box.files.list("missing"))).code).toBe("file_not_found");
-    expect((await rejection(box.files.list("app/package.json"))).code).toBe("invalid_argument");
-  });
+  it.skipIf(!has("gnu-find"))(
+    "lists a folder, or all of it, with each entry's type and size",
+    async () => {
+      const { home, box } = localBox();
+      mkdirSync(join(home, "app/src"), { recursive: true });
+      writeFileSync(join(home, "app/package.json"), "{}");
+      writeFileSync(join(home, "app/src/index.ts"), "export {};\n");
+      const top = await box.files.list("app");
+      expect(
+        top.map(({ path, type, size }) => ({ path, type, ...(type === "file" ? { size } : {}) })),
+      ).toEqual([
+        { path: "app/package.json", type: "file", size: 2 },
+        { path: "app/src", type: "directory" },
+      ]);
+      const stamp = new Date("2026-01-02T03:04:05.678Z");
+      utimesSync(join(home, "app/package.json"), stamp, stamp);
+      expect((await box.files.stat("app/package.json")).modifiedAt).toBe(1767323045678);
+      const all = await box.files.list("app", { recursive: true });
+      expect(all.map((entry) => entry.path)).toEqual([
+        "app/package.json",
+        "app/src",
+        "app/src/index.ts",
+      ]);
+      expect((await rejection(box.files.list("missing"))).code).toBe("file_not_found");
+      expect((await rejection(box.files.list("app/package.json"))).code).toBe("invalid_argument");
+    },
+  );
 
-  it("stats, checks, makes and removes paths", async () => {
+  it.skipIf(!has("gnu-find"))("stats, checks, makes and removes paths", async () => {
     const { home, box } = localBox();
     await box.files.mkdir("-odd/deep");
     expect(statSync(join(home, "-odd/deep")).isDirectory()).toBe(true);
@@ -289,19 +294,22 @@ describe("files", () => {
 });
 
 describe("workdir", () => {
-  it("starts relative paths and commands in the workdir, and leaves absolute paths alone", async () => {
-    const { home, box } = localBox("$HOME/workspace");
-    mkdirSync(join(home, "workspace"));
-    expect(box.workdir).toBe(`${home}/workspace`);
-    expect((await box.run("pwd")).stdout).toBe(`${home}/workspace\n`);
-    await box.files.write("notes.md", "hi");
-    expect(readFileSync(join(home, "workspace/notes.md"), "utf8")).toBe("hi");
-    await box.files.write(`${home}/top.md`, "top");
-    expect(readFileSync(join(home, "top.md"), "utf8")).toBe("top");
-    expect((await box.files.list(".")).map((entry) => entry.path)).toEqual([
-      `${home}/workspace/notes.md`,
-    ]);
-  });
+  it.skipIf(!has("gnu-find"))(
+    "starts relative paths and commands in the workdir, and leaves absolute paths alone",
+    async () => {
+      const { home, box } = localBox("$HOME/workspace");
+      mkdirSync(join(home, "workspace"));
+      expect(box.workdir).toBe(`${home}/workspace`);
+      expect((await box.run("pwd")).stdout).toBe(`${home}/workspace\n`);
+      await box.files.write("notes.md", "hi");
+      expect(readFileSync(join(home, "workspace/notes.md"), "utf8")).toBe("hi");
+      await box.files.write(`${home}/top.md`, "top");
+      expect(readFileSync(join(home, "top.md"), "utf8")).toBe("top");
+      expect((await box.files.list(".")).map((entry) => entry.path)).toEqual([
+        `${home}/workspace/notes.md`,
+      ]);
+    },
+  );
 
   it("must be an absolute path", () => {
     expect(() => sandbox(localShell(tempHome()), { workdir: "workspace" })).toThrow(
