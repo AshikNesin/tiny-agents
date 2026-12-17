@@ -15,6 +15,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  globalTimeout: process.env.CI ? 7 * 60_000 : 0,
   workers: 1,
   reporter: "html",
   use: {
