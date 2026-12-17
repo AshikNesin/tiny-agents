@@ -7,13 +7,23 @@
  * actions.
  */
 import React, { useState } from "react";
-import { act, cleanup, fireEvent, render as renderBare, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as renderBare,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { Transcript, type TranscriptPages } from "@/components/Transcript";
+import { ChatScrollerProvider, ChatSessionTranscript } from "@/components/ChatSessionTranscript";
 import { PastChatPane } from "@/components/PastChatPane";
 import { MessageScrollerProvider } from "@/components/ui/message-scroller";
+import { LIVE_CHAT, PAST_CHAT } from "@/lib/chat-mode";
+import type { ChatView } from "@/lib/chat-session";
 import type {
   Bot,
   CapabilityList,
@@ -278,5 +288,193 @@ describe("Past chat transcript", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.queryByTestId("question-card")).toBeNull();
     expect(screen.getAllByText(/not answered/).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+function defineScrollGeometry(
+  el: HTMLElement,
+  initial: { scrollHeight: number; clientHeight: number; scrollTop?: number },
+) {
+  let currentHeight = initial.scrollHeight;
+  let currentClient = initial.clientHeight;
+  let currentTop = initial.scrollTop ?? 0;
+  Object.defineProperty(el, "scrollHeight", {
+    configurable: true,
+    get: () => currentHeight,
+  });
+  Object.defineProperty(el, "clientHeight", {
+    configurable: true,
+    get: () => currentClient,
+  });
+  Object.defineProperty(el, "scrollTop", {
+    configurable: true,
+    get: () => currentTop,
+    set: (next: number) => {
+      currentTop = next;
+    },
+  });
+  return {
+    setScrollHeight: (next: number) => {
+      currentHeight = next;
+    },
+    setClientHeight: (next: number) => {
+      currentClient = next;
+    },
+  };
+}
+
+function jumpButton(): HTMLElement {
+  return document.querySelector<HTMLElement>('[data-slot="message-scroller-button"]')!;
+}
+
+describe("Jump to latest message button", () => {
+  const noOlder: TranscriptPages = {
+    hasMore: false,
+    loadingOlder: false,
+    loadOlder: () => undefined,
+  };
+
+  it("stays hidden at the bottom and within subpixel threshold, shows when scrolled up, and scrolls to bottom on click", async () => {
+    render(
+      <MemoryRouter>
+        <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+          <Transcript
+            botName="Engineer"
+            timeline={chatTimeline([msg(1), msg(2), msg(3), msg(4)], [])}
+            pages={noOlder}
+          />
+        </MessageScrollerProvider>
+      </MemoryRouter>,
+    );
+
+    const scroller = document.querySelector<HTMLElement>('[data-slot="message-scroller"]')!;
+    expect(scroller.className).toContain("relative");
+    expect(scroller.className).toContain("flex-col");
+
+    const vp = viewport();
+    defineScrollGeometry(vp, { scrollHeight: 1200, clientHeight: 400, scrollTop: 800 });
+    fireEvent.scroll(vp);
+
+    const btn = jumpButton();
+    expect(btn).toHaveAttribute("data-active", "false");
+    expect(btn.closest("[inert]")).not.toBeNull();
+    expect(btn.className).not.toContain("calc(50%-23rem)");
+
+    vp.scrollTop = 793.5;
+    fireEvent.scroll(vp);
+    expect(btn).toHaveAttribute("data-active", "false");
+
+    fireEvent.wheel(vp);
+    vp.scrollTop = 250;
+    fireEvent.scroll(vp);
+    expect(btn).toHaveAttribute("data-active", "true");
+    expect(btn.closest("[inert]")).toBeNull();
+
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(vp.scrollTop).toBe(800);
+      expect(btn).toHaveAttribute("data-active", "false");
+    });
+  });
+
+  it("reaches the expanded bottom when offscreen rows grow during a smooth jump in a past chat", async () => {
+    render(
+      <MemoryRouter>
+        <ChatScrollerProvider mode={PAST_CHAT}>
+          <Transcript
+            botName="Engineer"
+            timeline={chatTimeline([msg(1), msg(2), msg(3), msg(4)], [])}
+            pages={noOlder}
+          />
+        </ChatScrollerProvider>
+      </MemoryRouter>,
+    );
+
+    const vp = viewport();
+    const geom = defineScrollGeometry(vp, {
+      scrollHeight: 1200,
+      clientHeight: 400,
+      scrollTop: 100,
+    });
+    const scrollCalls: number[] = [];
+    vp.scrollTo = ((options?: ScrollToOptions | number) => {
+      const target = typeof options === "object" ? (options.top ?? 0) : (options ?? 0);
+      scrollCalls.push(target);
+      if (scrollCalls.length === 1) {
+        vp.scrollTop = 600;
+        geom.setScrollHeight(1800);
+        fireEvent.scroll(vp);
+      } else {
+        vp.scrollTop = target;
+        fireEvent.scroll(vp);
+      }
+    }) as typeof vp.scrollTo;
+
+    fireEvent.wheel(vp);
+    fireEvent.scroll(vp);
+    const btn = jumpButton();
+    expect(btn).toHaveAttribute("data-active", "true");
+
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(vp.scrollTop).toBe(1400);
+      expect(btn).toHaveAttribute("data-active", "false");
+    });
+  });
+
+  it("does not anchor a read chat to the top of a tall last message", () => {
+    const messages = [msg(1), msg(2, { text: "Long concluding E2E report ".repeat(40) })];
+    const readChat: ChatView & { loadOlder(): Promise<void> } = {
+      messages,
+      timeline: chatTimeline(messages, []),
+      outbox: [],
+      busy: false,
+      typing: false,
+      health: "live",
+      hasMore: false,
+      loadingOlder: false,
+      unreadDividerId: null,
+      isRead: () => true,
+      loadOlder: async () => undefined,
+    };
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <ChatScrollerProvider mode={LIVE_CHAT}>
+          <ChatSessionTranscript
+            bot={{ id: "b1", name: "Engineer" }}
+            chat={readChat}
+            mode={LIVE_CHAT}
+          />
+        </ChatScrollerProvider>
+      </MemoryRouter>,
+    );
+
+    const anchorsInReadChat = document.querySelectorAll('[data-scroll-anchor="true"]');
+    expect(anchorsInReadChat).toHaveLength(0);
+    unmount();
+
+    const unreadChat: ChatView & { loadOlder(): Promise<void> } = {
+      ...readChat,
+      unreadDividerId: "e2",
+      isRead: (index) => index < 1,
+    };
+
+    render(
+      <MemoryRouter>
+        <ChatScrollerProvider mode={LIVE_CHAT}>
+          <ChatSessionTranscript
+            bot={{ id: "b1", name: "Engineer" }}
+            chat={unreadChat}
+            mode={LIVE_CHAT}
+          />
+        </ChatScrollerProvider>
+      </MemoryRouter>,
+    );
+
+    const anchorsInUnreadChat = [
+      ...document.querySelectorAll<HTMLElement>('[data-scroll-anchor="true"]'),
+    ];
+    expect(anchorsInUnreadChat.map((el) => el.dataset.messageId)).toEqual(["e1"]);
   });
 });

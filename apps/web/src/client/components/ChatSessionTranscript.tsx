@@ -102,14 +102,18 @@ export function ChatSessionTranscript({ bot, chatId, chat, mode }: ChatSessionTr
             <Spinner className="size-4" />
           </div>
         )}
-        <div className="min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 flex-col">
           <Transcript
             botName={bot.name}
             pages={pages}
             timeline={chat.timeline}
             actions={mode.ownerActions ? ownerActions : undefined}
             unreadDividerId={mode.unreadDivider ? chat.unreadDividerId : undefined}
-            scrollAnchor={mode.scrollAnchors ? (i) => anchoring && chat.isRead(i) : undefined}
+            scrollAnchor={
+              mode.scrollAnchors && chat.unreadDividerId !== null
+                ? (i) => anchoring && chat.isRead(i)
+                : undefined
+            }
             tail={
               mode.typing && chat.typing ? (
                 <MessageScrollerItem messageId="typing">
