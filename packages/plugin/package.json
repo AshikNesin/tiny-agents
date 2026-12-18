@@ -1,6 +1,6 @@
 {
   "name": "@tiny-agents/plugin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "The plugin contract: what a plugin may add to tiny-agents (toolsets, tool hooks, listeners, app surface) and the check the core runs on its plugin list at boot.",
   "type": "module",

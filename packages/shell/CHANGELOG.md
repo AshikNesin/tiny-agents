@@ -1,5 +1,35 @@
 # @groot/shell
 
+## 3.4.0
+
+### Minor Changes
+
+- [#802](https://github.com/AshikNesin/tiny-agents/pull/802) [`6305e93`](https://github.com/AshikNesin/tiny-agents/commit/6305e937193bf16cec0d18cab4ed745e9b80e18a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The app's sidebars are a flat colour instead of a blue-to-peach gradient, and the base corner radius drops from 12px to 8px, in light and dark mode, for a tighter look after T3 Code's coding UI. The colour palette is unchanged. Two smaller text sizes, `text-2xs` (11px) and `text-3xs` (10px), are available for metadata.
+
+- [#826](https://github.com/AshikNesin/tiny-agents/pull/826) [`49dde09`](https://github.com/AshikNesin/tiny-agents/commit/49dde0909dae5f9454f03893c9ab4b8015e7543b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Redesign the web UI from first principles as a quiet, work-first workbench (documented in `docs/design/ui.md`).
+  
+  - Monochrome theme tokens, 6px base radius, hairline dividers instead of card wrappers, and colour reserved for status (`apps/web/src/client/app.css`).
+  - Unified 48px page title bar (`packages/shell/src/components/layout/PageLayout.tsx`) and a single collapsible sidebar with app and settings modes (`apps/web/src/client/components/shell/AppSidebar.tsx`, `SettingsSidebar.tsx`), moving Skills, Memory, Connections and Vault into the settings navigation (`apps/web/src/client/pages/settings/sections.ts`).
+  - Restyled Home/Tasks, Chat transcripts and composer, Code threads, Artifacts, Library, Settings, Auth, and live tool views to match the minimal layout and density rules.
+
+### Patch Changes
+
+- [#843](https://github.com/AshikNesin/tiny-agents/pull/843) [`4a24afb`](https://github.com/AshikNesin/tiny-agents/commit/4a24afbd093bf6ef839659409627d6aad1eeda1c) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add explicit `.js` extensions to `dayjs/plugin/*` imports (`utc.js`, `timezone.js`, `relativeTime.js`) in `apps/web/src/server/api/past-chats/past-chats.store.ts`, `apps/web/src/shared/checkin.ts`, `apps/web/src/shared/routines-schedule.ts`, and `packages/shell/src/lib/date.utils.ts` so Node 24 ESM resolves them cleanly.
+
+- [#804](https://github.com/AshikNesin/tiny-agents/pull/804) [`9d9989a`](https://github.com/AshikNesin/tiny-agents/commit/9d9989a3eb139f2da22e9d71b2f95deb0ac3e02e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The sidebars get their soft blue-to-peach glow back, in light and dark mode. The flat sidebar from the T3 Code restyle read as too dull.
+
+- [#861](https://github.com/AshikNesin/tiny-agents/pull/861) [`5bdc54a`](https://github.com/AshikNesin/tiny-agents/commit/5bdc54a7cd8771375064e5280f6301893df19187) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fewer clicks and no dead ends in the web app:
+  
+  - Deleting a memory page happens at once, and the "Deleted <page>" toast has an Undo button that restores it.
+  - Deleting a model or account that bots use goes straight to picking the replacement, instead of asking "Delete?" first and then asking again.
+  - A connection that needs sign-in has a Sign in button right on its row in Connections.
+  - "Settings → Features" in the headless-browser note and "Settings → Models" on the vault's app keys are links. Settings links also work when the sentence goes on after the section name.
+  - An artifact opened from the Artifacts library has an Open chat button that goes to its bot's chat.
+  - When the sign-in popup is blocked after adding a connection, one message says what to do: "Added. Finish sign-in on the connection page".
+  - `Section` (`@groot/shell`) takes any React node as its description.
+- Updated dependencies [[`130b542`](https://github.com/AshikNesin/tiny-agents/commit/130b54281ccbb115488b30bb3f35be3543e41984), [`49dde09`](https://github.com/AshikNesin/tiny-agents/commit/49dde0909dae5f9454f03893c9ab4b8015e7543b)]:
+  - @groot/ui@2.1.0
+
 ## 3.3.2
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @tiny-agents/computer-sdk
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [[`a6f5c22`](https://github.com/AshikNesin/tiny-agents/commit/a6f5c22857bcdad22efea88c6a27be93fa3daf4d)]:
+  - @tiny-agents/sandbox-sdk@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
