@@ -1,5 +1,11 @@
 # @tiny-agents/sandbox-sdk
 
+## 0.3.0
+
+### Minor Changes
+
+- [#888](https://github.com/AshikNesin/tiny-agents/pull/888) [`a6f5c22`](https://github.com/AshikNesin/tiny-agents/commit/a6f5c22857bcdad22efea88c6a27be93fa3daf4d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Remove the vault egress and SSH-agent proxy, which the app never wired in. `@tiny-agents/sandbox-sdk` drops `./proxy`, `startEgressProxy`, `startSshAgentProxy`, `generateLocalCa` and their types, and the local runtime's `egressProxyUrl` option; `@tiny-agents/sandbox` drops the same re-exports. `@tiny-agents/agent` drops `bindVaultSecretsToProxy` and its types, the `proxy` option of `createVaultToolkit`, the `egressProxy` and `sshAgentProxy` options of `createSandboxToolkit`, and `vault(action: "bind")`, which always failed. `exec` still passes secrets over stdin into a confined `systemd-run` with an egress allowlist.
+
 ## 0.2.0
 
 ### Minor Changes

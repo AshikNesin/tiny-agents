@@ -1,5 +1,0 @@
----
-"tiny-agents": minor
----
-
-Home, chat and the task page now work from the keyboard without a click first. When something needs you, Home opens with the first item highlighted instead of the cursor in the hand-over box, so j and k move, a and d approve or deny that item, 1–4 answer its question, x marks it done and Enter opens it; after you act, the highlight moves to the next item. Press c or / to write in the box, and ↓ from the empty box goes back to the list. Needs you now lists the oldest wait first and items no longer jump around after you answer one. Questions on Home use the same step-by-step card as chat, with numbered options. In chat and on a task page, the message box stays out of the way while an approval or question waits, and Escape leaves the box (while the bot replies, the first Escape stops it). Your message leaves the box the moment you press Enter. Start the hand-over text with @ and a bot's name to give it to that bot; the bot picker goes back to your default after each hand-over. The count line above the tabs is gone, and toasts on desktop now show at the bottom right instead of over the hand-over box.

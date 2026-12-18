@@ -1,5 +1,20 @@
 # @groot/web
 
+## 0.5.16
+
+### Patch Changes
+
+- Updated dependencies [[`d7e45a6`](https://github.com/AshikNesin/tiny-agents/commit/d7e45a61de343cd68bba9e4b12f5f627e4bc94af), [`74800d6`](https://github.com/AshikNesin/tiny-agents/commit/74800d6f50c8671606f11b17e66072578eba04ae), [`ee6ccb4`](https://github.com/AshikNesin/tiny-agents/commit/ee6ccb42b8c3e2a3b519ca3c3f5a8e77d2b32194), [`ee6ccb4`](https://github.com/AshikNesin/tiny-agents/commit/ee6ccb42b8c3e2a3b519ca3c3f5a8e77d2b32194), [`ee6ccb4`](https://github.com/AshikNesin/tiny-agents/commit/ee6ccb42b8c3e2a3b519ca3c3f5a8e77d2b32194), [`d46b200`](https://github.com/AshikNesin/tiny-agents/commit/d46b2002fdfe09ac61aa33ee4a98f1b0c5934a1c), [`130b542`](https://github.com/AshikNesin/tiny-agents/commit/130b54281ccbb115488b30bb3f35be3543e41984), [`4a24afb`](https://github.com/AshikNesin/tiny-agents/commit/4a24afbd093bf6ef839659409627d6aad1eeda1c), [`6305e93`](https://github.com/AshikNesin/tiny-agents/commit/6305e937193bf16cec0d18cab4ed745e9b80e18a), [`f504a06`](https://github.com/AshikNesin/tiny-agents/commit/f504a06165794e303b8e87ca82c60fdf4f1d85f6), [`ae397f5`](https://github.com/AshikNesin/tiny-agents/commit/ae397f53a522e0b95c1b1bfaf724970330b4c901), [`a6f5c22`](https://github.com/AshikNesin/tiny-agents/commit/a6f5c22857bcdad22efea88c6a27be93fa3daf4d), [`9d9989a`](https://github.com/AshikNesin/tiny-agents/commit/9d9989a3eb139f2da22e9d71b2f95deb0ac3e02e), [`963ac58`](https://github.com/AshikNesin/tiny-agents/commit/963ac5891ce2c795a8bb02fba1fe23ffb5b6f3e5), [`7e7d385`](https://github.com/AshikNesin/tiny-agents/commit/7e7d385fa77bdd254841e5ed73820073c584d6b3), [`fbb35e4`](https://github.com/AshikNesin/tiny-agents/commit/fbb35e44e7c7749eb12d0f72fa55085cea8370b2), [`5bdc54a`](https://github.com/AshikNesin/tiny-agents/commit/5bdc54a7cd8771375064e5280f6301893df19187), [`49dde09`](https://github.com/AshikNesin/tiny-agents/commit/49dde0909dae5f9454f03893c9ab4b8015e7543b)]:
+  - @tiny-agents/agent@1.6.0
+  - @tiny-agents/t3code@0.3.0
+  - @tiny-agents/models@0.4.0
+  - @tiny-agents/plugin@0.3.0
+  - @tiny-agents/sandbox@0.5.0
+  - @groot/ui@2.1.0
+  - @groot/shell@3.4.0
+  - @tiny-agents/sandbox-sdk@0.3.0
+  - @groot/jobs@3.1.0
+
 ## 0.5.15
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @groot/ui
 
+## 2.1.0
+
+### Minor Changes
+
+- [#826](https://github.com/AshikNesin/tiny-agents/pull/826) [`49dde09`](https://github.com/AshikNesin/tiny-agents/commit/49dde0909dae5f9454f03893c9ab4b8015e7543b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Redesign the web UI from first principles as a quiet, work-first workbench (documented in `docs/design/ui.md`).
+  
+  - Monochrome theme tokens, 6px base radius, hairline dividers instead of card wrappers, and colour reserved for status (`apps/web/src/client/app.css`).
+  - Unified 48px page title bar (`packages/shell/src/components/layout/PageLayout.tsx`) and a single collapsible sidebar with app and settings modes (`apps/web/src/client/components/shell/AppSidebar.tsx`, `SettingsSidebar.tsx`), moving Skills, Memory, Connections and Vault into the settings navigation (`apps/web/src/client/pages/settings/sections.ts`).
+  - Restyled Home/Tasks, Chat transcripts and composer, Code threads, Artifacts, Library, Settings, Auth, and live tool views to match the minimal layout and density rules.
+
+### Patch Changes
+
+- [#886](https://github.com/AshikNesin/tiny-agents/pull/886) [`130b542`](https://github.com/AshikNesin/tiny-agents/commit/130b54281ccbb115488b30bb3f35be3543e41984) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fix the chat jump-to-latest button so it stays hidden at the bottom, centers cleanly above the composer instead of covering words at the right edge of prose lines, opens already-read chats at the bottom even when the latest reply is taller than the screen, and follows expanding offscreen rows all the way to the bottom when clicked.
+
 ## 2.0.0
 
 ### Major Changes

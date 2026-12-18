@@ -1,5 +1,21 @@
 # @groot/jobs
 
+## 3.1.0
+
+### Minor Changes
+
+- [#826](https://github.com/AshikNesin/tiny-agents/pull/826) [`49dde09`](https://github.com/AshikNesin/tiny-agents/commit/49dde0909dae5f9454f03893c9ab4b8015e7543b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Redesign the web UI from first principles as a quiet, work-first workbench (documented in `docs/design/ui.md`).
+  
+  - Monochrome theme tokens, 6px base radius, hairline dividers instead of card wrappers, and colour reserved for status (`apps/web/src/client/app.css`).
+  - Unified 48px page title bar (`packages/shell/src/components/layout/PageLayout.tsx`) and a single collapsible sidebar with app and settings modes (`apps/web/src/client/components/shell/AppSidebar.tsx`, `SettingsSidebar.tsx`), moving Skills, Memory, Connections and Vault into the settings navigation (`apps/web/src/client/pages/settings/sections.ts`).
+  - Restyled Home/Tasks, Chat transcripts and composer, Code threads, Artifacts, Library, Settings, Auth, and live tool views to match the minimal layout and density rules.
+
+### Patch Changes
+
+- Updated dependencies [[`130b542`](https://github.com/AshikNesin/tiny-agents/commit/130b54281ccbb115488b30bb3f35be3543e41984), [`4a24afb`](https://github.com/AshikNesin/tiny-agents/commit/4a24afbd093bf6ef839659409627d6aad1eeda1c), [`6305e93`](https://github.com/AshikNesin/tiny-agents/commit/6305e937193bf16cec0d18cab4ed745e9b80e18a), [`9d9989a`](https://github.com/AshikNesin/tiny-agents/commit/9d9989a3eb139f2da22e9d71b2f95deb0ac3e02e), [`5bdc54a`](https://github.com/AshikNesin/tiny-agents/commit/5bdc54a7cd8771375064e5280f6301893df19187), [`49dde09`](https://github.com/AshikNesin/tiny-agents/commit/49dde0909dae5f9454f03893c9ab4b8015e7543b)]:
+  - @groot/ui@2.1.0
+  - @groot/shell@3.4.0
+
 ## 3.0.8
 
 ### Patch Changes
