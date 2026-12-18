@@ -55,10 +55,11 @@ export async function verifyReport(
   const waiting: string[] = [];
   report.pullRequests.forEach((claim, index) => {
     const fact = pulls[index]!;
+    if (fact.state === "merged") return;
     if (fact.ci === "red") wrong.push(`CI is red on ${fact.url}`);
-    else if (fact.state !== "merged" && fact.autoMerge && fact.state === "open") {
+    else if (fact.autoMerge && fact.state === "open") {
       waiting.push(`auto-merge has not merged ${fact.url}`);
-    } else if (claim.merged && fact.state !== "merged") {
+    } else if (claim.merged) {
       wrong.push(`it was reported merged, but GitHub shows ${fact.url} ${fact.state}`);
     } else if (fact.ci === "pending") waiting.push(`CI is still running on ${fact.url}`);
   });

@@ -568,12 +568,12 @@ describe("stopping a coding task", () => {
 });
 
 describe("a result is checked against GitHub", () => {
-  it("asks the owner when T3 Code says done but CI is red", async () => {
+  it("asks the owner when T3 Code says done but CI is red on an open pull request", async () => {
     const bot = await seedBot();
     const turn = watch();
-    github.set(PR, { ci: "red" });
+    github.set(PR, { state: "open", ci: "red" });
     const { task } = ok(await startFrom(bot, "k1"));
-    t3.finish(runOf(1), result(task));
+    t3.finish(runOf(1), result(task, { pullRequests: [{ url: PR, merged: false }] }));
     await turn();
 
     expect(await rowOf(task)).toMatchObject({
@@ -584,7 +584,7 @@ describe("a result is checked against GitHub", () => {
     expect((await repliesIn(bot))[0]).toBe(
       `**Reply from T3 Code:** T3 Code says it finished **Fix the cart total** (${task}), but GitHub disagrees: CI is red on https://github.com/acme/shop/pull/12. Tell the owner; code_send can ask T3 Code to fix it.\n\n` +
         "Checked on GitHub:\n" +
-        "- https://github.com/acme/shop/pull/12: merged, CI red, head 4f2a9c1\n\n" +
+        "- https://github.com/acme/shop/pull/12: open, CI red, head 4f2a9c1\n\n" +
         "T3 Code's own words: Discounts now count in the cart total.\n\n" +
         "Checks T3 Code says it ran:\n" +
         "- pnpm test: passed\n\n" +
@@ -595,6 +595,21 @@ describe("a result is checked against GitHub", () => {
         event: "code.needs_you",
         message: "CI is red on [link]",
       },
+    ]);
+  });
+
+  it("reports done when a merged pull request's CI is red, without asking the owner", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    github.set(PR, { state: "merged", ci: "red" });
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(runOf(1), result(task));
+    await turn();
+
+    expect(await rowOf(task)).toMatchObject({ status: "done", question: null });
+    expect(notes).toMatchObject([{ event: "code.update" }]);
+    expect((await viewHandoff(task)).pullRequests).toMatchObject([
+      { url: PR, state: "merged", ci: "red" },
     ]);
   });
 
@@ -789,6 +804,102 @@ describe("a result goes back to the conversation that asked", () => {
 
     expect(await repliesIn(run)).toHaveLength(1);
     expect(await repliesIn(bot)).toEqual([]);
+  });
+});
+
+describe("dismissing a hand-off that waits for the owner", () => {
+  const web = createTestApp();
+  const dismiss = async (id: string) =>
+    api<CodeHandoffData>(web, `/api/v1/t3code/handoffs/${id}/dismiss`, {
+      method: "POST",
+      token: await authToken("t3code-owner@example.com", 991_402),
+    });
+  const asking = (requestId: string, question: string, more: Record<string, unknown> = {}) =>
+    result(requestId, {
+      status: "needs_user",
+      summary: "Which Select?",
+      question,
+      pullRequests: [],
+      ...more,
+    });
+
+  it("stays dismissed while T3 Code asks the same question again, and comes back for a new one", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(runOf(1), asking(task, "Which page shows the arrows failing?"));
+    await turn();
+
+    const dismissed = await dismiss(task);
+    expect(dismissed.status).toBe(200);
+    expect(dismissed.body.data).toMatchObject({ status: "needs_user", dismissed: true });
+    expect(notes).toHaveLength(1);
+
+    const conversationId = Number(bot.conversationId);
+    ok(await codeStore.send({ conversationId, idempotencyKey: "nudge-1", message: "Any news?" }));
+    t3.finish(runOf(2), asking(task, "Which page shows the arrows failing?"));
+    await turn();
+    expect(await viewHandoff(task)).toMatchObject({ status: "needs_user", dismissed: true });
+    expect(notes).toHaveLength(1);
+
+    ok(await codeStore.send({ conversationId, idempotencyKey: "nudge-2", message: "Any news?" }));
+    t3.finish(runOf(3), asking(task, "Should arrows scroll on press, too?"));
+    await turn();
+    expect(await viewHandoff(task)).toMatchObject({
+      status: "needs_user",
+      question: "Should arrows scroll on press, too?",
+      dismissed: false,
+    });
+    expect(notes).toHaveLength(2);
+  });
+
+  it("comes back when the same question arrives with a new pull request", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.finish(runOf(1), asking(task, "Merge it?"));
+    await turn();
+    await dismiss(task);
+
+    const other = "https://github.com/acme/shop/pull/13";
+    github.set(other, { state: "open" });
+    ok(
+      await codeStore.send({
+        conversationId: Number(bot.conversationId),
+        idempotencyKey: "nudge-1",
+        message: "Go on.",
+      }),
+    );
+    t3.finish(
+      runOf(2),
+      asking(task, "Merge it?", { pullRequests: [{ url: other, merged: false }] }),
+    );
+    await turn();
+    expect(await viewHandoff(task)).toMatchObject({ status: "needs_user", dismissed: false });
+  });
+
+  it("takes a dismissed hand-off out of its task's needs-you count", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const ref = await conversation();
+    const [row] = await db
+      .insert(tasks)
+      .values({ title: "Fix Select scroll", botId: bot.id, conversationId: String(ref) })
+      .returning();
+    const { task } = ok(await startFrom(ref, "k1"));
+    t3.finish(runOf(1), asking(task, "Which Select?"));
+    await turn();
+    expect((await viewTask(await requireTask(row!.id), runtime)).state).toBe("needs_you");
+
+    await dismiss(task);
+    expect((await viewTask(await requireTask(row!.id), runtime)).state).toBe("working");
+  });
+
+  it("refuses to dismiss a hand-off that is not waiting for the owner", async () => {
+    const bot = await seedBot();
+    const { task } = ok(await startFrom(bot, "k1"));
+    expect((await dismiss(task)).status).toBe(409);
+    expect(await viewHandoff(task)).toMatchObject({ status: "running", dismissed: false });
   });
 });
 

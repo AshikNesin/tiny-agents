@@ -1216,6 +1216,27 @@ describe("Tasks page", () => {
     await waitFor(() => expect(api.sent("POST", "/t3code/handoffs/h1/stop")).toHaveLength(1));
   });
 
+  it("dismisses a hand-off that asks, and keeps it off Needs you while it stays dismissed", async () => {
+    tasksAre([]);
+    const asking = handoff("h1", {
+      title: "Fix Select scroll",
+      status: "needs_user",
+      question: "Which Select?",
+    });
+    api.get("/t3code/handoffs", () => [asking]);
+    api.post("/t3code/handoffs/:id/dismiss", () => ({ ...asking, dismissed: true }));
+    const user = userEvent.setup();
+    mount();
+
+    const needs = await section("Needs you");
+    api.get("/t3code/handoffs", () => [{ ...asking, dismissed: true }]);
+    await user.click(within(needs).getByRole("button", { name: "Dismiss Fix Select scroll" }));
+
+    await waitFor(() => expect(api.sent("POST", "/t3code/handoffs/h1/dismiss")).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText("Fix Select scroll")).toBeNull());
+    expect(screen.queryByRole("region", { name: /^Needs you/ })).toBeNull();
+  });
+
   it("asks you to sign in to T3 Code again when its sign-in ran out", async () => {
     tasksAre([]);
     api.get("/t3code", (): T3CodeStatus => ({

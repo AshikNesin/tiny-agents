@@ -16,6 +16,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type { ReactNode } from "react";
 import type { Task } from "../../../shared/api/tasks";
+import { asksOwner } from "../../../shared/api/t3code";
 import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
 import { useTaskActions, useTaskInbox, useWaitsSettled } from "../../queries/tasks";
@@ -504,7 +505,7 @@ function NeedsYouTaskCard({
   children?: ReactNode;
 }) {
   const overdue = task.dueAt !== null && new Date(task.dueAt).getTime() < Date.now();
-  const hasInlineHandoff = task.code.some((handoff) => handoff.status === "needs_user");
+  const hasInlineHandoff = task.code.some(asksOwner);
   const hasWaits = task.waits.approvals + task.waits.questions > 0;
   const line =
     hasInlineHandoff && !hasWaits && !task.trouble ? "T3 Code needs your reply" : taskLine(task);

@@ -65,6 +65,7 @@ describe("inboxSections", () => {
       [
         handoff("asks", { status: "needs_user", question: "Which branch?" }),
         handoff("in-task", { status: "needs_user", inTask: true }),
+        handoff("dismissed", { status: "needs_user", question: "Which Select?", dismissed: true }),
         handoff("working", { status: "running" }),
         handoff("finished", { status: "done" }),
       ],

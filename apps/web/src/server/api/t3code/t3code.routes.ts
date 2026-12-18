@@ -11,6 +11,7 @@ import { t3codeEndpoints as E, t3codeSignInCallback } from "../../../shared/api/
 import { reply, routes } from "../routes";
 import { announcePluginChange } from "../bots/bots.events";
 import { followUp, getHandoff, listHandoffs, stop, viewHandoff } from "./handoffs.service";
+import { dismissHandoff } from "./handoffs.store";
 import { finishSignIn, startSignIn } from "./t3code.sign-in";
 import { checkT3Code, t3codeStatus } from "./t3code.status";
 
@@ -41,6 +42,15 @@ router.on(E.stop, "signedIn", async (c) => {
   const row = await getHandoff(c.req.param("id"));
   const result = await stop(row);
   if ("error" in result) throw Boom.upstreamFailed(result.error);
+  announcePluginChange({ type: "tasks.changed" });
+  return reply(c, await viewHandoff(row.id));
+});
+
+router.on(E.dismiss, "signedIn", async (c) => {
+  const row = await getHandoff(c.req.param("id"));
+  if (!(await dismissHandoff(row.id))) {
+    throw Boom.conflict("Only a hand-off that is waiting for you can be dismissed");
+  }
   announcePluginChange({ type: "tasks.changed" });
   return reply(c, await viewHandoff(row.id));
 });

@@ -13,7 +13,6 @@
     "apps/web/src/client/components/CodeHandoffCard.tsx": 1,
     "apps/web/src/client/components/DictationButton.tsx": 1,
     "apps/web/src/client/components/FilePreview.tsx": 1,
-    "apps/web/src/client/components/HandoffSummary.tsx": 2,
     "apps/web/src/client/components/library.tsx": 1,
     "apps/web/src/client/components/PastChatPane.tsx": 1,
     "apps/web/src/client/components/PeopleSettings.tsx": 1,

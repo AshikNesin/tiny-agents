@@ -1,5 +1,5 @@
 import type { BotListEntry } from "../../shared/api/bots";
-import type { CodeHandoff } from "../../shared/api/t3code";
+import { asksOwner, type CodeHandoff } from "../../shared/api/t3code";
 import type { Task } from "../../shared/api/tasks";
 import { taskStateLabels, type TaskState } from "../../shared/task-state";
 import { groupBots } from "./bot-groups";
@@ -69,7 +69,7 @@ export function inboxSections(
     add("working", { kind: "bot", key: `bot-${bot.id}`, at: bot.lastActivityAt, bot });
   }
   for (const handoff of handoffs) {
-    if (handoff.status !== "needs_user" || handoff.inTask) continue;
+    if (!asksOwner(handoff) || handoff.inTask) continue;
     add("needs_you", {
       kind: "handoff",
       key: `handoff-${handoff.id}`,
@@ -119,7 +119,7 @@ function firstLine(text: string): string {
 }
 
 function handoffLine(handoffs: readonly CodeHandoff[]): string | undefined {
-  const asking = handoffs.find((handoff) => handoff.status === "needs_user");
+  const asking = handoffs.find(asksOwner);
   if (asking) return firstLine(asking.question ?? "") || `T3 Code needs you: ${asking.title}`;
   const unsent = handoffs.find((handoff) => handoff.status === "unsent");
   if (unsent) return firstLine(unsent.summary ?? "") || `Not sent to T3 Code: ${unsent.title}`;

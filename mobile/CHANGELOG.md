@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.14
+
+### Patch Changes
+
+- The wire fixtures list the server's new hand-off dismiss endpoint; the app itself is unchanged.
+
 ## 0.33.12
 
 ### Patch Changes

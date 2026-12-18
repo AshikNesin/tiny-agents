@@ -857,6 +857,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/t3code/handoffs/:id/dismiss"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/t3code/handoffs/:id/reply"
   },
   {
