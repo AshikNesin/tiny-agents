@@ -207,6 +207,7 @@ const OPTIONS: Record<OptionKey, CoreOptionDef> = {
 
 export const HIDDEN_SECRETS: Readonly<Record<string, OptionDef>> = {
   t3codeSignIn: { secret: true },
+  otelHeaders: { secret: true },
 };
 
 export function readHiddenSecret(key: keyof typeof HIDDEN_SECRETS & string): string | undefined {

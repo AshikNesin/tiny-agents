@@ -90,6 +90,7 @@ describe("the settings sidebar", () => {
           ["Features", "/settings/features"],
           ["Use from other apps", "/settings/mcp"],
           ["T3 Code", "/settings/t3code"],
+          ["Observability", "/settings/observability"],
           ["Server", "/settings/server"],
         ],
       },

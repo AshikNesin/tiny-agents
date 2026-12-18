@@ -1,4 +1,4 @@
-import { configureLogger, type LogRecord } from "@groot/core/logger";
+import { addLogForwarder, type LogRecord } from "@groot/core/logger";
 
 export interface SentryClient {
   captureException(error: unknown, hint?: { extra?: Record<string, unknown> }): unknown;
@@ -29,24 +29,22 @@ function toError(value: unknown): Error | undefined {
   return undefined;
 }
 
-export function shipLogsToSentry(Sentry: SentryClient): void {
-  configureLogger({
-    forward: (record: LogRecord) => {
-      const { level, time, msg, ...data } = record;
-      const extra = { ...data, time, level };
-      if (level === "error" || level === "fatal") {
-        const err = toError(data.err);
-        if (err) Sentry.captureException(err, { extra });
-        else Sentry.captureMessage(msg, { level: "error", extra });
-        return;
-      }
-      Sentry.addBreadcrumb({
-        category: "log",
-        level:
-          level === "warn" ? "warning" : level === "debug" || level === "trace" ? "debug" : "info",
-        message: msg,
-        data,
-      });
-    },
+export function shipLogsToSentry(Sentry: SentryClient): () => void {
+  return addLogForwarder((record: LogRecord) => {
+    const { level, time, msg, ...data } = record;
+    const extra = { ...data, time, level };
+    if (level === "error" || level === "fatal") {
+      const err = toError(data.err);
+      if (err) Sentry.captureException(err, { extra });
+      else Sentry.captureMessage(msg, { level: "error", extra });
+      return;
+    }
+    Sentry.addBreadcrumb({
+      category: "log",
+      level:
+        level === "warn" ? "warning" : level === "debug" || level === "trace" ? "debug" : "info",
+      message: msg,
+      data,
+    });
   });
 }

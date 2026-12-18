@@ -33,6 +33,7 @@ import type { PinnedFetch } from "@tiny-agents/agent/node";
 import type { ErrorReporter } from "@groot/core/errors";
 import type { BackendStatus, CredentialSubmitted } from "../shared/api/vault";
 import type { DictationEngine, DictationModelLoad } from "./api/dictation/dictation.engine";
+import type { LogExport } from "./api/observability/log-export";
 
 export interface App {
   runtime: AgentRuntime | undefined;
@@ -93,6 +94,7 @@ export interface App {
   sandboxKeyFiles: Map<string, string>;
   imageProcessor?: Promise<ImageProcessor>;
   errorReporter?: ErrorReporter;
+  logExport?: LogExport;
   modelRuntime?: Pick<AgentRuntime, "applyModelConfig">;
   modelListeners: Set<() => void>;
   updatesChannel?: SupervisorChannel;

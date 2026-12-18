@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { SettingsSection } from "@groot/shell/pages/settings/Settings";
 import { LIBRARY_NAV } from "../../components/shell/nav";
 import {
+  Activity,
   AppWindow,
   Bell,
   Cpu,
@@ -117,6 +118,26 @@ const OWNER_SECTIONS = defineSections([
     icon: SquareCode,
     description: "Where coding work is handed: your T3 Code server and its orchestrator thread.",
     keywords: ["t3", "code", "orchestrator", "token", "sign in"],
+  },
+  {
+    id: "observability",
+    label: "Observability",
+    group: "System",
+    icon: Activity,
+    description: "Send the server's logs to an OpenTelemetry collector.",
+    keywords: [
+      "otel",
+      "otlp",
+      "opentelemetry",
+      "logs",
+      "logging",
+      "export",
+      "collector",
+      "grafana",
+      "honeycomb",
+      "datadog",
+      "telemetry",
+    ],
   },
   {
     id: "server",

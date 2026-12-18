@@ -17,6 +17,7 @@ describe("the ⌘K Settings group", () => {
       "Features",
       "Use from other apps",
       "T3 Code",
+      "Observability",
       "Server",
       "Check for updates",
     ]);

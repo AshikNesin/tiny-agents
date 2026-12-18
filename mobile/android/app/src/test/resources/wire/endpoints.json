@@ -353,6 +353,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/observability"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/options"
   },
   {
@@ -769,6 +773,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/observability/test"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/passkey/login/options"
   },
   {
@@ -978,6 +986,10 @@
   {
     "method": "PUT",
     "path": "/api/v1/notifications/settings"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/observability"
   },
   {
     "method": "PUT",

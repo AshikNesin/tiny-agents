@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.12
+
+### Patch Changes
+
+- The app's wire checks list the server's new log export settings endpoint.
+
 ## 0.33.11
 
 ### Patch Changes
