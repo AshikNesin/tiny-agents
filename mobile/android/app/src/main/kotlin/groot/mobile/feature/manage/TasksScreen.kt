@@ -353,10 +353,10 @@ private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>,
                     TaskRow(task, actions)
                     if (task.state == "suggested") SuggestionButtons(task, actions)
                     if (task.state == "review" && task.closeProposed) {
-                        PrimaryButton("Close", onClick = { actions.onToggle(task) }, modifier = Modifier.padding(bottom = S.sm))
+                        PrimaryButton("Close", onClick = { actions.onToggle(task) }, modifier = Modifier.padding(start = TaskTextIndent, bottom = S.sm))
                     }
                     for (wait in waits[task.id].orEmpty()) {
-                        Box(Modifier.padding(bottom = S.sm)) { WaitCard(task, wait, actions) }
+                        Box(Modifier.padding(start = TaskTextIndent, bottom = S.sm)) { WaitCard(task, wait, actions) }
                     }
                     HairlineDivider()
                 }
@@ -365,9 +365,11 @@ private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>,
     }
 }
 
+private val TaskTextIndent = Dims.icon + S.md
+
 @Composable
 private fun SuggestionButtons(task: OwnerTask, actions: TaskListActions) {
-    Row(Modifier.padding(bottom = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
+    Row(Modifier.padding(start = TaskTextIndent, bottom = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
         PrimaryButton("Start", onClick = { actions.onStart(task) })
         SecondaryButton("Dismiss", onClick = { actions.onDismiss(task, null) })
         SecondaryButton("Why…", onClick = { actions.onDismissWithReason(task) })
