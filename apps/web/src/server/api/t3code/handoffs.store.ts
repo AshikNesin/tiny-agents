@@ -198,6 +198,17 @@ export interface Settlement {
   reply: string;
 }
 
+function stillDismissed(
+  handoff: HandoffRow,
+  question: string | null,
+  report: WorkerReport | null,
+): boolean {
+  if (handoff.dismissedAt === null) return false;
+  if (question !== null && question !== handoff.dismissedQuestion) return false;
+  const known = new Set(pullsOf(handoff).map((pull) => pull.url));
+  return (report?.pullRequests ?? []).every((pull) => known.has(pull.url));
+}
+
 export function settleRun(runId: string, settlement: Settlement): HandoffRow | undefined {
   return db.transaction((tx) => {
     const run = tx.select().from(handoffRuns).where(eq(handoffRuns.id, runId)).get();
@@ -216,9 +227,14 @@ export function settleRun(runId: string, settlement: Settlement): HandoffRow | u
       .all();
     const status: HandoffStatus = waiting.length > 0 ? "running" : settlement.status;
     const { report } = settlement;
+    const question = status === "needs_user" ? settlement.question || settlement.summary : null;
     const facts = {
       summary: settlement.summary,
-      question: status === "needs_user" ? settlement.question || settlement.summary : null,
+      question,
+      ...(!stillDismissed(handoff, question, report) && {
+        dismissedAt: null,
+        dismissedQuestion: null,
+      }),
       ...(report && {
         threads: JSON.stringify(merged(threadsOf(handoff), report.threads, (t) => t.threadId)),
         pullRequests: JSON.stringify(merged(pullsOf(handoff), report.pullRequests, (p) => p.url)),
@@ -234,6 +250,17 @@ export function settleRun(runId: string, settlement: Settlement): HandoffRow | u
       .run();
     return tx.select().from(handoffs).where(eq(handoffs.id, handoff.id)).get();
   });
+}
+
+export async function dismissHandoff(id: string): Promise<boolean> {
+  const handoff = await handoffById(id);
+  if (handoff?.status !== "needs_user") return false;
+  const dismissed = await db
+    .update(handoffs)
+    .set({ dismissedAt: new Date(), dismissedQuestion: handoff.question })
+    .where(and(eq(handoffs.id, id), eq(handoffs.status, "needs_user")))
+    .returning({ id: handoffs.id });
+  return dismissed.length > 0;
 }
 
 export function stoppingHandoff(

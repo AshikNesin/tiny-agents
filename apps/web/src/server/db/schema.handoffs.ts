@@ -29,6 +29,8 @@ export const handoffs = sqliteTable(
     verification: text("verification"),
     worker: text("worker").$type<HandoffWorker>().notNull().default("t3"),
     workerNote: text("worker_note"),
+    dismissedAt: ms("dismissed_at"),
+    dismissedQuestion: text("dismissed_question"),
     createdAt: createdAt(),
     updatedAt: ms("updated_at")
       .notNull()

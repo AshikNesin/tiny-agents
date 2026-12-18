@@ -41,11 +41,16 @@ export interface CodeHandoffData {
   bot: { id: string; name: string };
   conversationId: string | null;
   inTask: boolean;
+  dismissed: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export type CodeHandoff = Jsonified<CodeHandoffData>;
+
+export function asksOwner(handoff: Pick<CodeHandoffData, "status" | "dismissed">): boolean {
+  return handoff.status === "needs_user" && !handoff.dismissed;
+}
 
 export type T3CodeProblem = "not_set_up" | "no_orchestrator" | "sign_in" | "unreachable";
 
@@ -74,6 +79,7 @@ export const t3codeEndpoints = {
   handoff: endpoint<CodeHandoff>()("get", "/t3code/handoffs/:id"),
   reply: endpoint<CodeHandoff, HandoffReplyBody>()("post", "/t3code/handoffs/:id/reply"),
   stop: endpoint<CodeHandoff>()("post", "/t3code/handoffs/:id/stop"),
+  dismiss: endpoint<CodeHandoff>()("post", "/t3code/handoffs/:id/dismiss"),
 };
 
 export const t3codeSignInCallback = page("/t3code/oauth/callback");

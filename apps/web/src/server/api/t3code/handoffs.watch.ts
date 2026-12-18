@@ -245,6 +245,7 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
     const after = settleRun(runId, settlement);
     if (!after) return;
     announcePluginChange({ type: "tasks.changed" });
+    if (after.status === "needs_user" && after.dismissedAt !== null) return;
     if (after.status === "done" || after.status === "failed" || after.status === "needs_user") {
       deps.notify(
         codeUpdate(

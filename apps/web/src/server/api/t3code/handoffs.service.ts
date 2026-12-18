@@ -328,6 +328,7 @@ export async function viewHandoffs(rows: HandoffRow[]): Promise<CodeHandoffData[
     bot: { id: row.botId, name: names.find((bot) => bot.id === row.botId)?.name ?? "" },
     conversationId: row.conversationId,
     inTask: row.conversationId !== null && taskConversations.has(row.conversationId),
+    dismissed: row.dismissedAt !== null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }));

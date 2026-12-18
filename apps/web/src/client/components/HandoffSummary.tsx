@@ -5,7 +5,7 @@ import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
-import type { CodeHandoff, HandoffPullRequest } from "../../shared/api/t3code";
+import { asksOwner, type CodeHandoff, type HandoffPullRequest } from "../../shared/api/t3code";
 import { handoffStatusLabels } from "../../shared/machines/handoff";
 import { errorMessage } from "../lib/errors";
 import { handoffLink, isWebHref } from "../lib/handoff-link";
@@ -199,9 +199,9 @@ export function HandoffSummary({
 }
 
 function HandoffActions({ handoff, compact }: { handoff: CodeHandoff; compact: boolean }) {
-  const { reply, stop } = useHandoffActions();
+  const { reply, stop, dismiss } = useHandoffActions();
   const [text, setText] = useState("");
-  const busy = reply.isPending || stop.isPending;
+  const busy = reply.isPending || stop.isPending || dismiss.isPending;
   const asks = handoff.status === "needs_user";
 
   const send = async (event: FormEvent) => {
@@ -213,6 +213,13 @@ function HandoffActions({ handoff, compact }: { handoff: CodeHandoff; compact: b
       setText("");
     } catch (error) {
       toast.error(errorMessage(error, "Failed to send your reply"));
+    }
+  };
+  const putAway = async () => {
+    try {
+      await dismiss.mutateAsync(handoff.id);
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to dismiss the hand-off"));
     }
   };
   const end = async () => {
@@ -237,7 +244,8 @@ function HandoffActions({ handoff, compact }: { handoff: CodeHandoff; compact: b
               handoff.worker === "t3" ? "Reply to T3 Code…" : "Reply to the sandbox run…"
             }
             autoComplete="off"
-            className={cn("min-w-36 flex-1", compact && "h-8 bg-background text-xs sm:text-ui")}
+            variant={compact ? "compact" : "default"}
+            className="min-w-36 flex-1"
             value={text}
             disabled={busy}
             onChange={(event) => setText(event.target.value)}
@@ -247,11 +255,22 @@ function HandoffActions({ handoff, compact }: { handoff: CodeHandoff; compact: b
           </Button>
         </>
       )}
+      {asksOwner(handoff) && (
+        <Button
+          type="button"
+          size="sm"
+          variant="quiet"
+          disabled={busy}
+          aria-label={`Dismiss ${handoff.title}`}
+          onClick={() => void putAway()}
+        >
+          {dismiss.isPending ? "Dismissing…" : "Dismiss"}
+        </Button>
+      )}
       <Button
         type="button"
         size="sm"
-        variant="ghost"
-        className="text-muted-foreground hover:text-foreground"
+        variant="quiet"
         disabled={busy}
         aria-label={`Stop ${handoff.title}`}
         onClick={() => void end()}

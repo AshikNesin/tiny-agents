@@ -68,7 +68,11 @@ export function useHandoffActions() {
     mutationFn: async (id: string) => show(await t3codeApi.stop({ params: { id } })),
     ...RESOURCE_MUTATION,
   });
-  return { reply, stop };
+  const dismiss = useMutation({
+    mutationFn: async (id: string) => show(await t3codeApi.dismiss({ params: { id } })),
+    ...RESOURCE_MUTATION,
+  });
+  return { reply, stop, dismiss };
 }
 
 export function useT3CodeActions() {

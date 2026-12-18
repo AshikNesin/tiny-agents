@@ -2,7 +2,7 @@ import { inArray } from "drizzle-orm";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import { bots, db } from "../../db";
 import type { TaskBotRef, TaskData } from "../../../shared/api/tasks";
-import type { CodeHandoffData } from "../../../shared/api/t3code";
+import { asksOwner, type CodeHandoffData } from "../../../shared/api/t3code";
 import { viewHandoffs } from "../t3code/handoffs.service";
 import { handoffsOfConversations } from "../t3code/handoffs.store";
 import { taskState } from "../../../shared/task-state";
@@ -45,7 +45,7 @@ async function handoffsByConversation(
 }
 
 function needsOwner(code: CodeHandoffData[]): number {
-  const asking = code.filter((handoff) => handoff.status === "needs_user").length;
+  const asking = code.filter(asksOwner).length;
   return asking + (code.at(-1)?.status === "unsent" ? 1 : 0);
 }
 

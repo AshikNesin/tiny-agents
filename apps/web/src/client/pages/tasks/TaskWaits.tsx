@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { Task } from "../../../shared/api/tasks";
+import { asksOwner } from "../../../shared/api/t3code";
 import {
   OwnerActionsProvider,
   type OwnerActions,
@@ -62,7 +63,7 @@ export function TaskWaitsInPlace({ task, aimed = false }: { task: Task; aimed?: 
     [taskActions],
   );
   const open = openWaits(thread.latest?.messages ?? [], resolvedIds);
-  const openHandoffs = task.code.filter((handoff) => handoff.status === "needs_user");
+  const openHandoffs = task.code.filter(asksOwner);
   const hasExpectedWaits = task.waits.approvals + task.waits.questions > 0;
 
   if (open.length === 0 && openHandoffs.length === 0) {
