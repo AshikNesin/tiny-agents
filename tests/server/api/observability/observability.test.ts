@@ -344,6 +344,7 @@ describe("send test log", () => {
   });
 
   it("shows the connection error when nothing listens", async () => {
+    vi.useRealTimers();
     const { token } = await signIn(app);
     const result = await test(token, { endpoint: await closedPortUrl() });
     expect(result.body.data?.ok).toBe(false);
