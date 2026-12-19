@@ -231,6 +231,7 @@ export function TerminalView({
 
       <DropdownMenu open={menu !== null} onOpenChange={(open) => !open && closeMenu()}>
         <DropdownMenuTrigger
+          nativeButton={false}
           render={
             <span
               aria-hidden

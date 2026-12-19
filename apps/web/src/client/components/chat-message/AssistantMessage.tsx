@@ -367,7 +367,7 @@ function NarratedRunMessage({
           <span className={working ? "shimmer-text" : undefined}>{heading}</span>
           <ChevronRightIcon className="text-muted-foreground/70 size-3.5 shrink-0 transition-transform duration-150 group-aria-expanded/run-fold:rotate-90" />
         </CollapsibleTrigger>
-        <CollapsibleContent className="min-w-0 overflow-hidden duration-200 [--radix-accordion-content-height:var(--collapsible-panel-height)] data-open:animate-accordion-down data-closed:animate-accordion-up">
+        <CollapsibleContent className="min-w-0 overflow-hidden [--radix-accordion-content-height:var(--collapsible-panel-height)] data-open:animate-accordion-down data-closed:animate-accordion-up">
           <div className="flex min-w-0 flex-col gap-2 pt-1.5">
             {segments.map((segment) => {
               if (segment.kind === "prose") {

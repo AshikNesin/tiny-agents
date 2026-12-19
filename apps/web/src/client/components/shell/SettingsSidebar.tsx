@@ -38,7 +38,7 @@ export function SettingsSidebar() {
       links?.querySelector<HTMLElement>('a[aria-current="page"]') ??
       links?.querySelector<HTMLElement>("a[href]");
     target?.focus({ preventScroll: true });
-  }, [pathname]);
+  }, [pathname, restricted]);
   useEffect(() => {
     const list = nav.current;
     if (!list) return;
