@@ -1,5 +1,13 @@
 # tiny-agents
 
+## 1.17.1
+
+### Patch Changes
+
+- [#897](https://github.com/AshikNesin/tiny-agents/pull/897) [`c7c45fd`](https://github.com/AshikNesin/tiny-agents/commit/c7c45fd72000be44bf60125c1988dd5904b83c1b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A T3 Code hand-off that waits for you can be dismissed from Home, and it stays off Needs you until T3 Code asks something new or names a new pull request. Red CI on a pull request that is already merged no longer turns a finished hand-off into one that needs you.
+
+- [#901](https://github.com/AshikNesin/tiny-agents/pull/901) [`624c0bd`](https://github.com/AshikNesin/tiny-agents/commit/624c0bda309a8b5a8ec501301f3af3b7d3dd0e32) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Opening or reloading a settings page puts keyboard focus on that page's row in the settings sidebar, not on Account. The terminal's right-click menu and the folded "Worked for" steps in chat no longer log Base UI errors and warnings in the browser console.
+
 ## 1.17.0
 
 ### Minor Changes
