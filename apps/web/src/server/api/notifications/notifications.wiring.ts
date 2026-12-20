@@ -23,6 +23,8 @@ import {
   routineTrouble,
   botMessage,
   takeoverRequested,
+  taskUpdate,
+  type TaskUpdateRef,
   runFailed,
   runLongDone,
   waitKey,
@@ -201,6 +203,14 @@ export function notifyMorningBrief(
   notifier: Pick<Notifier, "notify"> = notificationService,
 ): void {
   notifier.notify(morningBrief(text, day));
+}
+
+export function notifyTaskUpdate(
+  task: TaskUpdateRef,
+  outcome: Parameters<typeof taskUpdate>[1],
+  notifier: Pick<Notifier, "notify"> = notificationService,
+): void {
+  notifier.notify(taskUpdate(task, outcome));
 }
 
 export function notifyVaultAlert(

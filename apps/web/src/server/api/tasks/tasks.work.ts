@@ -33,6 +33,7 @@ import { isBotWatched, watchBot } from "../bots/bots.viewers";
 import type { ApprovalIntent } from "../../../shared/api/bots";
 import type { RoutineHealth } from "../bots/bots.events";
 import { withPickedTools } from "../bots/chats.service";
+import { notifyTaskUpdate } from "../notifications/notifications.wiring";
 import type { Viewer } from "../people/access";
 import { ownerUserId } from "../people/people.service";
 import type { SideCaller } from "../bots/side-call";
@@ -568,7 +569,7 @@ export async function followTaskThread(
 
 const watchedTaskKey = (id: string) => `task:${id}`;
 
-export function isTaskWatched(id: string): boolean {
+function isTaskWatched(id: string): boolean {
   return isBotWatched(watchedTaskKey(id));
 }
 
@@ -608,6 +609,27 @@ async function recordStop(task: TaskRow): Promise<void> {
   else announceTasksChanged();
 }
 
+async function recordTrouble(task: TaskRow, trouble: string, key: string): Promise<void> {
+  await recordTaskWork(task.id, { trouble });
+  await tellOwner(task, { kind: "trouble", text: trouble, key });
+}
+
+async function tellOwner(
+  task: TaskRow,
+  outcome: { kind: "ready" | "trouble"; text: string; key: string },
+): Promise<void> {
+  if (task.botId === null || isTaskWatched(task.id)) return;
+  const bot = await db.query.bots.findFirst({
+    where: eq(bots.id, task.botId),
+    columns: { name: true },
+  });
+  if (!bot) return;
+  notifyTaskUpdate(
+    { id: task.id, title: task.title, botId: task.botId, botName: bot.name },
+    outcome,
+  );
+}
+
 export async function settleUnsettled(host: TasksHost): Promise<number> {
   const busy = new Set(host.runtime.busyConversations().map(String));
   const unsettled = (await listTasks()).filter(
@@ -641,13 +663,13 @@ export async function settleTask(
   const newest = state.messages.findLast((message) => message.role !== "marker");
   if (newest?.role === "user" && newest.status === "unanswered") {
     if (newest.error === STOPPED_BEFORE_REPLY) await recordStop(task);
-    else await recordTaskWork(task.id, { trouble: newest.error || "The model failed." });
+    else await recordTrouble(task, newest.error || "The model failed.", newest.id);
     return;
   }
   const last = state.messages.findLast((message) => message.role === "assistant");
   if (!last || last.status === "streaming") return;
   if (last.status === "error") {
-    await recordTaskWork(task.id, { trouble: last.error || "The model failed." });
+    await recordTrouble(task, last.error || "The model failed.", last.id);
     return;
   }
   if (last.status === "stopped") {
@@ -667,6 +689,7 @@ export async function settleTask(
   const waiting =
     host.runtime.pendingApprovals(conversationId) + host.runtime.pendingQuestions(conversationId);
   if (!text || waiting > 0 || task.botId === null) return;
+  if (waitingFor === null) await tellOwner(task, { kind: "ready", text, key: last.id });
   const report =
     text.length > REPORT_CHARS ? `${text.slice(0, REPORT_CHARS - 1).trimEnd()}…` : text;
   try {

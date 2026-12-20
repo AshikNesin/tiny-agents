@@ -97,6 +97,7 @@ describe("notifications routes", () => {
       "bot.message",
       "routine.succeeded",
       "run.long_done",
+      "task.ready",
       "code.update",
     ]);
     expect(names(true)).toEqual([
@@ -107,6 +108,7 @@ describe("notifications routes", () => {
       "brief.morning",
       "routine.failed",
       "run.failed",
+      "task.failed",
       "code.needs_you",
       "vault.alert",
     ]);

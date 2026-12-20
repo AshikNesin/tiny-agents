@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { notificationService } from "@groot/core/notification/notification.service";
+import { fauxAssistantMessage } from "../../../../packages/agent/src/testing";
 import type { ChatEvent, ChatPage } from "../../../../packages/agent/src";
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
+import { followTaskThread, tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,
@@ -158,6 +161,68 @@ describe("following a task's thread", () => {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(response.status).toBe(404);
+  });
+});
+
+describe("telling the owner about a task", () => {
+  const pushes = () =>
+    vi
+      .mocked(notificationService.notify)
+      .mock.calls.map(([note]) => [note.event, note.title, note.message, note.path]);
+
+  beforeEach(() => {
+    vi.spyOn(notificationService, "notify").mockResolvedValue(undefined as never);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("says a task is ready for review, with its result and a link to it", async () => {
+    await open((text) => `Did: ${text}`);
+    const id = await handed("Book a hotel", await bot("Travel"));
+
+    expect(pushes()).toEqual([
+      ["task.ready", "✅ Travel: Book a hotel", "Did: Book a hotel", `/tasks/${id}`],
+    ]);
+  });
+
+  it("says nothing while the owner follows the task's thread", async () => {
+    await open((text) => `Did: ${text}`);
+    const id = await handed("Book a hotel", await bot("Travel"));
+    vi.mocked(notificationService.notify).mockClear();
+
+    const unfollow = await followTaskThread(tasksHost(), id, { write: () => {}, end: () => {} });
+    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Add breakfast" } });
+    await until(async () => {
+      const list = await call<Task[]>("/tasks");
+      return list.body.data![0]!.result === "Did: Add breakfast" ? true : undefined;
+    }, "the second result");
+    unfollow();
+
+    expect(pushes()).toEqual([]);
+  });
+
+  it("says a task went wrong when the model fails", async () => {
+    const runtime = await openAppRuntime({
+      respondWith: () =>
+        fauxAssistantMessage("", { stopReason: "error", errorMessage: "Out of credit" }),
+    });
+    await resetAppTables();
+    stop = startTestSettled(runtime, { plugins: ["tasks"] });
+    app = createTestApp();
+    const made = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Book a hotel", botId: await bot("Travel") },
+    });
+    const id = made.body.data!.task.id;
+    await until(async () => {
+      const list = await call<Task[]>("/tasks");
+      return list.body.data![0]!.trouble ? true : undefined;
+    }, "the trouble");
+
+    expect(pushes()).toEqual([
+      ["task.failed", "⚠️ Travel: Book a hotel", "Out of credit", `/tasks/${id}`],
+    ]);
   });
 });
 
