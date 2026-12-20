@@ -4,9 +4,9 @@
     "repo": "https://github.com/AshikNesin/groot"
   },
   "last_sync": {
-    "version": "3.5.0",
-    "commit": "e048e1492168caae0b54ee7dbbaa00da6d6d4be8",
-    "date": "2026-12-08T12:46:39.266Z"
+    "version": "3.6.0",
+    "commit": "7edf016c4b2fce20c2166a67b7db04f6cf89aef9",
+    "date": "2026-12-20T19:57:20.440Z"
   },
   "additional_exclusions": [
     "packages/agent/**",
@@ -90,6 +90,11 @@
     ".agents/skills/correct/**",
     ".agents/skills/groot-dls/**",
     ".agents/skills/groot-sync/**",
-    ".agents/skills/verify-tiny-agents/SKILL.md"
+    ".agents/skills/verify-tiny-agents/SKILL.md",
+    "packages/core/src/logger/otlp.ts",
+    "tests/server/core/otlp-log-export.test.ts",
+    "docs/guides/log-export.md",
+    "tests/client/components/ui/back-closes-dialog.test.tsx",
+    "docs/features/todos.md"
   ]
 }

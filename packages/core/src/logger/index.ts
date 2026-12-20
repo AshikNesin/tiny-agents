@@ -153,7 +153,11 @@ function emit(
     msg: scrubText(msg),
   };
   if (sink) sink(record);
-  for (const forward of forwarders) forward(record);
+  for (const forward of forwarders) {
+    try {
+      forward(record);
+    } catch {}
+  }
   if (toConsole) {
     settings.write(level, settings.pretty ? formatPretty(record) : JSON.stringify(record), record);
   }
