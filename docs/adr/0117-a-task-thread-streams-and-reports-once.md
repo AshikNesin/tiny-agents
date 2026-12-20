@@ -70,7 +70,8 @@ run side threads, found four kinds of trouble:
 ## Consequences
 
 - No new task state and no new field on the wire: a stop shows as a
-  result text, so the Android app needs no change.
+  result text, so no Android parser changes. Its wire fixtures gain the
+  two notification events and the two new routes.
 - `useTaskThread` and `GET /tasks/:id/thread` stay for the card on Home
   that waits in place; the task page no longer uses them.
 - The bot's chat holds fewer reports. An owner who replies in a thread
