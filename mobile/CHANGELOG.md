@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.16
+
+### Patch Changes
+
+- The Tasks screen's suggestion buttons line up under the task title, and the release publishes again.
+
 ## 0.33.15
 
 ### Patch Changes
