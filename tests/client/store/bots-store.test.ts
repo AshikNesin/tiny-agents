@@ -5,7 +5,11 @@ vi.mock(
   async () => (await import("../fakes/sse")).sseModule,
 );
 
-import { onConnectionChange, useBotsStore } from "../../../apps/web/src/client/store/bots";
+import {
+  onConnectionChange,
+  onTasksChanged,
+  useBotsStore,
+} from "../../../apps/web/src/client/store/bots";
 import { chatSessions } from "../../../apps/web/src/client/store/chats";
 import { chatView } from "../../../apps/web/src/client/lib/chat-session";
 import { botStreams, type Bot, type BotListEntry } from "../../../apps/web/src/shared/api/bots";
@@ -210,6 +214,30 @@ describe("bots store — activity feed", () => {
       onEvent({ type: "tasks.changed" });
       await vi.advanceTimersByTimeAsync(1000);
       expect(useBotsStore.getState().bots.map((entry) => entry.name)).toEqual(["Bot b1", "Home"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tells task lists once at the first change of a burst and once after it", async () => {
+    vi.useFakeTimers();
+    try {
+      const onEvent = feed();
+      let told = 0;
+      const off = onTasksChanged(() => (told += 1));
+      onEvent({ type: "tasks.changed" });
+      expect(told).toBe(1);
+      onEvent({ type: "tasks.changed" });
+      onEvent({ type: "tasks.changed" });
+      onEvent({ type: "tasks.changed" });
+      expect(told).toBe(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(told).toBe(2);
+      onEvent({ type: "tasks.changed" });
+      expect(told).toBe(3);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(told).toBe(3);
+      off();
     } finally {
       vi.useRealTimers();
     }

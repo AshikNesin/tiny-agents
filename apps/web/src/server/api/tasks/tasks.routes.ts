@@ -26,6 +26,7 @@ import {
   moveTask,
   readTaskPage,
   readTaskThread,
+  reportOnDone,
   replyToTask,
   stopTask,
   startSuggested,
@@ -63,6 +64,9 @@ router.on(E.update, "signedIn", async (c) => {
   const payload = await parseBody(c, updateTaskSchema);
   const row = await taskService.updateTask(id, payload);
   if (!row) throw Boom.notFound("Task not found");
+  if (payload.status === "done" && row.conversationId !== null) {
+    await reportOnDone(tasksHost(), row);
+  }
   return reply(c, await viewTask(row, getAgentRuntime()));
 });
 

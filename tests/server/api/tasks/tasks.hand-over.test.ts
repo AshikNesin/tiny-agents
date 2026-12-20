@@ -10,6 +10,7 @@ import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/sh
 import { eq } from "drizzle-orm";
 import { bots, db, handoffs, tasks } from "../../../../apps/web/src/server/db";
 import { onTasksChanged } from "../../../../apps/web/src/server/api/tasks/tasks.service";
+import { followUp, tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import { announceRoutineHealth } from "../../../../apps/web/src/server/api/bots/bots.events";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
@@ -741,6 +742,62 @@ describe("handing a task over", () => {
     });
 
     expect(replied.status).toBe(409);
+  });
+});
+
+describe("what a task reports to its bot's chat", () => {
+  const reports = async (conversationId: string) =>
+    (await runtime.readChat(Number(conversationId))).messages
+      .filter((message) => message.role === "assistant")
+      .map((message) => message.text);
+
+  const withResult = (id: string, result: string) =>
+    until(async () => ((await task(id)).result === result ? true : undefined), `result ${result}`);
+
+  it("reports the first result, not the owner's back-and-forth, then the last result once done", async () => {
+    await open({ reply: (text) => `Did: ${text}` });
+    const travel = await bot("Travel");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Book a hotel", botId: travel.id },
+    });
+    const id = handed.body.data!.task.id;
+    await inState(id, "review");
+
+    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Add breakfast" } });
+    await withResult(id, "Did: Add breakfast");
+    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Late checkout" } });
+    await withResult(id, "Did: Late checkout");
+
+    expect(await reports(travel.conversationId)).toEqual(["**Book a hotel**\n\nDid: Book a hotel"]);
+
+    await call(`/tasks/${id}`, { method: "PATCH", json: { status: "done" } });
+    await call(`/tasks/${id}`, { method: "PATCH", json: { status: "in_progress" } });
+    await call(`/tasks/${id}`, { method: "PATCH", json: { status: "done" } });
+
+    expect(await reports(travel.conversationId)).toEqual([
+      "**Book a hotel**\n\nDid: Book a hotel",
+      "**Book a hotel**\n\nDid: Late checkout",
+    ]);
+  });
+
+  it("reports what a check-in the app started found", async () => {
+    await open({ reply: (text) => (text.startsWith("Check-in") ? "The visa arrived." : "Asked.") });
+    const travel = await bot("Travel");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Get my visa", botId: travel.id },
+    });
+    const id = handed.body.data!.task.id;
+    await inState(id, "review");
+
+    await followUp(tasksHost(), id, new Date("2026-12-20T09:00:00Z"));
+    await withResult(id, "The visa arrived.");
+
+    expect(await reports(travel.conversationId)).toEqual([
+      "**Get my visa**\n\nAsked.",
+      "**Get my visa**\n\nThe visa arrived.",
+    ]);
   });
 });
 

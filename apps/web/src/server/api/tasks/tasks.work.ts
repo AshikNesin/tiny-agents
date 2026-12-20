@@ -68,6 +68,7 @@ import {
   ownerReplyText,
   requestText,
   splitReply,
+  startedByOwnerReply,
   startText,
   taskContextText,
   taskRequestId,
@@ -344,7 +345,7 @@ export async function fireWatchHook(
 async function reportFinding(watch: TaskRow & { botId: string }, finding: string): Promise<void> {
   const title = taskTitle(finding);
   const known = [
-    ...(await listTasks()).filter((row) => row.botId === watch.botId).map((row) => row.title),
+    ...(await listTasks({ botId: watch.botId })).map((row) => row.title),
     ...(await dismissedSuggestions(watch.botId)).map((item) => item.title),
   ];
   if (known.some((other) => sameTitle(other, title))) return;
@@ -690,17 +691,45 @@ export async function settleTask(
     host.runtime.pendingApprovals(conversationId) + host.runtime.pendingQuestions(conversationId);
   if (!text || waiting > 0 || task.botId === null) return;
   if (waitingFor === null) await tellOwner(task, { kind: "ready", text, key: last.id });
+  const first = task.result === null || task.result === STOPPED_RESULT;
+  const asked = state.messages
+    .slice(0, state.messages.indexOf(last))
+    .findLast((message) => message.role === "user");
+  if (first || !startedByOwnerReply(asked?.requestId)) {
+    await postReport(host, { ...task, botId: task.botId }, last.id, text);
+  }
+}
+
+async function postReport(
+  host: TasksHost,
+  task: TaskRow & { botId: string },
+  messageId: string,
+  text: string,
+): Promise<void> {
   const report =
     text.length > REPORT_CHARS ? `${text.slice(0, REPORT_CHARS - 1).trimEnd()}…` : text;
   try {
     await host.channel.post({
       botId: task.botId,
-      requestId: taskRequestId.report(String(task.id), last.id),
+      requestId: taskRequestId.report(String(task.id), messageId),
       text: taskReportText(task.title, report),
       context: `You worked on the owner's task "${task.title}" in its own thread and reported:\n\n${report}`,
     });
   } catch (error) {
     logger.warn({ error, taskId: task.id }, "A task report could not be posted to the bot's chat");
+  }
+}
+
+export async function reportOnDone(host: TasksHost, task: TaskRow): Promise<void> {
+  if (task.botId === null || task.conversationId === null || task.origin === "watch") return;
+  try {
+    const { messages } = await host.runtime.readChat(conversationRef(task.conversationId));
+    const last = messages.findLast((message) => message.role === "assistant");
+    if (last?.status !== "done") return;
+    const { text } = splitReply(last.text);
+    if (text) await postReport(host, { ...task, botId: task.botId }, last.id, text);
+  } catch (error) {
+    logger.warn({ error, taskId: task.id }, "A finished task's last result could not be reported");
   }
 }
 

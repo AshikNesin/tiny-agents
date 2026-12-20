@@ -74,6 +74,23 @@ export function onTasksChanged(listener: () => void): () => void {
   return () => tasksListeners.delete(listener);
 }
 
+let tasksQuietUntil: ReturnType<typeof setTimeout> | undefined;
+let tasksChangedAgain = false;
+
+function tellTasksChanged(): void {
+  if (tasksQuietUntil) {
+    tasksChangedAgain = true;
+    return;
+  }
+  for (const listener of tasksListeners) listener();
+  tasksQuietUntil = setTimeout(() => {
+    tasksQuietUntil = undefined;
+    if (!tasksChangedAgain) return;
+    tasksChangedAgain = false;
+    tellTasksChanged();
+  }, REFRESH_COALESCE_MS);
+}
+
 export const useBotsStore = create<BotsState>((set, get) => {
   const list = latestList<BotListEntry>((bots) =>
     set({
@@ -303,7 +320,7 @@ export const useBotsStore = create<BotsState>((set, get) => {
             return;
           }
           if (typed.type === "tasks.changed") {
-            for (const listener of tasksListeners) listener();
+            tellTasksChanged();
             scheduleRefresh();
             return;
           }
@@ -337,6 +354,9 @@ export const useBotsStore = create<BotsState>((set, get) => {
       activityConnection = null;
       clearTimeout(refreshTimer);
       refreshTimer = undefined;
+      clearTimeout(tasksQuietUntil);
+      tasksQuietUntil = undefined;
+      tasksChangedAgain = false;
     },
   };
 });

@@ -15,6 +15,12 @@ export const taskRequestId = {
 
 const LOOK_REQUEST = /^task:[^:]+:look:\d+$/;
 
+const OWN_START = /^task:[^:]+(:(look|follow-up):\d+)?$/;
+
+export function startedByOwnerReply(requestId: string | undefined): boolean {
+  return !OWN_START.test(requestId ?? "");
+}
+
 export function requestText(task: { title: string; description: string }): string {
   return task.description ? `${task.title}\n\n${task.description}` : task.title;
 }
