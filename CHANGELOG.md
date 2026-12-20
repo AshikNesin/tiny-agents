@@ -1,5 +1,27 @@
 # tiny-agents
 
+## 1.17.1
+
+### Patch Changes
+
+- [#897](https://github.com/AshikNesin/tiny-agents/pull/897) [`c7c45fd`](https://github.com/AshikNesin/tiny-agents/commit/c7c45fd72000be44bf60125c1988dd5904b83c1b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A T3 Code hand-off that waits for you can be dismissed from Home, and it stays off Needs you until T3 Code asks something new or names a new pull request. Red CI on a pull request that is already merged no longer turns a finished hand-off into one that needs you.
+
+- [#901](https://github.com/AshikNesin/tiny-agents/pull/901) [`624c0bd`](https://github.com/AshikNesin/tiny-agents/commit/624c0bda309a8b5a8ec501301f3af3b7d3dd0e32) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Opening or reloading a settings page puts keyboard focus on that page's row in the settings sidebar, not on Account. The terminal's right-click menu and the folded "Worked for" steps in chat no longer log Base UI errors and warnings in the browser console.
+
+- [#902](https://github.com/AshikNesin/tiny-agents/pull/902) [`45b34a6`](https://github.com/AshikNesin/tiny-agents/commit/45b34a68dce2dad76fd56541e14866f5cb496dbb) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A bot no longer suggests the same work twice, or work it already answered in chat. A check-in now reads only what you wrote since its last one, sees the bot's replies too, and each suggestion quotes the message it comes from. A suggestion the chat has since dealt with is taken down, one nobody starts expires after a week, and "Not now" brings the same suggestion back a week later.
+
+- [#907](https://github.com/AshikNesin/tiny-agents/pull/907) [`bc84c3d`](https://github.com/AshikNesin/tiny-agents/commit/bc84c3d919b6c6a6f7ae9d4d754f7acee14fe906) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A task that goes wrong while its page is closed sends a push, on by default. Settings → Notifications has a new "Task ready for review" push, off by default, for a task a bot finished.
+
+- [#907](https://github.com/AshikNesin/tiny-agents/pull/907) [`bc84c3d`](https://github.com/AshikNesin/tiny-agents/commit/bc84c3d919b6c6a6f7ae9d4d754f7acee14fe906) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Tasks: a task reports to its bot's chat when it first has a result, when a
+  check-in or a new look it started itself finds something, and once more with
+  the last result when you mark it done. Replies you send in the thread no longer
+  each post a second copy to the chat. Check-ins read only their own bot's tasks,
+  and a burst of task changes refreshes the task list twice, not once per change.
+
+- [#907](https://github.com/AshikNesin/tiny-agents/pull/907) [`bc84c3d`](https://github.com/AshikNesin/tiny-agents/commit/bc84c3d919b6c6a6f7ae9d4d754f7acee14fe906) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Stopping a task's reply no longer marks the half-written text as its result or posts it to the bot's chat: the earlier result stays, or the task says it was stopped. A task whose start the bot never received sends the whole request again when you reply, and a task whose result was not saved before a restart is settled when the app starts.
+
+- [#907](https://github.com/AshikNesin/tiny-agents/pull/907) [`bc84c3d`](https://github.com/AshikNesin/tiny-agents/commit/bc84c3d919b6c6a6f7ae9d4d754f7acee14fe906) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A task's thread updates live, like a bot's chat: the reply is written as it comes, tool steps show as they run, your own message appears the moment you send it, and you can scroll back past the last 40 messages to the start of the task.
+
 ## 1.17.0
 
 ### Minor Changes
