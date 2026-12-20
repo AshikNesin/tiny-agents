@@ -177,7 +177,7 @@ export async function dismissTask(
 }
 
 export interface TaskWork {
-  conversationId?: string;
+  conversationId?: string | null;
   followedUpAt?: Date;
   result?: string | null;
   trouble?: string | null;

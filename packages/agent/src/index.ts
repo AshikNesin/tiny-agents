@@ -218,6 +218,7 @@ export {
   authoredText,
   gateUserMessages,
   NO_REPLY,
+  STOPPED_BEFORE_REPLY,
   type ToolImage,
 } from "./transcript";
 export { isSkipReply, SKIP_REPLY, MAX_ANSWER_TEXT } from "./wire";

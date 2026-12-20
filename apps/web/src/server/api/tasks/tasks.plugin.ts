@@ -11,6 +11,7 @@ import {
   routineHealthChanged,
   setTasksHost,
   settleTask,
+  settleUnsettled,
   taskContext,
   taskConversationOwner,
   taskStarted,
@@ -34,6 +35,10 @@ export const tasksPlugin: AppPlugin = definePlugin({
   start(host) {
     setTasksHost(host);
     const offRoutineHealth = onRoutineHealth(routineHealthChanged);
+    void quietly(
+      "settling tasks left unsettled",
+      settleUnsettled(host).then(() => undefined),
+    );
     void scheduleCheckins().catch((error: unknown) =>
       logger.warn({ error }, "Scheduling the bot check-ins failed"),
     );

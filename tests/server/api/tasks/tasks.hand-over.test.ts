@@ -8,7 +8,7 @@ import {
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
 import { eq } from "drizzle-orm";
-import { bots, db, handoffs } from "../../../../apps/web/src/server/db";
+import { bots, db, handoffs, tasks } from "../../../../apps/web/src/server/db";
 import { onTasksChanged } from "../../../../apps/web/src/server/api/tasks/tasks.service";
 import { announceRoutineHealth } from "../../../../apps/web/src/server/api/bots/bots.events";
 import { api, createTestApp, type TestApp } from "../../helpers";
@@ -741,5 +741,110 @@ describe("handing a task over", () => {
     });
 
     expect(replied.status).toBe(409);
+  });
+});
+
+describe("a task whose turn did not finish", () => {
+  const LONG = Array.from({ length: 120 }, (_, index) => `word${index}`).join(" ");
+
+  const reports = async (conversationId: string) =>
+    (await runtime.readChat(Number(conversationId))).messages
+      .filter((message) => message.role === "assistant")
+      .map((message) => message.text);
+
+  const replying = (id: string) =>
+    until(async () => {
+      const now = await thread(id);
+      return now.messages.some((m) => m.status === "streaming" && m.text.length > 10)
+        ? now
+        : undefined;
+    }, "a reply under way");
+
+  it("keeps its earlier result and reports nothing when the owner stops a later reply", async () => {
+    await open({
+      reply: (text) => (text.includes("more") ? LONG : "Booked the hotel."),
+      tokensPerSecond: 20,
+    });
+    const travel = await bot("Travel");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Book a hotel", botId: travel.id },
+    });
+    const id = handed.body.data!.task.id;
+    await inState(id, "review");
+    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Say more" } });
+    await replying(id);
+
+    const stopped = await call(`/tasks/${id}/stop`, { method: "POST" });
+
+    expect(stopped.status).toBe(200);
+    await until(async () => ((await thread(id)).busy ? undefined : true), "the turn to end");
+    expect(await task(id)).toMatchObject({ state: "review", result: "Booked the hotel." });
+    expect(await reports(travel.conversationId)).toEqual(["**Book a hotel**\n\nBooked the hotel."]);
+  });
+
+  it("says it was stopped, not that half a reply is the result, when nothing was reported yet", async () => {
+    await open({ reply: () => LONG, tokensPerSecond: 20 });
+    const travel = await bot("Travel");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Book a hotel", botId: travel.id },
+    });
+    const id = handed.body.data!.task.id;
+    await replying(id);
+
+    await call(`/tasks/${id}/stop`, { method: "POST" });
+
+    const row = await inState(id, "review");
+    expect(row.result).toBe("Stopped before it reported anything. Reply to carry on.");
+    expect(await reports(travel.conversationId)).toEqual([]);
+  });
+
+  it("sends the whole request again after a start the bot never received", async () => {
+    let refuse = true;
+    await open({
+      reply: (text) => `Got: ${text}`,
+      hooks: () => [
+        {
+          id: "test-refusal",
+          received: () => {
+            if (!refuse) return undefined;
+            refuse = false;
+            return { refuse: "Not now." };
+          },
+        },
+      ],
+    });
+    const travel = await bot("Travel");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Book a hotel\nNear the old town, two nights", botId: travel.id },
+    });
+    const id = handed.body.data!.task.id;
+    expect(await task(id)).toMatchObject({ state: "needs_you", conversationId: null });
+
+    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Try again" } });
+
+    const done = await inState(id, "review");
+    expect(done.result).toContain("Near the old town, two nights");
+    expect(done.result).toContain("The owner says: Try again");
+  });
+
+  it("settles a task whose result was never written, once the app starts again", async () => {
+    await open({ reply: () => "Booked the hotel." });
+    const travel = await bot("Travel");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Book a hotel", botId: travel.id },
+    });
+    const id = handed.body.data!.task.id;
+    await inState(id, "review");
+    await stop?.();
+    await db.update(tasks).set({ result: null }).where(eq(tasks.id, id));
+
+    stop = startTestSettled(runtime, { plugins: ["tasks"] });
+
+    expect((await inState(id, "review")).result).toBe("Booked the hotel.");
+    expect(await reports(travel.conversationId)).toEqual(["**Book a hotel**\n\nBooked the hotel."]);
   });
 });

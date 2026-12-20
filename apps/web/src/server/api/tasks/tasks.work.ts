@@ -3,7 +3,12 @@ import { desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { createId } from "@groot/core/utils/id.utils";
-import type { AgentRuntime, ChatState, OwnerAnswer } from "@tiny-agents/agent";
+import {
+  STOPPED_BEFORE_REPLY,
+  type AgentRuntime,
+  type ChatState,
+  type OwnerAnswer,
+} from "@tiny-agents/agent";
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { Channel } from "@tiny-agents/plugin";
 import { app } from "../../app-root";
@@ -176,6 +181,7 @@ async function start(host: TasksHost, row: TaskRow, botId: string, text: string)
   } catch (error) {
     logger.warn({ error, taskId: row.id }, "A task could not start");
     await recordTaskWork(row.id, {
+      conversationId: null,
       trouble: `It could not start: ${error instanceof Error ? error.message : String(error)}`,
     });
   }
@@ -545,6 +551,35 @@ export async function answerTaskQuestions(
   announceTasksChanged();
 }
 
+export const STOPPED_RESULT = "Stopped before it reported anything. Reply to carry on.";
+
+async function recordStop(task: TaskRow): Promise<void> {
+  if (task.result === null) await recordTaskWork(task.id, { result: STOPPED_RESULT });
+  else announceTasksChanged();
+}
+
+export async function settleUnsettled(host: TasksHost): Promise<number> {
+  const busy = new Set(host.runtime.busyConversations().map(String));
+  const unsettled = (await listTasks()).filter(
+    (row) =>
+      row.conversationId !== null &&
+      row.status !== "done" &&
+      row.result === null &&
+      row.trouble === null &&
+      row.waitingFor === null &&
+      !busy.has(row.conversationId),
+  );
+  for (const row of unsettled) {
+    const conversationId = Number(row.conversationId);
+    try {
+      await settleTask(host, conversationId, () => host.runtime.readChat(conversationId));
+    } catch (error) {
+      logger.warn({ error, taskId: row.id }, "A task left unsettled could not be settled");
+    }
+  }
+  return unsettled.length;
+}
+
 export async function settleTask(
   host: TasksHost,
   conversationId: number,
@@ -553,10 +588,20 @@ export async function settleTask(
   const task = await findTaskByConversation(String(conversationId));
   if (!task) return;
   const state = await chat();
+  const newest = state.messages.findLast((message) => message.role !== "marker");
+  if (newest?.role === "user" && newest.status === "unanswered") {
+    if (newest.error === STOPPED_BEFORE_REPLY) await recordStop(task);
+    else await recordTaskWork(task.id, { trouble: newest.error || "The model failed." });
+    return;
+  }
   const last = state.messages.findLast((message) => message.role === "assistant");
   if (!last || last.status === "streaming") return;
   if (last.status === "error") {
     await recordTaskWork(task.id, { trouble: last.error || "The model failed." });
+    return;
+  }
+  if (last.status === "stopped") {
+    await recordStop(task);
     return;
   }
   if (task.origin === "watch" && task.botId !== null) {
