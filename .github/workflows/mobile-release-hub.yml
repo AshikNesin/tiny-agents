@@ -44,7 +44,9 @@ jobs:
     # A version bump in a repo with no release hub set up skips quietly; a manual run still
     # fails fast on the missing variable.
     if: github.event_name == 'workflow_dispatch' || vars.RELEASE_HUB_URL != ''
-    runs-on: tiny-ci
+    # The publish job alone runs on instabox-medium: on tiny-ci the Gradle download from
+    # services.gradle.org timed out, and a release should not wait on the shared pool.
+    runs-on: instabox-medium
     timeout-minutes: 30
     env:
       RELEASE_HUB_URL: ${{ vars.RELEASE_HUB_URL }}
