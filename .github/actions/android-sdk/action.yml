@@ -3,6 +3,16 @@ description: Installs the Android SDK on a runner that has none (tiny-ci) and se
 runs:
   using: composite
   steps:
+    # Some tiny-ci runners are arm64 Mac mini VMs. Robolectric ships its native graphics runtime
+    # for Linux x64 only ("not supported on Linux (aarch64)"), and the SDK's aapt2 is x64 too, so
+    # there the build runs on an x64 JDK, which the VM runs through its x64 emulation.
+    - name: x64 JDK on an arm64 runner
+      if: runner.arch == 'ARM64'
+      uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+      with:
+        distribution: temurin
+        java-version: "21"
+        architecture: x64
     - name: Android SDK
       shell: bash
       run: |
