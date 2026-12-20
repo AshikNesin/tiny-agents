@@ -110,7 +110,7 @@ describe("AllowedToolsSection picker", () => {
     const own = screen.getByRole("list", { name: "Ada runs without asking" });
     expect(within(own).getByText("Filled a saved login")).toBeInTheDocument();
     expect(
-      screen.getByText("Vault fills still need Use in routines on the vault item."),
+      screen.getByText("Vault fills still need Use in schedules on the vault item."),
     ).toBeInTheDocument();
     expect(toast.error).not.toHaveBeenCalled();
   });

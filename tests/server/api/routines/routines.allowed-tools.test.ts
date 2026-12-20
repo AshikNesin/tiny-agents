@@ -116,8 +116,8 @@ describe("a routine's own allowed tools", () => {
       }),
     ).rejects.toThrow(
       'There is no tool named "browser_runn". delete_routine always asks, so a routine can\'t ' +
-        "use it. browser_fill_secret fills a vault item; turn on Use in routines for that item " +
-        "in the Vault instead.",
+        "use it. browser_fill_secret fills a vault item, so leave it out of allow: a routine can " +
+        "already fill any vault item with Use in schedules turned on in the Vault.",
     );
     const row = await db.query.routines.findFirst({ where: eq(routines.id, routine.id) });
     expect(row?.allowedTools).toBeNull();

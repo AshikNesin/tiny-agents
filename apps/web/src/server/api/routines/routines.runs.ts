@@ -165,7 +165,7 @@ function refusalReason(tools: string[], askOnly: ReadonlySet<string>): string {
   const parts: string[] = [];
   if (signIn.length > 0) {
     parts.push(
-      "Needs a sign-in nobody can type during a routine run; save the login in the Vault and turn on Use in routines.",
+      "Needs a sign-in nobody can type during a routine run; save the login in the Vault and turn on Use in schedules.",
     );
   }
   if (allowable.length > 0) {

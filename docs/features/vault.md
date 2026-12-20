@@ -84,17 +84,17 @@ number, security code or one-time code yourself."_ `browser_type` points to
 
 Per item, set in the Vault UI:
 
-| Setting         | Meaning                                                                                                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Handle          | The only name bots see; lowercase slug.                                                                                                                                                                       |
-| Fills only on   | Exact `scheme://host[:port]` origins (logins, cards). Subdomains never match implicitly.                                                                                                                      |
-| Sent only to    | Exact hostnames (API keys), plus the header name and format (`Bearer {value}`).                                                                                                                               |
-| Approval        | `every_use`, `per_conversation` (default) or `allowed`. **Cards are always `every_use`.** Host-bound, read-only (`GET`/`HEAD`) `api_key` calls auto-allow on non-shared turns unless the item is `every_use`. |
-| Use in routines | Off by default: routine runs and messages from other bots are refused. **Cards: never.**                                                                                                                      |
-| Bots            | Every bot, or a list.                                                                                                                                                                                         |
-| Tools           | Empty means the kind's default (below).                                                                                                                                                                       |
-| When to use     | A hint shown to the bot.                                                                                                                                                                                      |
-| On / off        | A kill switch per item.                                                                                                                                                                                       |
+| Setting          | Meaning                                                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Handle           | The only name bots see; lowercase slug.                                                                                                                                                                       |
+| Fills only on    | Exact `scheme://host[:port]` origins (logins, cards). Subdomains never match implicitly.                                                                                                                      |
+| Sent only to     | Exact hostnames (API keys), plus the header name and format (`Bearer {value}`).                                                                                                                               |
+| Approval         | `every_use`, `per_conversation` (default) or `allowed`. **Cards are always `every_use`.** Host-bound, read-only (`GET`/`HEAD`) `api_key` calls auto-allow on non-shared turns unless the item is `every_use`. |
+| Use in schedules | Off by default: routine runs and messages from other bots are refused. **Cards: never.**                                                                                                                      |
+| Bots             | Every bot, or a list.                                                                                                                                                                                         |
+| Tools            | Empty means the kind's default (below).                                                                                                                                                                       |
+| When to use      | A hint shown to the bot.                                                                                                                                                                                      |
+| On / off         | A kill switch per item.                                                                                                                                                                                       |
 
 | Kind     | Default tools                               |
 | -------- | ------------------------------------------- |

@@ -42,7 +42,7 @@ function VaultFillNote({ tools }: { tools: string[] }) {
   if (!tools.includes(VAULT_FILL)) return null;
   return (
     <p className="text-xs text-muted-foreground">
-      Vault fills still need Use in routines on the vault item.
+      Vault fills still need Use in schedules on the vault item.
     </p>
   );
 }
