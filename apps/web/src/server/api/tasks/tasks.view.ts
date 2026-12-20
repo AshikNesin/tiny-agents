@@ -66,7 +66,7 @@ export async function viewTasks(rows: TaskRow[], rt: TaskViewRuntime): Promise<T
             approvals: rt.pendingApprovals(Number(row.conversationId)),
             questions: questions.get(row.conversationId) ?? 0,
           };
-    const { botId, followedUpAt: _followedUpAt, rank: _rank, ...rest } = row;
+    const { botId, followedUpAt: _followedUpAt, ...rest } = row;
     return {
       ...rest,
       bot: botId ? (refs.get(botId) ?? null) : null,

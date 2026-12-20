@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { createNamespaceKv } from "@groot/core/kv";
-import { bots, db, tasks } from "../../../../apps/web/src/server/db";
+import { botCheckins, bots, db, tasks } from "../../../../apps/web/src/server/db";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import {
   checkIn,
@@ -12,10 +12,12 @@ import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work"
 import {
   checkinDue,
   latestSlot,
+  exchangeAfter,
   parseVerdict,
   sameTitle,
   startOfLocalDay,
 } from "../../../../apps/web/src/shared/checkin";
+import { conversationRef } from "../../../../apps/web/src/server/api/bots/bots.conversation";
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
@@ -57,27 +59,57 @@ describe("when a check-in is due", () => {
   });
 });
 
-describe("the check-in verdict", () => {
-  it("reads a suggestion and its reason", () => {
-    expect(
-      parseVerdict("SUGGEST: Draft the launch post\nWHY: You asked for it last week."),
-    ).toEqual({
-      kind: "suggest",
-      title: "Draft the launch post",
-      why: "You asked for it last week.",
-      rank: 1,
-    });
-    expect(parseVerdict("SUGGEST: Renew the domain\nWHY: It lapses.\nURGENCY: high")).toMatchObject(
-      {
-        rank: 2,
-      },
-    );
+describe("the new part of a chat", () => {
+  const line = (at: number, who: "owner" | "bot" = "owner") => ({
+    id: `m${at}`,
+    who,
+    text: `line ${at}`,
+    at,
   });
 
-  it("takes anything else as nothing to do", () => {
-    expect(parseVerdict("NOTHING")).toEqual({ kind: "nothing" });
-    expect(parseVerdict("I think you could draft a post.")).toEqual({ kind: "nothing" });
-    expect(parseVerdict("")).toEqual({ kind: "nothing" });
+  it("is what came after the last line a check-in read", () => {
+    expect(exchangeAfter([line(1), line(2, "bot"), line(3), line(4, "bot")], 2)).toEqual({
+      lines: [line(3), line(4, "bot")],
+      through: 4,
+    });
+  });
+
+  it("is empty, and moves nothing, when no line is new", () => {
+    expect(exchangeAfter([line(1), line(2, "bot")], 2)).toEqual({ lines: [], through: 2 });
+  });
+
+  it("keeps the last 24 lines of a long chat and still reads through its end", () => {
+    const long = Array.from({ length: 30 }, (_, index) => line(index + 1));
+
+    const { lines, through } = exchangeAfter(long, 0);
+
+    expect(lines).toHaveLength(24);
+    expect(lines[0]).toEqual(line(7));
+    expect(through).toBe(30);
+  });
+});
+
+describe("the check-in verdict", () => {
+  it("reads a suggestion, its reason and the owner line it comes from", () => {
+    expect(
+      parseVerdict("SUGGEST: Draft the launch post\nWHY: You asked and it is not done.\nFROM: 3"),
+    ).toEqual({
+      handled: [],
+      suggest: { title: "Draft the launch post", why: "You asked and it is not done.", from: 3 },
+    });
+  });
+
+  it("reads the open suggestions the chat already dealt with", () => {
+    expect(parseVerdict("HANDLED: S1, S3\nNOTHING")).toEqual({ handled: [1, 3], suggest: null });
+  });
+
+  it("takes a suggestion that names no owner line as nothing to do", () => {
+    expect(parseVerdict("SUGGEST: Draft the launch post\nWHY: It would be nice.")).toEqual({
+      handled: [],
+      suggest: null,
+    });
+    expect(parseVerdict("I think you could draft a post.")).toEqual({ handled: [], suggest: null });
+    expect(parseVerdict("")).toEqual({ handled: [], suggest: null });
   });
 
   it("matches a title whatever its case and punctuation", () => {
@@ -87,9 +119,12 @@ describe("the check-in verdict", () => {
 });
 
 const token = await authToken("checkin-owner@example.com", 991_401);
+const DAY_MS = 24 * 60 * 60 * 1000;
 const NOON = new Date("2026-12-14T12:00:00Z");
 const AFTERNOON = new Date("2026-12-14T15:00:00Z");
-const SUGGESTION = "SUGGEST: Draft the launch post\nWHY: You asked for it last week.";
+const NEXT_NOON = new Date("2026-12-15T12:00:00Z");
+const ASK = "Draft the launch post sometime this week";
+const SUGGESTION = "SUGGEST: Draft the launch post\nWHY: You asked and it is not done.\nFROM: 1";
 
 let app: TestApp;
 let stop: (() => Promise<void>) | undefined;
@@ -97,7 +132,7 @@ let asked: string[];
 
 async function open(
   reply: () => string | undefined,
-  model: (text: string) => string = (text) => `Did: ${text}`,
+  model: (text: string) => string = () => "Noted.",
 ) {
   const runtime = await openAppRuntime({ reply: model });
   await resetAppTables();
@@ -132,21 +167,46 @@ async function bot(name: string, autonomy: "ask" | "look" | "prepare" | "act") {
   return { ...row!, autonomy: row!.autonomy as "look" | "prepare" };
 }
 
+type Bot = Awaited<ReturnType<typeof bot>>;
+
+let said = 0;
+
+async function say(to: Bot, text: string) {
+  said += 1;
+  vi.setSystemTime(Date.now() + 60_000);
+  const sent = await call(`/bots/${to.id}/messages`, {
+    method: "POST",
+    json: { requestId: `checkin-say-${Date.now()}-${said}`, text },
+  });
+  expect(sent.status).toBeLessThan(300);
+  await until(async () => {
+    const chat = await tasksHost().runtime.readChat(conversationRef(to.conversationId));
+    const last = chat.messages.at(-1);
+    return !chat.busy && last?.role === "assistant" && last.status === "done";
+  }, "the bot to answer in its chat");
+}
+
 const listed = async () => (await call<Task[]>("/tasks")).body.data!;
-const check = (row: Awaited<ReturnType<typeof bot>>, now: Date) =>
-  checkIn(tasksHost(), row, now, "UTC");
+const check = (row: Bot, now: Date) => checkIn(tasksHost(), row, now, "UTC");
+const suggestion = (title: string, botId: string, createdAt: Date) => ({
+  title,
+  botId,
+  origin: "suggestion" as const,
+  createdAt,
+});
 
 describe("a bot's check-in", () => {
-  it("suggests a task the owner starts, and stays quiet until something changes", async () => {
+  it("suggests the work an owner message left undone, and quotes that message", async () => {
     await open(() => SUGGESTION);
     const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
 
     expect(await check(marketing, NOON)).toEqual({ outcome: "suggested", followedUp: 0 });
 
     expect(await listed()).toMatchObject([
       {
         title: "Draft the launch post",
-        description: "You asked for it last week.",
+        description: `You asked and it is not done.\n\nFrom your chat: "${ASK}"`,
         origin: "suggestion",
         state: "suggested",
         bot: { name: "Marketing" },
@@ -154,14 +214,91 @@ describe("a bot's check-in", () => {
     ]);
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain("Your instructions:\nYou run marketing.");
+    expect(asked[0]).toContain(`The new chat:\n1. Owner: ${ASK}\n2. You: Noted.`);
+  });
+
+  it("reads each chat message once, so a quiet chat costs no model call", async () => {
+    await open(() => SUGGESTION);
+    const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
+    await check(marketing, NOON);
+
     expect(await check(marketing, NOON)).toEqual({ outcome: "not_due", followedUp: 0 });
-    expect(await check(marketing, AFTERNOON)).toEqual({ outcome: "unchanged", followedUp: 0 });
+    expect(await check(marketing, AFTERNOON)).toEqual({ outcome: "nothing_new", followedUp: 0 });
+    expect(await check(marketing, NEXT_NOON)).toEqual({ outcome: "nothing_new", followedUp: 0 });
+
     expect(asked).toHaveLength(1);
+    expect(await listed()).toHaveLength(1);
+  });
+
+  it("shows a later check-in only what was said since, not the ask it already read", async () => {
+    await open(() => SUGGESTION);
+    const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
+    await check(marketing, NOON);
+    await say(marketing, "Also, good morning");
+
+    expect((await check(marketing, AFTERNOON)).outcome).toBe("repeat");
+
+    expect(asked[1]).toContain("The new chat:\n1. Owner: Also, good morning\n2. You: Noted.");
+    expect(asked[1]).not.toContain(`Owner: ${ASK}`);
+    expect(asked[1]).toContain("Open suggestions:\n- S1: Draft the launch post");
+    expect(await listed()).toHaveLength(1);
+  });
+
+  it("waits until the chat has been quiet for half an hour", async () => {
+    await open(() => SUGGESTION);
+    const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
+    const soon = new Date(Date.now() + 10 * 60 * 1000);
+    const zone = latestSlot(soon, "UTC") ? "UTC" : "Asia/Tokyo";
+
+    expect(await checkIn(tasksHost(), marketing, soon, zone)).toEqual({
+      outcome: "unsettled",
+      followedUp: 0,
+    });
+    expect(asked).toEqual([]);
+
+    const later = new Date(soon.getTime() + 40 * 60 * 1000);
+    const laterZone = latestSlot(later, "UTC") ? "UTC" : "Asia/Tokyo";
+    expect((await checkIn(tasksHost(), marketing, later, laterZone)).outcome).toBe("suggested");
+  });
+
+  it("takes down an open suggestion the chat has since dealt with", async () => {
+    let reply = SUGGESTION;
+    await open(() => reply);
+    const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
+    await check(marketing, NOON);
+    const [suggested] = await listed();
+    await say(marketing, "Never mind, I wrote the launch post myself");
+    reply = "HANDLED: S1\nNOTHING";
+
+    expect((await check(marketing, AFTERNOON)).outcome).toBe("nothing");
+
+    expect(await listed()).toEqual([]);
+    const [row] = await db.select().from(tasks).where(eq(tasks.id, suggested!.id));
+    expect(row).toMatchObject({ dismissReason: "Already done", dismissedAt: AFTERNOON });
+  });
+
+  it("drops a suggestion that points at the bot's own line instead of the owner's", async () => {
+    await open(() => "SUGGEST: Tidy the changelog\nWHY: It would be nice.\nFROM: 2");
+    const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
+
+    expect((await check(marketing, NOON)).outcome).toBe("ungrounded");
+
+    expect(await listed()).toEqual([]);
+    expect((await check(marketing, AFTERNOON)).outcome).toBe("nothing_new");
   });
 
   it("starts a suggestion when the owner presses Start", async () => {
-    await open(() => SUGGESTION);
+    await open(
+      () => SUGGESTION,
+      (text) => `Did: ${text}`,
+    );
     const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
     await check(marketing, NOON);
     const [suggested] = await listed();
 
@@ -172,28 +309,41 @@ describe("a bot's check-in", () => {
       const [row] = await listed();
       return row?.state === "review" ? row : undefined;
     }, "the started suggestion to report");
-    expect(done.result).toBe("Did: Draft the launch post\n\nYou asked for it last week.");
+    expect(done.result).toBe(
+      `Did: Draft the launch post\n\nYou asked and it is not done.\n\nFrom your chat: "${ASK}"`,
+    );
     expect((await call(`/tasks/${suggested!.id}/start`, { method: "POST" })).status).toBe(409);
   });
 
   it("does not offer a dismissed suggestion again", async () => {
     await open(() => SUGGESTION);
     const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
     await check(marketing, NOON);
     const [suggested] = await listed();
 
-    const dismissed = await call(`/tasks/${suggested!.id}/dismiss`, { method: "POST" });
+    const dismissed = await call(`/tasks/${suggested!.id}/dismiss`, {
+      method: "POST",
+      json: { reason: "Not relevant" },
+    });
+    await say(marketing, "About that launch post again");
 
     expect(dismissed.status).toBe(200);
-    expect(await listed()).toEqual([]);
     expect(await check(marketing, AFTERNOON)).toEqual({ outcome: "repeat", followedUp: 0 });
-    expect(asked[1]).toContain("Dismissed suggestions:\n- Draft the launch post");
+    expect(asked[1]).toContain(
+      "Dismissed suggestions:\n- Draft the launch post (dismissed: Not relevant)",
+    );
     expect(await listed()).toEqual([]);
+    expect(
+      (await call(`/tasks/${suggested!.id}/dismiss`, { method: "POST", json: { reason: "Bad" } }))
+        .status,
+    ).toBe(400);
   });
 
   it("starts the work itself when the bot may do the safe part", async () => {
     await open(() => SUGGESTION);
     const marketing = await bot("Marketing", "prepare");
+    await say(marketing, ASK);
 
     await check(marketing, NOON);
 
@@ -204,89 +354,127 @@ describe("a bot's check-in", () => {
     expect(done).toMatchObject({ origin: "suggestion", title: "Draft the launch post" });
   });
 
-  it("says nothing when the model finds nothing worth doing", async () => {
+  it("says nothing when the model finds nothing left undone", async () => {
     await open(() => "NOTHING");
     const marketing = await bot("Marketing", "look");
+    await say(marketing, "How much refund would I get?");
 
     expect(await check(marketing, NOON)).toEqual({ outcome: "nothing", followedUp: 0 });
     expect(await listed()).toEqual([]);
+    expect(await check(marketing, AFTERNOON)).toEqual({ outcome: "nothing_new", followedUp: 0 });
+    expect(asked).toHaveLength(1);
   });
 
-  it("holds a suggestion past the day's three, and offers the most urgent held ones next morning", async () => {
-    let reply = "SUGGEST: Tidy the changelog\nWHY: It is out of date.\nURGENCY: low";
+  it("asks no model for a bot nobody has written to", async () => {
+    await open(() => SUGGESTION);
+    const marketing = await bot("Marketing", "look");
+
+    expect(await check(marketing, NOON)).toEqual({ outcome: "nothing_new", followedUp: 0 });
+    expect(asked).toEqual([]);
+    expect(await listed()).toEqual([]);
+  });
+
+  it("keeps an ask for the next day once the day's three suggestions are made", async () => {
+    await open(() => SUGGESTION);
+    const marketing = await bot("Marketing", "look");
+    await db
+      .insert(tasks)
+      .values(
+        ["One", "Two", "Three"].map((title) =>
+          suggestion(title, marketing.id, new Date(NOON.getTime() - 3 * 60 * 60 * 1000)),
+        ),
+      );
+    await say(marketing, ASK);
+
+    expect(await check(marketing, NOON)).toEqual({ outcome: "over_budget", followedUp: 0 });
+    expect(asked).toEqual([]);
+    expect(await listed()).toHaveLength(3);
+
+    expect((await check(marketing, NEXT_NOON)).outcome).toBe("suggested");
+    expect((await listed()).map((row) => row.title)).toContain("Draft the launch post");
+  });
+
+  it("keeps an ask for the next check-in when no model answers", async () => {
+    let reply: string | undefined;
     await open(() => reply);
     const marketing = await bot("Marketing", "look");
-    await db.insert(tasks).values(
-      ["One", "Two", "Three"].map((title) => ({
-        title,
-        botId: marketing.id,
-        origin: "suggestion" as const,
-        createdAt: new Date("2026-12-14T09:00:00Z"),
-      })),
-    );
+    await say(marketing, ASK);
 
-    expect((await check(marketing, NOON)).outcome).toBe("held");
-    reply = "SUGGEST: Renew the domain\nWHY: It lapses on Friday.\nURGENCY: high";
-    await db.insert(tasks).values({
-      title: "Changed",
-      botId: marketing.id,
-      status: "done",
-      completedAt: new Date("2026-12-10T09:00:00Z"),
-    });
-    expect((await check(marketing, AFTERNOON)).outcome).toBe("held");
-    expect((await listed()).map((row) => row.title).sort()).toEqual([
-      "Changed",
-      "One",
-      "Three",
-      "Two",
-    ]);
+    expect((await check(marketing, NOON)).outcome).toBe("no_model");
+    reply = SUGGESTION;
 
-    await db.delete(tasks).where(eq(tasks.title, "One"));
-    await db.delete(tasks).where(eq(tasks.title, "Two"));
+    expect((await check(marketing, AFTERNOON)).outcome).toBe("suggested");
+  });
+
+  it("takes down a suggestion nobody started for a week", async () => {
+    await open(() => "NOTHING");
+    const marketing = await bot("Marketing", "look");
+    await db
+      .insert(tasks)
+      .values([
+        suggestion("Old", marketing.id, new Date(NOON.getTime() - 8 * DAY_MS)),
+        suggestion("Recent", marketing.id, new Date(NOON.getTime() - 6 * DAY_MS)),
+      ]);
+
+    await tickCheckins(tasksHost(), NOON, "UTC");
+
+    expect((await listed()).map((row) => row.title)).toEqual(["Recent"]);
+    const [old] = await db.select().from(tasks).where(eq(tasks.title, "Old"));
+    expect(old).toMatchObject({ dismissReason: "Expired", dismissedAt: NOON });
+  });
+
+  it("brings a 'Not now' suggestion back after a week, without asking a model", async () => {
+    await open(() => SUGGESTION);
+    const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
+    await check(marketing, NOON);
+    const [suggested] = await listed();
+    await call(`/tasks/${suggested!.id}/dismiss`, { method: "POST", json: { reason: "Not now" } });
+    const set = (dismissedAt: Date) =>
+      db.update(tasks).set({ dismissedAt }).where(eq(tasks.id, suggested!.id));
+
+    await set(new Date(NEXT_NOON.getTime() - 6 * DAY_MS));
+    await tickCheckins(tasksHost(), AFTERNOON, "UTC");
+    expect(await listed()).toEqual([]);
+
+    await set(new Date(NEXT_NOON.getTime() - 8 * DAY_MS));
+    await tickCheckins(tasksHost(), NEXT_NOON, "UTC");
+
+    expect(await listed()).toMatchObject([{ id: suggested!.id, state: "suggested" }]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("starts a bot that has never checked in at the beginning of its chat", async () => {
+    await open(() => SUGGESTION);
+    const marketing = await bot("Marketing", "look");
+    await say(marketing, ASK);
+
+    await check(marketing, NOON);
+
+    const [row] = await db.select().from(botCheckins).where(eq(botCheckins.botId, marketing.id));
+    expect(row).toMatchObject({ outcome: "suggested", checkedAt: NOON });
+    expect(row!.seenAt).toBeGreaterThan(0);
+    expect(row!.seenAt).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("counts the open suggestions in the morning brief, once a day", async () => {
+    await open(() => "NOTHING");
+    const marketing = await bot("Marketing", "look");
+    await db
+      .insert(tasks)
+      .values(["One", "Two", "Three"].map((title) => suggestion(title, marketing.id, NOON)));
     const pushed: string[] = [];
-    const brief = await tickMorning(tasksHost(), new Date("2026-12-15T08:05:00Z"), "UTC", (text) =>
-      pushed.push(text),
-    );
+    const morning = new Date("2026-12-15T08:05:00Z");
 
-    expect(brief).toBe("3 suggested");
-    expect(pushed).toEqual(["3 suggested"]);
-    expect(
-      (await listed()).filter((row) => row.state === "suggested").map((row) => row.title),
-    ).toEqual(expect.arrayContaining(["Renew the domain", "Tidy the changelog", "Three"]));
+    expect(await tickMorning(tasksHost(), morning, "UTC", (text) => pushed.push(text))).toBe(
+      "3 suggested",
+    );
     expect(
       await tickMorning(tasksHost(), new Date("2026-12-15T09:00:00Z"), "UTC", (text) =>
         pushed.push(text),
       ),
     ).toBeUndefined();
-    expect(pushed).toHaveLength(1);
-  });
-
-  it("releases only as many held suggestions as the day has room for, most urgent first", async () => {
-    await open(() => "NOTHING");
-    const marketing = await bot("Marketing", "look");
-    await db.insert(tasks).values(
-      [
-        ["Low", 0],
-        ["High", 2],
-        ["Normal A", 1],
-        ["Normal B", 1],
-      ].map(([title, rank], index) => ({
-        title: String(title),
-        rank: Number(rank),
-        held: true,
-        botId: marketing.id,
-        origin: "suggestion" as const,
-        createdAt: new Date(Date.UTC(2026, 11, 14, 9, index)),
-      })),
-    );
-
-    await tickMorning(tasksHost(), new Date("2026-12-15T08:05:00Z"), "UTC", () => {});
-
-    expect((await listed()).map((row) => row.title).sort()).toEqual([
-      "High",
-      "Normal A",
-      "Normal B",
-    ]);
+    expect(pushed).toEqual(["3 suggested"]);
   });
 
   it("sends no brief on a day with nothing to say, and none before the morning", async () => {
@@ -301,62 +489,6 @@ describe("a bot's check-in", () => {
     expect(pushed).toEqual([]);
   });
 
-  it("remembers why a suggestion was dismissed, and offers a 'Not now' one again after a week", async () => {
-    await open(() => SUGGESTION);
-    const marketing = await bot("Marketing", "look");
-    await check(marketing, NOON);
-    const [suggested] = await listed();
-
-    const dismissed = await call(`/tasks/${suggested!.id}/dismiss`, {
-      method: "POST",
-      json: { reason: "Not now" },
-    });
-
-    expect(dismissed.status).toBe(200);
-    await db
-      .update(tasks)
-      .set({ dismissedAt: new Date("2026-12-14T12:30:00Z") })
-      .where(eq(tasks.id, suggested!.id));
-    expect((await check(marketing, AFTERNOON)).outcome).toBe("repeat");
-    expect(asked[1]).toContain(
-      "Dismissed suggestions:\n- Draft the launch post (dismissed: Not now)",
-    );
-    await db
-      .update(tasks)
-      .set({ dismissedAt: new Date("2026-12-01T00:00:00Z") })
-      .where(eq(tasks.id, suggested!.id));
-    expect((await check(marketing, new Date("2026-12-14T17:05:00Z"))).outcome).toBe("suggested");
-    expect(
-      (await call(`/tasks/${suggested!.id}/dismiss`, { method: "POST", json: { reason: "Bad" } }))
-        .status,
-    ).toBe(400);
-  });
-
-  it("stops suggesting once six suggestions are held, without asking a model", async () => {
-    await open(() => SUGGESTION);
-    const marketing = await bot("Marketing", "look");
-    await db.insert(tasks).values(
-      ["One", "Two", "Three"].map((title) => ({
-        title,
-        botId: marketing.id,
-        origin: "suggestion" as const,
-        createdAt: new Date("2026-12-14T09:00:00Z"),
-      })),
-    );
-    await db.insert(tasks).values(
-      ["H1", "H2", "H3", "H4", "H5", "H6"].map((title) => ({
-        title,
-        held: true,
-        botId: marketing.id,
-        origin: "suggestion" as const,
-      })),
-    );
-
-    expect(await check(marketing, NOON)).toEqual({ outcome: "over_budget", followedUp: 0 });
-    expect(asked).toEqual([]);
-    expect(await listed()).toHaveLength(3);
-  });
-
   it("leaves a bot set to work only when asked alone", async () => {
     await open(() => SUGGESTION);
     await bot("Quiet", "ask");
@@ -365,25 +497,6 @@ describe("a bot's check-in", () => {
 
     expect(asked).toEqual([]);
     expect(await listed()).toEqual([]);
-  });
-
-  it("stops asking for the day after three check-ins found nothing", async () => {
-    await open(() => "NOTHING");
-    const marketing = await bot("Marketing", "look");
-    const at = (time: string) => new Date(`2026-12-${time}:05:00Z`);
-    const more = (title: string) => db.insert(tasks).values({ title, botId: marketing.id });
-
-    expect((await check(marketing, at("14T08"))).outcome).toBe("nothing");
-    await more("One");
-    expect((await check(marketing, at("14T11"))).outcome).toBe("nothing");
-    await more("Two");
-    expect((await check(marketing, at("14T14"))).outcome).toBe("nothing");
-    await more("Three");
-    expect((await check(marketing, at("14T17"))).outcome).toBe("backed_off");
-    expect(asked).toHaveLength(3);
-
-    expect((await check(marketing, at("15T08"))).outcome).toBe("nothing");
-    expect(asked).toHaveLength(4);
   });
 
   it("still follows up for a bot that works only when asked", async () => {

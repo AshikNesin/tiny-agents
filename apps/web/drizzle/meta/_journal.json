@@ -477,6 +477,13 @@
       "when": 1797570245004,
       "tag": "0067_handoff_dismissal",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 1797743230550,
+      "tag": "0068_suggestions_from_new_chat",
+      "breakpoints": true
     }
   ]
 }

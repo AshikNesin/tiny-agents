@@ -1,8 +1,15 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { announcePluginChange, onPluginChange } from "../bots/bots.events";
 import { botSelfStarts, db, tasks } from "../../db";
-import { offerAgain, selfStartLimit, type SelfStartKind } from "../../../shared/checkin";
+import {
+  EXPIRED_REASON,
+  SNOOZED_FOR_MS,
+  SNOOZE_REASON,
+  SUGGESTION_KEPT_MS,
+  selfStartLimit,
+  type SelfStartKind,
+} from "../../../shared/checkin";
 import { option } from "../options/options";
 import type { TaskStatus } from "../../../shared/machines/task";
 import type { TaskPriority } from "../../../shared/api/tasks";
@@ -26,7 +33,6 @@ export interface TaskRow {
   waitingFor: string | null;
   followedUpAt: Date | null;
   closeProposed: boolean;
-  rank: number;
 }
 
 export interface NewTask {
@@ -38,8 +44,6 @@ export interface NewTask {
   sourceKey?: string;
   botId?: string;
   origin?: TaskOrigin;
-  held?: boolean;
-  rank?: number;
 }
 
 export type TaskPatch = Partial<
@@ -84,7 +88,6 @@ function toRow(row: DbTask): TaskRow {
     waitingFor: row.waitingFor,
     followedUpAt: row.followedUpAt,
     closeProposed: row.closeProposed,
-    rank: row.rank,
   };
 }
 
@@ -93,11 +96,7 @@ export async function listTasks(filter: { status?: TaskStatus } = {}): Promise<T
     .select()
     .from(tasks)
     .where(
-      and(
-        isNull(tasks.dismissedAt),
-        eq(tasks.held, false),
-        filter.status ? eq(tasks.status, filter.status) : undefined,
-      ),
+      and(isNull(tasks.dismissedAt), filter.status ? eq(tasks.status, filter.status) : undefined),
     )
     .orderBy(asc(tasks.dueAt), desc(tasks.createdAt));
   return rows.map(toRow);
@@ -108,52 +107,51 @@ export interface Dismissed {
   reason: string | null;
 }
 
-export async function dismissedSuggestions(botId: string, now: Date): Promise<Dismissed[]> {
-  const rows = await db
-    .select({ title: tasks.title, reason: tasks.dismissReason, at: tasks.dismissedAt })
+export async function dismissedSuggestions(botId: string): Promise<Dismissed[]> {
+  return db
+    .select({ title: tasks.title, reason: tasks.dismissReason })
     .from(tasks)
     .where(and(eq(tasks.botId, botId), isNotNull(tasks.dismissedAt)))
     .orderBy(desc(tasks.dismissedAt))
     .limit(DISMISSED_KEPT);
-  return rows
-    .filter((row) => !offerAgain(row.reason, row.at, now))
-    .map((row) => ({ title: row.title, reason: row.reason }));
 }
 
 export async function suggestionsSince(since: Date): Promise<number> {
-  return db.$count(
-    tasks,
-    and(eq(tasks.origin, "suggestion"), eq(tasks.held, false), gte(tasks.createdAt, since)),
-  );
+  return db.$count(tasks, and(eq(tasks.origin, "suggestion"), gte(tasks.createdAt, since)));
 }
 
-export async function heldSuggestions(): Promise<{ botId: string | null; title: string }[]> {
-  return db
-    .select({ botId: tasks.botId, title: tasks.title })
-    .from(tasks)
-    .where(and(eq(tasks.held, true), isNull(tasks.dismissedAt)));
-}
-
-export async function releaseHeld(limit: number, now: Date): Promise<number> {
-  if (limit <= 0) return 0;
-  const rows = await db
-    .select({ id: tasks.id })
-    .from(tasks)
-    .where(and(eq(tasks.held, true), isNull(tasks.dismissedAt)))
-    .orderBy(desc(tasks.rank), asc(tasks.createdAt))
-    .limit(limit);
-  if (rows.length === 0) return 0;
-  await db
+export async function expireSuggestions(now: Date): Promise<number> {
+  const expired = await db
     .update(tasks)
-    .set({ held: false, createdAt: now })
+    .set({ dismissedAt: now, dismissReason: EXPIRED_REASON })
     .where(
-      inArray(
-        tasks.id,
-        rows.map((row) => row.id),
+      and(
+        eq(tasks.origin, "suggestion"),
+        isNull(tasks.conversationId),
+        isNull(tasks.dismissedAt),
+        ne(tasks.status, "done"),
+        lt(tasks.createdAt, new Date(now.getTime() - SUGGESTION_KEPT_MS)),
       ),
-    );
-  announceTasksChanged();
-  return rows.length;
+    )
+    .returning({ id: tasks.id });
+  announcedIf(expired.length > 0);
+  return expired.length;
+}
+
+export async function offerSnoozedAgain(now: Date): Promise<number> {
+  const back = await db
+    .update(tasks)
+    .set({ dismissedAt: null, dismissReason: null, createdAt: now })
+    .where(
+      and(
+        eq(tasks.dismissReason, SNOOZE_REASON),
+        isNull(tasks.conversationId),
+        lt(tasks.dismissedAt, new Date(now.getTime() - SNOOZED_FOR_MS)),
+      ),
+    )
+    .returning({ id: tasks.id });
+  announcedIf(back.length > 0);
+  return back.length;
 }
 
 export async function mayStartItself(since: Date): Promise<boolean> {
@@ -165,10 +163,14 @@ export async function recordSelfStart(botId: string, kind: SelfStartKind, at: Da
   await db.insert(botSelfStarts).values({ botId, kind, createdAt: at });
 }
 
-export async function dismissTask(id: string, reason: string | null): Promise<boolean> {
+export async function dismissTask(
+  id: string,
+  reason: string | null,
+  now: Date = new Date(),
+): Promise<boolean> {
   const dismissed = await db
     .update(tasks)
-    .set({ dismissedAt: new Date(), dismissReason: reason })
+    .set({ dismissedAt: now, dismissReason: reason })
     .where(and(eq(tasks.id, id), isNull(tasks.conversationId), isNotNull(tasks.botId)))
     .returning({ id: tasks.id });
   return announcedIf(dismissed.length > 0);
@@ -310,8 +312,6 @@ export async function createTask(input: NewTask): Promise<TaskRow> {
       completedAt: status === "done" ? new Date() : null,
       ...(input.botId ? { botId: input.botId } : {}),
       ...(input.origin ? { origin: input.origin } : {}),
-      ...(input.held ? { held: true } : {}),
-      ...(input.rank !== undefined ? { rank: input.rank } : {}),
       ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
     })
     .onConflictDoNothing(input.sourceKey ? { target: tasks.sourceKey } : undefined)

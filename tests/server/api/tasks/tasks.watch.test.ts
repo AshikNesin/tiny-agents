@@ -287,10 +287,19 @@ describe("the daily limit on turns bots start themselves", () => {
   });
 
   it("leaves a suggestion for the owner to start instead of starting it", async () => {
-    await open("SUGGEST: Draft the launch post\nWHY: You asked for it last week.");
+    await open("SUGGEST: Draft the launch post\nWHY: You asked and it is not done.\nFROM: 1");
     const botId = await bot("Marketing", "prepare");
     await spend(botId, 20);
     const row = (await db.query.bots.findFirst({ where: (b, { eq: is }) => is(b.id, botId) }))!;
+    const sent = await call(`/bots/${botId}/messages`, {
+      method: "POST",
+      json: { requestId: "self-start-limit-ask", text: "Draft the launch post sometime" },
+    });
+    expect(sent.status).toBeLessThan(300);
+    await until(async () => {
+      const chat = await tasksHost().runtime.readChat(Number(row.conversationId));
+      return !chat.busy && chat.messages.at(-1)?.role === "assistant";
+    }, "the bot to answer in its chat");
 
     await checkIn(tasksHost(), { ...row, autonomy: "prepare" }, EVENING, "UTC");
 
