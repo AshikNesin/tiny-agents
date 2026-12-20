@@ -1,6 +1,6 @@
 # ADR 0088: A task is handed work with its own thread
 
-- Status: **accepted**, the Native worker and the code thread parts are removed by the move to T3 Code only ([Code](../features/code.md)) (amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): "Always allow" and vault grants work on a task; amended by 0100, removed in d46b2002: code work goes to T3 Code by default, not only complex work; the Home bot is superseded by [0103](0103-no-fallback-bot-the-owner-picks-a-default.md): no bot is ever created, and unmatched work goes to the owner's default bot)
+- Status: **accepted**, the Native worker and the code thread parts are removed by the move to T3 Code only ([Code](../features/code.md)) (amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): "Always allow" and vault grants work on a task; amended by 0100, removed in d46b2002: code work goes to T3 Code by default, not only complex work; the Home bot is superseded by [0103](0103-no-fallback-bot-the-owner-picks-a-default.md): no bot is ever created, and unmatched work goes to the owner's default bot; amended by [0117](0117-a-task-thread-streams-and-reports-once.md): a stopped or failed reply is not a result, and not every turn reports to the chat)
 - Date: 2026-12-13
 
 ## Context

@@ -111,6 +111,7 @@ names the removing commit in plain text instead of a link.
 | 0114 | [Coding work can run in the sandbox, as one checked conversation](0114-coding-work-can-run-in-the-sandbox.md)                                               | accepted (amends 0101, 0113)                                                   |
 | 0115 | [Logs export over OTLP, set up in Settings or the standard env](0115-logs-export-over-otlp-from-settings.md)                                                | accepted                                                                       |
 | 0116 | [A suggestion comes from one new owner message, read once](0116-a-suggestion-comes-from-one-new-owner-message.md)                                           | accepted                                                                       |
+| 0117 | [A task's thread streams, a stopped reply is not a result, and a task reports once](0117-a-task-thread-streams-and-reports-once.md)                         | accepted (amends 0088, 0089)                                                   |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                                    |
 
