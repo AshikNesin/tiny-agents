@@ -16,7 +16,7 @@ runs:
           arch=x64
         fi
         echo "arch=$arch" >> "$GITHUB_OUTPUT"
-        echo "Runner $RUNNER_ARCH; JDK ${arch:-for the runner's own architecture}"
+        echo "Runner $RUNNER_ARCH, JDK architecture: ${arch:-same as the runner}"
 
     - name: Set up JDK
       uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
