@@ -49,8 +49,6 @@ export const tasks = sqliteTable(
     dismissReason: text("dismiss_reason"),
     followedUpAt: ms("followed_up_at"),
     closeProposed: bool("close_proposed").notNull().default(false),
-    held: bool("held").notNull().default(false),
-    rank: integer("rank").notNull().default(0),
     hookTokenHash: text("hook_token_hash").unique(),
     hookMadeAt: ms("hook_made_at"),
     ...timestamps,
@@ -103,9 +101,8 @@ export const botCheckins = sqliteTable("bot_checkins", {
   botId: text("bot_id")
     .primaryKey()
     .references(() => bots.id, { onDelete: "cascade" }),
-  digest: text("digest").notNull(),
+  seenAt: integer("seen_at").notNull().default(0),
   outcome: text("outcome").$type<CheckinOutcome>().notNull(),
-  quiet: integer("quiet").notNull().default(0),
   checkedAt: ms("checked_at").notNull(),
 });
 

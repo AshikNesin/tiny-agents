@@ -6,32 +6,28 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 
 export type CheckinOutcome =
-  | "unchanged"
+  | "nothing_new"
+  | "unsettled"
   | "nothing"
   | "suggested"
   | "repeat"
+  | "ungrounded"
   | "over_budget"
-  | "held"
-  | "no_model"
-  | "backed_off";
+  | "no_model";
 
 const CHECKIN_HOURS = [8, 11, 14, 17, 20] as const;
 export const SUGGESTIONS_PER_DAY = 3;
 export const FOLLOW_UP_AFTER_MS = 20 * 60 * 60 * 1000;
 export const FOLLOW_UPS_PER_CHECKIN = 2;
-export const QUIET_AFTER = 3;
-export const HELD_MAX = 6;
+export const SETTLED_AFTER_MS = 30 * 60 * 1000;
+const EXCHANGE_LINES = 24;
 export const DISMISS_REASONS = ["Not relevant", "Already done", "Not now"] as const;
 export type DismissReason = (typeof DISMISS_REASONS)[number];
-const NOT_NOW_MS = 7 * 24 * 60 * 60 * 1000;
-
-export function offerAgain(reason: string | null, dismissedAt: Date | null, now: Date): boolean {
-  return (
-    reason === "Not now" &&
-    dismissedAt !== null &&
-    now.getTime() - dismissedAt.getTime() >= NOT_NOW_MS
-  );
-}
+export const HANDLED_REASON: DismissReason = "Already done";
+export const SNOOZE_REASON: DismissReason = "Not now";
+export const EXPIRED_REASON = "Expired";
+export const SNOOZED_FOR_MS = 7 * 24 * 60 * 60 * 1000;
+export const SUGGESTION_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 const SELF_STARTS_PER_DAY = 20;
 const SELF_STARTS_MAX = 500;
 
@@ -68,29 +64,51 @@ export function startOfLocalDay(now: Date, timeZone: string): Date {
   return dayjs(now).tz(timeZone).startOf("day").toDate();
 }
 
-export type Verdict =
-  | { kind: "nothing" }
-  | { kind: "suggest"; title: string; why: string; rank: number };
+export interface ExchangeLine {
+  id: string;
+  who: "owner" | "bot";
+  text: string;
+  at: number;
+}
 
-const RANKS: Record<string, number> = { low: 0, normal: 1, high: 2 };
+export interface Exchange {
+  lines: ExchangeLine[];
+  through: number;
+}
+
+export function exchangeAfter(lines: readonly ExchangeLine[], seenAt: number): Exchange {
+  const fresh = lines.filter((line) => line.at > seenAt);
+  return {
+    lines: fresh.slice(-EXCHANGE_LINES),
+    through: fresh.at(-1)?.at ?? seenAt,
+  };
+}
+
+export interface Verdict {
+  handled: number[];
+  suggest: { title: string; why: string; from: number } | null;
+}
 
 const TITLE_CHARS = 120;
 const WHY_CHARS = 300;
 
 export function parseVerdict(reply: string): Verdict {
-  const lines = reply
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const title = /^SUGGEST:\s*(.+)$/i.exec(lines[0] ?? "")?.[1]?.trim();
-  if (!title) return { kind: "nothing" };
-  const why = /^WHY:\s*(.+)$/i.exec(lines[1] ?? "")?.[1]?.trim() ?? "";
-  const urgency = /^URGENCY:\s*(\w+)/i.exec(lines[2] ?? "")?.[1]?.toLowerCase() ?? "normal";
+  const lines = reply.split("\n").map((line) => line.trim());
+  const field = (name: string) =>
+    lines
+      .map((line) => new RegExp(`^${name}:\\s*(.+)$`, "i").exec(line)?.[1]?.trim())
+      .find((value) => value !== undefined);
+  const handled = [...(field("HANDLED") ?? "").matchAll(/\d+/g)].map((match) => Number(match[0]));
+  const title = field("SUGGEST");
+  const from = Number(/\d+/.exec(field("FROM") ?? "")?.[0]);
+  if (!title || !Number.isInteger(from)) return { handled, suggest: null };
   return {
-    kind: "suggest",
-    title: title.slice(0, TITLE_CHARS),
-    why: why.slice(0, WHY_CHARS),
-    rank: RANKS[urgency] ?? 1,
+    handled,
+    suggest: {
+      title: title.slice(0, TITLE_CHARS),
+      why: (field("WHY") ?? "").slice(0, WHY_CHARS),
+      from,
+    },
   };
 }
 

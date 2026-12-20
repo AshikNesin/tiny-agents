@@ -225,18 +225,19 @@ const SUGGESTION_KEY = "suggestion";
 
 export async function suggestTask(
   host: TasksHost,
-  input: { botId: string; title: string; why: string; rank: number; start: boolean; held: boolean },
+  input: { botId: string; title: string; description: string; sourceKey: string; start: boolean },
 ): Promise<TaskRow> {
   const row = await createTask({
     title: input.title,
-    description: input.why,
+    description: input.description,
     status: input.start ? "in_progress" : "todo",
     botId: input.botId,
     origin: SUGGESTION_KEY,
-    rank: input.rank,
-    held: input.held,
+    sourceKey: input.sourceKey,
   });
-  if (input.start) await start(host, row, input.botId, requestText(row));
+  if (input.start && row.conversationId === null) {
+    await start(host, row, input.botId, requestText(row));
+  }
   return row;
 }
 
@@ -325,7 +326,7 @@ async function reportFinding(watch: TaskRow & { botId: string }, finding: string
   const title = taskTitle(finding);
   const known = [
     ...(await listTasks()).filter((row) => row.botId === watch.botId).map((row) => row.title),
-    ...(await dismissedSuggestions(watch.botId, new Date())).map((item) => item.title),
+    ...(await dismissedSuggestions(watch.botId)).map((item) => item.title),
   ];
   if (known.some((other) => sameTitle(other, title))) return;
   const [first = "", ...more] = finding.trim().split("\n");

@@ -1,23 +1,25 @@
-import { createHash } from "node:crypto";
 import { eq, isNotNull } from "drizzle-orm";
 import { createNamespaceKv } from "@groot/core/kv";
 import { logger } from "@groot/core/logger";
 import { registerJobHandler } from "@groot/jobs/server/worker";
 import { scheduleJob } from "@groot/jobs/server/queue";
+import type { ChatMessage } from "@tiny-agents/agent";
 import { app } from "../../app-root";
 import { botCheckins, bots, db } from "../../db";
 import {
   FOLLOW_UPS_PER_CHECKIN,
   FOLLOW_UP_AFTER_MS,
-  HELD_MAX,
-  QUIET_AFTER,
+  HANDLED_REASON,
+  SETTLED_AFTER_MS,
   SUGGESTIONS_PER_DAY,
   checkinDue,
+  exchangeAfter,
   latestSlot,
   parseVerdict,
   sameTitle,
   startOfLocalDay,
   type CheckinOutcome,
+  type ExchangeLine,
 } from "../../../shared/checkin";
 import { startsItsWork, type Autonomy } from "../../../shared/autonomy";
 import { briefOf } from "../../../shared/brief";
@@ -25,12 +27,13 @@ import { conversationRef } from "../bots/bots.conversation";
 import { notifyMorningBrief } from "../notifications/notifications.wiring";
 import { ownerTimeZone } from "../routines/routines.schedule";
 import {
+  dismissTask,
   dismissedSuggestions,
-  heldSuggestions,
+  expireSuggestions,
   listTasks,
   mayStartItself,
+  offerSnoozedAgain,
   recordSelfStart,
-  releaseHeld,
   suggestionsSince,
   type TaskRow,
 } from "./tasks.service";
@@ -40,21 +43,26 @@ import { followUp, lookAgain, suggestTask, type TasksHost } from "./tasks.work";
 const CHECKIN_JOB = "tasks-checkin";
 const EVERY_TEN_MINUTES = "*/10 * * * *";
 const JUDGE_TIMEOUT_MS = 20_000;
-const SAID_KEPT = 6;
-const SAID_CHARS = 300;
+const LINE_CHARS = 400;
+const QUOTE_CHARS = 200;
+const TOOLS_NAMED = 5;
 const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
 const PROMPT_CHARS = 2_000;
 
 const SYSTEM =
-  "You are a bot checking your own area for the owner, unasked. You are given your " +
-  "instructions, your open tasks, what you finished lately, what the owner said to you " +
-  "lately and suggestions the owner already dismissed. Decide whether one piece of work is " +
-  "worth suggesting now. Suggest only work the owner asked for or clearly needs, that is not " +
-  "already an open task, and that was not dismissed. A dismissed suggestion may carry the " +
-  "owner's reason; do not suggest anything like it again. When nothing qualifies, reply with " +
-  "only NOTHING. Otherwise reply with exactly three lines: `SUGGEST: <a short task title>`, " +
-  "`WHY: <one sentence saying what makes it worth doing now>` and " +
-  "`URGENCY: <high, normal or low>`.";
+  "You are a bot reading the new part of your own chat with the owner, after it went quiet, " +
+  "to find work that was left undone. You are given your instructions, your open suggestions " +
+  "(numbered S1, S2, ...), your other tasks, suggestions the owner dismissed, and the new chat " +
+  "as numbered lines. Reply in this order. First, if the new chat shows that an open " +
+  "suggestion was done, answered or is no longer wanted, name each such one on a single line: " +
+  "`HANDLED: S1, S3`. Then decide whether one owner line asks for, or clearly needs, work " +
+  "that is still undone. Work you already answered or carried out in the chat is done: never " +
+  "suggest it. Never suggest what is already an open suggestion or task, what was finished, " +
+  "or anything like a dismissed suggestion. Never suggest work from your instructions alone: " +
+  "a suggestion must come from an owner line. If one qualifies, add exactly three lines: " +
+  "`SUGGEST: <a short task title>`, `WHY: <one sentence saying what is still undone>` and " +
+  "`FROM: <the number of the owner line it comes from>`. If none qualifies, add the single " +
+  "line NOTHING.";
 
 interface CheckinBot {
   id: string;
@@ -65,79 +73,83 @@ interface CheckinBot {
   autonomy: Exclude<Autonomy, "ask">;
 }
 
-interface Gathered {
-  open: { title: string; state: string; waitingFor: string | null }[];
-  finished: string[];
-  dismissed: string[];
-  said: string[];
+const clip = (text: string, chars: number) =>
+  text.length > chars ? `${text.slice(0, chars - 1).trimEnd()}…` : text;
+
+function lineOf(message: ChatMessage): ExchangeLine | undefined {
+  if (message.quiet || message.peer) return undefined;
+  const text = message.text.trim();
+  if (message.role === "user") {
+    return text ? { id: message.id, who: "owner", text, at: message.createdAt } : undefined;
+  }
+  if (message.role !== "assistant" || message.status === "streaming") return undefined;
+  const tools = [...new Set((message.toolCalls ?? []).map((call) => call.name))];
+  const used = tools.length ? ` [tools used: ${tools.slice(0, TOOLS_NAMED).join(", ")}]` : "";
+  const said = message.status === "error" ? "(the reply failed)" : text;
+  return said || used
+    ? { id: message.id, who: "bot", text: `${said}${used}`.trim(), at: message.createdAt }
+    : undefined;
 }
 
-async function gather(host: TasksHost, bot: CheckinBot, now: Date): Promise<Gathered> {
+interface Known {
+  suggestions: { id: string; title: string }[];
+  open: { title: string; state: string }[];
+  finished: string[];
+  dismissed: { title: string; reason: string | null }[];
+}
+
+async function knownWork(host: TasksHost, bot: CheckinBot, now: Date): Promise<Known> {
   const rows = (await listTasks()).filter((row) => row.botId === bot.id);
   const views = await viewTasks(rows, host.runtime);
-  const chat = await host.runtime.readChat(conversationRef(bot.conversationId));
   return {
+    suggestions: views
+      .filter((task) => task.state === "suggested")
+      .map((task) => ({ id: task.id, title: task.title })),
     open: views
-      .filter((task) => task.state !== "done")
-      .map((task) => ({ title: task.title, state: task.state, waitingFor: task.waitingFor })),
+      .filter((task) => task.state !== "done" && task.state !== "suggested")
+      .map((task) => ({ title: task.title, state: task.state })),
     finished: views
       .filter(
         (task) =>
           task.completedAt !== null && now.getTime() - task.completedAt.getTime() < RECENT_MS,
       )
       .map((task) => task.title),
-    dismissed: (await dismissedSuggestions(bot.id, now)).map((item) =>
-      item.reason ? `${item.title} (dismissed: ${item.reason})` : item.title,
-    ),
-    said: chat.messages
-      .filter((message) => message.role === "user" && !message.peer && message.text.trim())
-      .slice(-SAID_KEPT)
-      .map((message) => message.text.trim().slice(0, SAID_CHARS)),
+    dismissed: await dismissedSuggestions(bot.id),
   };
-}
-
-function digestOf(gathered: Gathered): string {
-  return createHash("sha256").update(JSON.stringify(gathered)).digest("hex");
 }
 
 const list = (lines: string[]) =>
   lines.length ? lines.map((line) => `- ${line}`).join("\n") : "- none";
 
-function judgePrompt(bot: CheckinBot, gathered: Gathered): string {
+function judgePrompt(bot: CheckinBot, known: Known, lines: readonly ExchangeLine[]): string {
   return [
     `Your name: ${bot.name}`,
     `Your instructions:\n${bot.systemPrompt.trim().slice(0, PROMPT_CHARS) || "none"}`,
-    `Open tasks:\n${list(
-      gathered.open.map(
-        (task) =>
-          `${task.title} (${task.state}${task.waitingFor ? `, waiting on ${task.waitingFor}` : ""})`,
+    `Open suggestions:\n${list(known.suggestions.map((task, index) => `S${index + 1}: ${task.title}`))}`,
+    `Your other open tasks:\n${list(known.open.map((task) => `${task.title} (${task.state})`))}`,
+    `Finished in the last week:\n${list(known.finished)}`,
+    `Dismissed suggestions:\n${list(
+      known.dismissed.map((item) =>
+        item.reason ? `${item.title} (dismissed: ${item.reason})` : item.title,
       ),
     )}`,
-    `Finished in the last week:\n${list(gathered.finished)}`,
-    `What the owner said to you lately:\n${list(gathered.said)}`,
-    `Dismissed suggestions:\n${list(gathered.dismissed)}`,
+    `The new chat:\n${lines
+      .map(
+        (line, index) =>
+          `${index + 1}. ${line.who === "owner" ? "Owner" : "You"}: ${clip(line.text, LINE_CHARS)}`,
+      )
+      .join("\n")}`,
   ].join("\n\n");
 }
 
-async function record(
-  botId: string,
-  digest: string,
-  outcome: CheckinOutcome,
-  quiet: number,
-  now: Date,
-) {
+async function record(botId: string, seenAt: number, outcome: CheckinOutcome, now: Date) {
   await db
     .insert(botCheckins)
-    .values({ botId, digest, outcome, quiet, checkedAt: now })
+    .values({ botId, seenAt, outcome, checkedAt: now })
     .onConflictDoUpdate({
       target: botCheckins.botId,
-      set: { digest, outcome, quiet, checkedAt: now },
+      set: { seenAt, outcome, checkedAt: now },
     });
-}
-
-function quietAfter(outcome: CheckinOutcome, before: number): number {
-  if (outcome === "nothing") return before + 1;
-  return outcome === "suggested" ? 0 : before;
 }
 
 async function followThrough(
@@ -180,45 +192,58 @@ export async function checkIn(
   }
   const dayStart = startOfLocalDay(now, timeZone);
   const followedUp = await followThrough(host, bot, now, dayStart);
-  const gathered = await gather(host, bot, now);
-  const digest = digestOf(gathered);
-  const done = async (outcome: CheckinOutcome, kept = digest): Promise<CheckinResult> => {
-    await record(bot.id, kept, outcome, quietAfter(outcome, last?.quiet ?? 0), now);
+  const seenAt = last?.seenAt ?? 0;
+  const done = async (outcome: CheckinOutcome, seen = seenAt): Promise<CheckinResult> => {
+    await record(bot.id, seen, outcome, now);
     return { outcome, followedUp };
   };
-  if (last?.digest === digest) return done("unchanged");
-  const unseen = last?.digest ?? "";
-  if (last && last.quiet >= QUIET_AFTER && last.checkedAt >= dayStart) {
-    return done("backed_off", unseen);
+
+  const chat = await host.runtime.readChat(conversationRef(bot.conversationId));
+  const { lines, through } = exchangeAfter(
+    chat.messages.flatMap((message) => lineOf(message) ?? []),
+    seenAt,
+  );
+  if (!lines.some((line) => line.who === "owner")) return done("nothing_new", through);
+  if (chat.busy || now.getTime() - through < SETTLED_AFTER_MS) {
+    return { outcome: "unsettled", followedUp };
   }
-  const overBudget = (await suggestionsSince(dayStart)) >= SUGGESTIONS_PER_DAY;
-  const held = await heldSuggestions();
-  if (overBudget && held.length >= HELD_MAX) return done("over_budget", unseen);
+  if ((await suggestionsSince(dayStart)) >= SUGGESTIONS_PER_DAY) return done("over_budget");
+
+  const known = await knownWork(host, bot, now);
   const reply = await host.sideCaller?.complete({
     role: "chat_title",
     system: SYSTEM,
-    user: judgePrompt(bot, gathered),
+    user: judgePrompt(bot, known, lines),
     timeoutMs: JUDGE_TIMEOUT_MS,
     label: "bot check-in",
     ...(bot.modelId ? { botModelId: bot.modelId } : {}),
   });
-  if (reply === undefined) return done("no_model", unseen);
+  if (reply === undefined) return done("no_model");
   const verdict = parseVerdict(reply);
-  if (verdict.kind === "nothing") return done("nothing");
-  const known = [
-    ...gathered.open.map((task) => task.title),
-    ...(await dismissedSuggestions(bot.id, now)).map((item) => item.title),
-    ...held.map((item) => item.title),
-  ];
-  if (known.some((title) => sameTitle(title, verdict.title))) return done("repeat");
-  if (overBudget) {
-    await suggestTask(host, { ...verdict, botId: bot.id, start: false, held: true });
-    return done("held");
+  for (const number of new Set(verdict.handled)) {
+    const handled = known.suggestions[number - 1];
+    if (handled) await dismissTask(handled.id, HANDLED_REASON, now);
   }
+  if (!verdict.suggest) return done("nothing", through);
+  const source = lines[verdict.suggest.from - 1];
+  if (source?.who !== "owner") return done("ungrounded", through);
+  const { title, why } = verdict.suggest;
+  const taken = [
+    ...known.suggestions.map((task) => task.title),
+    ...known.open.map((task) => task.title),
+    ...known.dismissed.map((item) => item.title),
+  ];
+  if (taken.some((other) => sameTitle(other, title))) return done("repeat", through);
   const start = startsItsWork(bot.autonomy) && (await mayStartItself(dayStart));
-  await suggestTask(host, { ...verdict, botId: bot.id, start, held: false });
+  await suggestTask(host, {
+    botId: bot.id,
+    title,
+    description: `${why}\n\nFrom your chat: "${clip(source.text, QUOTE_CHARS)}"`.trim(),
+    sourceKey: `suggestion:${bot.id}:${source.id}`,
+    start,
+  });
   if (start) await recordSelfStart(bot.id, "suggestion", now);
-  return done("suggested", digestOf(await gather(host, bot, now)));
+  return done("suggested", through);
 }
 
 export async function tickWatches(
@@ -263,6 +288,8 @@ export async function tickCheckins(
     })
     .from(bots)
     .where(isNotNull(bots.modelId));
+  await offerSnoozedAgain(now);
+  await expireSuggestions(now);
   for (const row of rows) {
     try {
       if (row.autonomy === "ask") {
@@ -292,8 +319,6 @@ export async function tickMorning(
   const day = dayStart.toISOString();
   if ((await briefs().get<string>(BRIEF_DAY)) === day) return undefined;
   await briefs().set(BRIEF_DAY, day);
-  const room = SUGGESTIONS_PER_DAY - (await suggestionsSince(dayStart));
-  await releaseHeld(room, now);
   const text = briefOf(await viewTasks(await listTasks(), host.runtime), now.getTime());
   if (text) notify(text, day);
   return text;
