@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.15
+
+### Patch Changes
+
+- Suggested tasks line up again: the dot and bot name sit on the title's first line, Start and Dismiss sit under the title, and the reasons open from a ▾ beside Dismiss instead of a Why… button. Also fixes the build error that stopped every app release since 0.33.12.
+
 ## 0.33.14
 
 ### Patch Changes

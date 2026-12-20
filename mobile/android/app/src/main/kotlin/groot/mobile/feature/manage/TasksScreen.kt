@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -38,6 +39,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -365,14 +369,25 @@ private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>,
     }
 }
 
-private val TaskTextIndent = Dims.icon + S.md
+private val TaskTextIndent: Dp
+    @Composable @ReadOnlyComposable
+    get() = Dims.icon + S.md
 
 @Composable
 private fun SuggestionButtons(task: OwnerTask, actions: TaskListActions) {
-    Row(Modifier.padding(start = TaskTextIndent, bottom = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
+    Row(
+        Modifier.padding(start = TaskTextIndent, bottom = S.md),
+        horizontalArrangement = Arrangement.spacedBy(S.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         PrimaryButton("Start", onClick = { actions.onStart(task) })
         SecondaryButton("Dismiss", onClick = { actions.onDismiss(task, null) })
-        SecondaryButton("Why…", onClick = { actions.onDismissWithReason(task) })
+        IconBtn(
+            AppIcons.ChevronDown,
+            label = "Dismiss with a reason",
+            onClick = { actions.onDismissWithReason(task) },
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -501,10 +516,10 @@ private fun TaskRow(task: OwnerTask, actions: TaskListActions) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = { actions.onOpen(task) }).padding(vertical = S.md),
         horizontalArrangement = Arrangement.spacedBy(S.md),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         if (task.botId != null && !done) {
-            Box(Modifier.size(Dims.icon), contentAlignment = Alignment.Center) {
+            Box(Modifier.height(firstLineHeight()).width(Dims.icon), contentAlignment = Alignment.Center) {
                 StatusDot(
                     when (task.state) {
                         "needs_you" -> Accents.warning
@@ -517,6 +532,7 @@ private fun TaskRow(task: OwnerTask, actions: TaskListActions) {
         } else {
             Box(
                 Modifier
+                    .padding(top = (firstLineHeight() - Dims.icon) / 2)
                     .size(Dims.icon)
                     .clip(CircleShape)
                     .background(if (done) MaterialTheme.colorScheme.onSurfaceVariant else Color.Transparent)
@@ -545,7 +561,13 @@ private fun TaskRow(task: OwnerTask, actions: TaskListActions) {
             }
         }
         if (task.botName != null) {
-            Text(task.botName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Box(Modifier.height(firstLineHeight()), contentAlignment = Alignment.CenterStart) {
+                Text(task.botName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
         }
     }
 }
+
+@Composable
+@ReadOnlyComposable
+private fun firstLineHeight(): Dp = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
