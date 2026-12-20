@@ -457,6 +457,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/tasks/:id/messages"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/:id/stream"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/tasks/:id/thread"
   },
   {

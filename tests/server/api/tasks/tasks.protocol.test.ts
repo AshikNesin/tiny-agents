@@ -6,7 +6,7 @@ import {
   splitReply,
   startText,
   taskRequestId,
-} from "../../../../apps/web/src/server/api/tasks/tasks.protocol";
+} from "../../../../apps/web/src/shared/task-protocol";
 
 const NOON = new Date("2026-12-14T12:00:00Z");
 

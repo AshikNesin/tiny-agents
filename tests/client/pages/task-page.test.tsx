@@ -8,10 +8,19 @@ import { TaskPage } from "@/pages/tasks/TaskPage";
 import { useBotsStore } from "@/store/bots";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
-import type { Task, TaskThread, TaskThreadMessage } from "../../../apps/web/src/shared/api/tasks";
-import { fakeApi } from "../fakes/api";
+import { taskThreads } from "@/store/task-threads";
+import {
+  taskStreams,
+  type Task,
+  type TaskThread,
+  type TaskThreadMessage,
+} from "../../../apps/web/src/shared/api/tasks";
+import { ApiFailure, fakeApi } from "../fakes/api";
 import { handoff, pull } from "../fakes/handoff";
+import { openingWith, streamAt } from "../fakes/sse";
 import { AppQueryProvider } from "../query-provider";
+
+vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 let api: ReturnType<typeof fakeApi>;
 
@@ -104,7 +113,14 @@ function said(
 }
 
 const threadIs = (thread: Omit<TaskThread, "queued"> & { queued?: TaskThread["queued"] }) =>
-  api.get("/tasks/:id/thread", () => ({ queued: [], ...thread }));
+  openingWith(
+    taskStreams.thread,
+    { id: "t9" },
+    {
+      type: "snapshot",
+      state: { messages: thread.messages, busy: thread.busy, queued: thread.queued ?? [] },
+    },
+  );
 
 function Home() {
   return <p>home{useLocation().search}</p>;
@@ -129,6 +145,7 @@ describe("a task's page", () => {
   beforeEach(() => {
     fireEvent.pointerDown(document.body);
     api = fakeApi();
+    taskThreads.drop("t9");
     api.get("/capabilities", () => ({
       capabilities: [{ name: "Web", tools: [{ name: "web_search", label: "Searched the web" }] }],
     }));
@@ -353,9 +370,58 @@ describe("a task's page", () => {
 
     await waitFor(() =>
       expect(api.sent("POST", "/tasks/t9/reply").map((request) => request.body)).toEqual([
-        { text: "Make it the 11am", whenBusy: "steer" },
+        { requestId: expect.any(String), text: "Make it the 11am", whenBusy: "steer" },
       ]),
     );
+  });
+
+  it("shows the owner's reply at once, then the bot's answer as it is written", async () => {
+    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    threadIs({ messages: [said("assistant", "e2", "Booked the 9am")], waits: [], busy: false });
+    let accept = (_task: Task) => {};
+    api.post("/tasks/:id/reply", () => new Promise<Task>((resolve) => (accept = resolve)));
+    const user = userEvent.setup();
+    mount();
+    await user.type(
+      await screen.findByPlaceholderText("Reply to this task"),
+      "Make it the 11am{Enter}",
+    );
+
+    const thread = screen.getByTestId("task-thread");
+    expect(await within(thread).findByText("Make it the 11am")).toBeInTheDocument();
+    const [sent] = api.sent("POST", "/tasks/t9/reply");
+    const { requestId } = sent!.body as { requestId: string };
+
+    const live = streamAt(taskStreams.thread, { id: "t9" });
+    live.send(
+      { type: "upsert", message: { ...said("user", "e3", "Make it the 11am"), requestId } },
+      { type: "busy", busy: true },
+      { type: "upsert", message: { ...said("assistant", "e4", ""), status: "streaming" } },
+      { type: "delta", id: "e4", text: "Moved you to " },
+    );
+    expect(await within(thread).findByText("Moved you to")).toBeInTheDocument();
+    expect(within(thread).getAllByText("Make it the 11am")).toHaveLength(1);
+    live.send({ type: "delta", id: "e4", text: "the 11am." });
+    expect(await within(thread).findByText("Moved you to the 11am.")).toBeInTheDocument();
+    await act(async () => accept(handed()));
+  });
+
+  it("says why a reply was refused, takes it back out of the thread and keeps it in the box", async () => {
+    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.post("/tasks/:id/reply", () => {
+      throw new ApiFailure(409, "The bot is gone");
+    });
+    const user = userEvent.setup();
+    mount();
+    const box = await screen.findByPlaceholderText("Reply to this task");
+
+    await user.type(box, "Window seat please{Enter}");
+
+    expect(await screen.findByText("The bot is gone")).toBeInTheDocument();
+    await waitFor(() => expect(box).toHaveValue("Window seat please"));
+    expect(within(screen.getByTestId("task-thread")).queryByText("Window seat please")).toBeNull();
+    await user.clear(box);
   });
 
   it("shows a reply held while the bot works, and cancels or edits it", async () => {
@@ -431,7 +497,12 @@ describe("a task's page", () => {
 
     await waitFor(() =>
       expect(api.sent("POST", "/tasks/t9/reply").map((request) => request.body)).toEqual([
-        { text: "Here is the ticket", attachments: ["a".repeat(24)], whenBusy: "steer" },
+        {
+          requestId: expect.any(String),
+          text: "Here is the ticket",
+          attachments: ["a".repeat(24)],
+          whenBusy: "steer",
+        },
       ]),
     );
   });
@@ -551,7 +622,7 @@ describe("a task's page", () => {
 
     await waitFor(() =>
       expect(api.sent("POST", "/tasks/t9/reply").map((request) => request.body)).toEqual([
-        { text: "Clear old snapshots", whenBusy: "steer" },
+        { requestId: expect.any(String), text: "Clear old snapshots", whenBusy: "steer" },
       ]),
     );
   });

@@ -91,12 +91,18 @@ function toRow(row: DbTask): TaskRow {
   };
 }
 
-export async function listTasks(filter: { status?: TaskStatus } = {}): Promise<TaskRow[]> {
+export async function listTasks(
+  filter: { status?: TaskStatus; botId?: string } = {},
+): Promise<TaskRow[]> {
   const rows = await db
     .select()
     .from(tasks)
     .where(
-      and(isNull(tasks.dismissedAt), filter.status ? eq(tasks.status, filter.status) : undefined),
+      and(
+        isNull(tasks.dismissedAt),
+        filter.status ? eq(tasks.status, filter.status) : undefined,
+        filter.botId ? eq(tasks.botId, filter.botId) : undefined,
+      ),
     )
     .orderBy(asc(tasks.dueAt), desc(tasks.createdAt));
   return rows.map(toRow);
@@ -177,7 +183,7 @@ export async function dismissTask(
 }
 
 export interface TaskWork {
-  conversationId?: string;
+  conversationId?: string | null;
   followedUpAt?: Date;
   result?: string | null;
   trouble?: string | null;

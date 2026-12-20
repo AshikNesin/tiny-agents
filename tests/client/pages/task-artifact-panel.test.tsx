@@ -1,16 +1,24 @@
 import React from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { TaskPage } from "@/pages/tasks/TaskPage";
 import { useArtifactPanel } from "@/store/artifacts";
 import { useBotsStore } from "@/store/bots";
 import type { ArtifactDetail, ArtifactVersion } from "../../../apps/web/src/shared/api/artifacts";
-import type { Task, TaskThreadMessage } from "../../../apps/web/src/shared/api/tasks";
+import { taskThreads } from "@/store/task-threads";
+import {
+  taskStreams,
+  type Task,
+  type TaskThreadMessage,
+} from "../../../apps/web/src/shared/api/tasks";
 import { fakeApi } from "../fakes/api";
+import { openingWith } from "../fakes/sse";
 import { AppQueryProvider } from "../query-provider";
+
+vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 const at = "2026-10-01T00:00:00.000Z";
 
@@ -113,22 +121,30 @@ describe("an artifact opened from a task's thread", () => {
   beforeEach(() => {
     const api = fakeApi();
     api.get("/tasks", () => [TASK]);
-    api.get("/tasks/:id/thread", () => ({
-      messages: [
-        {
-          id: "m1",
-          role: "user",
-          text: "Compare pgvector and Qdrant",
-          status: "done",
-          createdAt: 1,
-          failed: false,
-          tools: [],
+    taskThreads.drop(TASK.id);
+    openingWith(
+      taskStreams.thread,
+      { id: TASK.id },
+      {
+        type: "snapshot",
+        state: {
+          messages: [
+            {
+              id: "m1",
+              role: "user",
+              text: "Compare pgvector and Qdrant",
+              status: "done",
+              createdAt: 1,
+              failed: false,
+              tools: [],
+            },
+            WROTE,
+          ],
+          busy: false,
+          queued: [],
         },
-        WROTE,
-      ],
-      waits: [],
-      busy: false,
-    }));
+      },
+    );
     api.get("/capabilities", () => ({ capabilities: [] }));
     api.get("/bots/:id/tools", () => []);
     api.get("/skills", () => []);

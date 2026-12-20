@@ -97,6 +97,20 @@
       "defaultEnabled": false
     },
     {
+      "event": "task.failed",
+      "label": "Task went wrong",
+      "description": "A task a bot was working on hit a problem while its page was closed.",
+      "category": "notify",
+      "defaultEnabled": true
+    },
+    {
+      "event": "task.ready",
+      "label": "Task ready for review",
+      "description": "A bot finished a task and it waits for your review, while its page was closed.",
+      "category": "notify",
+      "defaultEnabled": false
+    },
+    {
       "event": "code.update",
       "label": "Code updates",
       "description": "Coding work handed to T3 Code finished or failed.",

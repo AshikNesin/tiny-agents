@@ -99,7 +99,7 @@ interface Known {
 }
 
 async function knownWork(host: TasksHost, bot: CheckinBot, now: Date): Promise<Known> {
-  const rows = (await listTasks()).filter((row) => row.botId === bot.id);
+  const rows = await listTasks({ botId: bot.id });
   const views = await viewTasks(rows, host.runtime);
   return {
     suggestions: views
@@ -158,7 +158,7 @@ async function followThrough(
   now: Date,
   dayStart: Date,
 ): Promise<number> {
-  const rows = (await listTasks()).filter((row) => row.botId === bot.id && row.origin !== "watch");
+  const rows = (await listTasks({ botId: bot.id })).filter((row) => row.origin !== "watch");
   const views = await viewTasks(rows, host.runtime);
   const stale = (row: TaskRow) =>
     now.getTime() - (row.followedUpAt ?? row.updatedAt).getTime() >= FOLLOW_UP_AFTER_MS;

@@ -1,7 +1,9 @@
-import type { WatchPrompt } from "../../../shared/api/tasks";
-import { NOTHING_NEW } from "../../../shared/checkin";
-import { taskReportRequestId } from "../../../shared/task-report";
-import type { TaskOrigin } from "../../../shared/task-state";
+import { gatedCall } from "@tiny-agents/agent/wire";
+import type { ChatMessage } from "@tiny-agents/agent";
+import type { TaskThreadMessage, WatchPrompt } from "./api/tasks";
+import { NOTHING_NEW } from "./checkin";
+import { taskReportRequestId } from "./task-report";
+import type { TaskOrigin } from "./task-state";
 
 export const taskRequestId = {
   start: (taskId: string) => `task:${taskId}`,
@@ -12,6 +14,12 @@ export const taskRequestId = {
 };
 
 const LOOK_REQUEST = /^task:[^:]+:look:\d+$/;
+
+const OWN_START = /^task:[^:]+(:(look|follow-up):\d+)?$/;
+
+export function startedByOwnerReply(requestId: string | undefined): boolean {
+  return !OWN_START.test(requestId ?? "");
+}
 
 export function requestText(task: { title: string; description: string }): string {
   return task.description ? `${task.title}\n\n${task.description}` : task.title;
@@ -128,4 +136,37 @@ export function splitReply(reply: string): SplitReply {
 
 export function isNothingNew(reply: string): boolean {
   return /^\W*nothing[\s_]+new\W*$/i.test(reply.trim());
+}
+
+export function taskThreadMessages(
+  messages: readonly ChatMessage[],
+  watching: boolean,
+): TaskThreadMessage[] {
+  return messages
+    .flatMap((message): TaskThreadMessage[] => {
+      if (message.role === "marker" || message.quiet) return [];
+      const base = {
+        ...message,
+        role: message.role,
+        failed: message.status === "error",
+        tools: (message.toolCalls ?? []).map((call) => gatedCall(call).name),
+      };
+      if (message.role === "user") {
+        return [watching ? { ...base, ...readWatchPrompt(message) } : base];
+      }
+      return [
+        {
+          ...base,
+          text: message.status !== "error" ? splitReply(message.text).text : message.text,
+        },
+      ];
+    })
+    .filter(
+      (message) =>
+        message.watch !== undefined ||
+        message.text.trim() !== "" ||
+        message.tools.length > 0 ||
+        (message.attachments?.length ?? 0) > 0 ||
+        message.failed,
+    );
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.17
+
+### Patch Changes
+
+- Notification settings list the two new task alerts: a task went wrong, and a task is ready for review.
+
 ## 0.33.16
 
 ### Patch Changes

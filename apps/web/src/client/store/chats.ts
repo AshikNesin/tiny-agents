@@ -242,6 +242,17 @@ function whenBrowserOnline(listener: () => void): () => void {
   return () => window.removeEventListener("online", listener);
 }
 
+export const browserPorts: Pick<
+  ChatPorts,
+  "isOnline" | "whenOnline" | "notifyError" | "newId" | "now"
+> = {
+  isOnline: () => navigator.onLine,
+  whenOnline: whenBrowserOnline,
+  notifyError: (message) => toast.error(message),
+  newId: () => crypto.randomUUID(),
+  now: () => Date.now(),
+};
+
 export const chatSessions: ChatSessions = createChatSessions({
   stream: (botId, { onEvent, onOpen, onDrop }) =>
     subscribeSse(botStreams.chat, {
@@ -259,9 +270,5 @@ export const chatSessions: ChatSessions = createChatSessions({
   pastChat: (botId, chatId) => botsApi.pastChat({ params: { id: botId, chatId } }),
   pastChatHistory: (botId, chatId, before) =>
     botsApi.pastChatHistory({ params: { id: botId, chatId }, query: { before, limit: 50 } }),
-  isOnline: () => navigator.onLine,
-  whenOnline: whenBrowserOnline,
-  notifyError: (message) => toast.error(message),
-  newId: () => crypto.randomUUID(),
-  now: () => Date.now(),
+  ...browserPorts,
 });

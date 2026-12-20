@@ -1,4 +1,10 @@
-import type { ChatMessage, OwnerAnswer, OwnerQuestion, QueuedMessage } from "@tiny-agents/agent";
+import type {
+  ChatMessage,
+  ChatPage,
+  OwnerAnswer,
+  OwnerQuestion,
+  QueuedMessage,
+} from "@tiny-agents/agent";
 import type { Jsonified } from "../json";
 import type { TaskStatus } from "../machines/task";
 import type { DismissReason } from "../checkin";
@@ -6,7 +12,8 @@ import type { TaskOrigin, TaskState } from "../task-state";
 import type { CodeHandoffData } from "./t3code";
 import type { ApprovalIntent } from "./bots";
 import type { Deleted } from "./common";
-import { endpoint } from "./endpoint";
+import type { BotStreamEvent } from "../bot-stream";
+import { endpoint, stream } from "./endpoint";
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
@@ -82,6 +89,7 @@ export interface TaskThread {
 }
 
 export interface TaskReplyBody {
+  requestId?: string;
   text: string;
   attachments?: string[];
   tools?: string[];
@@ -137,6 +145,10 @@ export const taskEndpoints = {
   remove: endpoint<Deleted>()("delete", "/tasks/:id"),
   handOver: endpoint<TaskHandOver, TaskHandOverBody>()("post", "/tasks/hand-over"),
   thread: endpoint<TaskThread>()("get", "/tasks/:id/thread"),
+  threadPage: endpoint<ChatPage | undefined, undefined, { before: string; limit?: number }>()(
+    "get",
+    "/tasks/:id/messages",
+  ),
   reply: endpoint<Task, TaskReplyBody>()("post", "/tasks/:id/reply"),
   withdraw: endpoint<{ withdrawn: true }>()("delete", "/tasks/:id/messages/:requestId"),
   stop: endpoint<{ stopped: true }>()("post", "/tasks/:id/stop"),
@@ -154,4 +166,8 @@ export const taskEndpoints = {
   ),
   hookState: endpoint<TaskHookState>()("get", "/tasks/:id/hook"),
   hook: endpoint<TaskHookMade>()("post", "/tasks/:id/hook"),
+};
+
+export const taskStreams = {
+  thread: stream<BotStreamEvent>()("/tasks/:id/stream"),
 };
