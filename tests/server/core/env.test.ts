@@ -38,6 +38,14 @@ describe("env", () => {
     expect(env.DATABASE_URL).toBe("file:/data/prod.db");
   });
 
+  it("takes RP_ID from ORIGIN's hostname, unless it is set", () => {
+    expect(parseEnv({}).RP_ID).toBe("localhost");
+    expect(parseEnv({ ORIGIN: "https://app.example.com:8443" }).RP_ID).toBe("app.example.com");
+    expect(parseEnv({ ORIGIN: "https://app.example.com", RP_ID: "example.com" }).RP_ID).toBe(
+      "example.com",
+    );
+  });
+
   it("refuses a short ADMIN_AUTH_KEY in production, as it does a short JWT_SECRET_KEY", () => {
     for (const ADMIN_AUTH_KEY of ["a", "admin", "x".repeat(31)]) {
       expect(() =>

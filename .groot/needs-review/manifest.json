@@ -1,53 +1,313 @@
 {
   "fromVersion": "3.5.0",
-  "toVersion": "3.5.0",
-  "fromCommit": "b176128cd4be8be1506890a944bcbfd0525ac77b",
-  "toCommit": "e048e1492168caae0b54ee7dbbaa00da6d6d4be8",
-  "generatedAt": "2026-12-08T12:46:39.123Z",
+  "toVersion": "3.6.0",
+  "fromCommit": "e048e1492168caae0b54ee7dbbaa00da6d6d4be8",
+  "toCommit": "7edf016c4b2fce20c2166a67b7db04f6cf89aef9",
+  "generatedAt": "2026-12-20T19:57:20.045Z",
   "conflicts": [
     {
-      "file": "packages/core/src/config.ts",
-      "conflicts": 2,
-      "commits": ["63e6b2c feat(core,shell): remote MCP server with OAuth 2.1 and API keys"]
-    },
-    {
-      "file": "packages/core/src/storage/adapter.ts",
+      "file": "docs/guides/log-export.md",
       "conflicts": 1,
-      "commits": ["e043e05 feat(core,shell): download a storage folder as a streamed ZIP"]
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
     },
     {
-      "file": "packages/shell/src/components/Layout.tsx",
-      "conflicts": 2,
-      "commits": ["73cbd66 fix: clear React Doctor findings outside vendored Fluid (#187)"]
+      "file": "packages/ui/src/use-back-to-close.ts",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/textarea.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/switch.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/checkbox.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/core/src/kv/index.ts",
+      "conflicts": 1,
+      "commits": ["ba7d9f5 feat(lint): enforce dayjs for date/time operations (R11)"]
+    },
+    {
+      "file": "docs/quick-start.md",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/core/src/mcp/api-keys.service.ts",
+      "conflicts": 1,
+      "commits": ["ba7d9f5 feat(lint): enforce dayjs for date/time operations (R11)"]
+    },
+    {
+      "file": "apps/web/package.json",
+      "conflicts": 1,
+      "commits": ["104fab8 chore: version packages (#182)"]
+    },
+    {
+      "file": "docs/guides/deploy.md",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
     },
     {
       "file": "docs/reference/config.md",
       "conflicts": 1,
-      "commits": ["63e6b2c feat(core,shell): remote MCP server with OAuth 2.1 and API keys"]
-    },
-    {
-      "file": "apps/web/package.json",
-      "conflicts": 2,
       "commits": [
-        "1dfb13a chore(deps): upgrade Hono 4.13 to 5.0",
-        "7354ca2 Merge remote-tracking branch 'origin/main' into ccr-34d1d36c-tmukkq",
-        "63e6b2c feat(core,shell): remote MCP server with OAuth 2.1 and API keys"
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
       ]
     },
     {
-      "file": "packages/shell/src/pages/storage/hooks/useStorage.ts",
+      "file": "docs/setup-guide.md",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/core/package.json",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)",
+        "104fab8 chore: version packages (#182)"
+      ]
+    },
+    {
+      "file": "packages/core/src/auth/auth.schema.ts",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/core/src/env.ts",
       "conflicts": 4,
       "commits": [
-        "609680b fix(shell): save the folder ZIP from a blob (#186)",
-        "ef0bba7 fix(shell): folder ZIP download reports server errors (#185)",
-        "e043e05 feat(core,shell): download a storage folder as a streamed ZIP"
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
       ]
     },
     {
-      "file": "tests/server/core/storage-adapters.test.ts",
+      "file": "packages/core/src/errors/index.ts",
       "conflicts": 1,
-      "commits": ["e043e05 feat(core,shell): download a storage folder as a streamed ZIP"]
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/core/src/logger/index.ts",
+      "conflicts": 2,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/tabs.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/core/src/middlewares/error-handler.middleware.ts",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/core/src/storage/zip.ts",
+      "conflicts": 1,
+      "commits": [
+        "7c139b7 fix(storage): add .js extension to dayjs/plugin/utc ESM import",
+        "ba7d9f5 feat(lint): enforce dayjs for date/time operations (R11)"
+      ]
+    },
+    {
+      "file": "packages/jobs/CHANGELOG.md",
+      "conflicts": 1,
+      "commits": ["104fab8 chore: version packages (#182)"]
+    },
+    {
+      "file": "packages/jobs/package.json",
+      "conflicts": 1,
+      "commits": [
+        "104fab8 chore: version packages (#182)",
+        "ba7d9f5 feat(lint): enforce dayjs for date/time operations (R11)"
+      ]
+    },
+    {
+      "file": "packages/shell/src/components/AccountSettings.tsx",
+      "conflicts": 2,
+      "commits": ["93e2b8b feat(shell): remove User ID field from Account settings"]
+    },
+    {
+      "file": "packages/shell/package.json",
+      "conflicts": 1,
+      "commits": ["104fab8 chore: version packages (#182)"]
+    },
+    {
+      "file": "packages/shell/CHANGELOG.md",
+      "conflicts": 1,
+      "commits": ["104fab8 chore: version packages (#182)"]
+    },
+    {
+      "file": "packages/shell/src/components/ThemeSettings.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/shell/src/pages/storage/Storage.tsx",
+      "conflicts": 2,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/shell/src/pages/storage/hooks/useStorageBrowser.ts",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/CHANGELOG.md",
+      "conflicts": 1,
+      "commits": ["104fab8 chore: version packages (#182)"]
+    },
+    {
+      "file": "packages/ui/package.json",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)",
+        "104fab8 chore: version packages (#182)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/badge.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/button.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/dropdown-menu.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/empty-state.tsx",
+      "conflicts": 2,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/input-group.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/input.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/dialog.tsx",
+      "conflicts": 5,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/search-select.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/ui/src/select.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "packages/shell/src/store/auth.ts",
+      "conflicts": 2,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "tests/client/pages/login.test.tsx",
+      "conflicts": 1,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "tests/server/checks/lint-boundaries.test.ts",
+      "conflicts": 2,
+      "commits": ["ba7d9f5 feat(lint): enforce dayjs for date/time operations (R11)"]
+    },
+    {
+      "file": "tests/server/core/env.test.ts",
+      "conflicts": 2,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
+    },
+    {
+      "file": "vite.config.ts",
+      "conflicts": 1,
+      "commits": ["ba7d9f5 feat(lint): enforce dayjs for date/time operations (R11)"]
+    },
+    {
+      "file": "packages/core/CHANGELOG.md",
+      "conflicts": 1,
+      "commits": ["104fab8 chore: version packages (#182)"]
+    },
+    {
+      "file": ".env.example",
+      "conflicts": 2,
+      "commits": [
+        "7edf016 Bring tiny-agents improvements upstream: OTLP log export, core fixes, UI kit (#193)"
+      ]
     }
-  ],
-  "resolvedBy": "manual (tiny-agents kept its Layout chrome prop, its server-endpoint file view/download, and its comment-free code per ADR 0028; groot's AccountMenu extraction, folder ZIP download and MCP server taken; R2 tests not restored)"
+  ]
 }
