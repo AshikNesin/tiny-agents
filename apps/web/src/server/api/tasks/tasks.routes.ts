@@ -1,7 +1,8 @@
 import { Boom } from "@groot/core/errors";
-import { parseBody, parseStringParam } from "@groot/core/utils/controller.utils";
+import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import { reply, routes } from "../routes";
-import { answerQuestionsSchema } from "../bots/bots.schema";
+import { answerQuestionsSchema, chatHistorySchema } from "../bots/bots.schema";
+import { openSse } from "../bots/bots.sse";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import * as taskService from "./tasks.service";
 import {
@@ -20,8 +21,10 @@ import {
   decideTaskApproval,
   taskApprovalIntent,
   dismissSuggestion,
+  followTaskThread,
   handOver,
   moveTask,
+  readTaskPage,
   readTaskThread,
   replyToTask,
   stopTask,
@@ -30,7 +33,8 @@ import {
   watchHookState,
   withdrawTaskMessage,
 } from "./tasks.work";
-import { taskEndpoints as E } from "../../../shared/api/tasks";
+import { taskEndpoints as E, taskStreams as S } from "../../../shared/api/tasks";
+import type { BotStreamEvent } from "../../../shared/bot-stream";
 
 const router = routes();
 
@@ -71,6 +75,19 @@ router.on(E.remove, "signedIn", async (c) => {
 router.on(E.thread, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   return reply(c, await readTaskThread(tasksHost(), id));
+});
+
+router.on(E.threadPage, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, await readTaskPage(tasksHost(), id, parseQuery(c, chatHistorySchema)));
+});
+
+router.on(S.thread, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  await taskService.requireTask(id);
+  return openSse<BotStreamEvent>(c, async (sse) =>
+    sse.onClose(await followTaskThread(tasksHost(), id, sse)),
+  );
 });
 
 router.on(E.reply, "signedIn", async (c) => {

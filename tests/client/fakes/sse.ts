@@ -20,6 +20,7 @@ type AnyStream = Endpoint<"get", string, EventStream<unknown>>;
 type Params = Readonly<Record<string, string | number>>;
 
 const open = new Map<string, OpenStream>();
+const opening = new Map<string, unknown[]>();
 export const openedPaths: string[] = [];
 
 const keyOf = (route: AnyStream, params: Params = {}) => fillPath(route.path, params);
@@ -29,6 +30,16 @@ export const sseModule = {
     const path = keyOf(route, params);
     open.set(path, stream);
     openedPaths.push(path);
+    const first = opening.get(path);
+    if (first) {
+      queueMicrotask(() =>
+        act(() => {
+          if (open.get(path) !== stream) return;
+          stream.onOpen?.();
+          for (const event of first) stream.onEvent(event);
+        }),
+      );
+    }
     return {
       close() {
         if (open.get(path) === stream) open.delete(path);
@@ -73,6 +84,14 @@ export function streamAt<S extends AnyStream>(
       act(() => current().onRefused?.(status));
     },
   };
+}
+
+export function openingWith<S extends AnyStream>(
+  route: S,
+  params: Params,
+  ...events: StreamEvent<S>[]
+): void {
+  opening.set(keyOf(route, params), events);
 }
 
 export function botStream(botId: string) {

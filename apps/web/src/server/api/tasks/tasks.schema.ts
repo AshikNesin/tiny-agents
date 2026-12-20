@@ -42,6 +42,7 @@ export const moveSchema = z.object({ botId: z.string().min(1).max(64) });
 
 export const replySchema = z
   .object({
+    requestId: sendMessageSchema.shape.requestId.optional(),
     text: z.string().trim().max(8000),
     attachments: sendMessageSchema.shape.attachments,
     tools: sendMessageSchema.shape.tools,

@@ -17,9 +17,9 @@ import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { errorMessage } from "../../lib/errors";
 import { ChatComposer, type ChatComposerHandle } from "../../components/ChatComposer";
 import { QueuedMessages } from "../../components/chat-pane/QueuedMessages";
-import { queuedToOutbox, type OutboxEntry } from "../../lib/chat-session";
+import { isEcho, type OutboxEntry } from "../../lib/chat-session";
 import { ChatScrollerProvider } from "../../components/ChatSessionTranscript";
-import { Transcript } from "../../components/Transcript";
+import { Transcript, type TranscriptPages } from "../../components/Transcript";
 import { Message } from "../../components/ui/message";
 import { MessageScrollerItem } from "../../components/ui/message-scroller";
 import { Spinner } from "../../components/ui/spinner";
@@ -27,9 +27,10 @@ import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { TypingIndicator } from "../../components/ui/transcript-parts";
 import { TASK_THREAD } from "../../lib/chat-mode";
 import { waitsOnOwner } from "../../lib/tool-call-view";
-import { chatTimeline } from "../../lib/chat-timeline";
 import { taskDraftKey } from "../../lib/composer-browser";
-import { useTaskActions, useTaskInbox, useTaskThread } from "../../queries/tasks";
+import { useTaskActions, useTaskInbox } from "../../queries/tasks";
+import { useTaskChat } from "../../store/task-threads";
+import type { ChatHandle } from "../../store/use-chat";
 import { PageKeys, useApprovalCommands, type KeyCommand } from "../../components/keys";
 import { pendingApprovals, useAimApprovals } from "../../lib/approval-keys";
 import { useBotsStore } from "../../store/bots";
@@ -44,7 +45,6 @@ import { WatchHook } from "./WatchHook";
 import { BackHeader } from "./BackHeader";
 import { useLeaveTask } from "./task-ui";
 import { TaskFacts, TaskTitle } from "./TaskFacts";
-import type { OwnerSendOutcome, OwnerSubmission } from "../../store/chats";
 
 export function TaskPage() {
   const { id } = useParams();
@@ -186,30 +186,24 @@ function TaskThreadWithArtifacts({ task }: { task: Task }) {
 }
 
 function TaskThread({ task }: { task: Task }) {
-  const thread = useTaskThread(task.id);
-  const { refresh } = thread;
+  const chat = useTaskChat(task.id, task.conversationId, task.origin === "watch");
   const actions = useTaskOwnerActions(task);
-  const timeline = useMemo(
-    () => chatTimeline(thread.latest?.messages ?? [], []),
-    [thread.latest?.messages],
-  );
-  const parked = waitsOnOwner(thread.latest?.messages ?? []);
-  const pending = useMemo(
-    () => pendingApprovals(thread.latest?.messages ?? []),
-    [thread.latest?.messages],
-  );
+  const { messages } = chat;
+  const parked = waitsOnOwner(messages);
+  const pending = useMemo(() => pendingApprovals(messages), [messages]);
   useAimApprovals(pending);
   const approvalCommands = useApprovalCommands("Task");
-  const busy = (thread.latest?.busy ?? false) && !parked;
-  const held = useMemo(() => queuedToOutbox(thread.latest?.queued ?? []), [thread.latest?.queued]);
+  const busy = chat.busy && !parked;
+  const held = chat.outbox.filter((entry) => !isEcho(entry));
   const botName = task.bot?.name ?? "The bot";
   const composerRef = useRef<ChatComposerHandle>(null);
-  const { withdraw } = useTaskActions();
-  const withdrawQueued = async (requestId: string): Promise<boolean> =>
-    (await withdraw(task.id, requestId)) !== null;
   const editQueued = async (item: OutboxEntry) => {
-    const withdrawn = await withdrawQueued(item.requestId);
-    if (withdrawn) composerRef.current?.restoreText(item.text);
+    if (await chat.withdraw(item.requestId)) composerRef.current?.restoreText(item.text);
+  };
+  const pages: TranscriptPages = {
+    hasMore: chat.hasMore,
+    loadingOlder: chat.loadingOlder,
+    loadOlder: chat.loadOlder,
   };
 
   return (
@@ -230,29 +224,20 @@ function TaskThread({ task }: { task: Task }) {
       )}
       <ChatScrollerProvider mode={TASK_THREAD}>
         <div className="relative flex min-h-0 flex-1 flex-col">
-          {thread.status === "loading" ? (
+          {chat.health === "loading" && chat.timeline.length === 0 ? (
             <div className="text-muted-foreground absolute inset-0 flex items-center justify-center">
               <Spinner className="size-5" />
             </div>
-          ) : thread.status === "failed" && timeline.length === 0 ? (
-            <ErrorState
-              title="Couldn't load the thread"
-              description={thread.loadError}
-              action={
-                <Button variant="outline" onClick={() => void refresh()}>
-                  Retry
-                </Button>
-              }
-            />
           ) : (
             <Transcript
               botName={botName}
-              timeline={timeline}
-              pages={NO_OLDER_PAGES}
+              timeline={chat.timeline}
+              pages={pages}
               actions={actions}
               contentTestId={TASK_THREAD.contentTestId}
               tail={
-                busy && (
+                busy &&
+                chat.typing && (
                   <MessageScrollerItem messageId="typing">
                     <Message>
                       <TypingIndicator label={`${botName} is working`} />
@@ -268,7 +253,7 @@ function TaskThread({ task }: { task: Task }) {
         <QueuedMessages
           held={held}
           waitingOnYou={parked}
-          onWithdraw={(requestId) => void withdrawQueued(requestId)}
+          onWithdraw={(requestId) => void chat.withdraw(requestId)}
           onEdit={(item) => void editQueued(item)}
         />
       )}
@@ -278,7 +263,8 @@ function TaskThread({ task }: { task: Task }) {
           task={task}
           botId={task.bot.id}
           busy={busy}
-          autoFocus={thread.status === "loading" ? null : !parked}
+          chat={chat}
+          autoFocus={chat.health === "loading" ? null : !parked}
         />
       )}
     </div>
@@ -304,22 +290,21 @@ function TaskHandoffs({ task }: { task: Task }) {
   );
 }
 
-const NO_OLDER_PAGES = { hasMore: false, loadingOlder: false, loadOlder: () => undefined };
-
 function TaskComposer({
   composerRef,
   task,
   botId,
   busy,
+  chat,
   autoFocus,
 }: {
   composerRef: React.RefObject<ChatComposerHandle | null>;
   task: Task;
   botId: string;
   busy: boolean;
+  chat: Pick<ChatHandle, "send" | "stop">;
   autoFocus: boolean | null;
 }) {
-  const actions = useTaskActions();
   const bot = useBotsStore((s) => s.fullBots[botId]);
   const loadBot = useBotsStore((s) => s.loadBot);
   const models = useBotsStore((s) => s.models);
@@ -332,21 +317,6 @@ function TaskComposer({
   }, [botId, loadBot]);
   if (!bot) return null;
 
-  const send = async (submission: OwnerSubmission): Promise<OwnerSendOutcome> => {
-    const sent = await actions.reply(task.id, {
-      text: submission.body,
-      ...(submission.attachments.length > 0
-        ? { attachments: submission.attachments.map((ref) => ref.uploadId) }
-        : {}),
-      ...(submission.tools ? { tools: submission.tools } : {}),
-      whenBusy: submission.whenBusy,
-    });
-    return sent ? "sent" : "kept";
-  };
-  const stop = async () => {
-    await actions.stop(task.id);
-  };
-
   return (
     <ChatComposer
       ref={composerRef}
@@ -354,8 +324,8 @@ function TaskComposer({
       model={models.find((m) => m.id === (bot.modelId ?? defaultModel))}
       canAnswer={canAnswer}
       busy={busy}
-      onSend={send}
-      onStop={stop}
+      onSend={chat.send}
+      onStop={chat.stop}
       draftKey={taskDraftKey(task.id)}
       mentions={false}
       autoFocus={autoFocus}

@@ -241,7 +241,7 @@ export interface ChatView {
   isRead: (index: number) => boolean;
 }
 
-export function queuedToOutbox(queued: readonly QueuedMessage[]): OutboxEntry[] {
+function queuedToOutbox(queued: readonly QueuedMessage[]): OutboxEntry[] {
   return queued.map((item) => ({
     requestId: item.requestId,
     text: item.text,

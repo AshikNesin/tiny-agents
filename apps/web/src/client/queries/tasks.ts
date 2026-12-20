@@ -8,7 +8,6 @@ import type {
   TaskAnswerBody,
   TaskApprovalBody,
   TaskHandOverBody,
-  TaskReplyBody,
   TaskUpdateBody,
 } from "../../shared/api/tasks";
 import type { TaskStatus } from "../../shared/machines/task";
@@ -161,7 +160,6 @@ function taskActions(client: QueryClient) {
     await refresh();
     return result;
   };
-  const done = () => true as const;
 
   const changeStatus =
     (label: string, to: (task: Task) => Pick<Task, "status" | "state" | "completedAt">) =>
@@ -249,16 +247,6 @@ function taskActions(client: QueryClient) {
     dismiss: (task: Task, reason?: DismissReason) =>
       attempt("Failed to dismiss it", () =>
         tasksApi.dismiss({ params: { id: task.id }, body: reason ? { reason } : {} }),
-      ),
-    reply: (id: string, body: TaskReplyBody) =>
-      attempt("Failed to send your reply", () =>
-        tasksApi.reply({ params: { id }, body }).then(done),
-      ),
-    stop: (id: string) =>
-      attempt("Failed to stop the bot", () => tasksApi.stop({ params: { id } }).then(done)),
-    withdraw: (id: string, requestId: string) =>
-      attempt("Failed to cancel the message", () =>
-        tasksApi.withdraw({ params: { id, requestId } }).then(done),
       ),
     decide: (id: string, taskId: number, body: TaskApprovalBody) =>
       settled(() => tasksApi.decide({ params: { id, taskId }, body })),

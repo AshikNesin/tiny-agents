@@ -1,5 +1,5 @@
 import React from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { Toaster } from "sonner";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { usePaletteTasks, useTaskActions, useTaskThread } from "@/queries/tasks";
@@ -161,22 +161,5 @@ describe("useTaskActions", () => {
 
     expect(await screen.findByText("Book my flight · todo · todo")).toBeInTheDocument();
     answered.resolve();
-  });
-
-  it("a refused reply says why and tells the composer to keep the text", async () => {
-    api.post("/tasks/:id/reply", () => {
-      throw new ApiFailure(409, "The bot is gone");
-    });
-    mount();
-    await screen.findByText("Book my flight · in_progress · working");
-
-    let sent: unknown;
-    await act(async () => {
-      sent = await actions.reply("t1", { text: "Window seat please" });
-    });
-
-    expect(sent).toBeNull();
-    expect(await screen.findByText("The bot is gone")).toBeInTheDocument();
-    await waitFor(() => expect(api.sent("POST", "/tasks/t1/reply")).toHaveLength(1));
   });
 });

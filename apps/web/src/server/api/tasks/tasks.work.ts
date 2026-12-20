@@ -4,8 +4,11 @@ import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { createId } from "@groot/core/utils/id.utils";
 import {
+  CHAT_WINDOW,
   STOPPED_BEFORE_REPLY,
   type AgentRuntime,
+  type ChatEvent,
+  type ChatPage,
   type ChatState,
   type OwnerAnswer,
 } from "@tiny-agents/agent";
@@ -18,7 +21,6 @@ import type {
   TaskHandOverData,
   TaskHookStateData,
   TaskThread,
-  TaskThreadMessage,
   TaskWait,
 } from "../../../shared/api/tasks";
 import { NEXT_LOOK, sameTitle } from "../../../shared/checkin";
@@ -27,6 +29,7 @@ import { taskReportText } from "../../../shared/task-report";
 import { openConversation, type ApprovalChoice, type BotChat } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
+import { isBotWatched, watchBot } from "../bots/bots.viewers";
 import type { ApprovalIntent } from "../../../shared/api/bots";
 import type { RoutineHealth } from "../bots/bots.events";
 import { withPickedTools } from "../bots/chats.service";
@@ -40,9 +43,11 @@ import {
   createTask,
   dismissTask,
   dismissedSuggestions,
+  findTask,
   findTaskByConversation,
   findTaskByHook,
   listTasks,
+  onTasksChanged,
   openRoutineTrouble,
   reassignTask,
   recordTaskWork,
@@ -60,13 +65,13 @@ import {
   lookText,
   movedText,
   ownerReplyText,
-  readWatchPrompt,
   requestText,
   splitReply,
   startText,
   taskContextText,
   taskRequestId,
-} from "./tasks.protocol";
+  taskThreadMessages,
+} from "../../../shared/task-protocol";
 
 type TaskWorkRuntime = Pick<
   AgentRuntime,
@@ -78,6 +83,7 @@ type TaskWorkRuntime = Pick<
   | "listCapabilities"
   | "readChat"
   | "readChatPage"
+  | "watchChat"
   | "busyConversations"
   | "pendingApprovals"
   | "pendingQuestions"
@@ -163,7 +169,13 @@ function defaultOrMostUsed(
   return { botId: most.id, routed: "usual" };
 }
 
-async function start(host: TasksHost, row: TaskRow, botId: string, text: string): Promise<void> {
+async function start(
+  host: TasksHost,
+  row: TaskRow,
+  botId: string,
+  text: string,
+  requestId: string = taskRequestId.start(row.id),
+): Promise<void> {
   try {
     const conversationId = await startBotConversation(botId, host.runtime);
     const bot = await db.query.bots.findFirst({
@@ -175,7 +187,7 @@ async function start(host: TasksHost, row: TaskRow, botId: string, text: string)
       await host.runtime.setYolo(conversationRef(conversationId), true, await ownerUserId(), upTo);
     }
     await recordTaskWork(row.id, { conversationId });
-    await submitToBot(botId, { requestId: taskRequestId.start(row.id), text }, host.runtime, {
+    await submitToBot(botId, { requestId, text }, host.runtime, {
       ownConversationId: conversationId,
     });
   } catch (error) {
@@ -400,14 +412,21 @@ async function delegated(id: string): Promise<TaskRow & { botId: string; convers
   return { ...row, botId: row.botId, conversationId: row.conversationId };
 }
 
-async function startWithReply(host: TasksHost, row: TaskRow, text: string): Promise<TaskData> {
+async function startWithReply(host: TasksHost, row: TaskRow, input: TaskReply): Promise<TaskData> {
   if (row.botId === null) throw Boom.conflict("This task has no bot working on it");
   await reopenTask(row.id, { start: true });
-  await start(host, row, row.botId, ownerReplyText(requestText(row), row.trouble, text));
+  await start(
+    host,
+    row,
+    row.botId,
+    ownerReplyText(requestText(row), row.trouble, input.text),
+    input.requestId,
+  );
   return viewTask(await requireTask(row.id), host.runtime);
 }
 
 export interface TaskReply {
+  requestId?: string | undefined;
   text: string;
   attachments?: string[];
   tools?: string[];
@@ -424,14 +443,14 @@ export async function replyToTask(
     if (input.attachments?.length) {
       throw Boom.conflict("Files can be sent once the bot has started on this task");
     }
-    return startWithReply(host, found, input.text);
+    return startWithReply(host, found, input);
   }
   const row = await delegated(id);
   await reopenTask(id);
   await submitToBot(
     row.botId,
     {
-      requestId: taskRequestId.reply(id, createId()),
+      requestId: input.requestId ?? taskRequestId.reply(id, createId()),
       text: await withPickedTools(row.botId, input.text.trim(), input.tools),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       whenBusy: input.whenBusy ?? "steer",
@@ -490,36 +509,67 @@ export async function readTaskThread(host: TasksHost, id: string): Promise<TaskT
   const row = await requireTask(id);
   if (row.conversationId === null) return { messages: [], waits: [], busy: false, queued: [] };
   const state = await host.runtime.readChat(conversationRef(row.conversationId));
-  const watching = row.origin === "watch";
-  const messages = state.messages
-    .flatMap((message): TaskThreadMessage[] => {
-      if (message.role === "marker" || message.quiet) return [];
-      const base = {
-        ...message,
-        role: message.role,
-        failed: message.status === "error",
-        tools: (message.toolCalls ?? []).map((call) => gatedCall(call).name),
-      };
-      if (message.role === "user") {
-        return [watching ? { ...base, ...readWatchPrompt(message) } : base];
-      }
-      return [
-        {
-          ...base,
-          text: message.status !== "error" ? splitReply(message.text).text : message.text,
-        },
-      ];
-    })
-    .filter(
-      (message) =>
-        message.watch !== undefined ||
-        message.text.trim() !== "" ||
-        message.tools.length > 0 ||
-        (message.attachments?.length ?? 0) > 0 ||
-        message.failed,
-    )
-    .slice(-THREAD_MESSAGES);
+  const messages = taskThreadMessages(state.messages, row.origin === "watch").slice(
+    -THREAD_MESSAGES,
+  );
   return { messages, waits: waitsIn(state), busy: state.busy, queued: [...state.queued] };
+}
+
+export async function readTaskPage(
+  host: TasksHost,
+  id: string,
+  query: { before: string; limit: number },
+): Promise<ChatPage | undefined> {
+  const row = await requireTask(id);
+  if (row.conversationId === null) return undefined;
+  return host.runtime.readChatPage(conversationRef(row.conversationId), query);
+}
+
+const NOTHING_YET: ChatState = { messages: [], busy: false, queued: [] };
+
+export async function followTaskThread(
+  host: TasksHost,
+  id: string,
+  sink: { write(event: ChatEvent): void; end(): void },
+): Promise<() => void> {
+  const { conversationId } = await requireTask(id);
+  const endSoThePageReconnects = () => sink.end();
+  const offChanged = onTasksChanged(() => {
+    void findTask(id)
+      .then((now) => {
+        if (now?.conversationId !== conversationId) sink.end();
+      })
+      .catch(endSoThePageReconnects);
+  });
+  if (conversationId === null) {
+    sink.write({ type: "snapshot", state: NOTHING_YET });
+    return offChanged;
+  }
+  const unwatch = watchBot(watchedTaskKey(id));
+  try {
+    const subscription = await host.runtime.watchChat(
+      conversationRef(conversationId),
+      (events) => {
+        for (const event of events) sink.write(event);
+      },
+      { window: CHAT_WINDOW },
+    );
+    return () => {
+      offChanged();
+      unwatch();
+      void subscription.stop();
+    };
+  } catch (error) {
+    offChanged();
+    unwatch();
+    throw error;
+  }
+}
+
+const watchedTaskKey = (id: string) => `task:${id}`;
+
+export function isTaskWatched(id: string): boolean {
+  return isBotWatched(watchedTaskKey(id));
 }
 
 export async function decideTaskApproval(
@@ -551,7 +601,7 @@ export async function answerTaskQuestions(
   announceTasksChanged();
 }
 
-export const STOPPED_RESULT = "Stopped before it reported anything. Reply to carry on.";
+const STOPPED_RESULT = "Stopped before it reported anything. Reply to carry on.";
 
 async function recordStop(task: TaskRow): Promise<void> {
   if (task.result === null) await recordTaskWork(task.id, { result: STOPPED_RESULT });
