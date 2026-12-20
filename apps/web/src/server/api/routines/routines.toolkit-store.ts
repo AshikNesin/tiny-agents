@@ -96,7 +96,7 @@ function checkedAllow(
     else if (tool.chatOnly) problems.push(`${name} works only in a chat, not in a routine run.`);
     else if (tool.vault) {
       problems.push(
-        `${name} fills a vault item; turn on Use in routines for that item in the Vault instead.`,
+        `${name} fills a vault item, so leave it out of allow: a routine can already fill any vault item with Use in schedules turned on in the Vault.`,
       );
     }
   }
