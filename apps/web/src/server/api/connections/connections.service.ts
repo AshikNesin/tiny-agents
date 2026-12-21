@@ -170,6 +170,17 @@ export async function update(id: string, data: UpdateConnectionDTO): Promise<Con
   if (data.url) checkUrl(data.url);
   if (data.secret) requireSecretsKey();
   if (data.authType !== undefined && data.authType !== "none") requireSecretsKey();
+  const nextAuthType = data.authType ?? current.authType;
+  const isHeader = nextAuthType === "header";
+  const switchingToHeader = isHeader && current.authType !== "header";
+  const leavingHeader = current.authType === "header" && !isHeader;
+  const leavingOAuth = current.authType === "oauth" && nextAuthType !== "oauth";
+  if (
+    switchingToHeader &&
+    (!data.headerName || (data.secret === undefined && typeof data.secretRef !== "string"))
+  ) {
+    throw Boom.badRequest("Header auth needs a header name and value");
+  }
   const reconnect =
     data.authType !== undefined ||
     data.url !== undefined ||
@@ -186,18 +197,19 @@ export async function update(id: string, data: UpdateConnectionDTO): Promise<Con
     }
   }
   const movesHost = data.url !== undefined && new URL(data.url).host !== new URL(current.url).host;
-  const dropSecret = movesHost && current.authType === "header" && data.secret === undefined;
-  const dropRef = dropSecret && typeof data.secretRef !== "string";
-  const writesSecret = data.secret !== undefined && current.authType === "header";
+  const dropSecret =
+    leavingHeader || (movesHost && current.authType === "header" && data.secret === undefined);
+  const dropRef = leavingHeader || (dropSecret && typeof data.secretRef !== "string");
+  const writesSecret = data.secret !== undefined && isHeader;
   const changes = {
-    ...(data.authType !== undefined ? { authType: data.authType, headerName: null } : {}),
+    ...(data.authType !== undefined ? { authType: data.authType } : {}),
+    ...(leavingHeader ? { headerName: null } : {}),
+    ...(leavingOAuth || switchingToHeader ? { oauthEnc: null } : {}),
     ...(data.name !== undefined ? { name: data.name } : {}),
     ...(data.url !== undefined ? { url: data.url } : {}),
-    ...(data.headerName !== undefined && current.authType === "header"
-      ? { headerName: data.headerName }
-      : {}),
+    ...(data.headerName !== undefined && isHeader ? { headerName: data.headerName } : {}),
     ...(writesSecret ? { secretRef: null } : {}),
-    ...(data.secretRef !== undefined && data.secret === undefined && current.authType === "header"
+    ...(data.secretRef !== undefined && data.secret === undefined && isHeader
       ? { secretRef: data.secretRef }
       : {}),
     ...(dropSecret ? { secretEnc: null, secretItemId: null } : {}),

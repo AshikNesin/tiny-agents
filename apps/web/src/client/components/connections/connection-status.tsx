@@ -20,7 +20,10 @@ export function needsAttention(status: ConnectionStatus): boolean {
 
 export function authDescription(connection: Pick<Connection, "authType" | "headerName">): string {
   if (connection.authType === "header") {
-    return `API key header (${connection.headerName ?? "x-api-key"})`;
+    if (connection.headerName?.toLowerCase() === "authorization") {
+      return "API key (Bearer token)";
+    }
+    return `Custom header (${connection.headerName ?? "x-api-key"})`;
   }
   if (connection.authType === "oauth") return "Sign in (OAuth)";
   return "No authentication";

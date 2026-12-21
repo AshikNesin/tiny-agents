@@ -24,18 +24,20 @@ import { useConnectionMutations } from "../../queries/connections";
 import { useStepUp } from "../vault/StepUp";
 import { errorMessage } from "./connection-status";
 
-type AuthType = "none" | "header" | "oauth";
+type AuthMode = "none" | "bearer" | "header" | "oauth";
+type WireAuthType = "none" | "header" | "oauth";
 
-const AUTH_OPTIONS: { value: AuthType; label: string }[] = [
+const AUTH_OPTIONS: { value: AuthMode; label: string }[] = [
   { value: "none", label: "None" },
-  { value: "header", label: "API key or header" },
+  { value: "bearer", label: "API key (Bearer token)" },
+  { value: "header", label: "Custom header" },
   { value: "oauth", label: "Sign in (OAuth)" },
 ];
 
 const EMPTY_FORM = {
   name: "",
   url: "",
-  authType: "none" as AuthType,
+  authMode: "none" as AuthMode,
   headerName: "x-api-key",
   secret: "",
   clientId: "",
@@ -55,29 +57,81 @@ function isValidConnectionUrl(value: string): boolean {
   }
 }
 
+function sameHost(a: string, b: string): boolean {
+  try {
+    return new URL(a).host === new URL(b).host;
+  } catch {
+    return false;
+  }
+}
+
+function isBearerHeader(name: string | null | undefined): boolean {
+  return name?.toLowerCase() === "authorization";
+}
+
+function authModeOf(connection: Pick<Connection, "authType" | "headerName">): AuthMode {
+  if (connection.authType === "header") {
+    return isBearerHeader(connection.headerName) ? "bearer" : "header";
+  }
+  if (connection.authType === "oauth") return "oauth";
+  return "none";
+}
+
+function wireAuthType(mode: AuthMode): WireAuthType {
+  return mode === "bearer" ? "header" : mode;
+}
+
+function bearerSecret(value: string): string {
+  const token = value
+    .trim()
+    .replace(/^bearer\s+/i, "")
+    .trim();
+  return token ? `Bearer ${token}` : "";
+}
+
+function headerCredentials(form: typeof EMPTY_FORM): { headerName: string; secret: string } | null {
+  if (form.authMode === "bearer") {
+    return { headerName: "Authorization", secret: bearerSecret(form.secret) };
+  }
+  if (form.authMode === "header") {
+    return { headerName: form.headerName.trim() || "x-api-key", secret: form.secret };
+  }
+  return null;
+}
+
 function formOf(connection: Connection | null | undefined): typeof EMPTY_FORM {
   if (!connection) return EMPTY_FORM;
+  const authMode = authModeOf(connection);
   return {
     ...EMPTY_FORM,
     name: connection.name,
     url: connection.url,
-    authType: connection.authType as AuthType,
-    headerName: connection.headerName ?? EMPTY_FORM.headerName,
+    authMode,
+    headerName:
+      authMode === "header"
+        ? (connection.headerName ?? EMPTY_FORM.headerName)
+        : EMPTY_FORM.headerName,
   };
 }
 
 function editBody(connection: Connection, form: typeof EMPTY_FORM): ConnectionUpdateBody {
   const name = form.name.trim();
   const url = form.url.trim();
-  const headerName = form.headerName.trim() || "x-api-key";
-  const header = form.authType === "header";
-  const authType = form.authType === "header" ? undefined : form.authType;
+  const nextAuthType = wireAuthType(form.authMode);
+  const authChanged = nextAuthType !== connection.authType;
+  const creds = headerCredentials(form);
+  const headerChanged =
+    creds !== null &&
+    (authChanged ||
+      (form.authMode === "bearer"
+        ? !isBearerHeader(connection.headerName)
+        : creds.headerName !== connection.headerName));
   return {
     ...(name !== connection.name ? { name } : {}),
     ...(url !== connection.url ? { url } : {}),
-    ...(authType && authType !== connection.authType ? { authType } : {}),
-    ...(header && headerName !== connection.headerName ? { headerName } : {}),
-    ...(header && form.secret ? { secret: form.secret } : {}),
+    ...(authChanged ? { authType: nextAuthType } : {}),
+    ...(headerChanged ? { headerName: creds.headerName } : {}),
+    ...(creds && creds.secret ? { secret: creds.secret } : {}),
   };
 }
 
@@ -116,6 +170,7 @@ export function AddConnectionDialog({
 
   const setField = <K extends keyof typeof EMPTY_FORM>(key: K, value: (typeof EMPTY_FORM)[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    if (key === "authMode") setTouched((prev) => ({ ...prev, secret: false }));
     setTestResult(null);
     setTestError(null);
   };
@@ -125,12 +180,19 @@ export function AddConnectionDialog({
 
   const nameValid = form.name.trim().length > 0;
   const urlValid = isValidConnectionUrl(form.url.trim());
-  const keepsKey = editing?.authType === "header" && editing.hasSecret;
-  const secretValid = form.authType !== "header" || form.secret.length > 0 || keepsKey;
+  const creds = headerCredentials(form);
+  const keepsKey =
+    editing !== null &&
+    creds !== null &&
+    authModeOf(editing) === form.authMode &&
+    editing.hasSecret &&
+    sameHost(editing.url, form.url.trim());
+  const secretValid =
+    creds === null || creds.secret.length > 0 || (keepsKey && form.secret.length === 0);
   const showNameError = touched.name && !nameValid;
   const showUrlError = touched.url && !urlValid;
   const showSecretError = touched.secret && !secretValid;
-  const canTest = form.authType === "none" || form.authType === "header";
+  const canTest = form.authMode !== "oauth";
   const canSave = nameValid && urlValid && secretValid && !saving;
 
   const test = async () => {
@@ -140,10 +202,10 @@ export function AddConnectionDialog({
       setTestResult(
         await mutations.test.mutateAsync({
           url: form.url.trim(),
-          ...(form.authType === "header"
+          ...(creds
             ? {
-                headerName: form.headerName.trim() || "x-api-key",
-                ...(form.secret ? { secret: form.secret } : {}),
+                headerName: creds.headerName,
+                ...(creds.secret ? { secret: creds.secret } : {}),
               }
             : {}),
         }),
@@ -159,7 +221,7 @@ export function AddConnectionDialog({
   const { run } = useStepUp();
   const saveEdit = async (current: Connection) => {
     const body = editBody(current, form);
-    const gated = body.url !== undefined;
+    const gated = body.url !== undefined || body.secretRef !== undefined;
     const update = () => mutations.update.mutateAsync({ id: current.id, input: body });
     try {
       const saved = gated ? await run(update) : await update();
@@ -191,11 +253,9 @@ export function AddConnectionDialog({
     const created = mutations.create.mutateAsync({
       name: form.name.trim(),
       url: form.url.trim(),
-      authType: form.authType,
-      ...(form.authType === "header"
-        ? { headerName: form.headerName.trim() || "x-api-key", secret: form.secret }
-        : {}),
-      ...(form.authType === "oauth" && form.clientId.trim()
+      authType: wireAuthType(form.authMode),
+      ...(creds ? { headerName: creds.headerName, secret: creds.secret } : {}),
+      ...(form.authMode === "oauth" && form.clientId.trim()
         ? {
             clientId: form.clientId.trim(),
             ...(form.clientSecret ? { clientSecret: form.clientSecret } : {}),
@@ -203,7 +263,7 @@ export function AddConnectionDialog({
         : {}),
     });
     const signIn =
-      form.authType === "oauth"
+      form.authMode === "oauth"
         ? connectionAuth.signIn(created.then((connection) => connection.id))
         : undefined;
     void (async () => {
@@ -270,17 +330,14 @@ export function AddConnectionDialog({
               <div className="space-y-1.5">
                 <Label>Authentication</Label>
                 <Select
-                  value={form.authType}
-                  onValueChange={(v) => setField("authType", v as AuthType)}
+                  value={form.authMode}
+                  onValueChange={(v) => setField("authMode", v as AuthMode)}
                 >
                   <SelectTrigger className="w-full" aria-label="Authentication type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper" className="max-h-72">
-                    {AUTH_OPTIONS.filter(
-                      (option) =>
-                        !editing || option.value !== "header" || editing.authType === "header",
-                    ).map((option) => (
+                    {AUTH_OPTIONS.map((option) => (
                       <SelectItem key={option.value} value={option.value}>
                         {option.label}
                       </SelectItem>
@@ -288,7 +345,32 @@ export function AddConnectionDialog({
                   </SelectContent>
                 </Select>
               </div>
-              {form.authType === "header" && (
+              {form.authMode === "bearer" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="connection-secret">API key</Label>
+                  <Input
+                    id="connection-secret"
+                    type="password"
+                    value={form.secret}
+                    maxLength={8000}
+                    autoComplete="new-password"
+                    placeholder={
+                      keepsKey ? "Leave blank to keep the saved key" : "Paste your API key"
+                    }
+                    aria-invalid={showSecretError}
+                    onBlur={touch("secret")}
+                    onChange={(e) => setField("secret", e.target.value)}
+                  />
+                  {showSecretError ? (
+                    <p className="text-xs text-destructive">Enter an API key</p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Sent as Authorization: Bearer &lt;key&gt;.
+                    </p>
+                  )}
+                </div>
+              )}
+              {form.authMode === "header" && (
                 <>
                   <div className="space-y-1.5">
                     <Label htmlFor="connection-header-name">Header name</Label>
@@ -319,7 +401,7 @@ export function AddConnectionDialog({
                   </div>
                 </>
               )}
-              {form.authType === "oauth" && !editing && (
+              {form.authMode === "oauth" && !editing && (
                 <>
                   <div className="space-y-1.5">
                     <Label htmlFor="connection-client-id">Client ID</Label>

@@ -79,7 +79,7 @@ export interface ConnectionCreateBody {
 export interface ConnectionUpdateBody {
   name?: string;
   url?: string;
-  authType?: "none" | "oauth";
+  authType?: "none" | "header" | "oauth";
   headerName?: string;
   secret?: string;
   secretRef?: string | null;

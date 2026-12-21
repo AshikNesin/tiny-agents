@@ -113,8 +113,10 @@ function buildMcp(name: string, extraTools = 0) {
   return mcp;
 }
 
-async function startMcpServer(extraTools = 0): Promise<TestMcpServer> {
-  const tokens = new Set<string>(["secret123"]);
+async function startMcpServer(extraTools = 0, authHeader = "x-api-key"): Promise<TestMcpServer> {
+  const tokens = new Set<string>(
+    authHeader === "authorization" ? ["Bearer secret123"] : ["secret123"],
+  );
   const state = { delayMs: 0 };
   const { server, port } = await listen(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
@@ -127,7 +129,7 @@ async function startMcpServer(extraTools = 0): Promise<TestMcpServer> {
       return;
     }
     if (state.delayMs > 0) await new Promise((r) => setTimeout(r, state.delayMs));
-    if (!tokens.has(String(req.headers["x-api-key"] ?? ""))) {
+    if (!tokens.has(String(req.headers[authHeader] ?? ""))) {
       res.writeHead(401, { "content-type": "application/json" }).end(
         JSON.stringify({
           jsonrpc: "2.0",
@@ -247,6 +249,185 @@ describe("MCP connections (header auth, streamable http)", () => {
       json: { authType: "oauth" },
     });
     expect(switched).toMatchObject({ authType: "oauth", headerName: null });
+  });
+
+  it("switches between none, Authorization Bearer header, and oauth while cleaning up credentials", async () => {
+    const bearerServer = await startMcpServer(0, "authorization");
+    try {
+      const app = buildApp();
+      const tested = await call(app, "/api/v1/connections/test", 200, {
+        method: "POST",
+        json: {
+          url: bearerServer.url,
+          headerName: "Authorization",
+          secret: "Bearer secret123",
+        },
+      });
+      expect(tested.data.tools.map((t: { name: string }) => t.name)).toEqual(["echo", "reset"]);
+
+      const created = await call(app, "/api/v1/connections", 201, {
+        method: "POST",
+        json: { name: "BearerApp", url: bearerServer.url },
+      });
+      const path = `/api/v1/connections/${created.data.id}`;
+      expect(created.data).toMatchObject({ authType: "none", hasSecret: false });
+
+      const switchedToBearer = await call(app, path, 200, {
+        method: "PATCH",
+        json: {
+          authType: "header",
+          headerName: "Authorization",
+          secret: "Bearer secret123",
+        },
+        stepUp: false,
+      });
+      expect(switchedToBearer.data).toMatchObject({
+        authType: "header",
+        headerName: "Authorization",
+        hasSecret: true,
+        secretRef: null,
+        status: "connected",
+      });
+      const [owned] = await db.select().from(vaultItems);
+      expect(owned).toMatchObject({ handle: "mcp-bearerapp" });
+
+      const keptSecret = await call(app, path, 200, {
+        method: "PATCH",
+        json: { authType: "header", headerName: "Authorization", name: "BearerApp Renamed" },
+        stepUp: false,
+      });
+      expect(keptSecret.data).toMatchObject({
+        name: "BearerApp Renamed",
+        authType: "header",
+        headerName: "Authorization",
+        hasSecret: true,
+        status: "connected",
+      });
+
+      const switchedToNone = await call(app, path, 200, {
+        method: "PATCH",
+        json: { authType: "none" },
+        stepUp: false,
+      });
+      expect(switchedToNone.data).toMatchObject({
+        authType: "none",
+        headerName: null,
+        hasSecret: false,
+        secretRef: null,
+      });
+      const noneRow = await db.query.connections.findFirst({
+        where: eq(connections.id, created.data.id),
+      });
+      expect(noneRow).toMatchObject({
+        headerName: null,
+        secretEnc: null,
+        secretItemId: null,
+        secretRef: null,
+      });
+      expect(await db.select().from(vaultItems)).toEqual([]);
+      expect(await db.select().from(vaultValues)).toEqual([]);
+
+      const oauthCreated = await call(app, "/api/v1/connections", 201, {
+        method: "POST",
+        json: {
+          name: "OAuthApp",
+          url: bearerServer.url,
+          authType: "oauth",
+          clientId: "cid-1",
+          clientSecret: "csec-1",
+        },
+      });
+      const oauthPath = `/api/v1/connections/${oauthCreated.data.id}`;
+      const beforeLeaveOAuth = await db.query.connections.findFirst({
+        where: eq(connections.id, oauthCreated.data.id),
+      });
+      expect(beforeLeaveOAuth?.oauthEnc).not.toBeNull();
+
+      const oauthToHeader = await call(app, oauthPath, 200, {
+        method: "PATCH",
+        json: {
+          authType: "header",
+          headerName: "Authorization",
+          secret: "Bearer secret123",
+        },
+        stepUp: false,
+      });
+      expect(oauthToHeader.data).toMatchObject({
+        authType: "header",
+        headerName: "Authorization",
+        hasSecret: true,
+        status: "connected",
+      });
+      const afterOAuthToHeader = await db.query.connections.findFirst({
+        where: eq(connections.id, oauthCreated.data.id),
+      });
+      expect(afterOAuthToHeader?.oauthEnc).toBeNull();
+
+      const headerToOAuth = await call(app, oauthPath, 200, {
+        method: "PATCH",
+        json: { authType: "oauth" },
+        stepUp: false,
+      });
+      expect(headerToOAuth.data).toMatchObject({
+        authType: "oauth",
+        headerName: null,
+        hasSecret: false,
+        secretRef: null,
+      });
+      expect(await db.select().from(vaultItems)).toEqual([]);
+
+      await db
+        .update(connections)
+        .set({ oauthEnc: "v1:sealed-placeholder" })
+        .where(eq(connections.id, oauthCreated.data.id));
+      await call(app, oauthPath, 200, {
+        method: "PATCH",
+        json: { authType: "none" },
+        stepUp: false,
+      });
+      const afterOAuthToNone = await db.query.connections.findFirst({
+        where: eq(connections.id, oauthCreated.data.id),
+      });
+      expect(afterOAuthToNone?.oauthEnc).toBeNull();
+    } finally {
+      await new Promise<void>((resolve) => bearerServer.server.close(() => resolve()));
+    }
+  });
+
+  it("refuses switching to header auth without both a header name and secret or secretRef", async () => {
+    const app = buildApp();
+    const { data } = await call(app, "/api/v1/connections", 201, {
+      method: "POST",
+      json: { name: "Incomplete", url: mcpServer.url },
+    });
+    const path = `/api/v1/connections/${data.id}`;
+
+    for (const bad of [
+      { authType: "header" },
+      { authType: "header", headerName: "Authorization" },
+      { authType: "header", secret: "Bearer secret123" },
+      { authType: "header", headerName: "Authorization", secretRef: null },
+    ]) {
+      const refused = await call(app, path, 400, { method: "PATCH", json: bad });
+      expect(refused.error?.message).toContain("Header auth needs a header name and value");
+    }
+
+    const withOwned = await call(app, "/api/v1/connections", 201, {
+      method: "POST",
+      json: { ...DEMO, name: "Donor", url: mcpServer.url },
+    });
+    expect(withOwned.data.status).toBe("connected");
+    const viaRef = await call(app, path, 200, {
+      method: "PATCH",
+      json: { authType: "header", headerName: "x-api-key", secretRef: "mcp-donor" },
+    });
+    expect(viaRef.data).toMatchObject({
+      authType: "header",
+      headerName: "x-api-key",
+      hasSecret: true,
+      secretRef: "mcp-donor",
+      status: "connected",
+    });
   });
 
   it("refuses a header secret when SECRETS_KEY is too weak to seal it, naming the variable", async () => {
