@@ -342,17 +342,17 @@ describe("frozen tools primitive", () => {
     expect(results[0]).toContain("10000 chars omitted");
   });
 
-  it("keeps sandbox and code direct and catalogs non-core built-in toolkits", () => {
+  it("keeps sandbox, code and web direct and catalogs non-core built-in toolkits", () => {
     const direct = createSandboxToolkit({});
     expect(direct.cataloged).toBeUndefined();
     expect(createCodeToolkit({} as never).cataloged).toBeFalsy();
+    expect(createWebToolkit({}).cataloged).toBeUndefined();
     const cataloged = [
       createTasksToolkit({} as never),
       createRoutinesToolkit({} as never),
       createMemoryCapability({} as never),
       createPastChatsToolkit({} as never),
       createBotsToolkit({} as never),
-      createWebToolkit({}),
       createSkillsCapability({} as never),
       createBrowserToolkit({} as never),
       createComputerToolkit({} as never),

@@ -23,7 +23,7 @@ import {
 } from "../../fixtures";
 import { useFreshTestDatabase } from "../../fixtures/test-db";
 
-const STATIC_TOKEN_CEILING = 3_500;
+const STATIC_TOKEN_CEILING = 4_000;
 const CHARS_PER_TOKEN = 4;
 
 const app = createTestApp();

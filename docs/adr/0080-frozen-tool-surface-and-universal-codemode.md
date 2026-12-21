@@ -1,6 +1,6 @@
 # ADR 0080: Frozen tool surface, durable universal codemode, and cache-safe discovery
 
-- Status: **accepted** (amends [0004](0004-every-bot-has-every-toolkit.md), [0078](0078-tiered-sandbox-proxy-secrets-and-event-driven-tools.md))
+- Status: **accepted** (amends [0004](0004-every-bot-has-every-toolkit.md), [0078](0078-tiered-sandbox-proxy-secrets-and-event-driven-tools.md); amended by [0118](0118-web-tools-are-direct.md))
 - Date: 2026-12-11
 
 ## Context
