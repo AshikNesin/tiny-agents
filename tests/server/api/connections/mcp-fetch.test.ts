@@ -58,6 +58,35 @@ describe("mcpFetch", () => {
     ]);
   });
 
+  it("drops Authorization when secretHeader is Authorization and a redirect leaves the server", async () => {
+    const seen: Array<[string, string | null]> = [];
+    const send: PinnedFetch = async (url, _addresses, init) => {
+      const headers = new Headers(init.headers);
+      seen.push([url.href, headers.get("authorization")]);
+      const first = seen.length === 1;
+      return {
+        status: first ? 302 : 200,
+        statusText: first ? "Found" : "OK",
+        ok: !first,
+        url: url.href,
+        headers: {
+          get: (name) => (first && name === "location" ? "https://93.184.216.35/" : null),
+        },
+        body: null,
+      };
+    };
+    const fetch = mcpFetch({ allowPrivateNetwork: false, secretHeader: "Authorization" }, send);
+
+    await fetch("https://93.184.216.34/mcp", {
+      headers: { Authorization: "Bearer sk-key" },
+    });
+
+    expect(seen).toEqual([
+      ["https://93.184.216.34/mcp", "Bearer sk-key"],
+      ["https://93.184.216.35/", null],
+    ]);
+  });
+
   it("hands a manual-redirect request its redirect unfollowed", async () => {
     const { sent, send } = redirectingTo("http://169.254.169.254/latest/meta-data");
     const fetch = mcpFetch({ allowPrivateNetwork: false, secretHeader: null }, send);

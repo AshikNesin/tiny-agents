@@ -87,4 +87,24 @@ describe("ConnectionStatusCard", () => {
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reconnect" })).toBeTruthy();
   });
+
+  it("describes Authorization header connections as API key (Bearer token) and others as Custom header", () => {
+    const { rerender } = render(
+      <ConnectionStatusCard
+        connection={connection({ authType: "header", headerName: "Authorization" })}
+        busy={false}
+        {...handlers()}
+      />,
+    );
+    expect(screen.getByText(/API key \(Bearer token\)/)).toBeTruthy();
+
+    rerender(
+      <ConnectionStatusCard
+        connection={connection({ authType: "header", headerName: "x-api-key" })}
+        busy={false}
+        {...handlers()}
+      />,
+    );
+    expect(screen.getByText(/Custom header \(x-api-key\)/)).toBeTruthy();
+  });
 });
