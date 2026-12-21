@@ -151,8 +151,44 @@ describe("frozen tools primitive", () => {
 
     expect(results[0]).toContain("desk_read");
     expect(results[0]).toContain("desk_tidy");
+    expect(results[0]).toContain("never as direct tool calls");
     expect(results[1]).toBe("a pen");
     expect(results[2]).toBe("tidied:lamp");
+
+    const system = requests[0]!.messages.find((m) => m.role === "system") as unknown as {
+      sections?: Record<string, string>;
+    };
+    expect(system.sections?.tool_directory).toContain("never call directly");
+  });
+
+  it("clears modelTools hiding when reconfigured without the tools capability", async () => {
+    const requests: PiContext[] = [];
+    const runtime: AgentRuntime = await openTestRuntime({
+      storePath: ":memory:",
+      capabilities: [deskToolkit()],
+      respondWith: (context: PiContext) => {
+        requests.push(structuredClone(context));
+        return fauxAssistantMessage([fauxText("ok")]);
+      },
+    });
+    cleanup.push(() => runtime.close());
+    const ref = await runtime.createConversation({
+      modelId: TEST_MODEL,
+      systemPrompt: "",
+      capabilities: { enabled: ["desk", "tools"], permissions: {} },
+    });
+    await runtime.submit(ref, { requestId: "r-hide-1", text: "first" });
+    await until(() => requests.length >= 1 && !runtime.isBusy(ref), "first reply");
+    expect(offered(requests[0]!)).toEqual(["call_tool", "codemode", "find_tools"]);
+
+    await runtime.configure(ref, {
+      modelId: TEST_MODEL,
+      systemPrompt: "",
+      capabilities: { enabled: ["desk"], permissions: {} },
+    });
+    await runtime.submit(ref, { requestId: "r-hide-2", text: "second" });
+    await until(() => requests.length >= 2 && !runtime.isBusy(ref), "second reply");
+    expect(offered(requests[1]!)).toEqual(["desk_read", "desk_tidy"]);
   });
 
   it("orchestrates multiple cataloged and direct tools inside durable codemode", async () => {

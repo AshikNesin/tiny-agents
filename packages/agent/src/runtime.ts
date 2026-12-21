@@ -464,9 +464,7 @@ export class AgentRuntime {
         ...change,
         extensions: policy.extensions,
         tools: { remove: policy.remove },
-        ...(policy.hideFromModel.length > 0
-          ? { modelTools: { remove: policy.hideFromModel } }
-          : {}),
+        modelTools: policy.hideFromModel.length > 0 ? { remove: policy.hideFromModel } : null,
       },
       permissions: policy.permissions,
     };

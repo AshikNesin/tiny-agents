@@ -12,6 +12,7 @@ import { CLOUDFLARE_WORKERS_AI_CLASSIFIER_MODELS } from "@earendil-works/pi-ai/p
 import type { ProviderKind } from "./types";
 import type { CredentialResolver, ModelConfig, ModelRow, ProviderAccount } from "./config";
 import { workersAiTransport } from "./workers-ai";
+import { wrapOpenAICompletionsApi } from "./openai-compat";
 
 const GATEWAY_HOST = "https://gateway.ai.cloudflare.com";
 
@@ -70,9 +71,11 @@ export const PROVIDER_KINDS: Readonly<Record<ProviderKind, KindSpec>> = {
 
 export const classifierProviderId = (accountId: string) => `${accountId}:classifier`;
 
+const safeOpenAICompletionsApi = () => wrapOpenAICompletionsApi(openAICompletionsApi());
+
 const API_FACTORIES: Record<ChatApi, () => ReturnType<typeof openAICompletionsApi>> = {
   "anthropic-messages": anthropicMessagesApi,
-  "openai-completions": openAICompletionsApi,
+  "openai-completions": safeOpenAICompletionsApi,
   "openai-responses": openAIResponsesApi,
   "google-generative-ai": googleGenerativeAIApi,
 };
@@ -296,7 +299,7 @@ function gatewayProviders(
       models: chat,
       api: {
         "anthropic-messages": cloudflareStreams(anthropicMessagesApi()),
-        "openai-completions": cloudflareStreams(openAICompletionsApi()),
+        "openai-completions": cloudflareStreams(safeOpenAICompletionsApi()),
         "openai-responses": cloudflareStreams(openAIResponsesApi()),
       },
     }) as Provider,
@@ -322,7 +325,7 @@ function gatewayProviders(
         baseUrl,
         auth: gatewayAuth(account, settings, credentials),
         models,
-        api: openAICompletionsApi(),
+        api: safeOpenAICompletionsApi(),
       }) as Provider,
     );
   }
@@ -408,7 +411,7 @@ function gatewayRouteProvider(
     models: rows
       .filter((row) => row.type === "chat")
       .map((row) => chatModel(row, account.id, "openai-completions", baseUrl)),
-    api: openAICompletionsApi(),
+    api: safeOpenAICompletionsApi(),
   }) as Provider;
 }
 

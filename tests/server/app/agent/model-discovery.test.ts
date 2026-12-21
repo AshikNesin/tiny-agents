@@ -3,6 +3,7 @@ import {
   detectEndpoint,
   discoverModels,
   DiscoveryError,
+  resolveCapabilities,
   type DiscoveryGet,
 } from "../../../../packages/models/src/discovery";
 
@@ -87,6 +88,18 @@ describe("discovering a custom gateway's models", () => {
       compat: null,
       known: true,
     });
+  });
+
+  it("does not copy another provider's compat onto Groq or strict gateway routes", () => {
+    const groqKimi = resolveCapabilities(
+      "openai-chat",
+      "https://api.groq.com/openai/v1",
+      "moonshotai/kimi-k2.6",
+    );
+    expect(groqKimi.compat).toBeNull();
+
+    const gatewayGroq = resolveCapabilities("cloudflare-ai-gateway", null, "groq/deepseek-v4-pro");
+    expect(gatewayGroq.compat).toBeNull();
   });
 });
 
