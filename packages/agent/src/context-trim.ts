@@ -1,5 +1,6 @@
 import type { ImageContent, Message, TextContent } from "@earendil-works/pi-ai";
 import { defineExtension, GenerationTask, hook, type Extension } from "@earendil-works/pi-durable";
+import { sanitizeOpenAICompletionsPayload } from "@tiny-agents/models";
 
 const KEEP_IMAGES = 3;
 const DROP_STEP = 10;
@@ -133,6 +134,10 @@ export function createContextTrimExtension(): Extension {
         beforeRequest: ({ messages }) => {
           const trimmed = trimOldPageReads(trimOldImages(messages));
           return trimmed === messages ? undefined : { messages: trimmed };
+        },
+        beforeProviderRequest: ({ model, payload }) => {
+          const sanitized = sanitizeOpenAICompletionsPayload(model, payload);
+          return sanitized === payload ? undefined : { payload: sanitized };
         },
       }),
     ],

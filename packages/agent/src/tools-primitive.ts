@@ -228,7 +228,7 @@ export function createToolsCapability(options: ToolsCapabilityOptions = {}): Cap
   const findTools = defineTool({
     name: FIND_TOOLS_NAME,
     description:
-      "Search available tools by keyword or namespace without changing the active tool list. Strong matches include their TypeScript signature so you can invoke them immediately with call_tool or codemode.",
+      "Search cataloged tools by keyword or namespace without changing active tools. Strong matches return TypeScript signatures to invoke via call_tool or codemode (never direct tool calls).",
     parameters: Type.Object({
       query: Type.Optional(
         Type.String({ description: "Search query (tool name, namespace, or task keywords)." }),
@@ -294,9 +294,18 @@ export function createToolsCapability(options: ToolsCapabilityOptions = {}): Cap
           );
         }
       }
-      const text = [...blocks, ...(siblingLines.length > 0 ? ["", ...siblingLines] : [])].join(
-        "\n\n",
-      );
+      const directNames = new Set(agent.tools.map((t) => t.name));
+      const hasCatalogedMatch = matches.some((m) => !directNames.has(m.tool.name));
+      const invokeHint = hasCatalogedMatch
+        ? [
+            "Invoke cataloged tools via call_tool({ name, arguments }) or codemode (`await tools.<name>(args)`) — never as direct tool calls.",
+          ]
+        : [];
+      const text = [
+        ...blocks,
+        ...(siblingLines.length > 0 ? ["", ...siblingLines] : []),
+        ...(invokeHint.length > 0 ? ["", ...invokeHint] : []),
+      ].join("\n\n");
       return {
         output: [{ type: "text", text }],
         details: { matches: matches.map((m) => m.tool.name) },
@@ -413,7 +422,7 @@ export function createToolsCapability(options: ToolsCapabilityOptions = {}): Cap
     }
     if (lines.length === 0) return undefined;
     return [
-      "Additional tools available via codemode (`await tools.<name>(args)`) or `find_tools` + `call_tool`:",
+      "Cataloged tools (never call directly): use `codemode` (`await tools.<name>(args)`) or `find_tools` + `call_tool`:",
       ...lines,
     ].join("\n");
   });

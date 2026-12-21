@@ -84,17 +84,38 @@ const hostOf = (url: string | null) => {
   }
 };
 
+const STRICT_GATEWAY_PREFIXES = new Set([
+  "groq",
+  "cerebras",
+  "openai",
+  "mistral",
+  "xai",
+  "grok",
+  "anthropic",
+  "google-ai-studio",
+]);
+
 function catalogEntry(kind: ProviderKind, baseUrl: string | null, upstreamId: string) {
   const anywhere = (id: string) =>
     CATALOGS_BY_HOST.flatMap(([, models]) => models).find((m) => m.id === id);
   if (kind === "cloudflare-ai-gateway") {
-    return GATEWAY_CHAT.find((m) => m.id === upstreamId) ?? anywhere(upstreamId.split("/").at(-1)!);
+    const exact = GATEWAY_CHAT.find((m) => m.id === upstreamId);
+    if (exact) return exact;
+    const entry = anywhere(upstreamId.split("/").at(-1)!);
+    if (!entry) return undefined;
+    const prefix = upstreamId.includes("/")
+      ? upstreamId.slice(0, upstreamId.indexOf("/")).toLowerCase()
+      : "";
+    return STRICT_GATEWAY_PREFIXES.has(prefix) ? { ...entry, compat: undefined } : entry;
   }
   const host = hostOf(baseUrl ?? PROVIDER_KINDS[kind].defaultBaseUrl ?? null);
   const own = CATALOGS_BY_HOST.find(([h]) => host === h || host.endsWith(`.${h}`))?.[1];
   const bare = upstreamId.replace(/^models\//, "");
-  const exact = own?.find((m) => m.id === bare) ?? anywhere(bare);
-  if (exact || !bare.includes("/")) return exact;
+  const ownExact = own?.find((m) => m.id === bare);
+  if (ownExact) return ownExact;
+  const fallback = anywhere(bare);
+  if (fallback) return { ...fallback, compat: undefined };
+  if (!bare.includes("/")) return undefined;
   const entry = anywhere(bare.split("/").at(-1)!);
   return entry && { ...entry, name: upstreamId, compat: undefined };
 }
