@@ -1,5 +1,11 @@
 # tiny-agents
 
+## 1.18.0
+
+### Minor Changes
+
+- [#912](https://github.com/AshikNesin/tiny-agents/pull/912) [`8d4d64a`](https://github.com/AshikNesin/tiny-agents/commit/8d4d64a381e140c9c632fc40077db32f14eb58b0) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add first-class API key (Bearer token) authentication and full edit-mode authentication switching for MCP connections (`connections.schema.ts`, `connections.service.ts`, `AddConnectionDialog.tsx`).
+
 ## 1.17.1
 
 ### Patch Changes
