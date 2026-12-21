@@ -128,27 +128,25 @@ afterEach(async () => {
 const credentials = { resolve: async () => "test-key" };
 
 describe("OpenAI-completions compatibility recovery", () => {
-  it("recovers when a strict provider rejects a direct call to a cataloged tool not in request.tools", async () => {
+  it("declares web_search directly so a strict provider accepts a direct call to it", async () => {
     const requests: RecordedBody[] = [];
     const customFetch: typeof fetch = async (input, init) => {
       const url = String(input);
       const body = JSON.parse(String(init?.body)) as RecordedBody["body"];
       requests.push({ url, body });
-      if (requests.length === 1) {
+      const declared = (body.tools ?? []).map((t) => t.function?.name);
+      if (!declared.includes("web_search")) {
         return jsonError(400, {
           error: {
             message:
-              "Tool call validation failed: attempted to call tool 'web_search' which was not in request.tools",
+              "Tool call validation failed: tool call validation failed: attempted to call tool 'web_search' which was not in request.tools",
             type: "invalid_request_error",
             code: "tool_use_failed",
           },
         });
       }
-      if (requests.length === 2) {
-        return toolCallSse("call_1", "call_tool", {
-          name: "web_search",
-          arguments: { query: "BSNL SIM 2026 requirements" },
-        });
+      if (requests.length === 1) {
+        return toolCallSse("call_1", "web_search", { query: "BSNL SIM 2026 requirements" });
       }
       return textSse("BSNL requires Aadhaar or passport for KYC.");
     };
@@ -228,19 +226,12 @@ describe("OpenAI-completions compatibility recovery", () => {
 
     expect(final.status).toBe("done");
     expect(final.text).toBe("BSNL requires Aadhaar or passport for KYC.");
-    expect(requests).toHaveLength(3);
+    expect(requests).toHaveLength(2);
 
-    const declaredOnFirst = (requests[0]!.body.tools ?? []).map((t) => t.function?.name).sort();
-    expect(declaredOnFirst).toEqual(["call_tool", "codemode", "find_tools"]);
-    expect(declaredOnFirst).not.toContain("web_search");
+    const declaredOnFirst = (requests[0]!.body.tools ?? []).map((t) => t.function?.name);
+    expect(declaredOnFirst).toEqual(expect.arrayContaining(["web_search", "web_fetch"]));
 
-    const retryMessages = requests[1]!.body.messages;
-    const retryUser = retryMessages.findLast((m) => m.role === "user");
-    expect(String(retryUser?.content)).toContain('"web_search" is NOT in your direct tool list');
-    expect(String(retryUser?.content)).toContain("call_tool");
-    expect(String(retryUser?.content)).toContain("codemode");
-
-    const toolResult = requests[2]!.body.messages.find((m) => m.role === "tool");
+    const toolResult = requests[1]!.body.messages.find((m) => m.role === "tool");
     expect(String(toolResult?.content)).toContain("BSNL SIM KYC 2026");
   });
 

@@ -377,7 +377,6 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
 
   return defineToolkit({
     id: "web",
-    cataloged: true,
     name: "Web",
     description: "Search and read web pages",
     tools: [webSearch, webFetch, httpRequest],
