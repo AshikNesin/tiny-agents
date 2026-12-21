@@ -1,5 +1,11 @@
 # @tiny-agents/models
 
+## 0.4.1
+
+### Patch Changes
+
+- [#909](https://github.com/AshikNesin/tiny-agents/pull/909) [`80c3382`](https://github.com/AshikNesin/tiny-agents/commit/80c3382932d9764e9fed8b1787382b134939df61) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Recover from strict OpenAI-compatible provider errors when a model tries to call a cataloged tool directly instead of via `call_tool`/`codemode`, and strip unsupported `reasoning_content` / `reasoning` / `reasoning_text` properties from replayed assistant messages (`packages/models/src/openai-compat.ts`, `packages/models/src/discovery.ts`, `packages/agent/src/context-trim.ts`, `packages/agent/src/tools-primitive.ts`, `packages/agent/src/runtime.ts`).
+
 ## 0.4.0
 
 ### Minor Changes

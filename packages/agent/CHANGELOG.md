@@ -1,5 +1,15 @@
 # @tiny-agents/agent
 
+## 1.6.1
+
+### Patch Changes
+
+- [#909](https://github.com/AshikNesin/tiny-agents/pull/909) [`80c3382`](https://github.com/AshikNesin/tiny-agents/commit/80c3382932d9764e9fed8b1787382b134939df61) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Recover from strict OpenAI-compatible provider errors when a model tries to call a cataloged tool directly instead of via `call_tool`/`codemode`, and strip unsupported `reasoning_content` / `reasoning` / `reasoning_text` properties from replayed assistant messages (`packages/models/src/openai-compat.ts`, `packages/models/src/discovery.ts`, `packages/agent/src/context-trim.ts`, `packages/agent/src/tools-primitive.ts`, `packages/agent/src/runtime.ts`).
+
+- [#911](https://github.com/AshikNesin/tiny-agents/pull/911) [`678d66b`](https://github.com/AshikNesin/tiny-agents/commit/678d66b9cf53b799c061d0164a0ece5faf8d57ae) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Web tools (`web_search`, `web_fetch`, `http_request`) are direct again, so strict providers such as Groq no longer fail a turn with "attempted to call tool 'web_search' which was not in request.tools" (ADR 0118).
+- Updated dependencies [[`80c3382`](https://github.com/AshikNesin/tiny-agents/commit/80c3382932d9764e9fed8b1787382b134939df61)]:
+  - @tiny-agents/models@0.4.1
+
 ## 1.6.0
 
 ### Minor Changes
