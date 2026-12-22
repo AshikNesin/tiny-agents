@@ -2,7 +2,7 @@ import { inArray } from "drizzle-orm";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import { bots, db } from "../../db";
 import type { TaskBotRef, TaskData } from "../../../shared/api/tasks";
-import { asksOwner, type CodeHandoffData } from "../../../shared/api/t3code";
+import type { CodeHandoffData } from "../../../shared/api/t3code";
 import { viewHandoffs } from "../t3code/handoffs.service";
 import { handoffsOfConversations } from "../t3code/handoffs.store";
 import { taskState } from "../../../shared/task-state";
@@ -44,11 +44,6 @@ async function handoffsByConversation(
   return byConversation;
 }
 
-function needsOwner(code: CodeHandoffData[]): number {
-  const asking = code.filter(asksOwner).length;
-  return asking + (code.at(-1)?.status === "unsent" ? 1 : 0);
-}
-
 export async function viewTasks(rows: TaskRow[], rt: TaskViewRuntime): Promise<TaskData[]> {
   const refs = await botRefs([...new Set(rows.flatMap((row) => (row.botId ? [row.botId] : [])))]);
   const busy = new Set(rt.busyConversations().map(String));
@@ -72,18 +67,10 @@ export async function viewTasks(rows: TaskRow[], rt: TaskViewRuntime): Promise<T
       bot: botId ? (refs.get(botId) ?? null) : null,
       waits,
       code,
-      state: taskState({
-        status: row.status,
-        delegated: botId !== null || row.conversationId !== null,
-        started: row.conversationId !== null,
-        busy:
-          (row.conversationId !== null && busy.has(row.conversationId)) ||
-          code.some((handoff) => ["starting", "running", "stopping"].includes(handoff.status)),
-        waits: waits.approvals + waits.questions + needsOwner(code),
-        trouble: row.trouble,
-        waitingFor: row.waitingFor,
-        result: row.result,
-      }),
+      state: taskState(
+        { ...row, assigned: botId !== null, waits, code },
+        row.conversationId !== null && busy.has(row.conversationId),
+      ),
     };
   });
 }

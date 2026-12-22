@@ -6,6 +6,7 @@ import { usePaletteTasks, useTaskActions, useTaskThread } from "@/queries/tasks"
 import type { Task, TaskThread } from "../../../apps/web/src/shared/api/tasks";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
+import { handoff } from "../fakes/handoff";
 
 let api: ReturnType<typeof fakeApi>;
 let actions!: ReturnType<typeof useTaskActions>;
@@ -139,6 +140,27 @@ describe("useTaskActions", () => {
     expect(api.sent("PATCH", "/tasks/t1").map((request) => request.body)).toEqual([
       { status: "in_progress" },
     ]);
+    answered.resolve();
+  });
+
+  it("reopening a task whose coding work asks a question shows that it needs the owner", async () => {
+    const answered = deferred<void>();
+    server = [
+      task({
+        status: "done",
+        state: "done",
+        completedAt: "2026-10-02T00:00:00.000Z",
+        result: "Opened a pull request",
+        code: [handoff("asks", { status: "needs_user", question: "Which branch?" })],
+      }),
+    ];
+    api.patch("/tasks/:id", () => answered.promise.then(() => server[0]));
+    mount();
+    await screen.findByText("Book my flight · done · done");
+
+    act(() => actions.reopen(server[0]!));
+
+    expect(await screen.findByText("Book my flight · in_progress · needs_you")).toBeInTheDocument();
     answered.resolve();
   });
 
