@@ -210,6 +210,9 @@ export async function update(
   assertEnds(input.ends);
   const botChanged = input.botId !== undefined && input.botId !== row.botId;
   if (botChanged) await requireBot(input.botId!, unknownBot);
+  const turnsOn = input.enabled === true && !row.enabled;
+  if (turnsOn) assertCanArm(schedule);
+  const startsOver = input.ends !== undefined || (turnsOn && isDone(row, schedule));
   const promptChanged = input.prompt !== undefined && input.prompt !== row.prompt;
   await db
     .update(routines)
@@ -228,7 +231,8 @@ export async function update(
           }
         : {}),
       ...(input.model !== undefined ? { model: input.model } : {}),
-      ...(input.ends !== undefined ? { ends: input.ends, runCount: 0 } : {}),
+      ...(input.ends !== undefined ? { ends: input.ends } : {}),
+      ...(startsOver ? { runCount: 0 } : {}),
       ...(input.progress !== undefined ? { progress: input.progress?.trim() || null } : {}),
       ...(promptChanged || botChanged ? { tools: null } : {}),
       ...(botChanged
@@ -246,16 +250,9 @@ export async function update(
     input.ends !== undefined ||
     botChanged;
   const wantsEnabled = input.enabled ?? row.enabled;
-  if (rearm) {
+  if (rearm || wantsEnabled !== row.enabled) {
     if (wantsEnabled) await armRoutine(id);
     else await disarmRoutine(id);
-  } else if (input.enabled !== undefined && input.enabled !== row.enabled) {
-    if (input.enabled) {
-      assertCanArm(schedule);
-      await armRoutine(id);
-    } else {
-      await disarmRoutine(id);
-    }
   }
   return get(id);
 }
@@ -273,18 +270,8 @@ export async function pause(id: string): Promise<RoutineData> {
   return get(id);
 }
 
-export async function resume(id: string): Promise<RoutineData> {
-  const row = await findRoutine(id);
-  const schedule = safeParseSchedule(row.schedule);
-  if (!schedule) throw Boom.badRequest("Routine has an invalid schedule");
-  if (!row.enabled) {
-    assertCanArm(schedule);
-    if (row.ends !== null && isDone(row, schedule)) {
-      await db.update(routines).set({ runCount: 0 }).where(eq(routines.id, id));
-    }
-    await armRoutine(id);
-  }
-  return get(id);
+export function resume(id: string): Promise<RoutineData> {
+  return update(id, { enabled: true });
 }
 
 export async function runNow(id: string): Promise<{ runId: string }> {
