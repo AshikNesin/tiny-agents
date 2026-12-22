@@ -11,6 +11,7 @@ import {
   type ExtensionChrome,
 } from "../../../../packages/browser-sdk/src/extension/index";
 import type { BrowserSession } from "../../../../packages/browser-sdk/src/session";
+import { has } from "../../../capabilities";
 import { refusal } from "../../../../packages/chrome-extension/extension/cdp-rules.js";
 
 const EXTENSION = resolve("packages/chrome-extension/extension");
@@ -40,7 +41,9 @@ async function listen(
   return (server.address() as AddressInfo).port;
 }
 
-describe.skipIf(!chromiumPath)("a person's own Chrome, through the extension", () => {
+const realChrome = Boolean(chromiumPath) && has("second-loopback");
+
+describe.skipIf(!realChrome)("a person's own Chrome, through the extension", () => {
   let site: string;
   let person: BrowserContext;
   let worker: Worker;

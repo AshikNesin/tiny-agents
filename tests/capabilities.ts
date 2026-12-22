@@ -3,6 +3,16 @@ import { spawnSync } from "node:child_process";
 const bash = (script: string) =>
   spawnSync("bash", ["-c", script], { stdio: "ignore" }).status === 0;
 
+const canListenOn = (host: string) =>
+  spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require("node:net").createServer().once("error", () => process.exit(1)).listen(0, ${JSON.stringify(host)}, () => process.exit(0))`,
+    ],
+    { stdio: "ignore" },
+  ).status === 0;
+
 const CAPABILITIES = {
   "bash-4": {
     what: "bash 4 or newer first on PATH (macOS ships 3.2, which leaks a closed lock fd into children)",
@@ -20,6 +30,10 @@ const CAPABILITIES = {
     probe: () => bash('f="$(mktemp)" && chmod 600 -- "$f"; ok=$?; rm -f "$f"; exit $ok'),
   },
   python3: { what: "python3 on PATH", probe: () => bash("type -P python3") },
+  "second-loopback": {
+    what: "a second loopback address, 127.0.0.2 (Linux answers on all of 127.0.0.0/8, macOS only on 127.0.0.1)",
+    probe: () => canListenOn("127.0.0.2"),
+  },
 } satisfies Record<string, { what: string; probe: () => boolean }>;
 
 export type Capability = keyof typeof CAPABILITIES;
