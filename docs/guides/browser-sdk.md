@@ -31,6 +31,15 @@ const onBox = await openSandboxBrowser(box, { profile: "research", width: 1280, 
   is the only part that needs `@tiny-agents/sandbox-sdk`, an optional peer
   dependency.
 
+- `connectExtension(link)` (from `/extension`) drives a person's own Chrome.
+  Chrome gives an outside program no debugging port on the profile people use,
+  so the extension in `packages/chrome-extension` attaches `chrome.debugger`
+  to its own tabs and carries the DevTools messages over the caller's socket.
+  `open({ id, label })` gives each bot its own tabs, in a tab group named
+  `label`, and `close()` closes them. The bot never sees the person's tabs.
+  What it may send is decided on the person's computer, in
+  `packages/chrome-extension/extension/cdp-rules.js`.
+
 ## Drive it
 
 ```ts

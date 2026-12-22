@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "tiny-agents",
+  "version": "0.1.0",
+  "description": "Lends this Chrome to the bots you choose.",
+  "minimum_chrome_version": "125",
+  "permissions": [
+    "alarms",
+    "cookies",
+    "debugger",
+    "declarativeNetRequest",
+    "storage",
+    "tabGroups",
+    "tabs",
+    "webNavigation"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" }
+}

@@ -555,6 +555,9 @@ importers:
       playwright-core:
         specifier: 1.64.1
         version: 1.64.1
+      ws:
+        specifier: 8.22.0
+        version: 8.22.0
     devDependencies:
       '@tiny-agents/sandbox-sdk':
         specifier: workspace:*
@@ -562,6 +565,11 @@ importers:
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
+
+  packages/chrome-extension: {}
 
   packages/computer-sdk:
     dependencies:

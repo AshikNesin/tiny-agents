@@ -334,6 +334,11 @@ export function pageSession(
       if (!opened) return { url: current.url() };
       await opened.waitForLoadState("domcontentloaded", { timeout: SETTLE_MS }).catch(waitTimedOut);
       await settle(opened);
+      if (isBlockedPrivateUrl(opened.url(), exempt)) {
+        const { host } = new URL(opened.url());
+        await opened.close();
+        throw new Error(`Blocked: the new tab opened a private address (${host}).`);
+      }
       await switchTo(opened);
       if (cue) await showAgentCue(opened);
       return { url: opened.url(), newTab: true };
