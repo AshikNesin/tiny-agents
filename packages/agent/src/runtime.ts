@@ -39,6 +39,7 @@ import {
   type CapabilitySelection,
   type TrustedClass,
 } from "./capabilities";
+import { notifyEach } from "@tiny-agents/std";
 import { createToolsCapability } from "./tools-primitive";
 import { withContextCeiling } from "./context-ceiling";
 import { createContextTrimExtension } from "./context-trim";
@@ -81,7 +82,7 @@ import type {
   WaitEvent,
   WithdrawOutcome,
 } from "./types";
-import { notifyEach, restoreParkedWaits, WaitTracker, type WaitTransition } from "./waiting";
+import { restoreParkedWaits, WaitTracker, type WaitTransition } from "./waiting";
 import type { Reviewer } from "./reviewer";
 import { GrantsDoc } from "./vault";
 import type { ConversationTrace, ConversationUsage } from "./trace";

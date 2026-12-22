@@ -1,4 +1,5 @@
 import { logger } from "@groot/core/logger";
+import { notifyEach } from "@tiny-agents/std";
 import type { EventsFeedEvent, RoutineRunCard } from "../../../shared/bot-stream";
 import { app } from "../../app-root";
 
@@ -21,13 +22,11 @@ export function onBotChatEvent(botId: string, listener: Listener): () => void {
 }
 
 export function publishBotChatEvent(botId: string, event: BotChatEvent): void {
-  for (const listener of Array.from(app().botChatListeners.get(botId) ?? [])) {
-    try {
-      listener(event);
-    } catch (error) {
-      logger.warn({ error, botId, event: event.type }, "A bot chat listener failed");
-    }
-  }
+  notifyEach(
+    app().botChatListeners.get(botId) ?? [],
+    (error) => logger.warn({ error, botId, event: event.type }, "A bot chat listener failed"),
+    event,
+  );
 }
 
 export function onChatPosted(listener: (conversation: string) => void): () => void {
@@ -37,13 +36,11 @@ export function onChatPosted(listener: (conversation: string) => void): () => vo
 }
 
 export function announceChatPosted(conversation: string): void {
-  for (const listener of Array.from(app().chatPostListeners)) {
-    try {
-      listener(conversation);
-    } catch (error) {
-      logger.warn({ error, conversation }, "A chat post listener failed");
-    }
-  }
+  notifyEach(
+    app().chatPostListeners,
+    (error) => logger.warn({ error, conversation }, "A chat post listener failed"),
+    conversation,
+  );
 }
 
 export type PluginChange = Extract<EventsFeedEvent, { type: `${string}.changed` }>;
@@ -55,13 +52,11 @@ export function onPluginChange(listener: (change: PluginChange) => void): () => 
 }
 
 export function announcePluginChange(change: PluginChange): void {
-  for (const listener of Array.from(app().pluginChangeListeners)) {
-    try {
-      listener(change);
-    } catch (error) {
-      logger.warn({ error, change: change.type }, "A plugin change listener failed");
-    }
-  }
+  notifyEach(
+    app().pluginChangeListeners,
+    (error) => logger.warn({ error, change: change.type }, "A plugin change listener failed"),
+    change,
+  );
 }
 
 export type RoutineHealth =

@@ -13,6 +13,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { Type } from "typebox";
 import { z } from "zod";
+import { notifyEach } from "@tiny-agents/std";
 import { parseStored, toJson } from "./durable-json";
 import { isUnattendedConversation } from "./policy";
 
@@ -70,20 +71,6 @@ export interface WaitTransition extends WaitInfo {
   change: "added" | "removed";
   conversation: number;
   task: number;
-}
-
-export function notifyEach<A extends unknown[]>(
-  listeners: Iterable<(...args: A) => void>,
-  onThrow: (error: unknown) => void,
-  ...args: A
-): void {
-  for (const listener of listeners) {
-    try {
-      listener(...args);
-    } catch (error) {
-      onThrow(error);
-    }
-  }
 }
 
 function warnWaitListenerThrew(error: unknown): void {

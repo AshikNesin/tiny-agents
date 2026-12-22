@@ -1,0 +1,1 @@
+Internal refactor: `notifyEach` moves from the agent package into `packages/std/src/index.ts`, and the bot chat, chat post, plugin change, model reload and connection state announcers call it where each wrote the loop itself. It calls the listeners present when it starts. No behaviour change.
