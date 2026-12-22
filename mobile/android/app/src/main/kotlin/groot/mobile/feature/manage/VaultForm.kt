@@ -104,7 +104,7 @@ fun VaultPolicyForm(
     val card = kind == "card"
 
     Column(verticalArrangement = Arrangement.spacedBy(S.md)) {
-        if (kind == "api_key" || "run_command" in value.tools) {
+        if (kind == "api_key" || "exec" in value.tools) {
             Field(
                 value = hostsText,
                 onValueChange = {
@@ -209,7 +209,7 @@ fun VaultPolicyForm(
                 },
                 label = "Tools",
                 placeholder = defaultTools.joinToString(", "),
-                supporting = "Empty: ${defaultTools.joinToString(", ").ifEmpty { "none" }}. Add run_command to pass it to sandbox commands as an env var.",
+                supporting = "Empty: ${defaultTools.joinToString(", ").ifEmpty { "none" }}. Add exec to pass it to sandbox commands (every use asks; the command can reach only the hosts above).",
                 monospace = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
             )

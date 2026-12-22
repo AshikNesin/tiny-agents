@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.1
+
+### Patch Changes
+
+- Clearer approvals. When a bot asks to use a secret in a command, the card now shows the command, the names it sets and where it can reach. A saved secret's Tools hint names the right tool, and a sign-in request shows the site's port.
+
 ## 0.36.0
 
 ### Minor Changes
