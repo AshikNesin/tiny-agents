@@ -1,12 +1,12 @@
 /**
  * @vitest-environment jsdom
  *
- * Settings → T3 Code: where coding work is handed. The section shows the
- * connection's state and token expiry, its three settings, and the Sign in
- * and Check connection actions.
+ * Settings → Use from other apps (T3 Code): where coding work is handed. The
+ * group shows the connection's state and token expiry, its three settings, and
+ * the Sign in and Check connection actions.
  */
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -54,6 +54,11 @@ const OPTIONS: OptionView[] = [
 
 function mount() {
   signedInAs(api, "owner");
+  api.get("/assistants", () => []);
+  api.get("/bots", () => []);
+  api.get("/mcp/server", () => ({ url: "https://app.test/mcp" }));
+  api.get("/mcp/keys", () => []);
+  api.get("/mcp/connections", () => []);
   api.get("/options", () => ({ options: OPTIONS }));
   render(
     <AppQueryProvider>
@@ -77,15 +82,21 @@ describe("Settings, T3 Code", () => {
     api.get("/t3code", () => status({ tokenExpiresAt: "2026-12-20T10:00:00.000Z", renews: true }));
     mount();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "T3 Code" })).toBeTruthy();
-    expect((await screen.findByRole("status")).textContent).toBe("Connected");
     expect(
-      screen.getByText(/^The access token lasts until .* and renews automatically\.$/),
+      await screen.findByRole("heading", { level: 1, name: "Use from other apps" }),
     ).toBeTruthy();
-    expect(await screen.findByLabelText("Server URL")).toHaveProperty("value", "https://t3.test");
-    expect(screen.getByLabelText("Access token")).toHaveProperty("type", "password");
-    expect(screen.getByLabelText("Orchestrator thread")).toBeTruthy();
-    expect(screen.queryByLabelText("Time zone")).toBeNull();
+    const section = await screen.findByRole("region", { name: "T3 Code" });
+    expect((await within(section).findByRole("status")).textContent).toBe("Connected");
+    expect(
+      within(section).getByText(/^The access token lasts until .* and renews automatically\.$/),
+    ).toBeTruthy();
+    expect(await within(section).findByLabelText("Server URL")).toHaveProperty(
+      "value",
+      "https://t3.test",
+    );
+    expect(within(section).getByLabelText("Access token")).toHaveProperty("type", "password");
+    expect(within(section).getByLabelText("Orchestrator thread")).toBeTruthy();
+    expect(within(section).queryByLabelText("Time zone")).toBeNull();
   });
 
   it("says what is wrong, and when to sign in again for a token that does not renew", async () => {
@@ -99,10 +110,11 @@ describe("Settings, T3 Code", () => {
     );
     mount();
 
-    expect((await screen.findByRole("status")).textContent).toBe(
+    const section = await screen.findByRole("region", { name: "T3 Code" });
+    expect((await within(section).findByRole("status")).textContent).toBe(
       "Set the orchestrator thread T3 Code should hand work to.",
     );
-    expect(screen.getByText(/; sign in again before then\.$/)).toBeTruthy();
+    expect(within(section).getByText(/; sign in again before then\.$/)).toBeTruthy();
   });
 
   it("checks the connection and shows what the check found", async () => {
@@ -112,11 +124,12 @@ describe("Settings, T3 Code", () => {
     );
     mount();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Check connection" }));
+    const section = await screen.findByRole("region", { name: "T3 Code" });
+    await userEvent.click(await within(section).findByRole("button", { name: "Check connection" }));
 
     await waitFor(() => expect(api.sent("POST", "/t3code/check")).toHaveLength(1));
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toBe("t3.test did not answer."),
+      expect(within(section).getByRole("status").textContent).toBe("t3.test did not answer."),
     );
   });
 
@@ -132,7 +145,8 @@ describe("Settings, T3 Code", () => {
     }));
     mount();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    const section = await screen.findByRole("region", { name: "T3 Code" });
+    await userEvent.click(await within(section).findByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(popup.location.href).toBe("https://t3.test/oauth/authorize?s=1"));
 
     api.get("/t3code", () => status());
@@ -143,7 +157,7 @@ describe("Settings, T3 Code", () => {
       }),
     );
 
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Connected"));
-    expect(await screen.findByRole("button", { name: "Sign in again" })).toBeTruthy();
+    await waitFor(() => expect(within(section).getByRole("status").textContent).toBe("Connected"));
+    expect(await within(section).findByRole("button", { name: "Sign in again" })).toBeTruthy();
   });
 });

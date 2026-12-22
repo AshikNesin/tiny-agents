@@ -225,16 +225,16 @@ describe("the T3 Code client", () => {
     await expect(noUrl.t3.start({ requestId: "r", brief: "x" })).rejects.toThrow(T3NotSetUp);
     const noToken = client({ token: "" });
     await expect(noToken.t3.check()).rejects.toThrow(
-      "T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings, T3 Code.",
+      "T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings → Use from other apps.",
     );
     const nothing = client({ url: "", token: "", thread: "" });
     await expect(nothing.t3.start({ requestId: "r", brief: "x" })).rejects.toThrow(
-      "T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings, T3 Code.",
+      "T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings → Use from other apps.",
     );
     expect(nothing.server.sent).toEqual([]);
     const noThread = client({ thread: "  " });
     await expect(noThread.t3.start({ requestId: "r", brief: "x" })).rejects.toThrow(
-      "T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings, T3 Code.",
+      "T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings → Use from other apps.",
     );
     expect([noUrl, noToken, noThread].flatMap((one) => one.server.sent)).toEqual([]);
   });
@@ -248,13 +248,13 @@ describe("the T3 Code client", () => {
     const offline = await down.t3.check().catch((error: unknown) => error);
     expect(offline).toBeInstanceOf(T3Offline);
     expect((offline as Error).message).toBe(
-      "Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings, T3 Code is right.",
+      "Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings → Use from other apps is right.",
     );
 
     const broken = client();
     broken.server.state.status = 503;
     await expect(broken.t3.check()).rejects.toThrow(
-      "T3 Code at https://t3.example.com/mcp answered HTTP 503: Down for repair. Check the URL in Settings, T3 Code and that the server is up to date.",
+      "T3 Code at https://t3.example.com/mcp answered HTTP 503: Down for repair. Check the URL in Settings → Use from other apps and that the server is up to date.",
     );
 
     const wrongThread = client({ thread: "nope" });
