@@ -69,8 +69,11 @@ function harness(responses: Array<() => Promise<unknown>> = []) {
   };
 }
 
-const outbox = (h: ReturnType<typeof harness>, botId = "b1") =>
-  h.view(botId).outbox.map((entry) => `${entry.requestId}:${entry.state}`);
+const outbox = (h: ReturnType<typeof harness>, botId = "b1") => {
+  const view = h.view(botId);
+  const echoes = view.timeline.flatMap((item) => (item.kind === "echo" ? [item.echo] : []));
+  return [...echoes, ...view.held].map((entry) => `${entry.requestId}:${entry.state}`);
+};
 
 const lostAnswer = () => Promise.reject(new TypeError("Failed to fetch"));
 const refused = () =>

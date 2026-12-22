@@ -1,0 +1,1 @@
+Internal refactor: `chatView` in `apps/web/src/client/lib/chat-session.ts` hands back the held messages and says whether the chat waits on the owner or is working, so the chat pane and the task page stop working those out themselves. No behaviour change.

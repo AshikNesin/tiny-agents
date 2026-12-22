@@ -1,7 +1,7 @@
 import type { PastChat, PastChatView } from "../../shared/api/bots";
 import { mergeSnapshot, oldestEntryId, prependOlder } from "./chat-history";
 import { chatTimeline, type TimelineItem } from "./chat-timeline";
-import { isActive } from "./tool-call-view";
+import { isActive, waitsOnOwner } from "./tool-call-view";
 import type {
   AttachmentRef,
   BotStreamEvent,
@@ -217,10 +217,6 @@ export interface OutboxEntry {
   author?: ChatAuthor;
 }
 
-export function isEcho(entry: OutboxEntry): boolean {
-  return entry.state === "sending" || entry.state === "offline";
-}
-
 function awaitingFirstOutput(messages: ChatMessage[]): boolean {
   const last = messages[messages.length - 1];
   if (!last || last.role !== "assistant") return true;
@@ -231,8 +227,10 @@ function awaitingFirstOutput(messages: ChatMessage[]): boolean {
 export interface ChatView {
   messages: ChatMessage[];
   timeline: TimelineItem[];
-  outbox: OutboxEntry[];
+  held: OutboxEntry[];
   busy: boolean;
+  waitingOnYou: boolean;
+  working: boolean;
   typing: boolean;
   health: "loading" | "live" | "reconnecting";
   hasMore: boolean;
@@ -269,12 +267,15 @@ export function chatView(session: ChatSession): ChatView {
       at: echo.createdAt ?? 0,
     })),
   ];
+  const waitingOnYou = waitsOnOwner(messages);
   const firstUnread = messages.findIndex((m) => m.createdAt > (session.unreadFrom ?? 0));
   return {
     messages,
     timeline,
-    outbox: [...echoed, ...held],
+    held,
     busy,
+    waitingOnYou,
+    working: busy && !waitingOnYou,
     typing: busy && echoes.length === 0 && awaitingFirstOutput(messages),
     health: !session.loaded ? "loading" : session.connected ? "live" : "reconnecting",
     hasMore: session.hasMore,

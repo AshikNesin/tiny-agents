@@ -21,8 +21,7 @@ import { useArtifactPanel } from "../store/artifacts";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTranscript";
 import { LIVE_CHAT } from "../lib/chat-mode";
-import { isEcho, type OutboxEntry } from "../lib/chat-session";
-import { waitsOnOwner } from "../lib/tool-call-view";
+import type { OutboxEntry } from "../lib/chat-session";
 import { pendingApprovals, useAimApprovals } from "../lib/approval-keys";
 import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
@@ -81,7 +80,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
   const scroller = useMessageScroller();
   const navigate = useNavigate();
 
-  const held = chat.outbox.filter((entry) => !isEcho(entry));
+  const { held } = chat;
   const blank =
     LIVE_CHAT.emptyState &&
     chat.health !== "loading" &&
@@ -388,7 +387,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
           {held.length > 0 && (
             <QueuedMessages
               held={held}
-              waitingOnYou={waitsOnOwner(messages)}
+              waitingOnYou={chat.waitingOnYou}
               onWithdraw={(requestId) => void chat.withdraw(requestId)}
               onEdit={(item) => void editQueued(item)}
             />
@@ -401,8 +400,8 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
             bot={bot}
             model={model}
             canAnswer={canAnswer}
-            busy={busy && !waitsOnOwner(messages)}
-            autoFocus={chat.health === "loading" ? null : !waitsOnOwner(messages)}
+            busy={chat.working}
+            autoFocus={chat.health === "loading" ? null : !chat.waitingOnYou}
             onSend={send}
             onStop={chat.stop}
             onResetContext={owner ? resetContext : undefined}
