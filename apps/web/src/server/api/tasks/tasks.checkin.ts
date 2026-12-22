@@ -26,7 +26,7 @@ import { startsItsWork, type Autonomy } from "../../../shared/autonomy";
 import { briefOf } from "../../../shared/brief";
 import { conversationRef } from "../bots/bots.conversation";
 import { notifyMorningBrief } from "../notifications/notifications.wiring";
-import { ownerTimeZone } from "../routines/routines.schedule";
+import { ownerTimeZone } from "../options/time-zone";
 import {
   dismissTask,
   dismissedSuggestions,

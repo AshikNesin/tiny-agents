@@ -15,7 +15,7 @@ import {
 import { lookText, taskRequestId } from "../../../shared/task-protocol";
 import { submitToBot } from "../bots/bots.conversation";
 import { reply, routes } from "../routes";
-import { ownerTimeZone } from "../routines/routines.schedule";
+import { ownerTimeZone } from "../options/time-zone";
 import { tasksHost, type TasksHost } from "./tasks.host";
 import {
   DESCRIPTION_CHARS,

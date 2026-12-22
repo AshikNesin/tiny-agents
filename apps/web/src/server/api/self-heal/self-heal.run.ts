@@ -10,7 +10,7 @@ import {
   selfHealFixed,
   selfHealNeedsYou,
 } from "../notifications/notifications.events";
-import { ownerTimeZone } from "../routines/routines.schedule";
+import { ownerTimeZone } from "../options/time-zone";
 import { isT3CodeDown, t3code } from "../t3code/t3code.client";
 import { followRun } from "../t3code/handoffs.follow";
 import { pastDeadline, verifyReport, type PullReader } from "../t3code/handoffs.verify";

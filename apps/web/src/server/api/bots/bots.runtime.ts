@@ -28,7 +28,7 @@ import { createVaultBroker } from "../vault/vault.broker";
 import { sandboxConnection } from "../sandbox/sandbox-host";
 import { missingToolkits } from "./bot-toolkits";
 import { appEnv, type AppEnv } from "../../env";
-import { ownerTimeZone } from "../routines/routines.schedule";
+import { ownerTimeZone } from "../options/time-zone";
 import {
   bindModelRuntime,
   loadModelConfig,
