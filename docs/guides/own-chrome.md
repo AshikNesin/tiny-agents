@@ -5,11 +5,11 @@ its own tab group and never sees your other tabs.
 
 ## Set it up
 
-1. In tiny-agents, open Settings → My Chrome. Download the extension and unzip
+1. In tiny-agents, open Settings → Browser. Download the extension and unzip
    it somewhere it can stay.
 2. Open `chrome://extensions`, turn on Developer mode, choose Load unpacked and
    pick the folder.
-3. Back in Settings → My Chrome, click Connect a Chrome and copy the link. Paste
+3. Back in Settings → Browser, click Connect a Chrome and copy the link. Paste
    it into the extension.
 4. Open a bot's settings and set Where it browses to My Chrome.
 
@@ -40,7 +40,7 @@ Bots on the server's shared browser can stay signed in without your Chrome:
 
 From then on each change is sent again. Every bot whose browser profile is
 Shared is signed in there; give a bot its own profile to keep it out. Remove the
-copy in the extension or in Settings → My Chrome, and the bots are signed out.
+copy in the extension or in Settings → Browser, and the bots are signed out.
 
 This needs `SECRETS_KEY` on the server. It copies cookies and localStorage. If a
 site still asks the bot to log in, it ties the login to your computer or keeps it

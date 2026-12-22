@@ -197,9 +197,9 @@ describe("BrowserPage", () => {
     backend(listOf([shared({ active: false, driver: null, mode: null })], false));
     mount();
     expect(await screen.findByTestId("browser-page-setup")).toHaveTextContent("SANDBOX_HOST");
-    expect(screen.getByRole("link", { name: "Open Features settings" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open Browser settings" })).toHaveAttribute(
       "href",
-      "/settings/features",
+      "/settings/browser",
     );
     expect(screen.queryByRole("tablist", { name: "Browsers" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-page-reset")).not.toBeInTheDocument();

@@ -46,7 +46,7 @@ export async function handBack(profile: string): Promise<void> {
 export const ownChromePlace: AppBrowserPlace = {
   id: "own-chrome",
   label: "My Chrome",
-  note: "The bot works in its own tab group in your Chrome, with your logins. It never sees your other tabs. Your computer must be on. Connect it in Settings → My Chrome.",
+  note: "The bot works in its own tab group in your Chrome, with your logins. It never sees your other tabs. Your computer must be on. Connect it in Settings → Browser.",
   transport: () => transport,
   liveViewHint: () =>
     "This bot browses in its own tab group in your Chrome. Watch it there, and hand it back from the extension's panel.",

@@ -53,7 +53,7 @@ used. The live viewer called the app's ticket API directly.
 - A target-moved error from the desktop still counts as the vault's
   `VaultTargetMovedError` across packages, through a shared
   `Symbol.for` brand, since the computer SDK cannot import the browser SDK.
-- The browser place is chosen in Settings → Features → Browser, as the
+- The browser place is chosen in Settings → Browser, as the
   sandbox place is, or by `BROWSER_PROVIDER`. A place's fields are its
   `options`, stored by the core.
 - Each SDK keeps its own small copy of the failure helpers (`survived`,

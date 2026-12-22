@@ -5,10 +5,10 @@ export function readPairingLink(text) {
   try {
     link = new URL(text.trim());
   } catch {
-    throw new Error("Paste the whole link from tiny-agents, Settings, My Chrome.");
+    throw new Error("Paste the whole link from tiny-agents, Settings, Browser.");
   }
   const code = new URLSearchParams(link.hash.slice(1)).get("pair");
-  if (!code) throw new Error("That is not a pairing link. Make one in Settings, My Chrome.");
+  if (!code) throw new Error("That is not a pairing link. Make one in Settings, Browser.");
   const local = ["localhost", "127.0.0.1"].includes(link.hostname);
   if (link.protocol !== "https:" && !(local && link.protocol === "http:")) {
     throw new Error("Your tiny-agents server must use https, so nobody can read your key.");

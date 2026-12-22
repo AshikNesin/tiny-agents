@@ -14,7 +14,7 @@ describe("the ⌘K Settings group", () => {
       "Notifications",
       "Models",
       "People",
-      "My Chrome",
+      "Browser",
       "Features",
       "Use from other apps",
       "T3 Code",

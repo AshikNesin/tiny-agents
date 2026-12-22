@@ -120,7 +120,7 @@ describe("feature switches", () => {
 
   it("say where to turn the browser on when it is off", async () => {
     await turn("browser", false);
-    expect(browserLiveViewHint()).toBe("Turn on Browser in Settings → Features.");
+    expect(browserLiveViewHint()).toBe("Turn on Browser in Settings → Browser.");
   });
 
   it("refuse a voice input ticket while Voice input is off", async () => {

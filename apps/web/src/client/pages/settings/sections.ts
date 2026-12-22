@@ -75,22 +75,34 @@ const OWNER_SECTIONS = defineSections([
     keywords: ["guests", "sharing", "invite"],
   },
   {
-    id: "own-chrome",
-    label: "My Chrome",
+    id: "browser",
+    label: "Browser",
     group: "Bots",
     icon: Globe,
-    description: "Lend your own Chrome to the bots you choose.",
-    keywords: ["browser", "extension", "chrome", "logins", "laptop", "pair"],
+    description: "Where bots browse, your own Chrome and the logins you copied.",
+    keywords: [
+      "my chrome",
+      "own chrome",
+      "extension",
+      "logins",
+      "laptop",
+      "pair",
+      "cdp",
+      "headless",
+      "web",
+      "language",
+      "time zone",
+      "opt in",
+    ],
   },
   {
     id: "features",
     label: "Features",
     group: "System",
     icon: ToggleRight,
-    description: "Turn on the sandbox, browser, computer, web search and voice input.",
+    description: "Turn on the sandbox, computer, web search and voice input.",
     keywords: [
       "sandbox",
-      "browser",
       "computer",
       "desktop",
       "web search",
@@ -188,6 +200,7 @@ const OWNER_SECTIONS = defineSections([
 ]);
 
 const MERGED_SECTIONS: Record<string, SettingsSectionId> = {
+  "own-chrome": "browser",
   appearance: "account",
   security: "account",
   backup: "server",

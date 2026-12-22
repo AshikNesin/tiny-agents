@@ -87,7 +87,7 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     openPage: {
       to: (status, bot) =>
         status?.place
-          ? "/settings/own-chrome"
+          ? "/settings/browser"
           : `/browser?profile=${encodeURIComponent(status?.profile !== "own" ? "shared" : `bot-${bot.id}`)}`,
       label: "Open in the Browser page",
       forGuests: false,
@@ -144,6 +144,7 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
       title: "No live browser on this server",
       hint: "The browser runs headless here.",
     },
+    settings: "browser",
     loading: "Loading browsers…",
     loadFailed: { title: "Couldn't load the browsers", message: "Failed to load the browsers" },
     startFailed: "Failed to open the browser",
@@ -267,6 +268,7 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
     available: (list) => list.configured,
     setupHint: (list) => list.setupHint,
     unavailable: { title: "No computer on this server", hint: "The computer is not configured." },
+    settings: "features",
     loading: "Loading desktops…",
     loadFailed: { title: "Couldn't load the computer", message: "Failed to load the desktops" },
     startFailed: "Failed to start the desktop",

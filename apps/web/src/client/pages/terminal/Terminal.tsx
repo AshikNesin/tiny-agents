@@ -25,7 +25,7 @@ import type { TerminalConnectionState } from "../../lib/terminal-ws";
 import { TerminalView, type TerminalControls } from "./TerminalView";
 import { TerminalKeysPanel } from "./TerminalKeysPanel";
 import { errorMessage } from "../../lib/errors";
-import { FeaturesSettingsLink } from "../../components/FeaturesSettingsLink";
+import { SettingsSectionLink } from "../../components/SettingsSectionLink";
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "../../lib/xterm";
 import { isMac } from "../../lib/platform";
 import { useFullScreen } from "../../lib/live-view";
@@ -211,7 +211,7 @@ export function TerminalPage() {
           icon={MonitorOff}
           title="Sandbox not configured"
           description="The terminal runs on the sandbox. Set it up in Features settings."
-          action={<FeaturesSettingsLink />}
+          action={<SettingsSectionLink section="features" />}
           className={SURFACE_STATE}
         />
       );

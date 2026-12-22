@@ -66,7 +66,7 @@ The app keeps its pool of browsers per conversation, idle close and owner
 takeover in `createBrowserSessions` (`packages/sandbox/src/browser-sessions.ts`).
 Where the browser runs is a browser place, offered by a plugin: `local`,
 `cdp` and `sandbox` (`apps/web/src/server/api/*-browser/`). Choose it in
-Settings → Features → Browser, which also shows the chosen place's own fields
+Settings → Browser, which also shows the chosen place's own fields
 (the `cdp` place asks for its URL and an optional token), or set
 `BROWSER_PROVIDER`. On Automatic, `chooseBrowserPlace`
 (`packages/sandbox/src/browser-place.ts`) takes the first place, in plugin

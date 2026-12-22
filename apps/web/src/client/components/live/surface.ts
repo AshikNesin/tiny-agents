@@ -10,6 +10,7 @@ import type {
   VncTicket,
 } from "../../../shared/api/live";
 import type { DesktopShortcut } from "../../lib/desktop-keys";
+import type { SettingsSectionId } from "../../pages/settings/sections";
 import type { Driver, LiveItem, LiveViewKind } from "../../lib/live-view";
 
 interface ResetCopy {
@@ -97,6 +98,7 @@ export interface LivePageSurface<L, I extends PageItem> {
   available(list: L): boolean;
   setupHint(list: L): string | null;
   unavailable: { title: string; hint: string };
+  settings: SettingsSectionId;
   loading: string;
   loadFailed: { title: string; message: string };
   startFailed: string;
