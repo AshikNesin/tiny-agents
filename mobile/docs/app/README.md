@@ -71,6 +71,14 @@ from the owner's bubble). A change to these rules in one client must be made in 
 - **Notices.** Messages show under the top bar, and inside a sheet while one is open, so they never cover the composer.
   Deleting, removing and signing out ask first.
 
+### Look and feel
+
+- **Type and colour.** `BrandTheme` (`ui/brand/`) wraps the kit's theme with the app's palette and tighter letter
+  spacing; both activities use it. Amber text uses `Accents.warningText`, which is darker on a light background.
+- **Buttons.** They shrink a little while pressed, keep their width while a spinner replaces the label, and turn grey
+  when off. A main button gives a short buzz. A screen's spinner waits 200 ms, so a quick load never flashes one.
+- **Times and dates** are picked (`TimeField`, `DateField` in `ui/components/Pickers.kt`), not typed.
+
 ### Streams and reconnects
 
 - **Event streams.** `ApiClient.events()` reads `GET /bots/:id/stream` (one chat) and `GET /events` (the

@@ -70,7 +70,6 @@ import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.AppIcon
 import groot.mobile.ui.components.BotAvatar
-import groot.mobile.ui.components.DISABLED_ALPHA
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.LoadingBox
@@ -380,7 +379,7 @@ private fun ShareComposer(
                     onClick = onSend,
                     enabled = canSend,
                     tint = MaterialTheme.colorScheme.onPrimary,
-                    background = MaterialTheme.colorScheme.primary.copy(alpha = if (canSend) 1f else DISABLED_ALPHA),
+                    background = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(S.xxs).size(Dims.sendButton),
                 )
             }

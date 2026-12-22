@@ -31,6 +31,7 @@ import groot.mobile.ui.components.ScreenColumn
 import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.SecondaryButton
 import groot.mobile.ui.components.SectionLabel
+import groot.mobile.ui.components.TimeField
 import groot.mobile.ui.components.rememberResource
 
 private val DESTINATIONS = listOf("webpush" to "Phone app", "pushover" to "Pushover", "off" to "Off")
@@ -47,7 +48,8 @@ fun NotificationPrefsRoute(container: AppContainer, onBack: () -> Unit) {
     val resource = rememberResource("notification-prefs") { container.api.notificationSettings() }
     ScreenScaffold(title = "Notifications", onBack = onBack) {
         LoadableContent(resource) { view ->
-            var draft by remember(view) { mutableStateOf(view.settings) }
+            var edits by remember { mutableStateOf<NotificationPrefs?>(null) }
+            val draft = edits?.copy(deliverTo = view.settings.deliverTo) ?: view.settings
             val pending by resource.pending.collectAsStateWithLifecycle()
             ScreenColumn {
                 DeliveryCard(
@@ -61,15 +63,15 @@ fun NotificationPrefsRoute(container: AppContainer, onBack: () -> Unit) {
                     pushover = { PushoverDetails(container) },
                 )
                 if (view.settings.deliverTo != "off") {
-                    Preferences(view, draft, onChange = { draft = it })
+                    Preferences(view, draft, onChange = { edits = it })
                     PrimaryButton(
                         "Save",
-                        enabled = draft != view.settings && "deliver-to" !in pending,
+                        enabled = !draft.sameAs(view.settings) && "deliver-to" !in pending,
                         loading = "save" in pending,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             resource.act("save", "Could not save notification settings.") {
-                                container.api.saveNotificationSettings(draft.copy(deliverTo = view.settings.deliverTo))
+                                container.api.saveNotificationSettings(draft)
                             }
                         },
                     )
@@ -175,8 +177,8 @@ private fun Preferences(view: NotificationSettingsView, draft: NotificationPrefs
             )
             if (quiet.enabled) {
                 Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-                    Field(quiet.start, { onChange(draft.copy(quietHours = quiet.copy(start = it))) }, Modifier.weight(1f), label = "From", placeholder = "22:00")
-                    Field(quiet.end, { onChange(draft.copy(quietHours = quiet.copy(end = it))) }, Modifier.weight(1f), label = "Until", placeholder = "07:00")
+                    TimeField("From", quiet.start, { onChange(draft.copy(quietHours = quiet.copy(start = it))) }, Modifier.weight(1f))
+                    TimeField("Until", quiet.end, { onChange(draft.copy(quietHours = quiet.copy(end = it))) }, Modifier.weight(1f))
                 }
                 Field(quiet.timezone, { onChange(draft.copy(quietHours = quiet.copy(timezone = it))) }, label = "Time zone", placeholder = "Asia/Kolkata")
                 VaultToggleRow(

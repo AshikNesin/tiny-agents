@@ -58,6 +58,7 @@ import groot.mobile.data.api.WatchHookStatus
 import groot.mobile.data.api.WatchPrompt
 import groot.mobile.data.api.CodeHandoff
 import groot.mobile.data.chat.ToolLabels
+import groot.mobile.data.chat.toolLabel
 import groot.mobile.data.tasks.deleteTaskText
 import groot.mobile.data.tasks.handoffStatusLabel
 import groot.mobile.data.tasks.originLine
@@ -69,7 +70,6 @@ import groot.mobile.feature.chat.openLink
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.ConfirmDialog
-import groot.mobile.ui.components.DISABLED_ALPHA
 import groot.mobile.ui.components.dateTime
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.IconBtn
@@ -355,7 +355,7 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
                 item(key = "code-label") { SectionLabel("T3 Code") }
                 items(task.code, key = { "code-${it.id}" }) { handoff -> HandoffRow(handoff, actions.onOpenLink) }
             }
-            items(thread.messages, key = { "message-${it.id}" }) { message -> MessageRow(message) }
+            items(thread.messages, key = { "message-${it.id}" }) { message -> MessageRow(message, actions.labels) }
             items(thread.waits, key = { "wait-${it.taskId}" }) { wait ->
                 when (wait) {
                     is TaskWait.Approval -> OwnerApprovalCard(bot, actions.labels, wait.tool, wait.preview, actions.settling[wait.taskId]) { actions.onDecide(wait.taskId, it) }
@@ -444,7 +444,7 @@ private fun TaskReplyComposer(value: String, onValueChange: (String) -> Unit, pl
             enabled = canSend,
             loading = sending,
             tint = MaterialTheme.colorScheme.onPrimary,
-            background = MaterialTheme.colorScheme.primary.copy(alpha = if (canSend) 1f else DISABLED_ALPHA),
+            background = MaterialTheme.colorScheme.primary,
             iconSize = Dims.iconSmall,
             modifier = Modifier.padding(bottom = S.xs).size(Dims.sendButton),
         )
@@ -493,7 +493,7 @@ internal fun WatchPromptLine(watch: WatchPrompt) {
 }
 
 @Composable
-private fun MessageRow(message: TaskMessage) {
+private fun MessageRow(message: TaskMessage, labels: ToolLabels) {
     message.watch?.let {
         WatchPromptLine(it)
         return
@@ -517,7 +517,7 @@ private fun MessageRow(message: TaskMessage) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.xs)) {
         if (message.tools.isNotEmpty()) {
             Text(
-                "Used ${message.tools.distinct().joinToString(", ")}",
+                message.tools.distinct().joinToString(", ") { labels.done[it] ?: "Used ${toolLabel(labels, it)}" },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

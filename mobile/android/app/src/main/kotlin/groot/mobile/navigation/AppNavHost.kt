@@ -34,16 +34,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 
 private const val TRANSITION_MS = 250
+private const val PARALLAX = 4
 private val easing = FastOutSlowInEasing
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(): EnterTransition =
     slideInHorizontally(tween(TRANSITION_MS, easing = easing)) { it }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(): ExitTransition =
-    ExitTransition.KeepUntilTransitionsFinished
+    slideOutHorizontally(tween(TRANSITION_MS, easing = easing)) { -it / PARALLAX }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter(): EnterTransition =
-    EnterTransition.None
+    slideInHorizontally(tween(TRANSITION_MS, easing = easing)) { -it / PARALLAX }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTransition =
     slideOutHorizontally(tween(TRANSITION_MS, easing = easing)) { it }

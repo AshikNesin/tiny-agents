@@ -78,6 +78,7 @@ object AppIcons {
     }
     val Monitor by lazy { icon("monitor", rect(2f, 3f, 20f, 14f, 2f), "M8 21h8", "M12 17v4") }
     val Terminal by lazy { icon("terminal", "M4 17l6-6-6-6", "M12 19h8") }
+    val Calendar by lazy { icon("calendar", rect(3f, 4f, 18f, 18f, 2f), "M16 2v4", "M8 2v4", "M3 10h18") }
     val Clock by lazy { icon("clock", circle(12f, 12f, 10f), "M12 6v6l4 2") }
     val Tasks by lazy { icon("tasks", "M9 11l3 3L22 4", "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11") }
     val Layers by lazy {

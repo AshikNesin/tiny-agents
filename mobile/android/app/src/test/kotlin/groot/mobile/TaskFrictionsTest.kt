@@ -190,7 +190,7 @@ class TaskFrictionsTest {
                 )
             }
         }
-        compose.onNodeWithText("Used ask_owner").assertIsDisplayed()
+        compose.onNodeWithText("Used ask owner").assertIsDisplayed()
         compose.onNode(SemanticsMatcher("shows blank text") { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.isBlank() } }).assertDoesNotExist()
     }
 

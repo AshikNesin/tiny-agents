@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
@@ -36,6 +34,7 @@ import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.Chip
 import groot.mobile.ui.components.ConfirmDialog
+import groot.mobile.ui.components.DateField
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.Loadable
@@ -46,8 +45,10 @@ import groot.mobile.ui.components.SecondaryButton
 import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
 import groot.mobile.ui.components.StatusDot
+import groot.mobile.ui.components.TimeField
 import groot.mobile.ui.components.dateTime
 import groot.mobile.ui.components.upcoming
+import java.time.LocalDate
 
 data class RoutineListActions(
     val canCreate: Boolean,
@@ -263,22 +264,22 @@ private fun RoutineForm(
         }
         SectionLabel("Schedule (your time zone)")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            for (kind in ScheduleForm.Kind.entries) Chip(kind.label, selected = form.kind == kind, onClick = { form = form.copy(kind = kind) })
+            for (kind in ScheduleForm.Kind.entries) Chip(kind.label, selected = form.kind == kind, onClick = { form = form.copy(kind = kind, date = form.date.ifBlank { LocalDate.now().plusDays(1).toString() }) })
         }
         when (form.kind) {
-            ScheduleForm.Kind.Daily, ScheduleForm.Kind.Weekdays -> Field(form.time, { form = form.copy(time = it) }, label = "Time", placeholder = "09:00")
+            ScheduleForm.Kind.Daily, ScheduleForm.Kind.Weekdays -> TimeField("Time", form.time, { form = form.copy(time = it) })
             ScheduleForm.Kind.Weekly -> {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(S.xs), verticalArrangement = Arrangement.spacedBy(S.xs)) {
                     ScheduleForm.WEEKDAYS.forEachIndexed { index, day -> Chip(day, selected = form.weekday == index, onClick = { form = form.copy(weekday = index) }) }
                 }
-                Field(form.time, { form = form.copy(time = it) }, label = "Time", placeholder = "09:00")
+                TimeField("Time", form.time, { form = form.copy(time = it) })
             }
             ScheduleForm.Kind.Interval -> FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
                 for ((label, minutes) in INTERVALS) Chip(label, selected = form.minutes == minutes, onClick = { form = form.copy(minutes = minutes) })
             }
             ScheduleForm.Kind.Once -> {
-                Field(form.date, { form = form.copy(date = it) }, label = "Date", placeholder = "2026-12-01", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                Field(form.time, { form = form.copy(time = it) }, label = "Time", placeholder = "09:00")
+                DateField("Date", form.date, { form = form.copy(date = it) })
+                TimeField("Time", form.time, { form = form.copy(time = it) })
             }
             ScheduleForm.Kind.Cron -> Field(form.cron, { form = form.copy(cron = it) }, label = "Cron expression", placeholder = "0 9 * * 1-5", monospace = true)
         }

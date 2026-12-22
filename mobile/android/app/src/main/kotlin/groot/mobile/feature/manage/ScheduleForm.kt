@@ -40,9 +40,9 @@ data class ScheduleForm(
         } else {
             when (kind) {
                 Kind.Interval -> "Pick between 15 minutes and 24 hours."
-                Kind.Once -> "Use a date like 2026-12-01 and a time like 09:00."
+                Kind.Once -> "Pick a date and a time."
                 Kind.Cron -> "Use five fields: minute hour day-of-month month day-of-week."
-                else -> "Use a 24-hour time like 09:00."
+                else -> "Pick a time."
             }
         }
 

@@ -403,7 +403,7 @@ private fun DoneList(done: List<OwnerTask>, actions: TaskListActions) {
     }
     LazyColumn(contentPadding = PaddingValues(horizontal = S.lg), modifier = Modifier.fillMaxSize()) {
         items(done, key = { it.id }) { task ->
-            Column {
+            Column(Modifier.animateItem()) {
                 TaskRow(task, actions)
                 HairlineDivider()
             }
@@ -420,9 +420,9 @@ private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>,
     }
     LazyColumn(contentPadding = PaddingValues(horizontal = S.lg, vertical = S.xs), modifier = Modifier.fillMaxSize()) {
         for (section in sections) {
-            item(key = "section-${section.state}") { SectionLabel("${section.label}  ${section.tasks.size}", Modifier.padding(top = S.md)) }
+            item(key = "section-${section.state}") { SectionLabel("${section.label}  ${section.tasks.size}", Modifier.animateItem().padding(top = S.md)) }
             items(section.tasks, key = { it.id }) { task ->
-                Column {
+                Column(Modifier.animateItem()) {
                     TaskRow(task, actions)
                     if (task.state == "suggested") SuggestionButtons(task, actions)
                     if (task.state == "review" && task.closeProposed) {
@@ -544,7 +544,7 @@ private fun HandOverBox(draft: TaskDraft, botName: String?, actions: TaskListAct
                 enabled = canSubmit,
                 loading = sending,
                 tint = MaterialTheme.colorScheme.onPrimary,
-                background = MaterialTheme.colorScheme.primary.copy(alpha = if (canSubmit) 1f else DISABLED_ALPHA),
+                background = MaterialTheme.colorScheme.primary,
                 iconSize = Dims.iconSmall,
                 modifier = Modifier.size(Dims.sendButton),
             )

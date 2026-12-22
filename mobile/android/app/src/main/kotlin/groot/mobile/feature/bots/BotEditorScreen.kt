@@ -1,6 +1,5 @@
 package groot.mobile.feature.bots
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
@@ -30,6 +27,7 @@ import groot.mobile.data.api.Connection
 import groot.mobile.data.api.Guest
 import groot.mobile.data.api.Skill
 import groot.mobile.data.tasks.AUTONOMY_LEVELS
+import groot.mobile.feature.manage.VaultToggleRow
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.Chip
@@ -137,8 +135,8 @@ fun BotEditor(
 
         SectionLabel("Behaviour")
         AppCard {
-            ToggleRow("Memory", "Remember what matters across chats", memory) { memory = it }
-            ToggleRow("Its own browser", "Off: it shares one browser and its logins with your other bots", ownBrowser) { ownBrowser = it }
+            VaultToggleRow("Memory", "Remember what matters across chats", memory, onChange = { memory = it })
+            VaultToggleRow("Its own browser", "Off: it shares one browser and its logins with your other bots", ownBrowser, onChange = { ownBrowser = it })
         }
 
         AutonomyCard(autonomy) { autonomy = it }
@@ -235,20 +233,6 @@ private fun AutonomyCard(autonomy: String, onChange: (String) -> Unit) {
     }
 }
 
-@Composable
-private fun ToggleRow(title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = S.sm),
-        horizontalArrangement = Arrangement.spacedBy(S.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
 
 private const val AVATAR_PREVIEW_DELAY_MS = 400L
 private const val SAVE = "save"

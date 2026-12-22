@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.0
+
+### Minor Changes
+
+- A smoother app. Text is crisper, buttons respond as you press them and keep their size while working, and screens and tasks slide instead of jumping. Times and dates are picked, not typed. Changing where notifications go keeps your other unsaved changes.
+
 ## 0.34.1
 
 ### Patch Changes
