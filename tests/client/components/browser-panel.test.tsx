@@ -549,9 +549,9 @@ describe("BrowserPanel", () => {
       "No live view for this browser.",
     );
     expect(screen.getByText("Headless")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Settings → Features" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Settings → Sandbox" })).toHaveAttribute(
       "href",
-      "/settings/features",
+      "/settings/sandbox",
     );
     expect(screen.getByTestId("browser-url").textContent).toBe("https://example.com/");
     expect(screen.queryByTestId("browser-vnc")).not.toBeInTheDocument();

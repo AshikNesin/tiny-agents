@@ -26,7 +26,7 @@ async function run(capability: Capability, name: string, args: Record<string, un
 describe("sandbox toolkit (unit, in-memory connection)", () => {
   it("shows a setup hint without a sandbox connection", () => {
     const sandbox = createSandboxToolkit({});
-    expect(sandbox.setupHint).toContain("Settings → Features");
+    expect(sandbox.setupHint).toContain("Settings → Sandbox");
     expect(sandbox.id).toBe("sandbox");
   });
 
@@ -135,7 +135,7 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
     const sandbox = createSandboxToolkit({});
     const result = await run(sandbox, "exec", { command: "ls" });
     expect(result.isError).toBe(true);
-    expect(result.text).toContain("Settings → Features");
+    expect(result.text).toContain("Settings → Sandbox");
   });
 
   it("wraps background commands in setsid/nohup and returns a tracked task id and log path", async () => {

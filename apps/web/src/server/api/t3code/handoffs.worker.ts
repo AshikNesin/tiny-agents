@@ -24,7 +24,7 @@ export interface CodingWorker {
 }
 
 export const NO_SANDBOX =
-  'No sandbox is set up, so the sandbox cannot take this. Tell the owner; they set the sandbox host in Settings → Features. Or use where: "t3".';
+  'No sandbox is set up, so the sandbox cannot take this. Tell the owner; they set the sandbox host in Settings → Sandbox. Or use where: "t3".';
 
 export function sandboxWorker(): SandboxWorker | undefined {
   return app().t3code.sandbox;

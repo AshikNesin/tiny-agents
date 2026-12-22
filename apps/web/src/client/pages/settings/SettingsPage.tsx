@@ -18,6 +18,7 @@ import { PeopleSettings } from "../../components/PeopleSettings";
 import { PhoneNotificationSettings } from "../../components/PhoneNotificationSettings";
 import { FeatureSettings } from "../../components/FeatureSettings";
 import { PushoverKeys } from "../../components/PushoverKeys";
+import { SandboxSettings } from "../../components/SandboxSettings";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
 import { BackupSettings } from "../../components/BackupSettings";
 import { T3CodeSettings } from "../../components/T3CodeSettings";
@@ -57,6 +58,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   ),
   people: <PeopleSettings />,
   browser: <BrowserSettings />,
+  sandbox: <SandboxSettings />,
   server: (
     <div className="space-y-8">
       <BackupSettings />

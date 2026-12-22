@@ -16,17 +16,17 @@ import { app } from "../../app-root";
 
 export function computerSetupHint(env: AppEnv = appEnv()): string | undefined {
   if (!featureOn("sandbox"))
-    return "Turn on Sandbox in Settings → Features to give bots a computer.";
-  if (!featureOn("computer")) return "Turn on Computer in Settings → Features.";
+    return "Turn on Sandbox in Settings → Sandbox to give bots a computer.";
+  if (!featureOn("computer")) return "Turn on Computer in Settings → Sandbox.";
   const sandboxHint = sandboxSetupHint(env);
   if (sandboxHint) return sandboxHint;
   const size = parseDesktopSize(option("computerDesktopSize", env));
   if (size.invalid) {
-    return `The desktop size "${size.invalid}" is not WIDTHxHEIGHT between 640x480 and 1920x1200. Change it in Settings → Features (or COMPUTER_DESKTOP_SIZE).`;
+    return `The desktop size "${size.invalid}" is not WIDTHxHEIGHT between 640x480 and 1920x1200. Change it in Settings → Sandbox (or COMPUTER_DESKTOP_SIZE).`;
   }
   const extra = parseExtraPackages(option("computerExtraPackages", env));
   if (extra.invalid.length > 0) {
-    return `The extra packages have entries that aren't package names: ${extra.invalid.join(", ")}. Change them in Settings → Features (or COMPUTER_EXTRA_PACKAGES).`;
+    return `The extra packages have entries that aren't package names: ${extra.invalid.join(", ")}. Change them in Settings → Sandbox (or COMPUTER_EXTRA_PACKAGES).`;
   }
   return undefined;
 }

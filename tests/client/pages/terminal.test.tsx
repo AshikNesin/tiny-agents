@@ -133,11 +133,11 @@ describe("Terminal page", () => {
     mount();
     expect(await screen.findByText("Sandbox not configured")).toBeTruthy();
     expect(
-      screen.getByText("The terminal runs on the sandbox. Set it up in Features settings."),
+      screen.getByText("The terminal runs on the sandbox. Set it up in Sandbox settings."),
     ).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Features settings" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open Sandbox settings" })).toHaveAttribute(
       "href",
-      "/settings/features",
+      "/settings/sandbox",
     );
     expect(screen.queryByTestId("terminal-new-tab")).toBeNull();
   });

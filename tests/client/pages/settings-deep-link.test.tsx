@@ -91,4 +91,15 @@ describe("settings deep link", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Browser" })).toBeTruthy();
     expect(screen.getByTestId("at").textContent).toBe("/settings/browser#pair=abc123");
   });
+
+  it("opens the Sandbox section directly", async () => {
+    const api = fakeApi();
+    api.get("/people/me", () => ({ guest: false }));
+    api.get("/features", () => new Promise<never>(() => {}));
+    api.get("/options", () => new Promise<never>(() => {}));
+    mountAt("/settings/sandbox");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Sandbox" })).toBeTruthy();
+    expect(screen.getByTestId("at").textContent).toBe("/settings/sandbox");
+  });
 });

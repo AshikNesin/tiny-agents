@@ -476,7 +476,7 @@ describe("the Instabox place's settings", () => {
       expect(sandboxConfigured(appEnv())).toBe(false);
       const connection = sandboxConnection(appEnv());
       await expect(connection!.exec("true")).rejects.toThrow(
-        "The sandbox runs on Instabox but has no API key. Add it in Settings → Features → Sandbox.",
+        "The sandbox runs on Instabox but has no API key. Add it in Settings → Sandbox.",
       );
       connection!.close();
     } finally {

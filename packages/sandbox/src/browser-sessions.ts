@@ -87,7 +87,7 @@ export function describeBrowserError(error: unknown): string {
   const message = errorText(error);
   if (/Executable doesn't exist|playwright install|browserType\.launch/.test(message)) {
     return (
-      "No browser is installed on the server. Set up the sandbox in Settings → Features to " +
+      "No browser is installed on the server. Set up the sandbox in Settings → Sandbox to " +
       "browse on the sandbox VM, or install Chromium on this server and redeploy: " +
       "set RAILPACK_DEPLOY_APT_PACKAGES=chromium in the build env (Railpack), " +
       "or set BROWSER_EXECUTABLE_PATH to an existing system binary."

@@ -16,7 +16,7 @@ const sandboxBrowserPlace: AppBrowserPlace = {
     const connection = sandboxConnection(env);
     if (!connection) {
       throw new Error(
-        `The browser runs on the sandbox, but no sandbox is set. ${sandboxSetupHint(env) ?? "Set up the sandbox in Settings → Features."}`,
+        `The browser runs on the sandbox, but no sandbox is set. ${sandboxSetupHint(env) ?? "Set up the sandbox in Settings → Sandbox."}`,
       );
     }
     return createRemoteCdpTransport({ connection, ...region });

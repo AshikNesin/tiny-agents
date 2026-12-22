@@ -98,7 +98,7 @@ export function createTerminalService(
     return typeof given === "function" ? given() : given;
   };
   const notConfigured = () =>
-    `Sandbox is not configured. ${hintOf() ?? "Set up the sandbox in Settings → Features."}`;
+    `Sandbox is not configured. ${hintOf() ?? "Set up the sandbox in Settings → Sandbox."}`;
 
   const exec = async (command: string): Promise<TerminalExecResult> => {
     const connection = current();

@@ -168,7 +168,7 @@ describe("browser page routes", () => {
     const res = await call("/api/v1/browser");
     expect(res.body.data.liveView).toBe(false);
     expect(res.body.data.setupHint).toBe(
-      "Bots browse headless on this server, so there is nothing to show. For a live browser on the sandbox: Set the sandbox host in Settings → Features.",
+      "Bots browse headless on this server, so there is nothing to show. For a live browser on the sandbox: Set the sandbox host in Settings → Sandbox.",
     );
   });
 
