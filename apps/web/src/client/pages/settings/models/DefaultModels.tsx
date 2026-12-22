@@ -18,7 +18,7 @@ function fallbackLabel(options: ModelPickerOption[], modelId: string | null): st
 
 export function DefaultModels({ accounts, roles }: { accounts: Account[]; roles: Roles | null }) {
   const chat = useMemo(() => modelOptions(accounts), [accounts]);
-  const classifiers = useMemo(() => modelOptions(accounts, "classifier"), [accounts]);
+  const autoReview = useMemo(() => modelOptions(accounts, ["classifier", "chat"]), [accounts]);
   const { setRoles } = useModelMutations();
   const setRole = async (role: ModelRole, modelId: string | null) => {
     try {
@@ -31,7 +31,7 @@ export function DefaultModels({ accounts, roles }: { accounts: Account[]; roles:
   return (
     <SettingsGroup title="Default models">
       {ROLES.map((role) => {
-        const options = role === "classifier" ? classifiers : chat;
+        const options = role === "classifier" ? autoReview : chat;
         const current = roles[role];
         const label = ROLE_LABEL[role];
         return (

@@ -101,13 +101,77 @@ describe("Model catalog", () => {
     expect(catalog.forRole("vision")?.id).toBe("sonnet");
     expect(catalog.forRole("chat_title", { bot: "gpt" })?.id).toBe("gpt");
     expect(catalog.forRole("memory_capture", { bot: "gpt" })?.id).toBe("gpt");
-    expect(catalog.forRole("classifier")).toBeUndefined();
+    expect(catalog.forRole("classifier")?.id).toBe("sonnet");
+    expect(catalog.roleIsSet("classifier")).toBe(false);
 
     const set = catalogOf({ ...base, roles: { bot_default: "gpt", chat_title: "gpt" } }).catalog;
     expect(set.forRole("bot_default")?.id).toBe("gpt");
     expect(set.forRole("chat_title", { bot: "sonnet" })?.id).toBe("gpt");
+    expect(set.forRole("classifier")?.id).toBe("gpt");
     expect(set.roleIsSet("chat_title")).toBe(true);
+    expect(set.roleIsSet("classifier")).toBe(false);
     expect(set.roleIsSet("vision")).toBe(false);
+  });
+
+  it("resolves the classifier role across dedicated classifiers and chat fallbacks", () => {
+    const empty = catalogOf({ providers: [], models: [], roles: {} }).catalog;
+    expect(empty.forRole("classifier")).toBeUndefined();
+    expect(empty.roleIsSet("classifier")).toBe(false);
+
+    const withClassifier: ModelConfig = {
+      ...base,
+      providers: [
+        ...base.providers,
+        account({
+          id: "gw",
+          name: "Gateway",
+          kind: "cloudflare-ai-gateway",
+          settings: { accountId: "acc", gatewayId: "gate" },
+        }),
+      ],
+      models: [
+        ...base.models,
+        row({ id: "jev", providerId: "gw", upstreamId: "typesafe/jev", type: "classifier" }),
+      ],
+      roles: {},
+    };
+
+    const autoClassifier = catalogOf(withClassifier).catalog;
+    expect(autoClassifier.forRole("classifier")?.id).toBe("jev");
+    expect(autoClassifier.roleIsSet("classifier")).toBe(false);
+
+    const explicitClassifier = catalogOf({
+      ...withClassifier,
+      roles: { classifier: "jev" },
+    }).catalog;
+    expect(explicitClassifier.forRole("classifier")?.id).toBe("jev");
+    expect(explicitClassifier.roleIsSet("classifier")).toBe(true);
+
+    const explicitChat = catalogOf({
+      ...withClassifier,
+      roles: { classifier: "gpt" },
+    }).catalog;
+    expect(explicitChat.forRole("classifier")?.id).toBe("gpt");
+    expect(explicitChat.roleIsSet("classifier")).toBe(true);
+
+    const disabledClassifier = catalogOf({
+      ...withClassifier,
+      models: withClassifier.models.map((m) => (m.id === "jev" ? { ...m, enabled: false } : m)),
+      roles: { self_heal: "gpt", chat_title: "sonnet" },
+    }).catalog;
+    expect(disabledClassifier.forRole("classifier")?.id).toBe("gpt");
+    expect(disabledClassifier.roleIsSet("classifier")).toBe(false);
+
+    const viaChatTitle = catalogOf({ ...base, roles: { chat_title: "gpt" } }).catalog;
+    expect(viaChatTitle.forRole("classifier", { bot: "sonnet" })?.id).toBe("gpt");
+
+    const viaBot = catalogOf(base).catalog;
+    expect(viaBot.forRole("classifier", { bot: "gpt" })?.id).toBe("gpt");
+    expect(viaBot.forRole("classifier")?.id).toBe("sonnet");
+
+    const missingExplicit = catalogOf({ ...base, roles: { classifier: "gpt-old" } }).catalog;
+    expect(missingExplicit.roleIsSet("classifier")).toBe(false);
+    expect(missingExplicit.forRole("classifier")?.id).toBe("sonnet");
   });
 
   it("skips a role whose model can't run", () => {

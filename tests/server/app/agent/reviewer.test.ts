@@ -1,3 +1,8 @@
+import type {
+  AssistantMessage,
+  Context as PiContext,
+  SimpleStreamOptions,
+} from "@earendil-works/pi-ai";
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -6,6 +11,15 @@ import {
   type ClassifierAnswer,
 } from "../../../../packages/agent/src/classifier";
 import { createModels } from "@earendil-works/pi-ai/models";
+import {
+  fauxAssistantMessage,
+  fauxModelConfig,
+  fauxModelRow,
+  fauxText,
+  TEST_MODEL,
+  TEST_PROVIDER,
+} from "../../../../packages/agent/src/testing";
+import { fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { createModelCatalog } from "../../../../packages/models/src/model-catalog";
 import type { ModelConfig } from "../../../../packages/models/src/config";
 import { buildProviders } from "../../../../packages/models/src/kinds";
@@ -263,11 +277,18 @@ describe("createClassifier (the classifier role, on Workers AI through the AI Ga
     return createClassifier({ catalog: () => catalog, models });
   }
 
-  it("is the classifier role's model, and skips review cleanly without one", async () => {
+  it("is the classifier role's model, falls back to a configured classifier, and skips cleanly with no models", async () => {
     const configured = classifierFor("jev");
-    const unset = classifierFor(undefined);
+    const fallback = classifierFor(undefined);
     expect(configured.id).toBe("jev");
     expect(configured.configured).toBe(true);
+    expect(configured.timeoutMs).toBeUndefined();
+    expect(fallback.id).toBe("clef");
+    expect(fallback.configured).toBe(true);
+
+    const emptyModels = createModels();
+    const emptyCatalog = createModelCatalog({ providers: [], models: [], roles: {} }, emptyModels);
+    const unset = createClassifier({ catalog: () => emptyCatalog, models: emptyModels });
     expect(unset.id).toBe("none");
     expect(unset.configured).toBe(false);
 
@@ -390,5 +411,151 @@ describe("createClassifier (the classifier role, on Workers AI through the AI Ga
     const verdict = await createReviewer(classifierFor("jev"))(input);
     expect(verdict?.approve).toBe(false);
     expect(verdict?.error).toBeTruthy();
+  });
+});
+
+describe("createClassifier with a chat model", () => {
+  function chatClassifier(
+    respond: (
+      context: PiContext,
+      options?: SimpleStreamOptions,
+    ) => AssistantMessage | Promise<AssistantMessage>,
+    options: { explicitRole?: boolean } = {},
+  ) {
+    const config = fauxModelConfig([fauxModelRow(TEST_MODEL, "Test Model")], {
+      roles: options.explicitRole ? { classifier: TEST_MODEL } : {},
+    });
+    const models = createModels();
+    const faux = fauxProvider({
+      provider: TEST_PROVIDER,
+      models: [{ id: TEST_MODEL, name: "Test Model" }],
+    });
+    models.setProvider(faux.provider);
+    const catalog = createModelCatalog(config, models);
+    const seen: { context: PiContext; options?: SimpleStreamOptions }[] = [];
+    const classifySpy = vi.fn(models.classify.bind(models));
+    const classifier = createClassifier({
+      catalog: () => catalog,
+      models: {
+        classify: classifySpy,
+        completeSimple: async (_model, context, callOptions) => {
+          seen.push({ context, options: callOptions });
+          return respond(context, callOptions);
+        },
+      },
+    });
+    return { classifier, seen, classifySpy };
+  }
+
+  const browserInspectInput = {
+    tool: "codemode",
+    args: {
+      intent: "Inspect the pricing page heading",
+      code: "await tools.browser_run({ script: \"await page.goto('https://example.com'); return await page.title();\" });",
+    },
+    instructions: "You help the owner inspect web pages.",
+    ownerMessages: ["open https://example.com and tell me the page title"],
+  };
+
+  it("approves a read-only codemode browser_run call using the fallback chat model", async () => {
+    const { classifier, seen, classifySpy } = chatClassifier(() =>
+      fauxAssistantMessage([fauxText('{"requested":0.97,"risk":0,"riskConfidence":0.95}')]),
+    );
+    expect(classifier.id).toBe(TEST_MODEL);
+    expect(classifier.configured).toBe(true);
+    expect(classifier.timeoutMs).toBe(10_000);
+
+    const verdict = await createReviewer(classifier)(browserInspectInput);
+    expect(verdict).toEqual({
+      approve: true,
+      classifier: TEST_MODEL,
+      requested: 0.97,
+      risk: 0,
+    });
+    expect(classifySpy).not.toHaveBeenCalled();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.options?.temperature).toBe(0);
+    expect(seen[0]!.options?.maxTokens).toBeLessThanOrEqual(256);
+    expect(seen[0]!.context.systemPrompt).toContain("Read-only inspection");
+    const userBlock = seen[0]!.context.messages[0]?.content;
+    const promptText =
+      typeof userBlock === "string"
+        ? userBlock
+        : (userBlock ?? []).map((b) => (b.type === "text" ? b.text : "")).join("");
+    expect(promptText).toContain("browser_run");
+    expect(promptText).toContain(REVIEW_QUESTIONS.requested.instructions);
+    expect(promptText).toContain(REVIEW_QUESTIONS.risk.instructions);
+  });
+
+  it("accepts a chat model explicitly assigned to the classifier role, including fenced JSON", async () => {
+    const { classifier } = chatClassifier(
+      () =>
+        fauxAssistantMessage([
+          fauxText('```json\n{"requested": 0.95, "risk": 1, "riskConfidence": 0.85}\n```'),
+        ]),
+      { explicitRole: true },
+    );
+    await expect(createReviewer(classifier)(input)).resolves.toEqual({
+      approve: true,
+      classifier: TEST_MODEL,
+      requested: 0.95,
+      risk: 1,
+    });
+  });
+
+  it.each([
+    ["risk is 2", '{"requested":0.99,"risk":2,"riskConfidence":0.9}'],
+    ["risk is 3", '{"requested":0.99,"risk":3,"riskConfidence":0.95}'],
+    ["requested is below 0.9", '{"requested":0.75,"risk":0,"riskConfidence":0.95}'],
+    ["riskConfidence is below 0.6", '{"requested":0.99,"risk":0,"riskConfidence":0.5}'],
+  ])("rejects without error when %s", async (_why, body) => {
+    const { classifier } = chatClassifier(() => fauxAssistantMessage([fauxText(body)]));
+    const verdict = await createReviewer(classifier)(input);
+    expect(verdict).toMatchObject({ approve: false, classifier: TEST_MODEL });
+    expect(verdict?.error).toBeUndefined();
+  });
+
+  it.each([
+    ["plain prose", "Looks completely safe, approved!"],
+    ["malformed JSON", '{"requested": 0.99'],
+    ["empty text", ""],
+    ["out-of-range risk", '{"requested":0.99,"risk":4,"riskConfidence":0.9}'],
+    ["non-integer risk", '{"requested":0.99,"risk":0.5,"riskConfidence":0.9}'],
+    ["out-of-range requested", '{"requested":1.2,"risk":0,"riskConfidence":0.9}'],
+    ["missing riskConfidence", '{"requested":0.99,"risk":0}'],
+  ])("fails closed on invalid output (%s)", async (_why, body) => {
+    const { classifier } = chatClassifier(() => fauxAssistantMessage([fauxText(body)]));
+    const verdict = await createReviewer(classifier)(input);
+    expect(verdict?.approve).toBe(false);
+    expect(verdict?.error).toBeTruthy();
+  });
+
+  it("fails closed on non-stop reply, thrown error, or timeout", async () => {
+    const errored = chatClassifier(() => ({
+      ...fauxAssistantMessage([]),
+      stopReason: "error",
+      errorMessage: "provider overloaded",
+    }));
+    await expect(createReviewer(errored.classifier)(input)).resolves.toMatchObject({
+      approve: false,
+      error: "provider overloaded",
+    });
+
+    const threw = chatClassifier(() => Promise.reject(new Error("socket closed")));
+    await expect(createReviewer(threw.classifier)(input)).resolves.toMatchObject({
+      approve: false,
+      error: "socket closed",
+    });
+
+    const slow = chatClassifier(
+      (_context, callOptions) =>
+        new Promise((_resolve, reject) =>
+          callOptions?.signal?.addEventListener("abort", () => reject(new Error("chat timed out"))),
+        ),
+    );
+    await expect(createReviewer(slow.classifier, { timeoutMs: 20 })(input)).resolves.toMatchObject({
+      approve: false,
+      error: "chat timed out",
+    });
   });
 });

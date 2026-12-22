@@ -33,11 +33,8 @@ export async function putRoles(
   const set = entries.filter((entry): entry is [string, string] => Boolean(entry[1]));
   const targets = await Promise.all(set.map(([, modelId]) => modelOrThrow(modelId)));
   set.forEach(([role], index) => {
-    const wantsClassifier = role === "classifier";
-    if ((targets[index]!.type === "classifier") !== wantsClassifier) {
-      throw Boom.badRequest(
-        wantsClassifier ? "The classifier role needs a classifier model." : "Pick a chat model.",
-      );
+    if (role !== "classifier" && targets[index]!.type === "classifier") {
+      throw Boom.badRequest("Pick a chat model.");
     }
   });
   if (cleared.length > 0) await db.delete(modelRoles).where(inArray(modelRoles.role, cleared));

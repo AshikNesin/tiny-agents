@@ -56,7 +56,8 @@ export const ROLE_LABEL: Record<ModelRole, { title: string; description: string 
   },
   classifier: {
     title: "Auto-review",
-    description: "Checks risky steps for you. If none is set, you're asked every time.",
+    description:
+      "Checks risky steps and approves safe ones. If none is set, uses a configured chat model.",
   },
   self_heal: {
     title: "Self-heal",

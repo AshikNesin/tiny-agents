@@ -91,6 +91,8 @@ export function createModelCatalog(config: ModelConfig, registry: CatalogModels)
   };
   const firstChat = (predicate: (model: CatalogModel) => boolean = () => true) =>
     all.find((m) => m.type === "chat" && m.enabled && m.available && predicate(m));
+  const firstClassifier = () =>
+    all.find((m) => m.type === "classifier" && m.enabled && m.available);
 
   const catalog: ModelCatalog = {
     list(filter = {}) {
@@ -127,11 +129,22 @@ export function createModelCatalog(config: ModelConfig, registry: CatalogModels)
         case "vision":
           return usable(set) ?? firstChat((m) => m.vision);
         case "classifier":
-          return usable(set, "classifier");
+          return (
+            usable(set, "classifier") ??
+            usable(set, "chat") ??
+            firstClassifier() ??
+            usable(config.roles.self_heal) ??
+            usable(config.roles.chat_title) ??
+            usable(options.bot) ??
+            catalog.forRole("bot_default")
+          );
       }
     },
     roleIsSet: (role) =>
-      usable(config.roles[role], role === "classifier" ? "classifier" : "chat") !== undefined,
+      role === "classifier"
+        ? (usable(config.roles[role], "classifier") ?? usable(config.roles[role], "chat")) !==
+          undefined
+        : usable(config.roles[role], "chat") !== undefined,
     providers() {
       return sortedAccounts.map((account) => ({
         id: account.id,

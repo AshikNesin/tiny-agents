@@ -118,7 +118,12 @@ export function agentRuntimeReady(): boolean {
 function autoReviewer(runtime: () => AgentRuntime | undefined): Reviewer {
   const classifier = createClassifier({
     catalog: () => runtime()!.catalog,
-    models: { classify: (...args) => tracedClassify(runtime()!, ...args) },
+    models: {
+      classify: (...args) =>
+        tracedReviewCall(runtime()!, args[0], () => runtime()!.models.classify(...args)),
+      completeSimple: (...args) =>
+        tracedReviewCall(runtime()!, args[0], () => runtime()!.models.completeSimple(...args)),
+    },
   });
   return createReviewer(classifier, {
     onReview: ({ tool, verdict, durationMs }) =>
@@ -128,14 +133,21 @@ function autoReviewer(runtime: () => AgentRuntime | undefined): Reviewer {
   });
 }
 
-async function tracedClassify(
+async function tracedReviewCall<
+  T extends Parameters<ReturnType<typeof startLlmCall>["replied"]>[0],
+>(
   runtime: AgentRuntime,
-  ...args: Parameters<AgentRuntime["models"]["classify"]>
-): ReturnType<AgentRuntime["models"]["classify"]> {
-  const [model] = args;
-  const trace = startLlmCall({ purpose: "Auto-review", provider: model.provider, model: model.id });
+  model: { provider: string; id: string },
+  run: () => Promise<T>,
+): Promise<T> {
+  const trace = startLlmCall({
+    purpose: "Auto-review",
+    modelId: runtime.catalog.forRole("classifier")?.id,
+    provider: model.provider,
+    model: model.id,
+  });
   try {
-    const result = await runtime.models.classify(...args);
+    const result = await run();
     await trace.replied(result);
     return result;
   } catch (error) {

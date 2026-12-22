@@ -453,3 +453,67 @@ describe("Settings → Models · Add models kinds", () => {
     ]);
   });
 });
+
+describe("Settings → Models · Default models (Auto-review)", () => {
+  it("lists classifier models before chat models and saves a chat model for Auto-review", async () => {
+    accountsAre([
+      account([
+        { id: "m1", upstreamId: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
+        { id: "m2", upstreamId: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
+      ]),
+      {
+        ...account([
+          {
+            id: "c1",
+            upstreamId: "typesafe/jev",
+            name: "Jev",
+            type: "classifier",
+          },
+        ]),
+        id: "gw1",
+        name: "Gateway",
+        kind: "cloudflare-ai-gateway",
+      },
+    ]);
+    api.get("/models/roles", () => ({
+      roles: {
+        ...ROLES.roles,
+        classifier: { modelId: "m1", fallback: true },
+      },
+    }));
+    api.put("/models/roles", () => ({
+      roles: {
+        ...ROLES.roles,
+        classifier: { modelId: "m2", fallback: false },
+      },
+    }));
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <ConfirmProvider>
+          <ModelsSettings />
+        </ConfirmProvider>
+      </AppQueryProvider>,
+    );
+
+    expect(
+      await screen.findByText(
+        "Checks risky steps and approves safe ones. If none is set, uses a configured chat model.",
+      ),
+    ).toBeInTheDocument();
+    const trigger = screen.getByRole("button", { name: "Auto-review" });
+    expect(trigger).toHaveTextContent("Anthropic / Claude Haiku 5.5");
+
+    await user.click(trigger);
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      expect.stringContaining("Jev"),
+      expect.stringContaining("Claude Haiku 5.5"),
+      expect.stringContaining("Claude Sonnet 5.5"),
+    ]);
+
+    await user.click(options[2]!);
+    await waitFor(() => expect(api.sent("PUT", "/models/roles")).toHaveLength(1));
+    expect(api.sent("PUT", "/models/roles")[0]!.body).toEqual({ classifier: "m2" });
+  });
+});
