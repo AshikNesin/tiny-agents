@@ -20,6 +20,7 @@ import {
   saveHiddenSecret,
   saveSetting,
 } from "../options/options";
+import { errorText } from "@tiny-agents/std";
 
 const SIGN_IN_TTL_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
@@ -186,9 +187,7 @@ export async function startSignIn(
       { serverUrl: target, fetchFn: t3codeFetch },
     );
   } catch (error) {
-    throw Boom.upstreamFailed(
-      `Could not start the sign-in at ${target}: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    throw Boom.upstreamFailed(`Could not start the sign-in at ${target}: ${errorText(error)}`);
   }
   if (!authorizationUrl) throw Boom.upstreamFailed(`${target} did not ask for a sign-in.`);
   return { authorizationUrl };

@@ -6,7 +6,7 @@ import { defineToolkit, tool } from "../toolkit";
 import { ambiguousAlternation } from "./attachments-regex";
 import { shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
 import { fail, ok } from "./result";
-import { errorText } from "../tool-text";
+import { errorText } from "@tiny-agents/std";
 
 export type AttachmentStatus = "none" | "pending" | "ready" | "failed" | "unsupported";
 

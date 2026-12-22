@@ -6,6 +6,7 @@ import { t3codeSignIn } from "../notifications/notifications.events";
 import { option } from "../options/options";
 import { problemOf, t3code } from "./t3code.client";
 import { renewalDue, renewSignIn, SIGN_IN_WARNING_MS, signInState } from "./t3code.sign-in";
+import { errorText } from "@tiny-agents/std";
 
 const day = (at: number) => new Date(at).toISOString().slice(0, 10);
 
@@ -77,7 +78,7 @@ export async function checkT3Code(): Promise<T3CodeStatusData> {
     if (problemOf(error) === "unreachable") {
       app().t3code.health = {
         problem: "unreachable",
-        detail: error instanceof Error ? error.message : String(error),
+        detail: errorText(error),
         checkedAt: new Date(),
       };
     }

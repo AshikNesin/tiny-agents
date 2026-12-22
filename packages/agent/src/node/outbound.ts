@@ -2,7 +2,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { checkPublicUrl, isPrivateAddress } from "@tiny-agents/sandbox";
 import { pinnedLookup } from "./pinned-lookup";
-import { errorText } from "../tool-text";
+import { errorText } from "@tiny-agents/std";
 
 export { pinnedLookup };
 

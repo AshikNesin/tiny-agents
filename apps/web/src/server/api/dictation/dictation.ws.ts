@@ -5,6 +5,7 @@ import type { DictationServerEvent } from "../../../shared/api/dictation";
 import { createTicketStore, isOriginAllowed, onUpgrade, rejectUpgrade } from "../ws/upgrade";
 import { featureOn } from "../options/features";
 import { DICTATION_SAMPLE_RATE, dictationEngine, type DictationStream } from "./dictation.engine";
+import { errorText } from "@tiny-agents/std";
 
 const PATH = /^\/api\/v1\/dictation\/ws$/;
 const MAX_SECONDS = 10 * 60;
@@ -49,17 +50,13 @@ function pcmFrom(data: RawData): Float32Array {
   return pcm;
 }
 
-function reasonText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function dictate(ws: WebSocket): Promise<void> {
   const send = (event: DictationServerEvent) => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(event));
   };
   const fail = (error: unknown) => {
     logger.warn({ err: error }, "Voice input failed");
-    send({ type: "error", message: reasonText(error) });
+    send({ type: "error", message: errorText(error) });
     ws.close(1011, "Voice input failed");
   };
   let closed = false;

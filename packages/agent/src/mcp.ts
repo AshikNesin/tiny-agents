@@ -7,7 +7,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Tool as McpTool } from "@modelcontextprotocol/sdk/types.js";
 import type { Capability } from "./capabilities";
-import { errorText } from "./tool-text";
+import { errorText } from "@tiny-agents/std";
 
 export { auth as mcpAuth } from "@modelcontextprotocol/sdk/client/auth.js";
 export type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";

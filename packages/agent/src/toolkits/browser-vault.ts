@@ -30,7 +30,7 @@ import type { BrowserPage } from "./browser-page";
 import { createBrowserSaveSecretTool } from "./browser-save-secret";
 import { safeMessage, vaultUseFromSink, vaultGatePlan } from "./vault";
 import { fail } from "./result";
-import { errorText } from "../tool-text";
+import { errorText } from "@tiny-agents/std";
 
 export interface BrowserVaultOptions {
   vault?: VaultBroker;

@@ -1,4 +1,4 @@
-import { clip } from "@tiny-agents/std";
+import { clip, errorText } from "@tiny-agents/std";
 import { desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
@@ -140,7 +140,7 @@ async function start(
     logger.warn({ error, taskId: row.id }, "A task could not start");
     await recordTaskWork(row.id, {
       conversationId: null,
-      trouble: `It could not start: ${error instanceof Error ? error.message : String(error)}`,
+      trouble: `It could not start: ${errorText(error)}`,
     });
   }
 }

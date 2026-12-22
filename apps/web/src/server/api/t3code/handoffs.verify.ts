@@ -3,6 +3,7 @@ import type {
   PullFacts,
   WorkerReport,
 } from "../../../shared/api/handoff-result";
+import { errorText } from "@tiny-agents/std";
 
 export const RUN_DEADLINE_MS = 6 * 60 * 60_000;
 export const RUN_DEADLINE_TEXT = "6h";
@@ -30,7 +31,7 @@ function oneLine(text: string): string {
 }
 
 function reasonOf(error: unknown): string {
-  const text = oneLine(error instanceof Error ? error.message : String(error));
+  const text = oneLine(errorText(error));
   return text || "it gave no reason";
 }
 

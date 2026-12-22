@@ -15,7 +15,6 @@ import {
   type EgressEntry,
 } from "./sandbox-egress";
 import { exitSentinel, shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
-import { errorText as message } from "../tool-text";
 import {
   annotateExit,
   applyTextEdit,
@@ -38,6 +37,7 @@ import {
   type IntendedUses,
 } from "./vault";
 import { fail, ok } from "./result";
+import { errorText as message } from "@tiny-agents/std";
 
 export interface SandboxToolkitOptions {
   connection?: SandboxConnection;

@@ -31,8 +31,8 @@ import type { GateUserMessage } from "./policy";
 import { secretRedactor } from "./redact";
 import { finishedToolRow, liveToolRow, type ToolCallRow } from "./tool-call-row";
 import type { ConversationRef } from "./types";
-import { errorText } from "./tool-text";
 import { fail } from "./toolkits/result";
+import { errorText } from "@tiny-agents/std";
 
 const ctx: Context = BACKGROUND_CONTEXT;
 
