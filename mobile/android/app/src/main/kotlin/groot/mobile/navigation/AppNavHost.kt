@@ -22,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import groot.kit.theme.S
 import groot.mobile.AppContainer
+import groot.mobile.data.attempt
 import groot.mobile.feature.about.AboutScreen
 import groot.mobile.feature.home.HomeRoute
 import groot.mobile.feature.settings.SettingsRoute
@@ -115,7 +116,7 @@ private suspend fun openLink(container: AppContainer, link: AppLink, home: () ->
     when (link) {
         is AppLink.Chat -> openChat(link.botId, link.focusTaskId)
         is AppLink.CredentialRequest -> {
-            val request = runCatching { container.api.credentialRequest(link.taskId) }.getOrNull()
+            val request = attempt { container.api.credentialRequest(link.taskId) }.getOrNull()
             val bots = withTimeoutOrNull(LINK_WAIT_MS) { container.bots.state.first { !it.loading } }
             val bot = bots?.bots?.firstOrNull { it.name == request?.botName }
             if (bot != null) openChat(bot.id, link.taskId) else home()

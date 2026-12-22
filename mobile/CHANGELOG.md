@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.3
+
+### Patch Changes
+
+- Stopping voice input while it starts no longer shows an error, and other cancelled loads stop quietly.
+
 ## 0.36.2
 
 ### Patch Changes

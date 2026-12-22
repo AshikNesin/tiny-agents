@@ -1,5 +1,6 @@
 package groot.mobile.feature.chat
 
+import groot.mobile.data.attempt
 import groot.mobile.data.chat.MentionCandidate
 import groot.mobile.data.chat.MentionInsert
 import groot.mobile.data.chat.MentionToken
@@ -144,7 +145,7 @@ class ChatViewModel(private val container: AppContainer, val botId: String) : Vi
     fun removeStaged(id: String) {
         val removed = _staged.value.firstOrNull { it.id == id } ?: return
         _staged.update { list -> list.filter { it.id != id } }
-        removed.ref?.let { ref -> viewModelScope.launch { runCatching { container.api.deleteUpload(ref.uploadId) } } }
+        removed.ref?.let { ref -> viewModelScope.launch { attempt { container.api.deleteUpload(ref.uploadId) } } }
     }
 
     fun send(whenBusy: String) {

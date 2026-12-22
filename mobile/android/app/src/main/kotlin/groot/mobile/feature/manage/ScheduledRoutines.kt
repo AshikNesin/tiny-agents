@@ -29,6 +29,7 @@ import groot.mobile.AppContainer
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.Routine
 import groot.mobile.data.api.RoutineRun
+import groot.mobile.data.attempt
 import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.AppCard
@@ -196,7 +197,7 @@ data class RoutineSheetActions(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RoutineSheet(routine: Routine, loadRuns: suspend () -> List<RoutineRun>, actions: RoutineSheetActions, busy: RoutineAct? = null) {
-    val list by produceState<List<RoutineRun>?>(null, routine.id) { value = runCatching { loadRuns() }.getOrDefault(emptyList()) }
+    val list by produceState<List<RoutineRun>?>(null, routine.id) { value = attempt { loadRuns() }.getOrDefault(emptyList()) }
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) {
         ConfirmDialog(

@@ -7,6 +7,7 @@ import groot.mobile.AppContainer
 import groot.mobile.data.FileActions
 import groot.mobile.data.SharedContent
 import groot.mobile.data.api.BotListEntry
+import groot.mobile.data.attempt
 import groot.mobile.data.chat.OwnerSubmission
 import groot.mobile.data.shareMessage
 import groot.mobile.data.sharedText
@@ -99,7 +100,7 @@ class ShareViewModel(private val container: AppContainer) : ViewModel() {
     fun removeStaged(id: String) {
         val removed = _draft.value.staged.firstOrNull { it.id == id } ?: return
         _draft.update { draft -> draft.copy(staged = draft.staged.filter { it.id != id }) }
-        removed.ref?.let { ref -> container.scope.launch { runCatching { container.api.deleteUpload(ref.uploadId) } } }
+        removed.ref?.let { ref -> container.scope.launch { attempt { container.api.deleteUpload(ref.uploadId) } } }
     }
 
     fun send(bot: BotListEntry) {
@@ -141,7 +142,7 @@ class ShareViewModel(private val container: AppContainer) : ViewModel() {
     override fun onCleared() {
         if (_outcome.value != null) return
         for (ref in _draft.value.staged.mapNotNull { it.ref }) {
-            container.scope.launch { runCatching { container.api.deleteUpload(ref.uploadId) } }
+            container.scope.launch { attempt { container.api.deleteUpload(ref.uploadId) } }
         }
     }
 

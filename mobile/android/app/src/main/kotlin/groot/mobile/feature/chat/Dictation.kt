@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import groot.mobile.data.api.string
+import groot.mobile.data.attempt
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.LocalContainer
@@ -117,7 +118,7 @@ fun DictationButton(draft: String, onDraftChange: (String) -> Unit, enabled: Boo
         run = current
         setState(DictationState.Starting)
         scope.launch {
-            val path = runCatching { container.api.dictationTicket() }.getOrElse { error ->
+            val path = attempt { container.api.dictationTicket() }.getOrElse { error ->
                 container.notices.showError(error, "Could not start voice input")
                 end(current)
                 return@launch
@@ -152,7 +153,7 @@ fun DictationButton(draft: String, onDraftChange: (String) -> Unit, enabled: Boo
     DisposableEffect(Unit) { onDispose { run?.let { it.recording.set(false); it.socket?.close(1000, null) } } }
 
     var voiceOn by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { voiceOn = runCatching { container.api.featureOn("voice") }.getOrDefault(false) }
+    LaunchedEffect(Unit) { voiceOn = attempt { container.api.featureOn("voice") }.getOrDefault(false) }
     if (!voiceOn) return
 
     val label = when (state) {
