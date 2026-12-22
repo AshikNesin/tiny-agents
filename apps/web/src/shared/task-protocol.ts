@@ -134,10 +134,6 @@ export function splitReply(reply: string): SplitReply {
   return { text: rest(), waitingFor: match[1] ?? null, closeProposed: false };
 }
 
-export function isNothingNew(reply: string): boolean {
-  return /^\W*nothing[\s_]+new\W*$/i.test(reply.trim());
-}
-
 export function taskThreadMessages(
   messages: readonly ChatMessage[],
   watching: boolean,

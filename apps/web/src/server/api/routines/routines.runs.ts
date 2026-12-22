@@ -14,7 +14,7 @@ import {
   type SettledRoutineRunStatus,
 } from "../../../shared/machines/routine-run";
 import type { RoutineTrigger } from "../../../shared/api/routines";
-import { NOTHING_NEW } from "../../../shared/checkin";
+import { isNothingNew, NOTHING_NEW } from "../../../shared/checkin";
 
 const KEEP_RUNS_PER_ROUTINE = 50;
 export const OUTPUT_PREVIEW_CHARS = 2000;
@@ -221,7 +221,7 @@ export function judgeReply(
     return { status: "needs_you", reason: preview(reasons.join(" "), ERROR_PREVIEW_CHARS), text };
   }
   const sent = (reply.sent?.length ?? 0) > 0;
-  if (text === NOTHING_NEW || (sent && text.endsWith(NOTHING_NEW))) {
+  if (isNothingNew(text) || (sent && text.endsWith(NOTHING_NEW))) {
     return sent ? { status: "delivered", text: "", alreadySent: true } : { status: "quiet" };
   }
   if (!text && !sent) {

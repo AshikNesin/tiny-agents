@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import { isNothingNew } from "../../../../apps/web/src/shared/checkin";
 import {
-  isNothingNew,
   lookText,
   readWatchPrompt,
   splitReply,
