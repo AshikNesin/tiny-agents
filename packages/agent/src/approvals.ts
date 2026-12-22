@@ -21,6 +21,7 @@ import {
   type WaitTracker,
 } from "./waiting";
 import { record } from "@tiny-agents/std";
+import { fail } from "./toolkits/result";
 
 export { isUnattendedConversation };
 
@@ -112,22 +113,17 @@ export function innerDetails(details: unknown): Record<string, unknown> | undefi
   return own.approval !== undefined && "result" in own ? record(own.result) : own;
 }
 
-const text = (value: string) => [{ type: "text" as const, text: value }];
-
 export function declinedResult(
   tool: string,
   decision: "denied" | "expired",
   waitedMs: number,
 ): ToolExecutionResult {
-  return {
-    output: text(
-      decision === "expired"
-        ? `Nobody answered the approval for this ${tool} call in time, so it did not run. Tell the owner what you needed; do not retry it unless asked.`
-        : `The owner denied this ${tool} call. Do not retry it unless asked.`,
-    ),
-    isError: true,
-    details: { approval: decision, waitedMs },
-  };
+  return fail(
+    decision === "expired"
+      ? `Nobody answered the approval for this ${tool} call in time, so it did not run. Tell the owner what you needed; do not retry it unless asked.`
+      : `The owner denied this ${tool} call. Do not retry it unless asked.`,
+    { approval: decision, waitedMs },
+  );
 }
 
 export function recordDecision(

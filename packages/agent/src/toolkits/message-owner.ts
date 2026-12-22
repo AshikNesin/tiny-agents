@@ -1,6 +1,7 @@
 import { Type } from "typebox";
 import { tool } from "../toolkit";
 import type { ChatToolCall } from "../types";
+import { ok, fail } from "./result";
 
 const MESSAGE_OWNER = "message_owner";
 const MAX_MESSAGE = 2_000;
@@ -30,7 +31,5 @@ export const messageOwnerTool = tool({
   }),
   replay: "safe",
   execute: async (args) =>
-    args.text.trim()
-      ? { output: [{ type: "text", text: "Sent." }] }
-      : { output: [{ type: "text", text: "Not sent: the message is empty." }], isError: true },
+    args.text.trim() ? ok("Sent.") : fail("Not sent: the message is empty."),
 });

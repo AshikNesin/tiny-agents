@@ -14,7 +14,7 @@ import { defineToolkit, tool } from "../toolkit";
 import { VAULT_RULE, type VaultBroker } from "../vault";
 import { checkPublicUrl } from "@tiny-agents/sandbox";
 import { safeMessage, vaultUseFromSink, vaultGatePlan } from "./vault";
-import { fail } from "./result";
+import { fail, ok } from "./result";
 import { errorText, truncated } from "../tool-text";
 
 export interface WebToolkitOptions {
@@ -118,7 +118,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
           timeoutMs: SEARCH_TIMEOUT_MS,
         })) as { results?: { url?: string; title?: string; snippet?: string }[] };
         const items = (result.results ?? []).filter((item) => item.url).slice(0, args.limit ?? 5);
-        if (items.length === 0) return { output: [{ type: "text", text: "No results." }] };
+        if (items.length === 0) return ok("No results.");
         const sources: WebSource[] = items.map((item) => ({
           url: item.url!,
           title: item.title || item.url!,
