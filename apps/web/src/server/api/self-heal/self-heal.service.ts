@@ -7,6 +7,7 @@ import type {
   ProblemPlace,
   SelfHealData,
 } from "../../../shared/api/self-heal";
+import { fixWaitsForOwner } from "../../../shared/machines/self-heal";
 import type { ProblemFixRow, ProblemRow } from "../../db";
 import { isT3CodeDown, t3code } from "../t3code/t3code.client";
 import { ignoredCount, readStatus, selfHealSettings, t3codeConnected } from "./self-heal.settings";
@@ -92,7 +93,7 @@ export async function setVerdict(id: string, verdict: OwnerVerdict): Promise<voi
 export async function replyToFix(id: string, text: string): Promise<void> {
   const fix = await fixById(id);
   if (!fix) throw Boom.notFound("No such fix");
-  if (!fix.threadId || (fix.status !== "needs_user" && fix.status !== "waiting_merge")) {
+  if (!fix.threadId || !fixWaitsForOwner(fix.status)) {
     throw Boom.conflict("This fix is not waiting for you");
   }
   try {

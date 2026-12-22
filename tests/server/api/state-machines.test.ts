@@ -6,7 +6,13 @@ import {
   type ExtractStatus,
 } from "../../../apps/web/src/shared/machines/extraction";
 import { handoffMachine } from "../../../apps/web/src/shared/machines/handoff";
-import { fixMachine, problemMachine } from "../../../apps/web/src/shared/machines/self-heal";
+import {
+  fixIsActive,
+  fixMachine,
+  fixWaitsForOwner,
+  OPEN_FIX_STATES,
+  problemMachine,
+} from "../../../apps/web/src/shared/machines/self-heal";
 import { memoryMachine } from "../../../apps/web/src/shared/machines/memory";
 import { pushSubscriptionMachine } from "../../../apps/web/src/shared/machines/push-subscription";
 import { routineRunMachine } from "../../../apps/web/src/shared/machines/routine-run";
@@ -112,6 +118,23 @@ describe("the app's machines", () => {
   it("agree with the agent package's names for the same states", () => {
     expectTypeOf<ExtractStatus>().toEqualTypeOf<AttachmentStatus>();
     expectTypeOf<TaskStatus>().toEqualTypeOf<TaskRecord["status"]>();
+  });
+});
+
+describe("the groups of fix states", () => {
+  it.each([
+    ["sending", true, false],
+    ["running", true, false],
+    ["needs_user", false, true],
+    ["waiting_merge", false, true],
+    ["done", false, false],
+    ["failed", false, false],
+  ] as const)("%s: active %s, waits for the owner %s", (status, active, waits) => {
+    expect([fixIsActive(status), fixWaitsForOwner(status)]).toEqual([active, waits]);
+  });
+
+  it("counts a fix as open until it is done or failed", () => {
+    expect(OPEN_FIX_STATES).toEqual(["sending", "running", "needs_user", "waiting_merge"]);
   });
 });
 
