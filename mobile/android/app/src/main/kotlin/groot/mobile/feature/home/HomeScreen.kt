@@ -193,7 +193,7 @@ internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit,
                         Text(
                             status,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (bot?.needsYou == true) Accents.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (bot?.needsYou == true) Accents.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
                     }

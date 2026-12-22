@@ -34,6 +34,7 @@ import groot.mobile.ui.components.LoadableContent
 import groot.mobile.ui.components.PrimaryButton
 import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.Sheet
+import groot.mobile.ui.components.plural
 import groot.mobile.ui.components.rememberResource
 
 @Composable
@@ -61,7 +62,7 @@ fun PeopleRoute(container: AppContainer, onBack: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(guest.name ?: guest.email, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        listOfNotNull(guest.email.takeIf { guest.name != null }, "${guest.botIds.size} bot(s) shared").joinToString(" · "),
+                                        listOfNotNull(guest.email.takeIf { guest.name != null }, "${plural(guest.botIds.size, "bot")} shared").joinToString(" · "),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

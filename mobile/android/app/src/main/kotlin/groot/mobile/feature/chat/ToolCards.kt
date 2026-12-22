@@ -43,7 +43,10 @@ import groot.kit.theme.S
 import groot.mobile.data.ImageStore
 import groot.mobile.data.OwnerChoice
 import groot.mobile.data.artifactLink
+import groot.mobile.data.chat.ApprovalFact
 import groot.mobile.data.chat.gatedCall
+import groot.mobile.data.chat.previewFacts
+import groot.mobile.data.chat.toolAskLabel
 import groot.mobile.feature.artifacts.artifactIcon
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerQuestion
@@ -318,6 +321,14 @@ private fun CardBody(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+@Composable
+private fun FactRow(fact: ApprovalFact) {
+    Column {
+        Text(fact.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(fact.value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ApprovalCard(call: ToolCall, actions: ChatActions) {
@@ -328,12 +339,7 @@ private fun ApprovalCard(call: ToolCall, actions: ChatActions) {
     var expanded by rememberSaveable(taskId) { mutableStateOf(false) }
     CardFrame {
         CardTitle(text.title)
-        for (fact in text.facts) {
-            Column {
-                Text(fact.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(fact.value, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+        for (fact in text.facts) FactRow(fact)
         if (text.foldedPayload != null) {
             Text(
                 text.foldedPayload,
@@ -525,12 +531,19 @@ internal fun OwnerQuestionsCard(
 }
 
 @Composable
-internal fun OwnerApprovalCard(botName: String, tool: String, preview: String, settling: OwnerChoice?, onDecide: (Boolean) -> Unit) {
+internal fun OwnerApprovalCard(
+    botName: String,
+    labels: ToolLabels,
+    tool: String,
+    preview: String,
+    settling: OwnerChoice?,
+    onDecide: (Boolean) -> Unit,
+) {
+    val facts = remember(preview) { previewFacts(preview) }
     CardFrame {
-        CardTitle("$botName asks to use $tool")
-        if (preview.isNotBlank()) {
-            Text(preview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 8, overflow = TextOverflow.Ellipsis)
-        }
+        CardTitle("$botName wants to ${toolAskLabel(labels, tool)}")
+        for (fact in facts.orEmpty()) FactRow(fact)
+        if (facts == null && preview.isNotBlank()) CardBody(preview)
         Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
             PrimaryButton("Approve", onClick = { onDecide(true) }, loading = settling == OwnerChoice.Approve, enabled = settling == null)
             SecondaryButton("Deny", onClick = { onDecide(false) }, loading = settling == OwnerChoice.Deny, enabled = settling == null)

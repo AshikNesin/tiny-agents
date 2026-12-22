@@ -48,6 +48,7 @@ import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.AppIcon
 import groot.mobile.ui.components.DISABLED_ALPHA
 import groot.mobile.ui.components.IconBtn
+import groot.mobile.ui.components.plural
 
 @Composable
 fun Composer(
@@ -235,7 +236,7 @@ private fun HeldRow(entry: OutboxEntry, withdrawing: Boolean, onWithdraw: (Strin
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                entry.text.ifBlank { "${entry.attachments.size} attachment(s)" },
+                entry.text.ifBlank { plural(entry.attachments.size, "attachment") },
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

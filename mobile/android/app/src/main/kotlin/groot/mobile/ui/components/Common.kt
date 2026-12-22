@@ -205,7 +205,7 @@ fun Chip(
         modifier = modifier
             .clip(RoundedCornerShape(Dims.chipRadius))
             .background(container)
-            .border(Dims.hairline, if (selected) MaterialTheme.colorScheme.outlineVariant else Color.Transparent, RoundedCornerShape(Dims.chipRadius))
+            .border(Dims.hairline, if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.outline, RoundedCornerShape(Dims.chipRadius))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = S.md, vertical = S.xs)
             .alpha(if (enabled) 1f else DISABLED_ALPHA),
@@ -410,7 +410,7 @@ fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = S.lg)
-            .padding(bottom = S.xl)
+            .padding(top = S.lg, bottom = S.xl)
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(S.md),
         content = content,

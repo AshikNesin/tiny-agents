@@ -123,10 +123,7 @@ private fun VaultList(
     val botItems = data.items.filter { it.audience == "bots" }
     val appItems = data.items.filter { it.audience == "app" }
     ScreenColumn {
-        SectionLabel("Backends")
-        for (backend in data.backends) {
-            BackendCard(container, resource, backend, movable = if (backend.name == "onepassword") data.movableToOnePassword else 0)
-        }
+        if (!data.canCreate) Backends(container, resource, data)
         if (data.items.isEmpty()) {
             EmptyState(
                 "No vault items yet",
@@ -166,6 +163,15 @@ private fun VaultList(
             )
             for (candidate in data.unlinked) UnlinkedRow(candidate, onLink)
         }
+        if (data.canCreate) Backends(container, resource, data)
+    }
+}
+
+@Composable
+private fun Backends(container: AppContainer, resource: ResourceViewModel<VaultOverview>, data: VaultOverview) {
+    SectionLabel("Where it is stored")
+    for (backend in data.backends) {
+        BackendCard(container, resource, backend, movable = if (backend.name == "onepassword") data.movableToOnePassword else 0)
     }
 }
 

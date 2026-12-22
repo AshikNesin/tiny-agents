@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -191,7 +192,7 @@ private fun AssistantMessage(message: ChatMessage, actions: ChatActions, onCopy:
                     onClick = { onCopy(message.text) },
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     iconSize = Dims.iconSmall,
-                    modifier = Modifier.size(Dims.sendButton),
+                    modifier = Modifier.offset(x = (Dims.iconSmall - Dims.sendButton) / 2).size(Dims.sendButton),
                 )
             }
             MessageStatus.Streaming -> Unit

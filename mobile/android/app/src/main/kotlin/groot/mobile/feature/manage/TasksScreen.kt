@@ -68,6 +68,7 @@ import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.Routine
 import groot.mobile.data.api.TaskBotRef
 import groot.mobile.data.api.TaskWait
+import groot.mobile.data.chat.ToolLabels
 import groot.mobile.data.tasks.DISMISS_REASONS
 import groot.mobile.data.tasks.handedLine
 import groot.mobile.data.tasks.taskLine
@@ -139,6 +140,7 @@ data class TaskListActions(
     val onRetry: () -> Unit,
     val onBack: () -> Unit,
     val settling: Map<Int, OwnerChoice> = emptyMap(),
+    val labels: ToolLabels = ToolLabels(),
     val pending: Set<String> = emptySet(),
 )
 
@@ -231,6 +233,7 @@ fun TasksRoute(container: AppContainer, initialTab: TasksTab, initialBot: String
         onRetry = resource::retry,
         onBack = onBack,
         settling = settling,
+        labels = bots.labels,
         pending = pending,
     )
     TasksScreen(
@@ -465,7 +468,7 @@ private fun SuggestionButtons(task: OwnerTask, actions: TaskListActions) {
 private fun WaitCard(task: OwnerTask, wait: TaskWait, actions: TaskListActions) {
     val bot = task.botName ?: "The bot"
     when (wait) {
-        is TaskWait.Approval -> OwnerApprovalCard(bot, wait.tool, wait.preview, actions.settling[wait.taskId]) { actions.onDecide(task, wait.taskId, it) }
+        is TaskWait.Approval -> OwnerApprovalCard(bot, actions.labels, wait.tool, wait.preview, actions.settling[wait.taskId]) { actions.onDecide(task, wait.taskId, it) }
         is TaskWait.Question -> OwnerQuestionsCard(bot, wait.taskId, wait.questions, actions.settling[wait.taskId]) { actions.onAnswer(task, wait.taskId, it) }
     }
 }
@@ -564,6 +567,7 @@ private fun ComposerPill(
             .width(IntrinsicSize.Max)
             .clip(RoundedCornerShape(Dims.fieldRadius))
             .background(bg)
+            .border(Dims.hairline, if (selected) bg else MaterialTheme.colorScheme.outline, RoundedCornerShape(Dims.fieldRadius))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = S.sm, vertical = S.xs)
             .alpha(if (enabled) 1f else DISABLED_ALPHA),

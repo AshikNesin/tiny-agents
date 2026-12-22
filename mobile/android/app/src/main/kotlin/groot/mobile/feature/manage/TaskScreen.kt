@@ -57,6 +57,7 @@ import groot.mobile.data.api.TaskWait
 import groot.mobile.data.api.WatchHookStatus
 import groot.mobile.data.api.WatchPrompt
 import groot.mobile.data.api.CodeHandoff
+import groot.mobile.data.chat.ToolLabels
 import groot.mobile.data.tasks.deleteTaskText
 import groot.mobile.data.tasks.handoffStatusLabel
 import groot.mobile.data.tasks.originLine
@@ -103,6 +104,7 @@ data class TaskPageActions(
     val onRetry: () -> Unit,
     val onBack: () -> Unit,
     val settling: Map<Int, OwnerChoice> = emptyMap(),
+    val labels: ToolLabels = ToolLabels(),
     val pending: Set<String> = emptySet(),
 )
 
@@ -155,6 +157,7 @@ fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
             onRetry = resource::retry,
             onBack = onBack,
             settling = settling,
+            labels = bots.labels,
             pending = pending,
         ),
     )
@@ -344,7 +347,7 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
         LazyColumn(
             state = list,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = S.lg, vertical = S.sm),
+            contentPadding = PaddingValues(horizontal = S.lg, vertical = S.lg),
             verticalArrangement = Arrangement.spacedBy(S.md),
         ) {
             item(key = "state") { StateLine(task, thread.busy) }
@@ -355,7 +358,7 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
             items(thread.messages, key = { "message-${it.id}" }) { message -> MessageRow(message) }
             items(thread.waits, key = { "wait-${it.taskId}" }) { wait ->
                 when (wait) {
-                    is TaskWait.Approval -> OwnerApprovalCard(bot, wait.tool, wait.preview, actions.settling[wait.taskId]) { actions.onDecide(wait.taskId, it) }
+                    is TaskWait.Approval -> OwnerApprovalCard(bot, actions.labels, wait.tool, wait.preview, actions.settling[wait.taskId]) { actions.onDecide(wait.taskId, it) }
                     is TaskWait.Question -> OwnerQuestionsCard(bot, wait.taskId, wait.questions, actions.settling[wait.taskId]) { actions.onAnswer(wait.taskId, it) }
                 }
             }

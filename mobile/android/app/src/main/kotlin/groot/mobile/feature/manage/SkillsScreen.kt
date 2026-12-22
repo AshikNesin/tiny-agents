@@ -37,6 +37,7 @@ import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.SecondaryButton
 import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
+import groot.mobile.ui.components.plural
 import groot.mobile.ui.components.rememberResource
 
 private const val SAVE = "save"
@@ -68,8 +69,8 @@ fun SkillsRoute(container: AppContainer, onBack: () -> Unit) {
                             Text(skill.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
                                 listOfNotNull(
-                                    if (skill.botIds.isEmpty()) "No bots use it" else "${skill.botIds.size} bot(s)",
-                                    if (skill.fileCount > 0) "${skill.fileCount} file(s)" else null,
+                                    if (skill.botIds.isEmpty()) "No bots use it" else plural(skill.botIds.size, "bot"),
+                                    if (skill.fileCount > 0) plural(skill.fileCount, "file") else null,
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

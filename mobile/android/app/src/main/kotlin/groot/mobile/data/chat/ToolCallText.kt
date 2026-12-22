@@ -7,6 +7,8 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToLong
+import org.json.JSONException
+import org.json.JSONObject
 
 data class ToolLabels(
     val done: Map<String, String> = emptyMap(),
@@ -98,6 +100,17 @@ fun approvalPayload(call: ToolCall): String {
 }
 
 data class ApprovalFact(val label: String, val value: String)
+
+fun previewFacts(preview: String): List<ApprovalFact>? {
+    val args = try {
+        JSONObject(preview)
+    } catch (_: JSONException) {
+        return null
+    }
+    return args.keys().asSequence().map { key ->
+        ApprovalFact(key.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }, args.get(key).toString())
+    }.toList()
+}
 
 data class ApprovalText(
     val title: String,

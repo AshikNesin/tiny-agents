@@ -47,6 +47,7 @@ import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
 import groot.mobile.ui.components.StatusDot
 import groot.mobile.ui.components.dateTime
+import groot.mobile.ui.components.upcoming
 
 data class RoutineListActions(
     val canCreate: Boolean,
@@ -166,7 +167,7 @@ private fun RoutineCard(routine: Routine, onClick: () -> Unit) {
                     "done" -> "Done"
                     "auto_paused" -> routine.pausedReason
                     "struggling" -> "Last run went wrong"
-                    else -> routine.nextRunAt?.let { "Next ${dateTime(it)}" }
+                    else -> routine.nextRunAt?.let { "Next ${upcoming(it)}" }
                 },
             ).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,

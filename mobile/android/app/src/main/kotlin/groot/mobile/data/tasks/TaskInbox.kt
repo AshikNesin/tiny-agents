@@ -1,6 +1,7 @@
 package groot.mobile.data.tasks
 
 import groot.mobile.data.api.OwnerTask
+import groot.mobile.ui.components.plural
 
 data class TaskSection(val state: String, val label: String, val tasks: List<OwnerTask>)
 
@@ -21,8 +22,6 @@ fun taskSections(tasks: List<OwnerTask>): List<TaskSection> =
 fun needsYouCount(tasks: List<OwnerTask>): Int = tasks.count { it.state == "needs_you" }
 
 private fun firstLine(text: String): String = text.trim().lineSequence().firstOrNull().orEmpty()
-
-private fun plural(count: Int, word: String): String = "$count $word${if (count == 1) "" else "s"}"
 
 fun taskLine(task: OwnerTask): String {
     val bot = task.botName ?: "A bot"

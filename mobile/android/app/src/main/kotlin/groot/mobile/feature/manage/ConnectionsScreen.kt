@@ -47,6 +47,7 @@ import groot.mobile.ui.components.SecondaryButton
 import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
 import groot.mobile.ui.components.StatusDot
+import groot.mobile.ui.components.plural
 import groot.mobile.ui.components.rememberResource
 
 @Composable
@@ -91,7 +92,7 @@ fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
                                 Text(statusLabel(status), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(
-                                "${connection.tools.count { it.enabled }} of ${connection.tools.size} tools on · ${connection.botIds.size} bot(s)",
+                                "${connection.tools.count { it.enabled }} of ${connection.tools.size} tools on · ${plural(connection.botIds.size, "bot")}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -89,7 +89,6 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
 
     ScreenScaffold(
         title = "Memory",
-        subtitle = currentBot?.name ?: "Shared across all bots",
         onBack = onBack,
         actions = {
             IconBtn(AppIcons.Plus, "New topic page", onClick = { addingTopic = true })

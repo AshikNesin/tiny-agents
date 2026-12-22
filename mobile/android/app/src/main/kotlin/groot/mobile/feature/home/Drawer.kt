@@ -211,7 +211,7 @@ private fun NeedsYouPill(count: Int) {
             count.toString(),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
-            color = Accents.warning,
+            color = Accents.warningText,
             maxLines = 1,
         )
     }

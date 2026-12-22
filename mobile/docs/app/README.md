@@ -65,6 +65,7 @@ from the owner's bubble). A change to these rules in one client must be made in 
   the chat, the task page and the Tasks list. The tapped button spins and the card's other buttons lock until the card
   goes away. A failure unlocks it; a 409 says the request is no longer waiting. A tool wrapped in `call_tool` shows and
   allows the tool inside it (`gatedCall`, the web's rule).
+  On a task, the card lists every value the tool gets (`previewFacts`); a preview the server cut short shows as it came.
 - **Saves.** `ResourceViewModel.act` takes a key and ignores a second tap on it until the write and the reload that
   follows are done. A form stays open, with what was typed, until its save works.
 - **Notices.** Messages show under the top bar, and inside a sheet while one is open, so they never cover the composer.

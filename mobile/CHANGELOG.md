@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.1
+
+### Patch Changes
+
+- Easier to read. Choices have an outline, so they look like buttons. A task's approval says what the bot wants in words instead of code. Amber text is darker in the light theme, settings groups show as cards, the vault lists your items first, and schedules say today or tomorrow.
+
 ## 0.34.0
 
 ### Minor Changes
