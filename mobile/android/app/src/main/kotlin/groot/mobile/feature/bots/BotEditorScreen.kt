@@ -25,6 +25,7 @@ import groot.mobile.data.api.BotDraft
 import groot.mobile.data.api.Connection
 import groot.mobile.data.api.Guest
 import groot.mobile.data.api.Skill
+import groot.mobile.data.attempt
 import groot.mobile.data.tasks.AUTONOMY_LEVELS
 import groot.mobile.feature.manage.VaultToggleRow
 import groot.mobile.ui.brand.Dims
@@ -55,9 +56,9 @@ fun BotEditorRoute(container: AppContainer, botId: String?, onBack: () -> Unit) 
     val resource = rememberResource("bot-editor:${botId ?: "new"}") {
         coroutineScope {
             val bot = async { botId?.let { container.api.bot(it) } }
-            val skills = async { runCatching { container.api.skills() }.getOrDefault(emptyList()) }
-            val connections = async { runCatching { container.api.connections() }.getOrDefault(emptyList()) }
-            val guests = async { runCatching { container.api.guests() }.getOrDefault(emptyList()) }
+            val skills = async { attempt { container.api.skills() }.getOrDefault(emptyList()) }
+            val connections = async { attempt { container.api.connections() }.getOrDefault(emptyList()) }
+            val guests = async { attempt { container.api.guests() }.getOrDefault(emptyList()) }
             BotEditorData(bot.await(), skills.await(), connections.await(), guests.await())
         }
     }

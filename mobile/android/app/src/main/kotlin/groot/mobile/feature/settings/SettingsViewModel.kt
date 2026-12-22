@@ -9,6 +9,7 @@ import groot.kit.theme.ThemeMode
 import groot.mobile.AppContainer
 import groot.mobile.data.BotsState
 import groot.mobile.data.Session
+import groot.mobile.data.attempt
 import groot.mobile.push.PushStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,7 +36,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         if (_testNote.value == SENDING) return
         _testNote.value = SENDING
         viewModelScope.launch {
-            val failure = runCatching { container.push.sendTest() }.getOrElse { it.message ?: "Couldn't send" }
+            val failure = attempt { container.push.sendTest() }.getOrElse { it.message ?: "Couldn't send" }
             _testNote.value = failure ?: "Sent. It should arrive in a few seconds."
         }
     }
