@@ -229,3 +229,8 @@ export function learnOrigin(request: SetupRequest, source: NodeJS.ProcessEnv = p
   if (!read.RP_ID) env.RP_ID = url.hostname;
   config.passkey = { ...config.passkey, origin: url.origin, rpId: env.RP_ID };
 }
+
+export function hostRelease(from: NodeJS.ProcessEnv): string | undefined {
+  const commit = from.SOURCE_COMMIT || from.SOURCE_VERSION;
+  return commit ? `tiny-agents@${commit.slice(0, 7)}` : undefined;
+}

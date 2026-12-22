@@ -50,7 +50,7 @@ scripted setup.
 | `TRUSTED_PROXIES`                                                    | loopback and private networks                   | optional; `none` trusts none  | Proxies whose `X-Forwarded-For` names the client for rate limits and logs: IPv4 or IPv6 addresses or ranges. A list replaces the default          |
 | `LOG_LEVEL`                                                          | `debug` (dev) / `info` (prod) / `silent` (test) | optional                      | `trace` `debug` `info` `warn` `error` `fatal` `silent`                                                                                            |
 | `SENTRY_DSN`, `SENTRY_RELEASE`                                       | unset                                           | optional                      | Error reporting through `config.sentry`; see [Sentry source maps](./guides/sentry-source-maps.md)                                                 |
-| `SENTRY_ORG`, `SENTRY_AUTH_TOKEN`, `SENTRY_PROJECT`, `SOURCE_COMMIT` | unset                                           | build-time only               | Source map upload and the release name; not part of `envSchema`                                                                                   |
+| `SENTRY_ORG`, `SENTRY_AUTH_TOKEN`, `SENTRY_PROJECT`, `SOURCE_COMMIT` | unset                                           | build-time only               | Source map upload and the release name; `SOURCE_COMMIT` also names it at run time; not part of `envSchema`                                        |
 
 Non-secret settings (rate limits, job tuning, ...) are derived from these in
 `packages/core/src/config.ts` and overridden in `apps/web/src/server/config.ts`;
