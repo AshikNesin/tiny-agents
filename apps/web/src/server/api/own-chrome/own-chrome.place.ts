@@ -31,9 +31,7 @@ const transport: BrowserTransport = Object.assign(
   {
     takeover(profile: string, reason: string | undefined) {
       for (const { chrome } of app().ownChrome.connected) {
-        void chrome
-          .request("takeover", { driver: profile, reason: reason ?? null })
-          .catch(ignoreGone);
+        void chrome.askOwner(profile, reason).catch(ignoreGone);
       }
     },
   },

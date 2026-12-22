@@ -25,8 +25,8 @@ export interface TabEvent {
 
 export interface ExtensionChrome {
   open(driver: ExtensionDriver, open: OpenBrowserOptions): Promise<BrowserSession>;
-  request(op: string, params?: Record<string, unknown>): Promise<unknown>;
-  onEvent(listener: (event: TabEvent) => void): void;
+  askOwner(driver: string, reason?: string): Promise<void>;
+  onHandBack(listener: (driver: string) => void): void;
   onClose(listener: () => void): void;
   close(): void;
 }
@@ -54,7 +54,7 @@ function oneByOne(receive: (text: string) => void): (text: string) => void {
 export function connectExtension(link: ExtensionLink): ExtensionChrome {
   const pending = new Map<number, Pending>();
   const relays = new Map<string, Relay>();
-  const eventListeners: ((event: TabEvent) => void)[] = [];
+  const handBackListeners: ((driver: string) => void)[] = [];
   const closeListeners: (() => void)[] = [];
   let lastId = 0;
   let gone = false;
@@ -82,7 +82,8 @@ export function connectExtension(link: ExtensionLink): ExtensionChrome {
     if (typeof message.event !== "string") return;
     const event = message as TabEvent;
     if (event.driver !== undefined) relays.get(event.driver)?.receive(event);
-    for (const listener of eventListeners) listener(event);
+    if (event.event !== "handBack" || event.driver === undefined) return;
+    for (const listener of handBackListeners) listener(event.driver);
   };
 
   link.onMessage(oneByOne(receive));
@@ -97,8 +98,10 @@ export function connectExtension(link: ExtensionLink): ExtensionChrome {
   });
 
   return {
-    request,
-    onEvent: (listener) => eventListeners.push(listener),
+    async askOwner(driver, reason) {
+      await request("takeover", { driver, reason: reason ?? null });
+    },
+    onHandBack: (listener) => handBackListeners.push(listener),
     onClose: (listener) => closeListeners.push(listener),
     close: () => link.close(),
     async open(driver, open) {
