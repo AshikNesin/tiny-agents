@@ -1,4 +1,4 @@
-import { gatedCall } from "@tiny-agents/agent/wire";
+import { gatedCall, statedIntent as statedLine } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "./chat-types";
 
 export interface CodeArg {
@@ -40,9 +40,7 @@ export function codeArg(call: IntentCall): CodeArg | null {
 }
 
 export function statedIntent(call: IntentCall): string | undefined {
-  const intent = gatedCall(call).args.intent;
-  if (typeof intent !== "string") return undefined;
-  const line = oneLine(intent);
+  const line = statedLine(call);
   return line ? clip(line, INTENT_LENGTH) : undefined;
 }
 

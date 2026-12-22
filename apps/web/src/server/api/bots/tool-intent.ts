@@ -1,5 +1,5 @@
 import { logger } from "@groot/core/logger";
-import { gatedCall } from "@tiny-agents/agent/wire";
+import { gatedCall, statedIntent } from "@tiny-agents/agent/wire";
 import type { SideCaller } from "./side-call";
 import { app } from "../../app-root";
 
@@ -17,12 +17,6 @@ export interface IntentCall {
 
 function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
-}
-
-function statedIntent(call: IntentCall): string | null {
-  const { args } = gatedCall(call);
-  const intent = typeof args.intent === "string" ? oneLine(args.intent) : "";
-  return intent ? intent.slice(0, INTENT_MAX * 2) : null;
 }
 
 export function intentPrompt(call: IntentCall): { system: string; user: string } {

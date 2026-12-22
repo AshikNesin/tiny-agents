@@ -41,3 +41,16 @@ export function gatedCall(call: { name: string; args?: Record<string, unknown> }
         : {},
   };
 }
+
+export const INTENT_ARG = "intent";
+
+export const MAX_INTENT_LENGTH = 160;
+
+export function statedIntent(call: {
+  name: string;
+  args?: Record<string, unknown>;
+}): string | null {
+  const intent = gatedCall(call).args[INTENT_ARG];
+  if (typeof intent !== "string") return null;
+  return intent.replace(/\s+/g, " ").trim().slice(0, MAX_INTENT_LENGTH) || null;
+}

@@ -26,6 +26,12 @@ describe("the intent a call states", () => {
       statedIntent(call("exec", { intent: "  Run the bot-avatar\n tests ", command: "x" })),
     ).toBe("Run the bot-avatar tests");
     expect(statedIntent(call("exec", { command: "x" }))).toBeUndefined();
+    expect(statedIntent(call("exec", { intent: " \n ", command: "x" }))).toBeUndefined();
+  });
+
+  it("is clipped to 120 characters for a row", () => {
+    const long = statedIntent(call("exec", { intent: "word ".repeat(40), command: "x" }));
+    expect(long).toBe(`${"word ".repeat(23)}word…`);
   });
 
   it("is read through call_tool", () => {

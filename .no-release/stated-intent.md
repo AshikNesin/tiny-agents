@@ -1,0 +1,1 @@
+Internal refactor: `statedIntent` in `packages/agent/src/wire.ts` reads the intent a tool call states, beside the argument's name and cap. The server's approval line and the client's tool row both ask it. No behaviour change.

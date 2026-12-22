@@ -34,6 +34,8 @@ describe("a tool call's intent", () => {
     const stated = { ...script, args: { ...script.args, intent: "Check nesin.io is up" } };
     expect(await writeIntent(stated, bot, side)).toBe("Check nesin.io is up");
     expect(side.complete).not.toHaveBeenCalled();
+    const long = { ...script, args: { ...script.args, intent: "a".repeat(200) } };
+    expect(await writeIntent(long, bot, side)).toBe("a".repeat(160));
   });
 
   it("asks the cheap title model once per call, within 3 seconds, and keeps the answer", async () => {
