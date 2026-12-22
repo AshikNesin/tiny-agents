@@ -1,16 +1,11 @@
-import { oneLine } from "@tiny-agents/std";
-import { Type } from "typebox";
-import type { JsonObject } from "@earendil-works/pi-durable";
 import { tool } from "../toolkit";
-import { refuseUnattended, unattendedOnce } from "../waiting";
 import type { Frame } from "@tiny-agents/sandbox/computer";
 import type { ComputerDesktop, ComputerToolkitOptions } from "./computer-desktop";
-import { fail } from "./result";
+import { ownerTakesOver, takeoverParameters } from "./owner-takeover";
 
 export function takeoverTool(desktop: ComputerDesktop, options: ComputerToolkitOptions) {
   const { sessions, profileOf, unavailable, describe, frameBlocks } = desktop;
   const takeoverWaitMs = options.takeoverWaitMs ?? 15 * 60_000;
-  const tracker = options.ownerWaits;
   return tool({
     name: "computer_request_takeover",
     label: "Asked you to take over the computer",
@@ -21,50 +16,21 @@ export function takeoverTool(desktop: ComputerDesktop, options: ComputerToolkitO
       "Pause and ask the owner to drive the computer: sign-ins, 2FA, CAPTCHAs, payments, or anything you " +
       "should not do yourself. Say what they should do. This waits until they hand the computer back, " +
       "then returns a screenshot of what they left.",
-    parameters: Type.Object({
-      reason: Type.String({
-        minLength: 1,
-        maxLength: 300,
-        description: "What the owner should do",
-      }),
-    }),
+    parameters: takeoverParameters,
     replay: "safe",
     execute: async (args, api, context) => {
       if (!sessions) return unavailable();
-      if (await unattendedOnce(api, context, "computer:unattended")) {
-        return refuseUnattended(
-          "Nobody can take over the computer here: this is a scheduled routine run. Finish without it and say what was needed.",
-        );
-      }
       const conversation = Number(api.conversationId);
-      const task = Number(api.taskId);
-      const profile = await profileOf(conversation);
-      const reason = oneLine(args.reason);
-      await api.details({ takeover: { status: "pending", reason } } as JsonObject, context);
-      tracker?.add(conversation, task, {
+      const end = await ownerTakesOver(api, context, args.reason, {
         tool: "computer_request_takeover",
-        preview: reason,
+        thing: "computer",
+        tracker: options.ownerWaits,
+        target: () => profileOf(conversation),
+        wait: (profile, reason) => sessions.requestTakeover(profile, reason, takeoverWaitMs),
+        describe,
       });
-      let outcome: "released" | "timeout";
-      try {
-        outcome = await sessions.requestTakeover(profile, reason, takeoverWaitMs);
-      } catch (error) {
-        return fail(describe(error));
-      } finally {
-        tracker?.remove(conversation, task);
-      }
-      if (outcome === "timeout") {
-        return {
-          output: [
-            {
-              type: "text",
-              text: "The owner has not handed the computer back yet. Tell them what you need and stop here.",
-            },
-          ],
-          isError: true,
-          details: { takeover: { status: "expired", reason } },
-        };
-      }
+      if ("result" in end) return end.result;
+      const { target: profile, reason } = end.back;
       const live = sessions.get(profile);
       let shot: Frame | undefined;
       let shotProblem: string | undefined;

@@ -1,11 +1,8 @@
-import { oneLine } from "@tiny-agents/std";
-import { Type } from "typebox";
-import type { JsonObject } from "@earendil-works/pi-durable";
 import { tool } from "../toolkit";
-import { refuseUnattended, unattendedOnce, type WaitTracker } from "../waiting";
+import type { WaitTracker } from "../waiting";
 import { describeBrowserError } from "@tiny-agents/sandbox/browser";
 import type { BrowserPage } from "./browser-page";
-import { fail } from "./result";
+import { ownerTakesOver, takeoverParameters } from "./owner-takeover";
 
 export interface BrowserHandoffOptions {
   ownerWaits?: WaitTracker;
@@ -14,7 +11,6 @@ export interface BrowserHandoffOptions {
 
 export function createBrowserHandoffTool(page: BrowserPage, options: BrowserHandoffOptions) {
   const takeoverWaitMs = options.takeoverWaitMs ?? 15 * 60_000;
-  const tracker = options.ownerWaits;
   return tool({
     name: "browser_handoff",
     label: "Asked you to take over the browser",
@@ -25,49 +21,19 @@ export function createBrowserHandoffTool(page: BrowserPage, options: BrowserHand
       "Pause and ask the owner to drive the browser in the live view: sign-ins, 2FA, passkeys, " +
       "CAPTCHAs, payments, or final confirmations you should not do yourself. Say clearly what " +
       "they should do. Waits until they hand the browser back, then returns the page they left.",
-    parameters: Type.Object({
-      reason: Type.String({
-        minLength: 1,
-        maxLength: 300,
-        description: "What the owner should do",
-      }),
-    }),
+    parameters: takeoverParameters,
     replay: "safe",
     execute: async (args, api, context) => {
-      if (await unattendedOnce(api, context, "browser:unattended")) {
-        return refuseUnattended(
-          "Nobody can take over the browser here: this is a scheduled routine run. Finish without it and say what was needed.",
-        );
-      }
-      const conversation = Number(api.conversationId);
-      const task = Number(api.taskId);
-      const target = await page.targetOf(api);
-      const reason = oneLine(args.reason);
-      await api.details({ takeover: { status: "pending", reason } } as JsonObject, context);
-      tracker?.add(conversation, task, {
+      const end = await ownerTakesOver(api, context, args.reason, {
         tool: "browser_handoff",
-        preview: reason,
+        thing: "browser",
+        tracker: options.ownerWaits,
+        target: () => page.targetOf(api),
+        wait: (target, reason) => page.sessions.requestTakeover(target, reason, takeoverWaitMs),
+        describe: describeBrowserError,
       });
-      let outcome: "released" | "timeout";
-      try {
-        outcome = await page.sessions.requestTakeover(target, reason, takeoverWaitMs);
-      } catch (error) {
-        return fail(describeBrowserError(error));
-      } finally {
-        tracker?.remove(conversation, task);
-      }
-      if (outcome === "timeout") {
-        return {
-          output: [
-            {
-              type: "text",
-              text: "The owner has not handed the browser back yet. Tell them what you need and stop here.",
-            },
-          ],
-          isError: true,
-          details: { takeover: { status: "expired", reason } },
-        };
-      }
+      if ("result" in end) return end.result;
+      const { reason } = end.back;
       return page.read(api, async (turn) => {
         const after = await turn.changes({ otherTab: true });
         return {

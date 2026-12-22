@@ -1,0 +1,1 @@
+The browser and computer takeover tools now share one module for the wait itself: the refusal in a scheduled run, the pending card, the owner's wait and its timeout. Each tool keeps only what it shows when the owner hands back.
