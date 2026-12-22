@@ -1,7 +1,12 @@
 import type { BrowserSessions } from "@tiny-agents/sandbox/browser";
 import type { LiveComputer } from "@tiny-agents/sandbox/computer";
 import { Boom } from "@groot/core/errors";
-import { BROWSER_OFF, browserLiveViewHint, getBrowserSessions } from "../bots/browser.sessions";
+import {
+  BROWSER_OFF,
+  botPlaceView,
+  browserLiveViewHint,
+  getBrowserSessions,
+} from "../bots/browser.sessions";
 import { featureOn } from "../options/features";
 import { SHARED_BROWSER_PROFILE } from "../bots/browser.targets";
 import { issueBrowserPageVncTicket, issueVncTicket } from "./browser.vnc";
@@ -68,7 +73,7 @@ const browser: LiveSurface<LiveBrowser> = {
     async list(): Promise<PageBrowserList> {
       const sessions = getBrowserSessions();
       const hint = browserLiveViewHint();
-      const list = await listProfiles();
+      const list = await listProfiles("browser");
       return {
         liveView: !hint,
         setupHint: hint ?? null,
@@ -104,6 +109,7 @@ const browser: LiveSurface<LiveBrowser> = {
         mode: browserMode(live),
         scale: live?.session.vnc?.scale ?? null,
         takeover: live?.takeover?.reason ?? null,
+        place: botPlaceView(at.profile) ?? null,
         ...openFields(live, opening),
       };
     },
@@ -143,7 +149,7 @@ const computer: LiveSurface<LiveComputer> = {
     issueTicket: ({ userId, at }) => issueDesktopVncTicket({ userId, profile: at.profile }),
     async list(): Promise<DesktopList> {
       const sessions = getComputerSessions();
-      const list = await listProfiles();
+      const list = await listProfiles("computer");
       return {
         configured: Boolean(sessions),
         setupHint: sessions ? null : (computerSetupHint() ?? null),

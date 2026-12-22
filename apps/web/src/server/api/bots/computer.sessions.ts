@@ -5,7 +5,8 @@ import {
   parseExtraPackages,
   type ComputerSessions,
 } from "@tiny-agents/sandbox/computer";
-import { browserTargetForBot, browserTargetForConversation } from "./browser.targets";
+import { conversationOwner } from "./bots.owner";
+import { serverProfileOf, SHARED_BROWSER_PROFILE } from "./browser.targets";
 import { browserPlace } from "./browser.sessions";
 import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
@@ -62,9 +63,10 @@ export function setComputerSessionsForTests(fake: ComputerSessions | null | unde
 }
 
 export function computerProfileForBot(bot: { id: string; browserProfile: string }): string {
-  return browserTargetForBot(bot).profile;
+  return serverProfileOf(bot);
 }
 
 export async function computerProfileForConversation(conversationId: number): Promise<string> {
-  return (await browserTargetForConversation(conversationId)).profile;
+  const owner = await conversationOwner(conversationId);
+  return owner ? serverProfileOf(owner.bot) : SHARED_BROWSER_PROFILE;
 }

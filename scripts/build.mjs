@@ -43,6 +43,18 @@ export function esbuildOptions({ externals, plugins }) {
   };
 }
 
+const cliOptions = {
+  entryPoints: ["scripts/tiny-agents.ts"],
+  outfile: "dist/server/tiny-agents",
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node20",
+  banner: { js: "#!/usr/bin/env node" },
+  tsconfig: "tsconfig.json",
+  logLevel: "info",
+};
+
 const pkg = JSON.parse(readFileSync("package.json", "utf-8"));
 
 function getSentryRelease() {
@@ -85,6 +97,11 @@ async function build() {
 
   await fs.rm("dist/server/drizzle", { recursive: true, force: true });
   await fs.cp("apps/web/drizzle", "dist/server/drizzle", { recursive: true });
+  await esbuild.build(cliOptions);
+  await fs.rm("dist/server/chrome-extension", { recursive: true, force: true });
+  await fs.cp("packages/chrome-extension/extension", "dist/server/chrome-extension", {
+    recursive: true,
+  });
   console.log(
     `✓ Server bundle written to dist/server/bundle.js (+ drizzle migrations); ${compressed} client files precompressed`,
   );

@@ -26,6 +26,8 @@ import {
 } from "../lib/bot-draft";
 import { AutonomySection } from "./bot-dialog/AutonomySection";
 import { BotDialogFooter } from "./bot-dialog/BotDialogFooter";
+import { useFeatures } from "../queries/options";
+import { BrowserSection } from "./bot-dialog/BrowserSection";
 import { ConnectionsSection } from "./bot-dialog/ConnectionsSection";
 import { ProfileSection } from "./bot-dialog/ProfileSection";
 import { SharingSection } from "./bot-dialog/SharingSection";
@@ -73,6 +75,8 @@ export function BotDialog({
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [seeded, setSeeded] = useState({ connections: false, skills: false });
   const deleteBot = useDeleteBot();
+  const features = useFeatures();
+  const browserPlaces = features.status === "ready" ? features.data.botBrowserPlaces : [];
 
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -221,6 +225,13 @@ export function BotDialog({
               setDraft={setDraft}
               onLeave={() => onOpenChange(false)}
             />
+            {(browserPlaces.length > 0 || draft.browserPlace) && (
+              <BrowserSection
+                places={browserPlaces}
+                draft={draft}
+                setPlace={(place) => edit("browserPlace", place)}
+              />
+            )}
           </Part>
           {bot && (
             <Part title="Runs without asking">

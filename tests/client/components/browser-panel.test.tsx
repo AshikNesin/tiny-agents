@@ -65,6 +65,7 @@ const vncStatus = (s: Partial<BrowserStatus> = {}): BrowserStatus => ({
   mode: "vnc",
   scale: 2,
   takeover: null,
+  place: null,
   starting: false,
   phase: null,
   error: null,

@@ -28,6 +28,7 @@ export type BrowserDriver = "agent" | "human";
 interface LiveBrowserSession extends LiveEntry {
   session: BrowserSession;
   tabs: Map<string, BrowserSession>;
+  profile: string;
   driver: BrowserDriver;
   front?: string;
   takeover?: { reason: string; since: number };
@@ -42,6 +43,7 @@ export type BrowserClock = LiveClock;
 
 export interface BrowserSessionsOptions {
   transport: BrowserTransport;
+  prepare?(profile: string, session: BrowserSession): Promise<void>;
   idleMinutes?: number;
   allowedPrivateHosts?: string;
   viewportWidth?: number;
@@ -115,9 +117,12 @@ export function createBrowserSessions(options: BrowserSessionsOptions): BrowserS
         scale: options.scale === 1 ? 1 : 2,
         onPhase,
       });
+      await options
+        .prepare?.(key, session)
+        .catch(survived(`preparing the browser ${key} for its bots`));
       return session;
     },
-    enter: (session, base) => ({ session, tabs: new Map(), ...base }),
+    enter: (session, base, profile) => ({ session, tabs: new Map(), profile, ...base }),
     surfaceOf: (entry) => entry.session,
     async wipe(profile) {
       await transport.wipe?.(browserProfileName(profile));
@@ -132,6 +137,7 @@ export function createBrowserSessions(options: BrowserSessionsOptions): BrowserS
     describeOpenError: describeBrowserError,
     ownerDriving: () => new Error(OWNER_DRIVING),
     onRelease: (entry) => {
+      if (entry.takeover) transport.takeover?.(entry.profile, undefined);
       entry.takeover = undefined;
     },
     handBackIdle(profile) {
@@ -242,6 +248,7 @@ export function createBrowserSessions(options: BrowserSessionsOptions): BrowserS
       if (live.peek(target.profile) !== entry) return "released";
       live.takeOver(target.profile);
       entry.takeover = { reason, since: clock.now() };
+      transport.takeover?.(target.profile, reason);
       const tabs = [...entry.tabs.values()];
       await Promise.all(tabs.map((tab) => tab.hideCue?.()));
       return (await live.waitForHandBack(entry, ms)) ? "released" : "timeout";

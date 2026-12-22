@@ -11,7 +11,13 @@ import {
 import { appEnv } from "../env";
 import { app } from "../app-root";
 
-export type SecretPurpose = "vault-local" | "connection" | "push" | "option" | "routine-hook";
+export type SecretPurpose =
+  | "vault-local"
+  | "connection"
+  | "push"
+  | "option"
+  | "routine-hook"
+  | "chrome-login";
 
 export interface SecretBinding {
   purpose: SecretPurpose;

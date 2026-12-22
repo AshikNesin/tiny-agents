@@ -49,6 +49,7 @@ const HOST = {
   name: "Host Bot",
   modelId: "test-model",
   browserProfile: "shared",
+  browserPlace: null,
   toolPermissions: {},
   guestIds: [],
 } as unknown as Bot;
@@ -101,6 +102,7 @@ beforeEach(() => {
     mode: "vnc",
     scale: 1,
     takeover: null,
+    place: null,
     starting: false,
     phase: null,
     error: null,

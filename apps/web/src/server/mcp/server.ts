@@ -4,6 +4,7 @@ import type { McpCaller } from "@groot/core/mcp/mcp.routes";
 import { pluginMcpTools, plugins, type AppPlugin } from "../plugins";
 
 const WHOAMI = "whoami";
+const MCP_PENDING = "tiny-agents/pending";
 
 export async function createMcpServer(
   caller: McpCaller,
@@ -40,8 +41,12 @@ export async function createMcpServer(
       async (args, ctx) => {
         const result = await tool.call(args, { signal: ctx.mcpReq.signal });
         return {
-          content: [{ type: "text", text: result.text }],
+          content: [
+            { type: "text", text: result.text },
+            ...(result.images ?? []).map((image) => ({ type: "image" as const, ...image })),
+          ],
           ...(result.isError ? { isError: true } : {}),
+          ...(result.pending ? { _meta: { [MCP_PENDING]: result.pending } } : {}),
         };
       },
     );

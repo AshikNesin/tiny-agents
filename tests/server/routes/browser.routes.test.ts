@@ -165,6 +165,7 @@ describe("browser routes", () => {
       mode: null,
       scale: null,
       takeover: null,
+      place: null,
       starting: false,
       phase: null,
       error: null,

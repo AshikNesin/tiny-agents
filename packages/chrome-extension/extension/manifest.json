@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "tiny-agents",
+  "version": "0.2.0",
+  "description": "Lends this Chrome, or a copy of its logins, to your bots.",
+  "minimum_chrome_version": "125",
+  "permissions": [
+    "alarms",
+    "cookies",
+    "debugger",
+    "declarativeNetRequest",
+    "scripting",
+    "storage",
+    "tabGroups",
+    "tabs",
+    "webNavigation"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "action": { "default_title": "tiny-agents", "default_popup": "panel.html" },
+  "background": { "service_worker": "background.js", "type": "module" }
+}

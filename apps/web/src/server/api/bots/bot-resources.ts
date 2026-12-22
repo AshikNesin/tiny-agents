@@ -36,11 +36,17 @@ import { revokeLiveAccess } from "../people/live-access";
 import { forgetBotInVault } from "../vault/vault.admin.service";
 import { findBotRow, type BotRow } from "./bots.conversation";
 import { getBrowserSessions } from "./browser.sessions";
-import { browserTargetForBot, ownBrowserProfile, SHARED_BROWSER_PROFILE } from "./browser.targets";
+import {
+  browserTargetForBot,
+  ownBrowserProfile,
+  placedBrowserProfile,
+  SHARED_BROWSER_PROFILE,
+} from "./browser.targets";
 import { retireConversation } from "./chats.history";
 import { computerProfileForBot, computerSetupHint, getComputerSessions } from "./computer.sessions";
 import { sandboxConfigured } from "../sandbox/sandbox-host";
 import { app } from "../../app-root";
+import { pluginBotBrowserPlaces } from "../../plugins";
 
 interface ReleaseContext {
   rt: Pick<AgentRuntime, "abort">;
@@ -158,6 +164,9 @@ export const BOT_RESOURCES = {
       await Promise.all([
         sessions.closeTab({ profile: SHARED_BROWSER_PROFILE, tab: botId }),
         sessions.close({ profile: ownBrowserProfile(botId), tab: botId }, { wipeProfile: true }),
+        ...pluginBotBrowserPlaces().map((place) =>
+          sessions.close({ profile: placedBrowserProfile(place.id, botId), tab: botId }),
+        ),
       ]);
     },
   }),

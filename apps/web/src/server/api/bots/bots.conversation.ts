@@ -43,6 +43,7 @@ export interface BotRow {
   pinnedAt: Date | null;
   isDefault: boolean;
   browserProfile: BrowserProfile;
+  browserPlace: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

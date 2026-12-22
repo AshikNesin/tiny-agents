@@ -6,6 +6,9 @@ import { reachBot, setBotReach } from "./bot-reach";
 import { assertBotNameFree, requireBot } from "./bots.identity";
 import { getAgentRuntime } from "./bots.runtime";
 import { releaseBot } from "./bot-resources";
+import { leaveBrowser } from "./browser.sessions";
+import { browserTargetForBot } from "./browser.targets";
+import { pluginBotBrowserPlaces } from "../../plugins";
 import {
   findBotRow,
   startBotConversation,
@@ -59,6 +62,7 @@ export async function createBot(data: CreateBotDTO, rt: BotAgentRuntime = runtim
     throw Boom.badRequest("Unknown model. Pick one set up in Settings → Models.");
   }
   await assertBotNameFree(data.name);
+  checkBrowserPlace(data.browserPlace ?? null, data.guestIds ?? []);
   const toolPermissions = data.toolPermissions ?? {};
   const conversationId = await startBotConversation(
     {
@@ -85,12 +89,23 @@ export async function createBot(data: CreateBotDTO, rt: BotAgentRuntime = runtim
       ...(data.autonomy !== undefined ? { autonomy: data.autonomy } : {}),
       ...(data.yoloByDefault !== undefined ? { yoloByDefault: data.yoloByDefault } : {}),
       ...(data.browserProfile !== undefined ? { browserProfile: data.browserProfile } : {}),
+      ...(data.browserPlace !== undefined ? { browserPlace: data.browserPlace } : {}),
     })
     .returning();
   if (!row) throw new Error("Bot insert returned no row");
   if (data.guestIds?.length) await setBotGuests(row.id, data.guestIds);
   await setLinks(row.id, data.skillIds, data.connectionIds);
   return reconcileBotConversation(row.id, rt);
+}
+
+function checkBrowserPlace(place: string | null, guestIds: readonly number[]): void {
+  if (place === null) return;
+  const offered = pluginBotBrowserPlaces().find((candidate) => candidate.id === place);
+  if (!offered) throw Boom.badRequest(`No plugin offers a bot the browser "${place}".`);
+  if (guestIds.length === 0) return;
+  throw Boom.badRequest(
+    `A shared bot can't use ${offered.label}: its guests would act with your logins. Stop sharing the bot, or give it the server's browser.`,
+  );
 }
 
 async function setLinks(botId: string, skillIds?: string[], connectionIds?: string[]) {
@@ -108,6 +123,11 @@ export async function updateBot(id: string, data: UpdateBotDTO, rt: BotAgentRunt
     throw Boom.badRequest("Unknown model. Pick one set up in Settings → Models.");
   }
   if (data.name !== undefined) await assertBotNameFree(data.name, id);
+  const browserPlace = data.browserPlace === undefined ? before.browserPlace : data.browserPlace;
+  checkBrowserPlace(
+    browserPlace,
+    data.guestIds ?? before.guests?.map((guest) => guest.userId) ?? [],
+  );
   await setLinks(id, data.skillIds, data.connectionIds);
   if (data.guestIds !== undefined) await setBotGuests(id, data.guestIds);
   if (data.systemPrompt !== undefined && data.systemPrompt !== before.systemPrompt) {
@@ -129,7 +149,9 @@ export async function updateBot(id: string, data: UpdateBotDTO, rt: BotAgentRunt
     ...(data.autonomy !== undefined ? { autonomy: data.autonomy } : {}),
     ...(data.yoloByDefault !== undefined ? { yoloByDefault: data.yoloByDefault } : {}),
     ...(data.browserProfile !== undefined ? { browserProfile: data.browserProfile } : {}),
+    ...(data.browserPlace !== undefined ? { browserPlace: data.browserPlace } : {}),
   });
+  if (browserPlace !== before.browserPlace) await leaveBrowser(browserTargetForBot(before));
   return reconcileBotConversation(id, rt);
 }
 

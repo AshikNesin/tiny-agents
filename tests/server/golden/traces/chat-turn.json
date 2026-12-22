@@ -27,6 +27,7 @@
         "memoryTidiedAt": null,
         "pinnedAt": null,
         "browserProfile": "shared",
+        "browserPlace": null,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z",
         "skillIds": [],
@@ -207,6 +208,7 @@
         "memoryTidiedAt": null,
         "pinnedAt": null,
         "browserProfile": "shared",
+        "browserPlace": null,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z",
         "skillIds": [],
@@ -350,6 +352,7 @@
           "memoryTidiedAt": null,
           "pinnedAt": null,
           "browserProfile": "shared",
+          "browserPlace": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }

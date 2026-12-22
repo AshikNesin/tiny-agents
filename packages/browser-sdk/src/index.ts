@@ -25,6 +25,7 @@ export {
   type SecretFill,
   type SecretFillField,
 } from "./fill";
+export { belongsTo, type LoginCookie, type SiteLogin } from "./site-login";
 export { SecretValue, VaultTargetMovedError } from "./secret";
 export { assertRefShape, checkNavigableUrl, isBlockedPrivateUrl, parseExemptHosts } from "./guard";
 export { checkPublicUrl, isPrivateAddress } from "./public-url";

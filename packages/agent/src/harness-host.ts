@@ -1,3 +1,4 @@
+import type { ToolImage } from "./transcript";
 import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
@@ -53,6 +54,7 @@ export interface HarnessToolCall {
 
 export interface HarnessToolResult {
   content: string;
+  images?: ToolImage[];
   isError?: boolean;
   row: ToolCallRow;
 }
@@ -189,8 +191,12 @@ async function runTool(
       )
       .then(ranToResult);
     const content = resultText(result);
+    const images = (result.output ?? []).flatMap((block) =>
+      block.type === "image" ? [{ data: block.data, mimeType: block.mimeType }] : [],
+    );
     return {
       content,
+      ...(images.length > 0 ? { images } : {}),
       ...(result.isError ? { isError: true } : {}),
       row: finishedToolRow({
         output: content,

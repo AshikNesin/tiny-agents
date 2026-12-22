@@ -491,6 +491,20 @@
       "when": 1797899114867,
       "tag": "0069_self_heal",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "6",
+      "when": 1797901683687,
+      "tag": "0070_own_chrome",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1797902764897,
+      "tag": "0071_chrome_logins",
+      "breakpoints": true
     }
   ]
 }

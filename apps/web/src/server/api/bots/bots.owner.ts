@@ -9,6 +9,7 @@ export interface ConversationBot {
   name: string;
   modelId: string | null;
   browserProfile: string;
+  browserPlace: string | null;
   memoryEnabled: boolean;
   shared: boolean;
 }
@@ -30,6 +31,7 @@ const botColumns = {
   name: true,
   modelId: true,
   browserProfile: true,
+  browserPlace: true,
   memoryEnabled: true,
 } as const;
 
@@ -42,6 +44,7 @@ export function conversationBot(row: {
   name: string;
   modelId: string | null;
   browserProfile: string;
+  browserPlace: string | null;
   memoryEnabled: boolean;
   guests: { userId: number }[];
 }): ConversationBot {

@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import type { BrowserContext, CDPSession, Locator, Page, Response } from "playwright-core";
 import { centerOf, hideAgentCue, showAgentCue, withAgentCueHidden } from "./agent-cue";
 import { captureSecretValue, fillSecretFields, pageOrigin, refOrigin } from "./fill";
+import { replaceLogin, restoreLogin } from "./site-login";
 import { assertRefShape, checkNavigableUrl, isBlockedPrivateUrl, parseExemptHosts } from "./guard";
 import { compactSnapshot, hidePasswords, tidyText } from "./snapshot";
 import { metInTime, survived, waitTimedOut } from "./failures";
@@ -334,6 +335,11 @@ export function pageSession(
       if (!opened) return { url: current.url() };
       await opened.waitForLoadState("domcontentloaded", { timeout: SETTLE_MS }).catch(waitTimedOut);
       await settle(opened);
+      if (isBlockedPrivateUrl(opened.url(), exempt)) {
+        const { host } = new URL(opened.url());
+        await opened.close();
+        throw new Error(`Blocked: the new tab opened a private address (${host}).`);
+      }
       await switchTo(opened);
       if (cue) await showAgentCue(opened);
       return { url: opened.url(), newTab: true };
@@ -501,6 +507,8 @@ export function pageSession(
         const cdp = await pending;
         return cdp.send(method as Parameters<CDPSession["send"]>[0], params as never);
       }),
+    replaceLogin: (login) => replaceLogin(page, login),
+    restoreLogin: (login) => restoreLogin(page, login),
     release: () => {
       for (const tab of mine.filter((t) => t !== page)) {
         letGo(tab);

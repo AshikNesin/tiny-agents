@@ -76,7 +76,7 @@ export interface LivePanelSurface<S extends PanelStatus> {
   openPage: { to(status: S | null, bot: Bot): string; label: string; forGuests: boolean };
   reset: { label: string; title(shared: boolean): string };
   connecting: string;
-  headless?: { title: string; note(bot: string): ReactNode };
+  headless?: { title: string; note(bot: string, status: S): ReactNode };
   off: OffCopy<(bot: string) => string>;
 }
 

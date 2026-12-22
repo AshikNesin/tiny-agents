@@ -1,7 +1,8 @@
 import type { Server } from "node:http";
 import { logger } from "@groot/core/logger";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
-import type { AgentHooks, AgentRuntime, Capability } from "@tiny-agents/agent";
+import type { BrowserSession } from "@tiny-agents/browser-sdk";
+import type { AgentHooks, AgentRuntime, Capability, ToolImage } from "@tiny-agents/agent";
 import type { ModelProvider } from "@tiny-agents/models";
 import {
   checkPlugins,
@@ -38,6 +39,8 @@ import { exedevSandboxPlugin } from "./api/exedev-sandbox/exedev-sandbox.plugin"
 import { localBrowserPlugin } from "./api/local-browser/local-browser.plugin";
 import { cdpBrowserPlugin } from "./api/cdp-browser/cdp-browser.plugin";
 import { sandboxBrowserPlugin } from "./api/sandbox-browser/sandbox-browser.plugin";
+import { cliPlugin } from "./api/cli/cli.plugin";
+import { ownChromePlugin } from "./api/own-chrome/own-chrome.plugin";
 import { skillsPlugin } from "./api/skills/skills.plugin";
 import { selfHealPlugin } from "./api/self-heal/self-heal.plugin";
 import { tasksPlugin } from "./api/tasks/tasks.plugin";
@@ -49,15 +52,19 @@ export interface PluginHost {
   channel: Channel;
 }
 
+export interface McpToolResult {
+  text: string;
+  images?: readonly ToolImage[];
+  isError?: boolean;
+  pending?: "approval" | "running";
+}
+
 export interface McpToolOffer {
   name: string;
   description: string;
   inputSchema: { type: "object"; [key: string]: unknown };
   readOnly: boolean;
-  call(
-    args: Record<string, unknown>,
-    options: { signal: AbortSignal },
-  ): Promise<{ text: string; isError?: boolean }>;
+  call(args: Record<string, unknown>, options: { signal: AbortSignal }): Promise<McpToolResult>;
 }
 
 type PluginSurface = Omit<Feature, "name" | "routes"> & {
@@ -66,6 +73,8 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
   ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
   sandboxPlace?: AppSandboxPlace;
   browserPlace?: AppBrowserPlace;
+  botBrowserPlace?: AppBrowserPlace;
+  prepareBrowser?: (profile: string, session: BrowserSession) => Promise<void>;
   mcpTools?: (caller: McpCaller) => Promise<readonly McpToolOffer[]>;
 };
 
@@ -97,11 +106,13 @@ function builtInPlugins(): readonly AppPlugin[] {
     localBrowserPlugin,
     cdpBrowserPlugin,
     sandboxBrowserPlugin,
+    ownChromePlugin,
     browserPlugin,
     t3codePlugin,
     computerPlugin,
     connectionsPlugin,
     assistantsPlugin,
+    cliPlugin,
     selfHealPlugin,
   ];
 }
@@ -220,6 +231,17 @@ export function pluginBrowserPlaces(list: readonly AppPlugin[] = plugins()): App
     "browser",
     list.flatMap((plugin) => plugin.surface?.browserPlace ?? []),
   );
+}
+
+export function pluginBotBrowserPlaces(list: readonly AppPlugin[] = plugins()): AppBrowserPlace[] {
+  return distinctPlaces(
+    "bot browser",
+    list.flatMap((plugin) => plugin.surface?.botBrowserPlace ?? []),
+  );
+}
+
+export async function prepareBrowser(profile: string, session: BrowserSession): Promise<void> {
+  for (const plugin of plugins()) await plugin.surface?.prepareBrowser?.(profile, session);
 }
 
 export function pluginProviders(list: readonly AppPlugin[] = plugins()): ModelProvider[] {

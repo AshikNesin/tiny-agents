@@ -36,6 +36,7 @@ function serve(features: Partial<Features>) {
     plugins: [],
     sandboxPlaces: [],
     browserPlaces: [],
+    botBrowserPlaces: [],
   }));
 }
 

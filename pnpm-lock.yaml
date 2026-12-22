@@ -394,6 +394,9 @@ importers:
       '@tiny-agents/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@tiny-agents/browser-sdk':
+        specifier: workspace:*
+        version: link:../../packages/browser-sdk
       '@tiny-agents/live-view':
         specifier: workspace:*
         version: link:../../packages/live-view
@@ -555,10 +558,34 @@ importers:
       playwright-core:
         specifier: 1.64.1
         version: 1.64.1
+      ws:
+        specifier: 8.22.0
+        version: 8.22.0
     devDependencies:
       '@tiny-agents/sandbox-sdk':
         specifier: workspace:*
         version: link:../sandbox-sdk
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
+
+  packages/chrome-extension: {}
+
+  packages/cli:
+    dependencies:
+      '@modelcontextprotocol/client':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@tiny-agents/std':
+        specifier: workspace:*
+        version: link:../std
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5

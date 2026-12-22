@@ -1,0 +1,7 @@
+{
+  "name": "@tiny-agents/chrome-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Chrome extension that lends the owner's own Chrome to the bots they choose. The extension folder is loaded unpacked as it is, with no build step. What a bot may do there is decided in extension/cdp-rules.js, on the owner's computer.",
+  "type": "module"
+}

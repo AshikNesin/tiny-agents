@@ -65,6 +65,7 @@ function withFeatures(features: Partial<Features>, computerConfigured: boolean) 
     plugins: [],
     sandboxPlaces: [],
     browserPlaces: [],
+    botBrowserPlaces: [],
   }));
 }
 

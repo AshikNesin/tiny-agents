@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.19
+
+### Patch Changes
+
+- Keep up with the server, where a bot can now have its own browser place. Nothing changes on the phone.
+
 ## 0.33.18
 
 ### Patch Changes

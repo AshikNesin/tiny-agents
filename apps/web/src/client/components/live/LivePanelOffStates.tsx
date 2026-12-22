@@ -38,12 +38,12 @@ function NothingToStream<S extends PanelStatus>({
 }: OffProps<S>) {
   return (
     <>
-      {mode === "headless" && panel.headless && (
+      {status && mode === "headless" && panel.headless && (
         <div className={SURFACE_STATE} data-testid={`${kind}-headless`}>
           <EmptyState
             icon={MonitorOff}
             title={panel.headless.title}
-            description={panel.headless.note(bot.name)}
+            description={panel.headless.note(bot.name, status)}
             className="h-full"
           />
         </div>

@@ -1,0 +1,104 @@
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#e4e4e7, #3f3f46);
+  --quiet: light-dark(#52525b, #a1a1aa);
+  --main: light-dark(#18181b, #fafafa);
+  --on-main: light-dark(#fff, #18181b);
+  --warn: light-dark(#92400e, #fcd34d);
+}
+body {
+  width: 320px;
+  margin: 0;
+  padding: 16px;
+  box-sizing: border-box;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+}
+[hidden] {
+  display: none !important;
+}
+header,
+.switch,
+li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+h1 {
+  margin: 0;
+  font-size: 15px;
+}
+h2 {
+  margin: 0;
+  font-size: 14px;
+}
+small,
+.note,
+#status,
+#saved {
+  color: var(--quiet);
+  font-size: 12px;
+}
+small {
+  display: block;
+}
+.note {
+  margin: 4px 0 8px;
+}
+#problem {
+  color: var(--warn);
+}
+form,
+main > * {
+  margin-top: 16px;
+}
+label {
+  font-weight: 500;
+}
+input[type="url"],
+textarea {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+button {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button.main {
+  border-color: var(--main);
+  background: var(--main);
+  color: var(--on-main);
+}
+button.quiet {
+  padding: 0;
+  border: 0;
+  color: var(--quiet);
+  text-decoration: underline;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+li p {
+  width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}

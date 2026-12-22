@@ -113,12 +113,18 @@ shaped this way.
 5. If the owner takes longer than `CALL_WAIT_MS`
    (`apps/web/src/server/api/assistants/assistants.service.ts`), the assistant
    is told to ask the owner and call again with the same
-   arguments. The repeat call returns the first call's result.
+   arguments. The repeat call returns the first call's result. The answer's
+   `_meta` carries `tiny-agents/pending`, `approval` or `running`, so a program
+   such as the [`tiny-agents` command](../guides/command-line.md) can repeat it
+   without reading the text.
 
 The owner does steps 2 and 4 in **Settings → MCP → Assistants**
 (`apps/web/src/client/components/AssistantsSettings.tsx`), which also shows
 each connection's last call. The card refreshes every few seconds, so a waiting
 approval appears without a reload.
+
+Images a tool returns, such as browser screenshots, reach the assistant as MCP
+image content.
 
 Give each assistant a bot of its own and turn off the tools it should not
 have. The bot's browser profile setting decides whether the assistant sees the

@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, isNull } from "drizzle-orm";
 import { parseStringParam } from "@groot/core/utils/controller.utils";
 import { Boom } from "@groot/core/errors";
 import { db, bots } from "../../db";
@@ -10,10 +10,11 @@ export interface ProfileEntry {
   bots: { id: string; name: string }[];
 }
 
-export async function listProfiles(): Promise<ProfileEntry[]> {
+export async function listProfiles(of: "browser" | "computer"): Promise<ProfileEntry[]> {
   const rows = await db
     .select({ id: bots.id, name: bots.name, browserProfile: bots.browserProfile })
     .from(bots)
+    .where(of === "browser" ? isNull(bots.browserPlace) : undefined)
     .orderBy(asc(bots.name));
   const shared = rows.filter((row) => row.browserProfile !== "own");
   return [

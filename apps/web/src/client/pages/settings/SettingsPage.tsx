@@ -12,6 +12,8 @@ import { rowClass, rowsClass, sectionLabelClass } from "../../components/library
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { AccountSection } from "../../components/AccountSection";
 import { AssistantsSettings } from "../../components/AssistantsSettings";
+import { OwnChromeSettings } from "../../components/OwnChromeSettings";
+import { CommandLineSettings } from "../../components/CommandLineSettings";
 import { PeopleSettings } from "../../components/PeopleSettings";
 import { PhoneNotificationSettings } from "../../components/PhoneNotificationSettings";
 import { FeatureSettings } from "../../components/FeatureSettings";
@@ -41,6 +43,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   mcp: (
     <div className="space-y-6">
       <AssistantsSettings />
+      <CommandLineSettings />
       <McpSettings />
     </div>
   ),
@@ -53,6 +56,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
     />
   ),
   people: <PeopleSettings />,
+  "own-chrome": <OwnChromeSettings />,
   server: (
     <div className="space-y-8">
       <BackupSettings />

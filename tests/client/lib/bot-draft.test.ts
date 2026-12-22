@@ -24,6 +24,7 @@ const bot = {
   autonomy: "look",
   yoloByDefault: true,
   guestIds: [7],
+  browserPlace: null,
 } as unknown as Bot;
 
 describe("bot draft", () => {
@@ -40,6 +41,7 @@ describe("bot draft", () => {
       connectionIds: [],
       autonomy: "prepare",
       guestIds: [],
+      browserPlace: null,
     });
     expect(draftFrom(null, undefined).modelId).toBe("");
   });
@@ -54,6 +56,7 @@ describe("bot draft", () => {
       connectionIds: ["c1"],
       autonomy: "look",
       guestIds: [7],
+      browserPlace: null,
     });
   });
 

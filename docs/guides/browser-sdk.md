@@ -31,6 +31,15 @@ const onBox = await openSandboxBrowser(box, { profile: "research", width: 1280, 
   is the only part that needs `@tiny-agents/sandbox-sdk`, an optional peer
   dependency.
 
+- `connectExtension(link)` (from `/extension`) drives a person's own Chrome.
+  Chrome gives an outside program no debugging port on the profile people use,
+  so the extension in `packages/chrome-extension` attaches `chrome.debugger`
+  to its own tabs and carries the DevTools messages over the caller's socket.
+  `open({ id, label })` gives each bot its own tabs, in a tab group named
+  `label`, and `close()` closes them. The bot never sees the person's tabs.
+  What it may send is decided on the person's computer, in
+  `packages/chrome-extension/extension/cdp-rules.js`.
+
 ## Drive it
 
 ```ts
@@ -66,6 +75,16 @@ order, that claims the server, and otherwise `local`: a set
 sandbox claims `sandbox`. A place declares its fields in `options`, and the
 core stores them like any setting (`apps/web/src/server/api/options/place-settings.ts`),
 sealing a `secret` one.
+
+A place that suits one bot and never the whole server, such as the owner's own
+Chrome (`apps/web/src/server/api/own-chrome/`), goes in the plugin's
+`botBrowserPlace` instead. The owner picks it in that bot's settings, and the
+bot gets a profile of its own there (`placedBrowserProfile` in
+`apps/web/src/server/api/bots/browser.targets.ts`).
+
+A plugin that must set a browser up before any bot uses it, such as the one that
+copies logins, offers `prepareBrowser`. It gets the profile name and the open
+session.
 
 A pool hands its place's `BrowserTransport` a profile name, never a path,
 because only the transport knows which machine Chrome runs on. `local`

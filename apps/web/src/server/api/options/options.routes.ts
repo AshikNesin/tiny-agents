@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Boom } from "@groot/core/errors";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { parseBody } from "@groot/core/utils/controller.utils";
-import { optionEndpoints as E } from "../../../shared/api/options";
+import { optionEndpoints as E, type BrowserPlaceView } from "../../../shared/api/options";
 import { closeSandboxConnections, sandboxPublicKey } from "../sandbox/sandbox-host";
 import { reply, routes } from "../routes";
 import { reinstallOptionCapabilities } from "../bots/bots.runtime";
@@ -12,7 +12,13 @@ import { listOptions, saveSetting, type Restart } from "./options";
 import { placeSettingViews, settingDef } from "./place-settings";
 import { checkT3Code } from "../t3code/t3code.status";
 import { featureRestarts, features, featureSwitches, isFeatureName, setFeature } from "./features";
-import { pluginBrowserPlaces, pluginIds, pluginSandboxPlaces } from "../../plugins";
+import {
+  pluginBotBrowserPlaces,
+  pluginBrowserPlaces,
+  pluginIds,
+  pluginSandboxPlaces,
+} from "../../plugins";
+import type { AppBrowserPlace } from "../bots/browser-place";
 
 const router = routes();
 
@@ -32,6 +38,12 @@ async function restart(what: readonly Restart[]): Promise<void> {
   for (const step of what) await RESTART[step]();
 }
 
+const browserPlaceView = ({ id, label, note }: AppBrowserPlace): BrowserPlaceView => ({
+  id,
+  label,
+  note: note ?? null,
+});
+
 function featuresData() {
   return {
     features: features(),
@@ -43,11 +55,8 @@ function featuresData() {
       note: note ?? null,
       inSettings,
     })),
-    browserPlaces: pluginBrowserPlaces().map(({ id, label, note }) => ({
-      id,
-      label,
-      note: note ?? null,
-    })),
+    browserPlaces: pluginBrowserPlaces().map(browserPlaceView),
+    botBrowserPlaces: pluginBotBrowserPlaces().map(browserPlaceView),
   };
 }
 
