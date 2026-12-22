@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.2
+
+### Patch Changes
+
+- A task's line now says what the web says: coding work is named T3 Code, work that was not sent says so, and a dismissed question no longer shows.
+
 ## 0.36.1
 
 ### Patch Changes

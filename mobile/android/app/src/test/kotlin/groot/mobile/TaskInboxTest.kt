@@ -146,7 +146,7 @@ class TaskInboxTest {
         val handedOff = OwnerTask.from(JSONObject(handed)).copy(approvals = 0, questions = 0)
         assertEquals("Approve the migration?", taskLine(handedOff))
         val running = handedOff.copy(state = "working", code = handedOff.code.map { it.copy(status = "running", question = null) })
-        assertEquals("Coding: Rework billing", taskLine(running))
+        assertEquals("T3 Code: Rework billing", taskLine(running))
         assertEquals("Website is working on it", taskLine(running.copy(code = running.code.map { it.copy(status = "done") })))
     }
 
