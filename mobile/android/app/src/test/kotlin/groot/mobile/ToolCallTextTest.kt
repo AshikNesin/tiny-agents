@@ -126,7 +126,7 @@ class ToolCallTextTest {
         assertEquals("800ms", durationText(tool("x")))
         assertEquals("1.2s · waited 1m 40s for you", durationText(tool("x", durationMs = 1200).copy(waitedMs = 100_000)))
         assertEquals("2h 5m", formatWait(125 * 60_000L))
-        assertEquals("auto-approved (YOLO)", approvalNote(null, "yolo"))
+        assertEquals("ran without asking", approvalNote(null, "yolo"))
         assertEquals("nobody answered in time · approved by you", approvalNote("nobody answered in time", "approved"))
         assertNull(approvalNote(null, null))
     }

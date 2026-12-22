@@ -1,0 +1,405 @@
+{
+  "bot": "Ops",
+  "now": 1793946600000,
+  "vault": [
+    {
+      "about": "fill a login",
+      "call": {
+        "id": "call-1",
+        "name": "browser_fill_secret",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "expiresAt": 1793946750000,
+        "vault": {
+          "handle": "github",
+          "label": "GitHub login",
+          "kind": "login",
+          "tool": "browser_fill_secret",
+          "target": "https://github.com",
+          "username": "sam@example.com",
+          "grantable": true
+        }
+      },
+      "words": {
+        "title": "Ops wants to fill GitHub login on https://github.com",
+        "description": "As sam@example.com. The value goes straight into the page; Ops never sees it. Expires in 3 minutes."
+      }
+    },
+    {
+      "about": "fill a card",
+      "call": {
+        "id": "call-1",
+        "name": "browser_fill_secret",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "expiresAt": 1793946660000,
+        "vault": {
+          "handle": "visa",
+          "label": "Shopping card",
+          "kind": "card",
+          "tool": "browser_fill_secret",
+          "target": "https://shop.example.com",
+          "card": {
+            "brand": "Visa",
+            "last4": "4242"
+          },
+          "grantable": false
+        }
+      },
+      "words": {
+        "title": "Ops wants to fill Visa ••4242 on https://shop.example.com",
+        "description": "The value goes straight into the page; Ops never sees it. Expires in 1 minute."
+      }
+    },
+    {
+      "about": "enter a sign-in code",
+      "call": {
+        "id": "call-1",
+        "name": "browser_enter_code",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "vault": {
+          "handle": "github",
+          "label": "GitHub login",
+          "kind": "login",
+          "tool": "browser_enter_code",
+          "target": "https://github.com",
+          "username": "sam@example.com",
+          "grantable": true
+        }
+      },
+      "words": {
+        "title": "Ops wants to enter a code from GitHub login on https://github.com",
+        "description": "As sam@example.com. The value goes straight into the page; Ops never sees it."
+      }
+    },
+    {
+      "about": "type on the computer",
+      "call": {
+        "id": "call-1",
+        "name": "computer_fill_secret",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "vault": {
+          "handle": "github",
+          "label": "GitHub login",
+          "kind": "login",
+          "tool": "computer_fill_secret",
+          "target": "Mail",
+          "username": "sam@example.com",
+          "grantable": true
+        }
+      },
+      "words": {
+        "title": "Ops wants to type GitHub login on Mail",
+        "description": "As sam@example.com. The value goes straight into that window on the computer, and only if it is in front; Ops never sees it."
+      }
+    },
+    {
+      "about": "send in a request",
+      "call": {
+        "id": "call-1",
+        "name": "http_request",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "vault": {
+          "handle": "deploy-key",
+          "label": "Deploy key",
+          "kind": "api_key",
+          "tool": "http_request",
+          "target": "https://api.example.com",
+          "grantable": false
+        }
+      },
+      "words": {
+        "title": "Ops wants to send Deploy key to https://api.example.com",
+        "description": "The value goes straight into the request; Ops never sees it."
+      }
+    },
+    {
+      "about": "run a command with one variable",
+      "call": {
+        "id": "call-1",
+        "name": "exec",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "expiresAt": 1793946750000,
+        "vault": {
+          "handle": "deploy-key",
+          "label": "Deploy key",
+          "kind": "api_key",
+          "tool": "exec",
+          "target": "curl https://api.example.com/deploys",
+          "grantable": false,
+          "env": [
+            "DEPLOY_KEY"
+          ],
+          "hosts": [
+            "api.example.com"
+          ]
+        }
+      },
+      "words": {
+        "title": "Ops wants to run a command with Deploy key",
+        "command": "curl https://api.example.com/deploys",
+        "description": "DEPLOY_KEY is set for this command only, and it can reach only api.example.com. Ops never sees the value, but the command can use it: check what it does. Expires in 3 minutes."
+      }
+    },
+    {
+      "about": "run a command with two variables and two hosts",
+      "call": {
+        "id": "call-1",
+        "name": "exec",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "vault": {
+          "handle": "deploy-key",
+          "label": "Deploy key",
+          "kind": "api_key",
+          "tool": "exec",
+          "target": "curl https://api.example.com/deploys",
+          "grantable": false,
+          "env": [
+            "DEPLOY_ID",
+            "DEPLOY_KEY"
+          ],
+          "hosts": [
+            "a.example.com",
+            "b.example.com"
+          ]
+        }
+      },
+      "words": {
+        "title": "Ops wants to run a command with Deploy key",
+        "command": "curl https://api.example.com/deploys",
+        "description": "DEPLOY_ID, DEPLOY_KEY are set for this command only, and it can reach only a.example.com, b.example.com. Ops never sees the value, but the command can use it: check what it does."
+      }
+    },
+    {
+      "about": "run a command that can reach nothing",
+      "call": {
+        "id": "call-1",
+        "name": "exec",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "vault": {
+          "handle": "deploy-key",
+          "label": "Deploy key",
+          "kind": "api_key",
+          "tool": "exec",
+          "target": "curl https://api.example.com/deploys",
+          "grantable": false,
+          "env": [
+            "DEPLOY_KEY"
+          ],
+          "hosts": []
+        }
+      },
+      "words": {
+        "title": "Ops wants to run a command with Deploy key",
+        "command": "curl https://api.example.com/deploys",
+        "description": "DEPLOY_KEY is set for this command only, and it can reach only nothing. Ops never sees the value, but the command can use it: check what it does."
+      }
+    },
+    {
+      "about": "save a key from a page",
+      "call": {
+        "id": "call-1",
+        "name": "browser_save_secret",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "vault": {
+          "handle": "deploy-key",
+          "label": "Deploy key",
+          "kind": "api_key",
+          "tool": "browser_save_secret",
+          "target": "https://dashboard.example.com",
+          "grantable": false,
+          "hosts": [
+            "api.example.com"
+          ]
+        }
+      },
+      "words": {
+        "title": "Ops wants to save Deploy key from https://dashboard.example.com to the vault",
+        "description": "The value is read straight from the page and saved under deploy-key (allowed hosts: api.example.com); Ops never sees it."
+      }
+    },
+    {
+      "about": "save a login from a page",
+      "call": {
+        "id": "call-1",
+        "name": "browser_save_secret",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "vault": {
+          "handle": "github",
+          "label": "GitHub login",
+          "kind": "login",
+          "tool": "browser_save_secret",
+          "target": "https://github.com",
+          "username": "sam@example.com",
+          "grantable": true
+        }
+      },
+      "words": {
+        "title": "Ops wants to save GitHub login from https://github.com to the vault",
+        "description": "The value is read straight from the page and saved under github; Ops never sees it."
+      }
+    },
+    {
+      "about": "a tool added later",
+      "call": {
+        "id": "call-1",
+        "name": "tool_added_later",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "vault": {
+          "handle": "github",
+          "label": "GitHub login",
+          "kind": "login",
+          "tool": "tool_added_later",
+          "target": "https://github.com",
+          "username": "sam@example.com",
+          "grantable": true
+        }
+      },
+      "words": {
+        "title": "Ops wants to use GitHub login on https://github.com",
+        "description": "As sam@example.com. The value goes straight into the page; Ops never sees it."
+      }
+    }
+  ],
+  "credentials": [
+    {
+      "about": "a site",
+      "call": {
+        "id": "call-1",
+        "name": "request_credentials",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "expiresAt": 1793946750000,
+        "credentials": {
+          "status": "pending",
+          "origin": "https://github.com",
+          "title": "Sign in",
+          "purpose": "to open the page",
+          "fields": []
+        }
+      },
+      "words": {
+        "title": "Ops needs you on github.com",
+        "description": "Sign in. What you type is filled into the page and never shown to Ops. Expires in 3 minutes."
+      }
+    },
+    {
+      "about": "a site on its own port",
+      "call": {
+        "id": "call-1",
+        "name": "request_credentials",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "credentials": {
+          "status": "pending",
+          "origin": "https://nas.example.com:8443",
+          "title": "Sign in",
+          "purpose": "to open the page",
+          "fields": []
+        }
+      },
+      "words": {
+        "title": "Ops needs you on nas.example.com:8443",
+        "description": "Sign in. What you type is filled into the page and never shown to Ops."
+      }
+    },
+    {
+      "about": "a site on the usual port",
+      "call": {
+        "id": "call-1",
+        "name": "request_credentials",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "credentials": {
+          "status": "pending",
+          "origin": "https://nas.example.com:443",
+          "title": "Sign in",
+          "purpose": "to open the page",
+          "fields": []
+        }
+      },
+      "words": {
+        "title": "Ops needs you on nas.example.com",
+        "description": "Sign in. What you type is filled into the page and never shown to Ops."
+      }
+    },
+    {
+      "about": "not an address",
+      "call": {
+        "id": "call-1",
+        "name": "request_credentials",
+        "args": {},
+        "status": "awaiting_approval",
+        "taskId": 1,
+        "credentials": {
+          "status": "pending",
+          "origin": "the office router",
+          "title": "Sign in",
+          "purpose": "to open the page",
+          "fields": []
+        }
+      },
+      "words": {
+        "title": "Ops needs you on the office router",
+        "description": "Sign in. What you type is filled into the page and never shown to Ops."
+      }
+    }
+  ],
+  "notes": [
+    {},
+    {
+      "approval": "approved",
+      "words": ""
+    },
+    {
+      "approval": "auto",
+      "words": "auto-approved"
+    },
+    {
+      "approval": "yolo",
+      "words": "ran without asking"
+    },
+    {
+      "note": "timed out",
+      "words": "timed out"
+    },
+    {
+      "note": "timed out",
+      "approval": "approved",
+      "words": "timed out · approved by you"
+    },
+    {
+      "note": "timed out",
+      "approval": "auto",
+      "words": "timed out · auto-approved"
+    },
+    {
+      "note": "timed out",
+      "approval": "yolo",
+      "words": "timed out · ran without asking"
+    }
+  ]
+}

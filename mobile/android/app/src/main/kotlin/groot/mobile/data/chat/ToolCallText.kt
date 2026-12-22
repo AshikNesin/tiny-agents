@@ -158,7 +158,7 @@ fun vaultApprovalText(call: ToolCall, botName: String, now: Long): VaultApproval
     val vault = requireNotNull(call.vault)
     val what = if (vault.cardBrand != null) "${vault.cardBrand} ••${vault.cardLast4.orEmpty()}" else vault.label
     val expiry = expiryText(call.expiresAt, now)
-    if (vault.tool == "run_command") {
+    if (vault.tool == "exec" || vault.tool == "run_command") {
         val verb = if (vault.env.size == 1) "is" else "are"
         val hosts = vault.hosts.joinToString(", ").ifEmpty { "nothing" }
         return VaultApprovalText(
@@ -198,10 +198,20 @@ fun vaultApprovalText(call: ToolCall, botName: String, now: Long): VaultApproval
     )
 }
 
+private fun hostOf(origin: String): String {
+    val uri = runCatching { URI(origin) }.getOrNull()
+    val host = uri?.host ?: return origin
+    val usual = when (uri.scheme) {
+        "https" -> 443
+        "http" -> 80
+        else -> -1
+    }
+    return if (uri.port == -1 || uri.port == usual) host else "$host:${uri.port}"
+}
+
 fun credentialRequestText(call: ToolCall, botName: String, now: Long): Pair<String, String> {
     val credentials = requireNotNull(call.credentials)
-    val host = runCatching { URI(credentials.origin).host }.getOrNull() ?: credentials.origin
-    return "$botName needs you on $host" to
+    return "$botName needs you on ${hostOf(credentials.origin)}" to
         "${credentials.title}. What you type is filled into the page and never shown to $botName.${expiryText(call.expiresAt, now)}"
 }
 
@@ -212,7 +222,7 @@ fun approvalNote(note: String?, approval: String?): String? {
     return when (approval) {
         "approved" -> if (note != null) "$note · approved by you" else lead
         "auto" -> "$lead${sep}auto-approved"
-        "yolo" -> "$lead${sep}auto-approved (YOLO)"
+        "yolo" -> "$lead${sep}ran without asking"
         else -> lead
     }.ifEmpty { null }
 }
