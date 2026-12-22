@@ -6,7 +6,7 @@ export {
   ModelUnavailableError,
   QuestionNotPendingError,
 } from "./runtime";
-export { finishedReplyOf, finishedReplyTo } from "./replies";
+export { finishedReplyOf, finishedReplyTo, lastTurnOf } from "./replies";
 export type { CompiledConversation, EnginePost, EngineSubmission } from "./engine";
 export type {
   HarnessToolCall,

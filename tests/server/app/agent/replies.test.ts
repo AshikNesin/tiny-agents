@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   finishedReplyTo,
+  lastTurnOf,
   REPORT_ROUTINE_BLOCKED,
   type ChatMessage,
 } from "../../../../packages/agent/src/index";
@@ -161,6 +162,65 @@ describe("finishedReplyTo", () => {
     });
     expect(finishedReplyTo(idle(messages), "r3")).toMatchObject({
       reply: { text: "answer three" },
+    });
+  });
+});
+
+describe("lastTurnOf", () => {
+  const marker: ChatMessage = {
+    id: "m1",
+    role: "marker",
+    text: "",
+    status: "done",
+    marker: "compaction",
+    createdAt: 9,
+  };
+  const unanswered = (error?: string): ChatMessage => ({
+    ...user("r1", 3),
+    status: "unanswered",
+    ...(error === undefined ? {} : { error }),
+  });
+
+  it("gives the reply the last turn ended with, whatever markers follow it", () => {
+    const answer = assistant("Done", 2);
+    expect(lastTurnOf({ messages: [user("r1", 1), answer, marker] })).toEqual({
+      status: "replied",
+      message: answer,
+    });
+  });
+
+  it("tells a stop from a failure, before a reply started and after", () => {
+    const earlier = assistant("Earlier", 1);
+    const refused = unanswered("No model");
+    const broken = assistant("", 4, { status: "error", error: "400" });
+    expect(
+      lastTurnOf({ messages: [earlier, unanswered("Stopped before a reply started.")] }),
+    ).toEqual({ status: "stopped" });
+    expect(lastTurnOf({ messages: [assistant("Half", 1, { status: "stopped" })] })).toEqual({
+      status: "stopped",
+    });
+    expect(lastTurnOf({ messages: [earlier, refused] })).toEqual({
+      status: "failed",
+      error: "No model",
+      message: refused,
+      nextWaits: false,
+    });
+    expect(lastTurnOf({ messages: [earlier, unanswered()] })).toMatchObject({
+      error: "The model failed.",
+    });
+    expect(lastTurnOf({ messages: [broken, user("r2", 5)] })).toEqual({
+      status: "failed",
+      error: "400",
+      message: broken,
+      nextWaits: true,
+    });
+  });
+
+  it("has nothing to say before a reply, or while one streams", () => {
+    expect(lastTurnOf({ messages: [] })).toEqual({ status: "none" });
+    expect(lastTurnOf({ messages: [user("r1", 1)] })).toEqual({ status: "none" });
+    expect(lastTurnOf({ messages: [assistant("Ha", 1, { status: "streaming" })] })).toEqual({
+      status: "none",
     });
   });
 });
