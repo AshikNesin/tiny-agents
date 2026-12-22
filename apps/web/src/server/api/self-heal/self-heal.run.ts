@@ -22,6 +22,7 @@ import { noteBuild, readStatus, selfHealSettings, updateStatus } from "./self-he
 import {
   claimFix,
   corrections,
+  fileVerdict,
   fixesOf,
   fixesSince,
   markTold,
@@ -82,7 +83,7 @@ async function judgeProblems(deps: HealDeps, now: Date): Promise<void> {
       if (!verdict) continue;
       answered += 1;
       const row = batch[index]!;
-      await moveProblem(row.id, verdict.state, {
+      await fileVerdict(row.id, verdict.state, {
         title: verdict.title ?? row.title,
         reason: verdict.reason,
         setting: verdict.setting,
@@ -359,8 +360,11 @@ export function startSelfHeal(deps: HealDeps, everyMs = MINUTE_MS): SelfHealLoop
   }
 
   async function tick(force = false): Promise<void> {
-    if (running && !force) return running;
-    await running;
+    if (running) {
+      if (!force) return running;
+      await running;
+      return tick(force);
+    }
     running = guarded(force).finally(() => {
       running = undefined;
     });

@@ -27,6 +27,7 @@ export interface JobTransitions {
   apply(target: string | Job, event: JobOperatorEvent): Promise<Job>;
   apply(job: Job, event: JobTickEvent): Promise<Job | null>;
   claim(names: readonly string[], limit: number, now?: Date): Promise<Job[]>;
+  holds(job: Job): Promise<boolean>;
 }
 
 export const MAX_RETRY_DELAY_MS = 24 * 60 * 60 * 1000;
@@ -285,5 +286,10 @@ export function createJobTransitions(onDue: (job: Job) => void): JobTransitions 
     );
   }
 
-  return { enqueue, apply, claim };
+  async function holds(job: Job): Promise<boolean> {
+    const [held] = await db.select({ id: jobs.id }).from(jobs).where(sameAttempt(job)).limit(1);
+    return held !== undefined;
+  }
+
+  return { enqueue, apply, claim, holds };
 }

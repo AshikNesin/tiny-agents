@@ -987,3 +987,43 @@ describe("the hand-off routes", () => {
     expect((await rowOf(task)).status).toBe("running");
   });
 });
+
+describe("a stop while a follow-up is on its way", () => {
+  it("stays stopped when the follow-up's run ends later", async () => {
+    const arrive = Promise.withResolvers<void>();
+    const sent = Promise.withResolvers<void>();
+    appRoot().t3code = {
+      signIns: new Map(),
+      fetch: async (input, init) => {
+        if (String(init?.body).includes("Also fix the tax")) {
+          sent.resolve();
+          await arrive.promise;
+        }
+        return t3.fetch(input, init);
+      },
+    };
+    const bot = await seedBot();
+    const conversationId = Number(bot.conversationId);
+    const { task } = ok(await startFrom(bot, "k1", "acme/shop"));
+    const tick = watch();
+
+    const sending = codeStore.send({
+      conversationId,
+      task,
+      message: "Also fix the tax",
+      idempotencyKey: "k2",
+    });
+    await sent.promise;
+    await codeStore.stop({ conversationId, task });
+    arrive.resolve();
+    await sending;
+    t3.end(runOf(1), "cancelled");
+    await tick();
+    expect((await rowOf(task)).status).toBe("stopped");
+
+    t3.finish(runOf(2), result(task));
+    await tick();
+    expect((await rowOf(task)).status).toBe("stopped");
+    expect(notes).toEqual([]);
+  });
+});

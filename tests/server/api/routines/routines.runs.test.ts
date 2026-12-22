@@ -407,3 +407,54 @@ describe("frequency limits", () => {
     );
   });
 });
+
+describe("changes while a routine's check URL is still loading", () => {
+  async function loading(fields: Partial<typeof routines.$inferInsert> = {}) {
+    const asking = Promise.withResolvers<void>();
+    const loaded = Promise.withResolvers<void>();
+    let requests = 0;
+    const seeded = await seedRoutine({
+      schedule: { kind: "interval", minutes: 5 },
+      check: { url: "https://shop.example.com/item" },
+      ...fields,
+    });
+    const fetch: CheckFetch = async () => {
+      requests += 1;
+      if (requests === 1) {
+        asking.resolve();
+        await loaded.promise;
+      }
+      return { status: 200, header: () => null, text: async () => "price: 100" };
+    };
+    const host = Object.assign(routinesHost(), { fetch });
+    const ticking = tickRoutines(host, ON_TIME);
+    await asking.promise;
+    const load = async () => {
+      loaded.resolve();
+      await ticking;
+    };
+    return { ...seeded, load };
+  }
+
+  it("does not run a routine the owner paused, and runs it for the same page once resumed", async () => {
+    const { bot, routine, load } = await loading();
+    await service.pause(routine.id);
+    await load();
+    expect(await runsOf(routine.id)).toEqual([]);
+    expect(await postedIn(bot)).toEqual([]);
+
+    await service.resume(routine.id);
+    const { nextRunAt } = (await routineOf(routine.id))!;
+    await tickRoutines(routinesHost(), new Date(nextRunAt!.getTime() + 1000));
+    expect(await settled(routine.id)).toMatchObject([{ status: "delivered" }]);
+  });
+
+  it("counts a run started by hand meanwhile, and ends after the number asked for", async () => {
+    const { routine, load } = await loading({ ends: { afterRuns: 2 } });
+    await service.runNow(routine.id);
+    await settled(routine.id);
+    await load();
+    expect(await settled(routine.id)).toHaveLength(2);
+    expect(await routineOf(routine.id)).toMatchObject({ runCount: 2, enabled: false });
+  });
+});

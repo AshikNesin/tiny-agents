@@ -430,3 +430,26 @@ describe("startWorkers / stopWorkers", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("a job cancelled while it waits behind another in its tick", () => {
+  it("does not run", async () => {
+    const ran: string[] = [];
+    const cancelled: string[] = [];
+    const ids: string[] = [];
+    registerJobHandler("batched", async ({ id }) => {
+      ran.push(id);
+      const waiting = ids.find((one) => !ran.includes(one));
+      if (!waiting) return;
+      cancelled.push(waiting);
+      await cancelJob(waiting);
+    });
+    ids.push(await addJob("batched", null), await addJob("batched", null));
+
+    const result = await runTick({ housekeeping: false });
+
+    expect(ran).toHaveLength(1);
+    expect(result).toMatchObject({ claimed: 2, completed: 1, failed: 0, retried: 0 });
+    expect((await load(ran[0]!)).state).toBe("completed");
+    expect((await load(cancelled[0]!)).state).toBe("cancelled");
+  });
+});

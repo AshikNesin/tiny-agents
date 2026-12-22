@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import {
   createBrowserSessions,
   type BrowserClock,
@@ -253,5 +253,56 @@ describe("browser sessions", () => {
     expect(sessions.get(TARGET)).toBeUndefined();
     expect(fake.log).toEqual(["close"]);
     expect(pending()).toBe(0);
+  });
+});
+
+describe("a browser closed for being idle", () => {
+  function slowToClose() {
+    const { clock, advance } = fakeClock();
+    const closed = Promise.withResolvers<void>();
+    onTestFinished(() => closed.resolve());
+    const log: string[] = [];
+    const fake = fakeTransport();
+    const transport: BrowserTransport = Object.assign(
+      async (...args: Parameters<BrowserTransport>) => {
+        log.push("open");
+        const session = await fake.transport(...args);
+        return {
+          ...session,
+          close: async () => {
+            await closed.promise;
+            log.push("closed");
+          },
+        };
+      },
+      { wipe: async () => void log.push("wipe") },
+    );
+    const sessions = createBrowserSessions({ transport, clock, idleMinutes: 10 });
+    return { sessions, log, goIdle: () => advance(11 * 60_000), endClose: () => closed.resolve() };
+  }
+
+  it("is gone before its profile opens again", async () => {
+    const { sessions, log, goIdle, endClose } = slowToClose();
+    await sessions.acquire(TARGET);
+    goIdle();
+    const again = sessions.acquire(TARGET);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(log).toEqual(["open"]);
+    endClose();
+    await again;
+    expect(log).toEqual(["open", "closed", "open"]);
+  });
+
+  it("is gone before its profile is wiped, and before the profile opens after that", async () => {
+    const { sessions, log, goIdle, endClose } = slowToClose();
+    await sessions.acquire(TARGET);
+    goIdle();
+    const wiped = sessions.close(TARGET, { wipeProfile: true });
+    const again = sessions.acquire(TARGET);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(log).toEqual(["open"]);
+    endClose();
+    await Promise.all([wiped, again]);
+    expect(log).toEqual(["open", "closed", "wipe", "open"]);
   });
 });

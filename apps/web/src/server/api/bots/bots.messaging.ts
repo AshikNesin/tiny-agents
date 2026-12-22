@@ -110,7 +110,6 @@ export function createBotMessagingStore(rt: BotMessagingRuntime): BotMessagingSt
           sourceKey: input.sourceKey,
         },
         async () => {
-          if (turnBudget.count(input.conversationId) >= TURN_LIMIT) return "budget";
           const since = new Date(Date.now() - LOOP_WINDOW_MS);
           const recent = await db.$count(
             botMessages,
@@ -121,12 +120,14 @@ export function createBotMessagingStore(rt: BotMessagingRuntime): BotMessagingSt
               gte(botMessages.createdAt, since),
             ),
           );
-          return recent >= LOOP_LIMIT ? "loop" : undefined;
+          if (recent >= LOOP_LIMIT) return "loop";
+          if (turnBudget.count(input.conversationId) >= TURN_LIMIT) return "budget";
+          turnBudget.charge(input.conversationId);
+          return undefined;
         },
       );
       if (outcome.status === "refused") return { delivered: false, reason: outcome.reason };
       if (outcome.status === "replayed") return { delivered: true };
-      turnBudget.charge(input.conversationId);
       return { delivered: true, ...(outcome.queued ? { queued: true } : {}) };
     },
 

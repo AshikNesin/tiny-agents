@@ -14,6 +14,7 @@ import {
   openSandboxRound,
   recordCheck,
   reportRound,
+  roundIsOpen,
   sandboxOfConversation,
   sandboxStateOf,
   setSandboxFacts,
@@ -200,6 +201,10 @@ function pullBody(handoffId: string, words: string, check: CheckRun | null): str
     .join("\n\n");
 }
 
+class RoundStopped extends Error {}
+
+type RoundStep = (script: string, timeoutMs: number, stdin?: string) => Promise<Ran>;
+
 type Published = { url: string } | { none: true } | { error: string };
 
 export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
@@ -323,7 +328,7 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
   }
 
   async function publish(
-    connection: SandboxConnection,
+    run: RoundStep,
     repo: RepoRef,
     state: { handoff: HandoffRow; sandbox: SandboxRunRow },
     body: string,
@@ -331,29 +336,23 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
   ): Promise<Published> {
     const { handoff, sandbox } = state;
     const base = sandbox.base ?? "main";
-    const committed = await sh(
-      connection,
+    const committed = await run(
       commitScript(handoff.id, base),
       GIT_TIMEOUT_MS,
       goalLine(handoff.brief),
     );
     if (committed.code !== 0) return { error: failure("Committing the change", committed) };
     if (Number(valueOf(committed.stdout, "ahead") ?? "0") === 0) return { none: true };
-    const pushed = await sh(connection, pushScript(handoff.id, sandbox.branch), GIT_TIMEOUT_MS);
+    const pushed = await run(pushScript(handoff.id, sandbox.branch), GIT_TIMEOUT_MS);
     if (pushed.code !== 0) return { error: failure("Pushing the branch", pushed) };
-    const open = await sh(
-      connection,
-      openPullScript(repo, handoff.id, sandbox.branch),
-      GIT_TIMEOUT_MS,
-    );
+    const open = await run(openPullScript(repo, handoff.id, sandbox.branch), GIT_TIMEOUT_MS);
     const existing = open.code === 0 ? PULL_URL.exec(open.stdout)?.[0] : undefined;
     if (existing) {
-      if (!draft) await sh(connection, readyPullScript(existing), GIT_TIMEOUT_MS);
+      if (!draft) await run(readyPullScript(existing), GIT_TIMEOUT_MS);
       return { url: existing };
     }
     const title = goalLine(handoff.brief);
-    const created = await sh(
-      connection,
+    const created = await run(
       createPullScript(repo, handoff.id, { branch: sandbox.branch, base, title, draft }),
       GIT_TIMEOUT_MS,
       body,
@@ -374,16 +373,20 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
     if (!repo || !connection) {
       return finishWith(handoffId, round, failedReport("No sandbox is set up to finish the run."));
     }
+    const run: RoundStep = async (...step) => {
+      if (!(await roundIsOpen(round.id))) throw new RoundStopped();
+      return sh(connection, ...step);
+    };
     const dir = sandbox.dir ?? `~/Code/.runs/${handoffId}`;
     const startedAt = sandbox.workStartedAt?.getTime() ?? 0;
     const timedOut = Date.now() - startedAt >= workLimitMs;
     try {
       const words = await wordsOf(sandbox.conversationId, timedOut);
-      const probe = await sh(connection, probeScript(handoffId), GIT_TIMEOUT_MS);
+      const probe = await run(probeScript(handoffId), GIT_TIMEOUT_MS);
       const command = checkCommandOf(probe.stdout);
       let check: CheckRun | null = null;
       if (command) {
-        const ran = await sh(connection, checkScript(handoffId, command), CHECK_TIMEOUT_MS);
+        const ran = await run(checkScript(handoffId, command), CHECK_TIMEOUT_MS);
         check = {
           command,
           passed: ran.code === 0,
@@ -403,7 +406,7 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
       }
       const lead = timedOut ? `Stopped at the ${WORK_LIMIT_TEXT} limit. ` : "";
       const published = await publish(
-        connection,
+        run,
         repo,
         state,
         pullBody(handoffId, words, check),
@@ -431,6 +434,7 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
         checks: check ? [{ command: check.command, passed: check.passed }] : [],
       });
     } catch (error) {
+      if (error instanceof RoundStopped) return;
       await finishWith(
         handoffId,
         round,

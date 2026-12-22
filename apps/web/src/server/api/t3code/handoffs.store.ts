@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { handoffMachine, type HandoffStatus } from "../../../shared/machines/handoff";
 import type {
@@ -273,7 +273,7 @@ export function settleRun(runId: string, settlement: Settlement): HandoffRow | u
     };
     tx.update(handoffs)
       .set({ ...facts, status, updatedAt: now })
-      .where(and(eq(handoffs.id, handoff.id), ne(handoffs.status, "stopping")))
+      .where(and(eq(handoffs.id, handoff.id), notInArray(handoffs.status, ["stopping", "stopped"])))
       .run();
     return tx.select().from(handoffs).where(eq(handoffs.id, handoff.id)).get();
   });

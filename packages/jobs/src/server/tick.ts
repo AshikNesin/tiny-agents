@@ -134,6 +134,7 @@ export class JobRunner {
     );
     result.claimed = claimed.length;
     for (const job of claimed) {
+      if (!(await this.transitions.holds(job))) continue;
       const outcome = await this.#run(job);
       result[outcome] += 1;
     }
