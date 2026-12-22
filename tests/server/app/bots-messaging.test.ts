@@ -6,6 +6,7 @@ import { botGuests, botMessages, bots, db, guests } from "../../../apps/web/src/
 import { FIXED_NOW } from "../../test-clock";
 import { createDeliveries } from "../../../apps/web/src/server/api/bots/bots.delivery";
 import { createBotMessagingStore } from "../../../apps/web/src/server/api/bots/bots.messaging";
+import { getAgentRuntime } from "../../../apps/web/src/server/api/bots/bots.runtime";
 import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import {
@@ -784,5 +785,37 @@ describe("answering Deliveries (boot sweep)", () => {
 
     expect((await ledgerRow("r-old"))?.answeredAt).toEqual(new Date(FIXED_NOW));
     expect(runtime.submit).not.toHaveBeenCalled();
+  });
+});
+
+describe("messages sent at once in one turn", () => {
+  beforeEach(async () => {
+    await openAppRuntime();
+    await clearTables();
+  });
+  afterEach(async () => {
+    await clearTables();
+    await closeAppRuntime();
+  });
+
+  it("stop at the turn's limit, like messages sent one by one", async () => {
+    const sender = await seedBot("Sender");
+    const names = ["Ada", "Bo", "Cy", "Di", "Ed"];
+    for (const name of names) await seedBot(name);
+    const store = createBotMessagingStore(getAgentRuntime());
+    const sent = await Promise.all(
+      names.map((name) =>
+        store.deliver({
+          conversationId: Number(sender.conversationId),
+          toName: name,
+          text: "ping",
+          requestId: `at-once-${name}`,
+          sourceKey: `at-once-${name}`,
+        }),
+      ),
+    );
+    expect(sent.filter((one) => one.delivered)).toHaveLength(3);
+    expect(sent.filter((one) => one.reason === "budget")).toHaveLength(2);
+    expect(await db.$count(botMessages)).toBe(3);
   });
 });

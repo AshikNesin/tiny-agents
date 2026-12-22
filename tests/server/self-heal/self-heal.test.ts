@@ -10,7 +10,12 @@ import {
   startCapture,
   type Capture,
 } from "../../../apps/web/src/server/api/self-heal/self-heal.capture";
-import { healOnce, type HealDeps } from "../../../apps/web/src/server/api/self-heal/self-heal.run";
+import {
+  healOnce,
+  startSelfHeal,
+  type HealDeps,
+} from "../../../apps/web/src/server/api/self-heal/self-heal.run";
+import { setVerdict } from "../../../apps/web/src/server/api/self-heal/self-heal.service";
 import {
   saveSelfHealSettings,
   selfHealSettings,
@@ -545,5 +550,58 @@ describe("the switch", () => {
       token,
     });
     expect(wrong.status).toBe(400);
+  });
+});
+
+describe("two things at once", () => {
+  it("keeps what the owner decided while the model was still judging", async () => {
+    const asking = Promise.withResolvers<void>();
+    const answered = Promise.withResolvers<string>();
+    failTurn(REFUSED);
+    const running = healOnce(
+      {
+        ...deps(),
+        sideCaller: {
+          complete: () => {
+            asking.resolve();
+            return answered.promise;
+          },
+        },
+      },
+      { force: true },
+    );
+    await asking.promise;
+    await setVerdict((await all())[0]!.id, "expected");
+    answered.resolve(verdict("BUG"));
+    await running;
+
+    expect(await all()).toMatchObject([
+      { state: "expected", reason: "You decided this.", byOwner: true },
+    ]);
+    expect(t3.queued).toEqual([]);
+  });
+
+  it("runs one check at a time when two were asked for during a third", async () => {
+    let open = 0;
+    let most = 0;
+    failTurn(REFUSED);
+    const loop = startSelfHeal(
+      {
+        ...deps(),
+        sideCaller: {
+          async complete() {
+            open += 1;
+            most = Math.max(most, open);
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            open -= 1;
+            return undefined;
+          },
+        },
+      },
+      HOUR,
+    );
+    await Promise.all([loop.tick(true), loop.tick(true), loop.tick(true)]);
+    loop.stop();
+    expect(most).toBe(1);
   });
 });

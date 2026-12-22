@@ -129,8 +129,18 @@ export async function recordCheck(
   return row!.id;
 }
 
+export async function roundIsOpen(runId: string): Promise<boolean> {
+  const run = await db.query.handoffRuns.findFirst({
+    where: and(eq(handoffRuns.id, runId), isNull(handoffRuns.settledAt)),
+    columns: { id: true },
+  });
+  return run !== undefined;
+}
+
 export function reportRound(handoffId: string, runId: string, report: WorkerReport): boolean {
   return db.transaction((tx) => {
+    const open = and(eq(handoffRuns.id, runId), isNull(handoffRuns.settledAt));
+    if (!tx.select({ id: handoffRuns.id }).from(handoffRuns).where(open).get()) return false;
     const moved = tx
       .update(sandboxRuns)
       .set({ phase: "reported", updatedAt: new Date() })
@@ -145,7 +155,7 @@ export function reportRound(handoffId: string, runId: string, report: WorkerRepo
     if (moved.length === 0) return false;
     tx.update(handoffRuns)
       .set({ report: JSON.stringify(report) })
-      .where(and(eq(handoffRuns.id, runId), isNull(handoffRuns.settledAt)))
+      .where(open)
       .run();
     return true;
   });

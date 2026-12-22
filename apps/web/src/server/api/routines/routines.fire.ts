@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
 import { REPORT_ROUTINE_BLOCKED, SAVE_ROUTINE_PROGRESS, type ChatState } from "@tiny-agents/agent";
 import type { Channel } from "@tiny-agents/plugin";
@@ -77,7 +77,9 @@ export type FireResult =
   | { kind: "started"; runId: string }
   | { kind: "skipped"; runId: string | undefined; reason: string }
   | { kind: "unchanged" }
-  | { kind: "gone" };
+  | { kind: "off" };
+
+const askedFor = (trigger: RoutineTrigger) => trigger === "manual" || trigger === "test";
 
 function startRun(
   routine: RoutineRow,
@@ -85,8 +87,15 @@ function startRun(
   trigger: RoutineTrigger,
   checkState: unknown,
   now: Date,
-): { run: StartedRun } | { skipped: string | undefined } {
+): { run: StartedRun; runCount: number } | { skipped: string | undefined } | { off: true } {
   return db.transaction(() => {
+    const current = db
+      .select({ enabled: routines.enabled })
+      .from(routines)
+      .where(eq(routines.id, routine.id))
+      .get();
+    const pausedSince = routine.enabled && !current?.enabled;
+    if (!current || (pausedSince && !askedFor(trigger))) return { off: true };
     if (hasRunningRun(routine.id)) {
       const skipped = insertRun(
         { routineId: routine.id, scheduledFor, trigger },
@@ -103,11 +112,13 @@ function startRun(
       now,
     );
     if (!run) return { skipped: undefined };
-    db.update(routines)
-      .set({ runCount: routine.runCount + 1 })
+    const { runCount } = db
+      .update(routines)
+      .set({ runCount: sql`${routines.runCount} + 1` })
       .where(eq(routines.id, routine.id))
-      .run();
-    return { run };
+      .returning({ runCount: routines.runCount })
+      .get();
+    return { run, runCount };
   });
 }
 
@@ -119,7 +130,7 @@ export async function fireRoutine(
   now: Date = new Date(),
 ): Promise<FireResult> {
   const routine = await loadRoutine(routineId);
-  if (!routine) return { kind: "gone" };
+  if (!routine) return { kind: "off" };
 
   let checkSection = "";
   let checkState: unknown;
@@ -146,6 +157,7 @@ export async function fireRoutine(
   }
 
   const started = startRun(routine, scheduledFor, trigger, checkState, now);
+  if ("off" in started) return { kind: "off" };
   if ("skipped" in started) {
     return {
       kind: "skipped",
@@ -153,8 +165,8 @@ export async function fireRoutine(
       reason: "the previous run was still working",
     };
   }
-  const { run } = started;
-  await reachedEnd(routine);
+  const { run, runCount } = started;
+  await reachedEnd(routine, runCount);
   await pruneRuns(routine.id);
 
   if (routine.action === "say") {
@@ -200,9 +212,9 @@ export async function fireRoutine(
   return { kind: "started", runId: run.id };
 }
 
-async function reachedEnd(routine: RoutineRow): Promise<void> {
+async function reachedEnd(routine: RoutineRow, runCount: number): Promise<void> {
   const ends = safeParseEnds(routine.ends);
-  if (ends && "afterRuns" in ends && routine.runCount + 1 >= ends.afterRuns) {
+  if (ends && "afterRuns" in ends && runCount >= ends.afterRuns) {
     await disarmRoutine(routine.id);
   }
 }

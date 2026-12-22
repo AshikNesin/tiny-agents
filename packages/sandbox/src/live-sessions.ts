@@ -135,10 +135,7 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
         if (entry.lastActivity < now - entry.idleMs) {
           live.delete(key);
           if (options.sweepReleases) release(entry);
-          void options
-            .surfaceOf(entry)
-            .close()
-            .catch(survived(`closing the idle session ${key}`));
+          void closeSurface(key, entry).catch(survived(`closing the idle session ${key}`));
         }
       }
     }, IDLE_SWEEP_MS);
@@ -168,41 +165,7 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
     });
   }
 
-  function drop(profile: string, entry: S): void {
-    if (live.get(profile) !== entry) return;
-    live.delete(profile);
-    entry.driver = "agent";
-    release(entry);
-    void options
-      .surfaceOf(entry)
-      .close()
-      .catch(survived(`closing the dropped session ${profile}`));
-  }
-
-  function dispose(profile: string, entry: S): Promise<void> {
-    entry.driver = "agent";
-    release(entry);
-    if (live.get(profile) === entry) live.delete(profile);
-    const closed = options.surfaceOf(entry).close();
-    return options.closeErrors === "swallow"
-      ? closed.catch(survived(`closing the session ${profile}`))
-      : settle(closed);
-  }
-
-  async function closeProfile(profile: string, wipe: boolean): Promise<void> {
-    const pending = opening.get(profile);
-    if (pending) {
-      pending.cancel(wipe);
-      await pending.promise.catch(callerSeesRejection());
-    }
-    const entry = live.get(profile);
-    if (entry) await dispose(profile, entry);
-    openErrors.delete(profile);
-    if (wipe) await options.wipe(profile);
-  }
-
-  async function closeTracked(profile: string, wipe: boolean): Promise<void> {
-    const done = closeProfile(profile, wipe);
+  async function trackClose(profile: string, done: Promise<void>): Promise<void> {
     const settled = done.catch(callerSeesRejection());
     closing.set(profile, settled);
     try {
@@ -210,6 +173,44 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
     } finally {
       if (closing.get(profile) === settled) closing.delete(profile);
     }
+  }
+
+  function closeSurface(profile: string, entry: S): Promise<void> {
+    const closed = options.surfaceOf(entry).close();
+    if (options.openWaitsForClose) void trackClose(profile, closed).catch(callerSeesRejection());
+    return closed;
+  }
+
+  function drop(profile: string, entry: S): void {
+    if (live.get(profile) !== entry) return;
+    live.delete(profile);
+    entry.driver = "agent";
+    release(entry);
+    void closeSurface(profile, entry).catch(survived(`closing the dropped session ${profile}`));
+  }
+
+  function dispose(profile: string, entry: S): Promise<void> {
+    entry.driver = "agent";
+    release(entry);
+    if (live.get(profile) === entry) live.delete(profile);
+    const closed = closeSurface(profile, entry);
+    return options.closeErrors === "swallow"
+      ? closed.catch(survived(`closing the session ${profile}`))
+      : settle(closed);
+  }
+
+  async function closeProfile(profile: string, wipe: boolean): Promise<void> {
+    const before = closing.get(profile);
+    const pending = opening.get(profile);
+    if (pending) {
+      pending.cancel(wipe);
+      await pending.promise.catch(callerSeesRejection());
+    }
+    const entry = live.get(profile);
+    if (entry) await dispose(profile, entry);
+    if (before) await before;
+    openErrors.delete(profile);
+    if (wipe) await options.wipe(profile);
   }
 
   function open(profile: string): Promise<S> {
@@ -351,7 +352,9 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
     drop,
     dispose,
     close: (profile, { wipe = false } = {}) =>
-      options.openWaitsForClose ? closeTracked(profile, wipe) : closeProfile(profile, wipe),
+      options.openWaitsForClose
+        ? trackClose(profile, closeProfile(profile, wipe))
+        : closeProfile(profile, wipe),
     async closeAll() {
       for (const pending of opening.values()) pending.cancel(false);
       await Promise.allSettled([...opening.values()].map((pending) => pending.promise));

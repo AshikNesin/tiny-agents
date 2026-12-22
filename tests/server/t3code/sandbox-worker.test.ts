@@ -621,3 +621,56 @@ describe("a sandbox run", () => {
     expect(sandbox.ran(PULL_CREATE)).toHaveLength(1);
   }, 30_000);
 });
+
+describe("a stop while the repository's checks run", () => {
+  async function stoppedDuringChecks() {
+    const checks = Promise.withResolvers<void>();
+    sandbox.on(CHECK, async () => {
+      await checks.promise;
+      return { stdout: "ok\n" };
+    });
+    const { worker: made, tick } = worker();
+    const bot = await seedBot({ name: "Shop bot" });
+    const conversationId = Number(bot.conversationId);
+    const started = await codeStore.start({
+      conversationId,
+      idempotencyKey: "start-1",
+      brief: "Goal: Fix the cart total",
+      repo: "acme/shop",
+      route: { where: "sandbox", note: null },
+    });
+    if ("error" in started) throw new Error(started.error);
+    const { task } = started;
+    await until(async () => sandbox.ran(CHECK).length > 0, "the check to run");
+    expect(await codeStore.stop({ conversationId, task })).toMatchObject({ stopping: true });
+    return { made, tick, task, conversationId, endChecks: () => checks.resolve() };
+  }
+
+  it("commits, pushes and opens nothing once the checks end", async () => {
+    const { made, endChecks } = await stoppedDuringChecks();
+    endChecks();
+    await made.settled();
+
+    expect(sandbox.ran(COMMIT)).toEqual([]);
+    expect(sandbox.ran(PUSH)).toEqual([]);
+    expect(sandbox.ran(PULL_CREATE)).toEqual([]);
+    expect(await onlyHandoff()).toMatchObject({ status: "stopped", pullRequests: "[]" });
+  }, 30_000);
+
+  it("works on a follow-up sent before the old checks end", async () => {
+    const { made, tick, task, conversationId, endChecks } = await stoppedDuringChecks();
+    await codeStore.send({
+      conversationId,
+      task,
+      message: "Also fix the tax",
+      idempotencyKey: "send-1",
+    });
+    endChecks();
+    await made.settled();
+
+    expect((await finalStatus(task, tick, "done")).summary).toBe(
+      "Discounts now count in the cart total.",
+    );
+    expect(sandbox.ran(PULL_CREATE)).toHaveLength(1);
+  }, 30_000);
+});

@@ -140,6 +140,17 @@ export async function moveProblem(
   return moved.length > 0;
 }
 
+export async function fileVerdict(
+  id: string,
+  state: ProblemState,
+  change: ProblemChange,
+): Promise<void> {
+  await db
+    .update(problems)
+    .set({ ...change, state })
+    .where(and(eq(problems.id, id), eq(problems.state, "new")));
+}
+
 export async function problemById(id: string): Promise<ProblemRow | undefined> {
   return db.query.problems.findFirst({ where: eq(problems.id, id) });
 }
