@@ -1,27 +1,42 @@
 package groot.mobile.data.tasks
 
+import groot.mobile.data.api.CodeHandoff
 import groot.mobile.data.api.OwnerTask
 import groot.mobile.ui.components.plural
 
 data class TaskSection(val state: String, val label: String, val tasks: List<OwnerTask>)
 
-private val ORDER = listOf(
+private val STATE_LABELS = mapOf(
     "needs_you" to "Needs you",
     "review" to "Ready for review",
     "working" to "Working",
     "waiting" to "Waiting",
     "suggested" to "Suggested",
     "todo" to "To do",
+    "done" to "Done",
 )
 
+private val ORDER = listOf("needs_you", "review", "working", "waiting", "suggested", "todo")
+
+fun taskStateLabel(state: String): String = STATE_LABELS[state] ?: state
+
 fun taskSections(tasks: List<OwnerTask>): List<TaskSection> =
-    ORDER.mapNotNull { (state, label) ->
-        tasks.filter { it.state == state }.takeIf { it.isNotEmpty() }?.let { TaskSection(state, label, it) }
+    ORDER.mapNotNull { state ->
+        tasks.filter { it.state == state }.takeIf { it.isNotEmpty() }?.let { TaskSection(state, taskStateLabel(state), it) }
     }
 
 fun needsYouCount(tasks: List<OwnerTask>): Int = tasks.count { it.state == "needs_you" }
 
-private fun firstLine(text: String): String = text.trim().lineSequence().firstOrNull().orEmpty()
+private fun firstLine(text: String): String = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+
+private fun handoffLine(handoffs: List<CodeHandoff>): String? {
+    handoffs.firstOrNull { it.asksOwner }?.let { asking ->
+        return firstLine(asking.question.orEmpty()).ifEmpty { "T3 Code needs you: ${asking.title}" }
+    }
+    return handoffs.firstOrNull { it.status == "unsent" }?.let { unsent ->
+        firstLine(unsent.summary.orEmpty()).ifEmpty { "Not sent to T3 Code: ${unsent.title}" }
+    }
+}
 
 fun taskLine(task: OwnerTask): String {
     val bot = task.botName ?: "A bot"
@@ -33,12 +48,12 @@ fun taskLine(task: OwnerTask): String {
                     task.questions.takeIf { it > 0 }?.let { plural(it, "question") },
                 ).joinToString(" and ") + " waiting for you"
             } else {
-                task.trouble ?: task.code.firstOrNull { it.status == "needs_user" }?.let { it.question ?: "T3 Code needs you: ${it.title}" }.orEmpty()
+                task.trouble ?: handoffLine(task.code).orEmpty()
             }
         "review", "done" -> firstLine(task.result ?: task.description)
-        "working" -> task.code.firstOrNull { it.status == "starting" || it.status == "running" }?.let { "Coding: ${it.title}" } ?: "$bot is working on it"
+        "working" -> task.code.firstOrNull { it.status == "running" || it.status == "starting" }?.let { "T3 Code: ${it.title}" } ?: "$bot is working on it"
         "waiting" -> "Waiting on ${task.waitingFor ?: "someone"}"
-        "suggested" -> task.description.ifBlank { "Suggested by $bot" }
+        "suggested" -> task.description.ifEmpty { "Suggested by $bot" }
         else -> firstLine(task.description)
     }
 }

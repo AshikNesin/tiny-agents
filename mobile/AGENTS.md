@@ -80,6 +80,9 @@ only (`ios/` is excluded from sync). The app guide is `docs/app/README.md`.
   `lib/chat-session.ts`, `lib/tool-call-text.ts`, `lib/tool-call-view.ts` and `lib/attachment-notes.ts`. Change
   both clients together. The words of a vault approval, a sign-in request and an approval note are held to the web's:
   `pnpm mobile:fixtures` records them in `approval-words.json` and `ApprovalWordsTest` checks them.
+- **Task words** in `android/app/src/main/kotlin/groot/mobile/data/tasks/TaskInbox.kt` are a port of the web
+  client's `lib/task-inbox.ts` and its state and hand-off labels. `pnpm mobile:fixtures` records the web's words in
+  `task-words.json` and `TaskWordsTest` checks them.
 - **Every app change ships a release.** Any change under `android/` runs, from the tiny-agents root,
   `pnpm mobile:bump <minor|patch> "what changed"` (minor for a feature, patch for a fix), which sets `VERSION_CODE`
   and `VERSION_NAME` in `android/version.properties`, the same version in `package.json`, and a `CHANGELOG.md` entry,

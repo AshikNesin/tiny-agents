@@ -21,7 +21,10 @@ data class CodeHandoff(
     val inTask: Boolean,
     val createdAt: Long,
     val updatedAt: Long,
+    val dismissed: Boolean = false,
 ) {
+    val asksOwner: Boolean get() = status == "needs_user" && !dismissed
+
     companion object {
         fun from(json: JSONObject): CodeHandoff {
             val bot = json.objOrNull("bot")
@@ -40,6 +43,7 @@ data class CodeHandoff(
                 inTask = json.bool("inTask"),
                 createdAt = json.instant("createdAt"),
                 updatedAt = json.instant("updatedAt"),
+                dismissed = json.bool("dismissed"),
             )
         }
     }

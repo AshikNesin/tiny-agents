@@ -1,0 +1,1000 @@
+{
+  "tasks": [
+    {
+      "about": "approvals and a question wait",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "needs_you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 2,
+          "questions": 1
+        },
+        "code": []
+      },
+      "words": {
+        "line": "2 approvals and 1 question waiting for you",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "one question waits",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "needs_you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 1
+        },
+        "code": []
+      },
+      "words": {
+        "line": "1 question waiting for you",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "the bot hit trouble",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "needs_you",
+        "result": null,
+        "trouble": "The site refused the card.",
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "The site refused the card.",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "coding work asks a question",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "needs_you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": [
+          {
+            "id": "h1",
+            "title": "Fix the cart total",
+            "repo": "acme/shop",
+            "status": "needs_user",
+            "summary": null,
+            "question": "\n  Which branch should it use?  \nmain or release",
+            "threads": [],
+            "pullRequests": [],
+            "checks": [],
+            "github": null,
+            "worker": "t3",
+            "workerNote": null,
+            "bot": {
+              "id": "b1",
+              "name": "Ops"
+            },
+            "conversationId": null,
+            "inTask": true,
+            "dismissed": false,
+            "createdAt": "2026-11-06T06:30:00.000Z",
+            "updatedAt": "2026-11-06T06:30:00.000Z"
+          }
+        ]
+      },
+      "words": {
+        "line": "Which branch should it use?",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "coding work needs you without a question",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "needs_you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": [
+          {
+            "id": "h1",
+            "title": "Fix the cart total",
+            "repo": "acme/shop",
+            "status": "needs_user",
+            "summary": null,
+            "question": null,
+            "threads": [],
+            "pullRequests": [],
+            "checks": [],
+            "github": null,
+            "worker": "t3",
+            "workerNote": null,
+            "bot": {
+              "id": "b1",
+              "name": "Ops"
+            },
+            "conversationId": null,
+            "inTask": true,
+            "dismissed": false,
+            "createdAt": "2026-11-06T06:30:00.000Z",
+            "updatedAt": "2026-11-06T06:30:00.000Z"
+          }
+        ]
+      },
+      "words": {
+        "line": "T3 Code needs you: Fix the cart total",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "coding work was not sent, and says why",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "needs_you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": [
+          {
+            "id": "h0",
+            "title": "Fix the cart total",
+            "repo": "acme/shop",
+            "status": "needs_user",
+            "summary": null,
+            "question": "Old question",
+            "threads": [],
+            "pullRequests": [],
+            "checks": [],
+            "github": null,
+            "worker": "t3",
+            "workerNote": null,
+            "bot": {
+              "id": "b1",
+              "name": "Ops"
+            },
+            "conversationId": null,
+            "inTask": true,
+            "dismissed": true,
+            "createdAt": "2026-11-06T06:30:00.000Z",
+            "updatedAt": "2026-11-06T06:30:00.000Z"
+          },
+          {
+            "id": "h1",
+            "title": "Fix the cart total",
+            "repo": "acme/shop",
+            "status": "unsent",
+            "summary": "T3 Code is signed out.\nSign in again.",
+            "question": null,
+            "threads": [],
+            "pullRequests": [],
+            "checks": [],
+            "github": null,
+            "worker": "t3",
+            "workerNote": null,
+            "bot": {
+              "id": "b1",
+              "name": "Ops"
+            },
+            "conversationId": null,
+            "inTask": true,
+            "dismissed": false,
+            "createdAt": "2026-11-06T06:30:00.000Z",
+            "updatedAt": "2026-11-06T06:30:00.000Z"
+          }
+        ]
+      },
+      "words": {
+        "line": "T3 Code is signed out.",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "coding work was not sent",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "needs_you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": [
+          {
+            "id": "h1",
+            "title": "Fix the cart total",
+            "repo": "acme/shop",
+            "status": "unsent",
+            "summary": null,
+            "question": null,
+            "threads": [],
+            "pullRequests": [],
+            "checks": [],
+            "github": null,
+            "worker": "t3",
+            "workerNote": null,
+            "bot": {
+              "id": "b1",
+              "name": "Ops"
+            },
+            "conversationId": null,
+            "inTask": true,
+            "dismissed": false,
+            "createdAt": "2026-11-06T06:30:00.000Z",
+            "updatedAt": "2026-11-06T06:30:00.000Z"
+          }
+        ]
+      },
+      "words": {
+        "line": "Not sent to T3 Code: Fix the cart total",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "needs you with nothing to say",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "needs_you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "ready for review with a result",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "review",
+        "result": "Booked for 12 May.\nSeat 14A.",
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "Booked for 12 May.",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "ready for review without a result",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "review",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "To Tokyo",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "done",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "done",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "done",
+        "result": "All booked.",
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "All booked.",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "coding work is running",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "working",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": [
+          {
+            "id": "h1",
+            "title": "Fix the cart total",
+            "repo": "acme/shop",
+            "status": "running",
+            "summary": null,
+            "question": null,
+            "threads": [],
+            "pullRequests": [],
+            "checks": [],
+            "github": null,
+            "worker": "t3",
+            "workerNote": null,
+            "bot": {
+              "id": "b1",
+              "name": "Ops"
+            },
+            "conversationId": null,
+            "inTask": true,
+            "dismissed": false,
+            "createdAt": "2026-11-06T06:30:00.000Z",
+            "updatedAt": "2026-11-06T06:30:00.000Z"
+          }
+        ]
+      },
+      "words": {
+        "line": "T3 Code: Fix the cart total",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "coding work is being sent",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "working",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": [
+          {
+            "id": "h1",
+            "title": "Fix the cart total",
+            "repo": "acme/shop",
+            "status": "starting",
+            "summary": null,
+            "question": null,
+            "threads": [],
+            "pullRequests": [],
+            "checks": [],
+            "github": null,
+            "worker": "t3",
+            "workerNote": null,
+            "bot": {
+              "id": "b1",
+              "name": "Ops"
+            },
+            "conversationId": null,
+            "inTask": true,
+            "dismissed": false,
+            "createdAt": "2026-11-06T06:30:00.000Z",
+            "updatedAt": "2026-11-06T06:30:00.000Z"
+          }
+        ]
+      },
+      "words": {
+        "line": "T3 Code: Fix the cart total",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "the bot is working",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "working",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "Ops is working on it",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "working with no bot",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": null,
+        "conversationId": "7",
+        "origin": "you",
+        "state": "working",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "A bot is working on it",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "waiting on someone named",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "waiting",
+        "result": null,
+        "trouble": null,
+        "waitingFor": "the airline",
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "Waiting on the airline",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "waiting on someone",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "waiting",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "Waiting on someone",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "suggested with a reason",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "suggestion",
+        "state": "suggested",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "To Tokyo\nIn May",
+        "origin": "Suggested by Ops"
+      }
+    },
+    {
+      "about": "suggested without a reason",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "suggestion",
+        "state": "suggested",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "Suggested by Ops",
+        "origin": "Suggested by Ops"
+      }
+    },
+    {
+      "about": "suggested with no bot",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": null,
+        "conversationId": "7",
+        "origin": "suggestion",
+        "state": "suggested",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "Suggested by A bot",
+        "origin": "Suggested by a bot"
+      }
+    },
+    {
+      "about": "to do",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "\n\n  To Tokyo  \nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "you",
+        "state": "todo",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "To Tokyo",
+        "origin": "Started by you"
+      }
+    },
+    {
+      "about": "from a watch you set",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "watch",
+        "state": "todo",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "To Tokyo",
+        "origin": "A watch you set"
+      }
+    },
+    {
+      "about": "found by a watch",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "bot",
+        "state": "todo",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "To Tokyo",
+        "origin": "Found by a watch"
+      }
+    },
+    {
+      "about": "started by a schedule",
+      "task": {
+        "id": "t1",
+        "title": "Book flights",
+        "description": "To Tokyo\nIn May",
+        "status": "todo",
+        "priority": "medium",
+        "dueAt": null,
+        "completedAt": null,
+        "createdAt": "2026-11-06T06:30:00.000Z",
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "bot": {
+          "id": "b1",
+          "name": "Ops"
+        },
+        "conversationId": "7",
+        "origin": "schedule",
+        "state": "todo",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "closeProposed": false,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "code": []
+      },
+      "words": {
+        "line": "To Tokyo",
+        "origin": "Started by a schedule"
+      }
+    }
+  ],
+  "states": {
+    "needs_you": "Needs you",
+    "review": "Ready for review",
+    "working": "Working",
+    "waiting": "Waiting",
+    "suggested": "Suggested",
+    "todo": "To do",
+    "done": "Done"
+  },
+  "handoffs": {
+    "starting": "Sending",
+    "unsent": "Not sent",
+    "running": "Working",
+    "needs_user": "Needs you",
+    "done": "Done",
+    "failed": "Failed",
+    "stopping": "Stopping",
+    "stopped": "Stopped"
+  }
+}
