@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
+import { notifyEach } from "@tiny-agents/std";
 import {
   connectMcp,
   createMcpCapability,
@@ -401,13 +402,12 @@ export class ConnectionManager {
     if (!live) return;
     live.status = state.status;
     live.error = state.error;
-    for (const listener of this.#listeners) {
-      try {
-        listener(id, state);
-      } catch (error) {
-        logger.warn({ error, connection: id }, "Connections: a state listener threw");
-      }
-    }
+    notifyEach(
+      this.#listeners,
+      (error) => logger.warn({ error, connection: id }, "Connections: a state listener threw"),
+      id,
+      state,
+    );
   }
 }
 

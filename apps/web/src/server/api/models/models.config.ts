@@ -1,4 +1,4 @@
-import { parseJson } from "@tiny-agents/std";
+import { notifyEach, parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 import { asc, eq } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
@@ -131,13 +131,9 @@ export function onModelsChanged(listener: () => void): () => void {
 export async function reloadModels(): Promise<void> {
   const target = app().modelRuntime;
   if (target) target.applyModelConfig(await loadModelConfig());
-  for (const listener of app().modelListeners) {
-    try {
-      listener();
-    } catch (error) {
-      logger.warn({ error }, "Models: a change listener threw after a reload");
-    }
-  }
+  notifyEach(app().modelListeners, (error) =>
+    logger.warn({ error }, "Models: a change listener threw after a reload"),
+  );
 }
 
 export const FAUX_PROVIDER_ID = "faux";

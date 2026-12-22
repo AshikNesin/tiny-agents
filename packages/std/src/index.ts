@@ -35,3 +35,17 @@ export function parseEach<T>(
   }
   return kept;
 }
+
+export function notifyEach<A extends unknown[]>(
+  listeners: Iterable<(...args: A) => void>,
+  onThrow: (error: unknown) => void,
+  ...args: A
+): void {
+  for (const listener of Array.from(listeners)) {
+    try {
+      listener(...args);
+    } catch (error) {
+      onThrow(error);
+    }
+  }
+}
