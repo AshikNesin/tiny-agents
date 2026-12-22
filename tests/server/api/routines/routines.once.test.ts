@@ -27,6 +27,57 @@ async function seedSpentOnce(botId: string) {
 
 const clearTables = resetAppTables;
 
+describe("turning a routine that ran its number of times back on", () => {
+  beforeEach(clearTables);
+
+  afterEach(clearTables);
+
+  const doors = {
+    resume: (id: string) => service.resume(id),
+    "enabled: true": (id: string) => service.update(id, { enabled: true }),
+  };
+
+  it.each(Object.entries(doors))("counts from zero again through %s", async (_name, turnOn) => {
+    const bot = await seedBot();
+    const [routine] = await db
+      .insert(routines)
+      .values({
+        botId: bot.id,
+        name: "three times",
+        prompt: "hi",
+        schedule: { kind: "interval", minutes: 60 },
+        ends: { afterRuns: 3 },
+        runCount: 3,
+        enabled: false,
+      })
+      .returning();
+    await expect(turnOn(routine!.id)).resolves.toMatchObject({ enabled: true, done: false });
+    const row = await db.query.routines.findFirst({ where: eq(routines.id, routine!.id) });
+    expect(row).toMatchObject({ enabled: true, runCount: 0 });
+    expect(row?.nextRunAt).not.toBeNull();
+  });
+
+  it("keeps the count of a paused routine that has runs left", async () => {
+    const bot = await seedBot();
+    const [routine] = await db
+      .insert(routines)
+      .values({
+        botId: bot.id,
+        name: "three times",
+        prompt: "hi",
+        schedule: { kind: "interval", minutes: 60 },
+        ends: { afterRuns: 3 },
+        runCount: 1,
+        enabled: false,
+      })
+      .returning();
+    await service.update(routine!.id, { enabled: true });
+    expect(
+      await db.query.routines.findFirst({ where: eq(routines.id, routine!.id) }),
+    ).toMatchObject({ enabled: true, runCount: 1 });
+  });
+});
+
 describe("one-time routines", () => {
   beforeEach(clearTables);
 
@@ -71,6 +122,19 @@ describe("one-time routines", () => {
     const row = (await db.query.routines.findFirst({ where: eq(routines.id, routine.id) }))!;
     expect(row.enabled).toBe(false);
     expect(row.nextRunAt).toBeNull();
+  });
+
+  it("will not re-arm a spent one-shot when its time zone is changed in the same edit", async () => {
+    const bot = await seedBot();
+    const routine = await seedSpentOnce(bot.id);
+    await expect(
+      service.update(routine.id, { enabled: true, tz: "Asia/Kolkata" }),
+    ).rejects.toMatchObject({
+      message: "This one-time routine already ran. Pick a new time to run it again.",
+    });
+    expect(await db.query.routines.findFirst({ where: eq(routines.id, routine.id) })).toMatchObject(
+      { enabled: false, tz: null },
+    );
   });
 
   it("a future one-shot is armed, not done, and previews a single fire time", async () => {
