@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.20
+
+### Patch Changes
+
+- A thought with no steps opens straight to its text, instead of a second Thought row inside the first.
+
 ## 0.33.19
 
 ### Patch Changes
