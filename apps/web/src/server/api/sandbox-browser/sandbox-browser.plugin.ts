@@ -4,7 +4,7 @@ import {
   SANDBOX_BROWSER_PROFILES_DIR,
 } from "@tiny-agents/sandbox/browser";
 import type { AppPlugin } from "../../plugins";
-import type { AppBrowserPlace } from "../bots/browser-place";
+import { BrowserPlaces, type AppBrowserPlace } from "../bots/browser-place";
 import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
 
 const sandboxBrowserPlace: AppBrowserPlace = {
@@ -27,5 +27,5 @@ const sandboxBrowserPlace: AppBrowserPlace = {
 
 export const sandboxBrowserPlugin: AppPlugin = definePlugin({
   id: "sandbox-browser",
-  surface: { browserPlace: sandboxBrowserPlace },
+  give: [BrowserPlaces.give(sandboxBrowserPlace)],
 });

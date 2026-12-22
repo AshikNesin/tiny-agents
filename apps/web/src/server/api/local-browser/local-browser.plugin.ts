@@ -1,7 +1,7 @@
 import { definePlugin } from "@tiny-agents/plugin";
 import { createChromiumTransport } from "@tiny-agents/sandbox/browser";
 import type { AppPlugin } from "../../plugins";
-import type { AppBrowserPlace } from "../bots/browser-place";
+import { BrowserPlaces, type AppBrowserPlace } from "../bots/browser-place";
 import { sandboxSetupHint } from "../sandbox/sandbox-host";
 import { browserProfilesDir } from "../../env";
 
@@ -24,5 +24,5 @@ const localBrowserPlace: AppBrowserPlace = {
 
 export const localBrowserPlugin: AppPlugin = definePlugin({
   id: "local-browser",
-  surface: { browserPlace: localBrowserPlace },
+  give: [BrowserPlaces.give(localBrowserPlace)],
 });

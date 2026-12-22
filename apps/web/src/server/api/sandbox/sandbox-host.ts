@@ -10,9 +10,9 @@ import {
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { featureOn } from "../options/features";
-import { pluginSandboxPlaces } from "../../plugins";
 import { checkPlaceSettings, chosenPlaceId, placeSettings } from "../options/place-settings";
 import type { AppSandboxPlace } from "./sandbox-place";
+import { sandboxPlaces } from "./sandbox-places";
 
 const DEFAULT_PLACE = "ssh";
 
@@ -22,10 +22,7 @@ export function sandboxPlaceId(env: AppEnv = appEnv()): string {
 
 type Places = readonly AppSandboxPlace[];
 
-function chosenPlace(
-  env: AppEnv,
-  places: Places = pluginSandboxPlaces(),
-): AppSandboxPlace | undefined {
+function chosenPlace(env: AppEnv, places: Places = sandboxPlaces()): AppSandboxPlace | undefined {
   const id = sandboxPlaceId(env);
   return places.find((place) => place.id === id);
 }
@@ -56,7 +53,7 @@ export function sandboxPublicKey(env: AppEnv = appEnv()): string | null {
 
 export function prepareSandboxPlaces(
   env: AppEnv = appEnv(),
-  places: Places = pluginSandboxPlaces(),
+  places: Places = sandboxPlaces(),
 ): void {
   checkPlaceSettings({ sandbox: places });
   const place = chosenPlace(env, places);
@@ -65,7 +62,7 @@ export function prepareSandboxPlaces(
 
 export function sandboxSetupHint(
   env: AppEnv = appEnv(),
-  places: Places = pluginSandboxPlaces(),
+  places: Places = sandboxPlaces(),
 ): string | undefined {
   if (!featureOn("sandbox")) return "Turn on Sandbox in Settings → Features.";
   const place = chosenPlace(env, places);
@@ -74,7 +71,7 @@ export function sandboxSetupHint(
 
 export function sandboxConfigured(
   env: AppEnv = appEnv(),
-  places: Places = pluginSandboxPlaces(),
+  places: Places = sandboxPlaces(),
 ): boolean {
   return sandboxSetupHint(env, places) === undefined;
 }
@@ -98,7 +95,7 @@ function sandboxTarget(env: AppEnv, places: Places): SandboxTarget | undefined {
 
 export function sandboxConnection(
   env: AppEnv = appEnv(),
-  places: Places = pluginSandboxPlaces(),
+  places: Places = sandboxPlaces(),
 ): SandboxConnection | undefined {
   const connections = app().sandboxConnections;
   const target = sandboxTarget(env, places);

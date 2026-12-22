@@ -1,7 +1,7 @@
 import { definePlugin } from "@tiny-agents/plugin";
 import { createCdpTransport } from "@tiny-agents/sandbox/browser";
 import type { AppPlugin } from "../../plugins";
-import type { AppBrowserPlace } from "../bots/browser-place";
+import { BrowserPlaces, type AppBrowserPlace } from "../bots/browser-place";
 
 type CdpKey = "browserCdpUrl" | "browserCdpToken";
 
@@ -54,5 +54,5 @@ const cdpBrowserPlace: AppBrowserPlace<CdpKey> = {
 
 export const cdpBrowserPlugin: AppPlugin = definePlugin({
   id: "cdp-browser",
-  surface: { browserPlace: cdpBrowserPlace },
+  give: [BrowserPlaces.give(cdpBrowserPlace)],
 });

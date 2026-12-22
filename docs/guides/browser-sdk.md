@@ -77,8 +77,9 @@ core stores them like any setting (`apps/web/src/server/api/options/place-settin
 sealing a `secret` one.
 
 A place that suits one bot and never the whole server, such as the owner's own
-Chrome (`apps/web/src/server/api/own-chrome/`), goes in the plugin's
-`botBrowserPlace` instead. The owner picks it in that bot's settings, and the
+Chrome (`apps/web/src/server/api/own-chrome/`), is given to the
+`BotBrowserPlaces` slot (`apps/web/src/server/api/bots/browser-place.ts`)
+instead. The owner picks it in that bot's settings, and the
 bot gets a profile of its own there (`placedBrowserProfile` in
 `apps/web/src/server/api/bots/browser.targets.ts`).
 

@@ -3,6 +3,8 @@ import {
   checkPlugins,
   definePlugin,
   hooksOf,
+  readSlot,
+  slot,
   type Plugin,
 } from "../../../../packages/plugin/src/index";
 
@@ -38,5 +40,25 @@ describe("the plugin contract", () => {
       definePlugin({ id: "careful", tools: { before } }),
     ]);
     expect(hooks).toEqual([{ id: "careful", before }]);
+  });
+
+  it("reads what each plugin gives to a slot, in plugin order, and nothing given to another", () => {
+    const Greetings = slot<string>("hello.greetings");
+    const Farewells = slot<string>("hello.farewells");
+    const plugins = [
+      definePlugin({ id: "english", give: [Greetings.give("hello"), Farewells.give("bye")] }),
+      definePlugin({ id: "quiet" }),
+      definePlugin({ id: "tamil", give: [Greetings.give("vanakkam")] }),
+    ];
+    expect(readSlot(plugins, Greetings)).toEqual([
+      { plugin: "english", value: "hello" },
+      { plugin: "tamil", value: "vanakkam" },
+    ]);
+  });
+
+  it("refuses a slot id that is not dotted lowercase words", () => {
+    expect(() => slot("Sandbox Places")).toThrow(
+      'Slot id "Sandbox Places" must be lowercase words of letters, digits and dashes, joined by dots.',
+    );
   });
 });

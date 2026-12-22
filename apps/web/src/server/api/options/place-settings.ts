@@ -2,7 +2,8 @@ import { Boom } from "@groot/core/errors";
 import type { PlaceSettings } from "@tiny-agents/sandbox";
 import { isOptionKey, type OptionView, type PlaceSocket } from "../../../shared/api/options";
 import { appEnv, type AppEnv } from "../../env";
-import { pluginBrowserPlaces, pluginSandboxPlaces } from "../../plugins";
+import { browserPlaces } from "../bots/browser-places";
+import { sandboxPlaces } from "../sandbox/sandbox-places";
 import {
   coreOptionDef,
   HIDDEN_SECRETS,
@@ -35,13 +36,13 @@ const SOCKETS: Record<PlaceSocket, Socket> = {
   sandbox: {
     provider: "sandboxProvider",
     env: "SANDBOX_PROVIDER",
-    places: () => pluginSandboxPlaces(),
+    places: () => sandboxPlaces(),
     restarts: ["sandbox", "browser", "computer", "capabilities"],
   },
   browser: {
     provider: "browserProvider",
     env: "BROWSER_PROVIDER",
-    places: () => pluginBrowserPlaces(),
+    places: () => browserPlaces(),
     restarts: ["browser"],
   },
 };
