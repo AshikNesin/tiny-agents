@@ -25,6 +25,29 @@ export interface Lifecycle {
 
 const DEFAULT_STOP_DEADLINE_MS = 10_000;
 
+interface CrashOptions {
+  log: { fatal(context: { error: unknown }, message: string): void };
+  flush: () => Promise<unknown>;
+  exit?: (code: number) => void;
+}
+
+export function createCrashExit(options: CrashOptions): (error: unknown, message: string) => void {
+  const exit = options.exit ?? ((code: number) => process.exit(code));
+  let crashed = false;
+  return (error, message) => {
+    options.log.fatal({ error }, message);
+    if (crashed) return;
+    crashed = true;
+    void options.flush().then(
+      () => exit(1),
+      (flushError: unknown) => {
+        options.log.fatal({ error: flushError }, "The last logs could not be sent");
+        exit(1);
+      },
+    );
+  };
+}
+
 export function createLifecycle(options: LifecycleOptions): Lifecycle {
   const { log } = options;
   const deadlineMs = options.stopDeadlineMs ?? DEFAULT_STOP_DEADLINE_MS;

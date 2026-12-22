@@ -1,12 +1,20 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { AgentRuntime } from "@tiny-agents/agent";
+import { addLogForwarder, type LogRecord } from "@groot/core/logger";
 import { createLifecycle, type Lifecycle } from "../../../apps/web/src/server/lifecycle";
 import { createDeliveries } from "../../../apps/web/src/server/api/bots/bots.delivery";
 import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import type { Notifier } from "../../../apps/web/src/server/api/notifications/notifications.wiring";
 import { db, botMessages, bots } from "../../../apps/web/src/server/db";
-import { closeAppRuntime, openAppRuntime, resetAppTables, seedBot, until } from "../fixtures";
+import {
+  closeAppRuntime,
+  createFakeRuntime,
+  openAppRuntime,
+  resetAppTables,
+  seedBot,
+  until,
+} from "../fixtures";
 
 const quiet = { info: () => undefined, warn: () => undefined };
 
@@ -98,6 +106,44 @@ describe("the settled pipeline, started as boot starts it", () => {
       expect(await createDeliveries(rt).answer(guestRef)).toBe(0);
     },
   );
+});
+
+describe("a turn that ends in an error", () => {
+  afterEach(resetAppTables);
+
+  it("reaches the log once the conversation settles", async () => {
+    await resetAppTables();
+    const bot = await seedBot({ name: "Chief" });
+    const conversation = Number(bot.conversationId);
+    const message = {
+      id: "a1",
+      role: "assistant" as const,
+      text: "",
+      status: "error" as const,
+      error: "tool 'web_search' was not in request.tools",
+      createdAt: Date.now() + 1_000,
+    };
+    const runtime = createFakeRuntime({
+      readChat: async () => ({ messages: [message], busy: false, queued: [] }),
+    } as never);
+    const records: LogRecord[] = [];
+    const stopLog = addLogForwarder((record) => records.push(record));
+    const stop = turnLifecycle().start(runtime as never, { notifier: silentNotifier });
+    try {
+      runtime.emitActivity({ conversation, busy: true });
+      runtime.emitActivity({ conversation, busy: false });
+      await until(async () => records.some((r) => r.level === "error"), "the failed turn's log");
+    } finally {
+      stop();
+      stopLog();
+    }
+    expect(records.find((r) => r.level === "error")).toMatchObject({
+      msg: "Bot turn failed",
+      error: { message: "tool 'web_search' was not in request.tools" },
+      botId: bot.id,
+      conversationKind: "chat",
+    });
+  });
 });
 
 describe("the settled pipeline's boot sweeps", () => {
