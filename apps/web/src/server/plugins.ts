@@ -38,6 +38,7 @@ import { exedevSandboxPlugin } from "./api/exedev-sandbox/exedev-sandbox.plugin"
 import { localBrowserPlugin } from "./api/local-browser/local-browser.plugin";
 import { cdpBrowserPlugin } from "./api/cdp-browser/cdp-browser.plugin";
 import { sandboxBrowserPlugin } from "./api/sandbox-browser/sandbox-browser.plugin";
+import { ownChromePlugin } from "./api/own-chrome/own-chrome.plugin";
 import { skillsPlugin } from "./api/skills/skills.plugin";
 import { selfHealPlugin } from "./api/self-heal/self-heal.plugin";
 import { tasksPlugin } from "./api/tasks/tasks.plugin";
@@ -66,6 +67,7 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
   ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
   sandboxPlace?: AppSandboxPlace;
   browserPlace?: AppBrowserPlace;
+  botBrowserPlace?: AppBrowserPlace;
   mcpTools?: (caller: McpCaller) => Promise<readonly McpToolOffer[]>;
 };
 
@@ -97,6 +99,7 @@ function builtInPlugins(): readonly AppPlugin[] {
     localBrowserPlugin,
     cdpBrowserPlugin,
     sandboxBrowserPlugin,
+    ownChromePlugin,
     browserPlugin,
     t3codePlugin,
     computerPlugin,
@@ -219,6 +222,13 @@ export function pluginBrowserPlaces(list: readonly AppPlugin[] = plugins()): App
   return distinctPlaces(
     "browser",
     list.flatMap((plugin) => plugin.surface?.browserPlace ?? []),
+  );
+}
+
+export function pluginBotBrowserPlaces(list: readonly AppPlugin[] = plugins()): AppBrowserPlace[] {
+  return distinctPlaces(
+    "bot browser",
+    list.flatMap((plugin) => plugin.surface?.botBrowserPlace ?? []),
   );
 }
 

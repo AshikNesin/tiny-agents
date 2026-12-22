@@ -7,6 +7,7 @@ import {
   Bandage,
   Bell,
   Cpu,
+  Globe,
   Server,
   SquareCode,
   ToggleRight,
@@ -72,6 +73,14 @@ const OWNER_SECTIONS = defineSections([
     icon: Users,
     description: "Guests who can use the shared bots.",
     keywords: ["guests", "sharing", "invite"],
+  },
+  {
+    id: "own-chrome",
+    label: "My Chrome",
+    group: "Bots",
+    icon: Globe,
+    description: "Lend your own Chrome to the bots you choose.",
+    keywords: ["browser", "extension", "chrome", "logins", "laptop", "pair"],
   },
   {
     id: "features",

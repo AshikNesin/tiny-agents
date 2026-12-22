@@ -79,7 +79,19 @@ describe.skipIf(!chromiumPath)("a person's own Chrome, through the extension", (
     });
     site = `http://127.0.0.1:${port}`;
 
-    const sockets = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+    const sockets = new WebSocketServer({ noServer: true });
+    const home = createServer((req, res) => {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ data: { ticket: "one" } }));
+    });
+    home.on("upgrade", (req, socket, head) =>
+      sockets.handleUpgrade(req, socket, head, (ws) => sockets.emit("connection", ws)),
+    );
+    await new Promise<void>((done) => home.listen(0, "127.0.0.1", done));
+    cleanups.push(() => {
+      home.closeAllConnections();
+      home.close();
+    });
     cleanups.push(() => {
       for (const socket of sockets.clients) socket.terminate();
       return new Promise((done) => sockets.close(done));
@@ -120,7 +132,8 @@ describe.skipIf(!chromiumPath)("a person's own Chrome, through the extension", (
     const page = person.pages()[0]!;
     await page.goto(`${site}/login`);
     worker = person.serviceWorkers()[0] ?? (await person.waitForEvent("serviceworker"));
-    await setStorage({ url: `ws://127.0.0.1:${(sockets.address() as AddressInfo).port}/` });
+    const server = `http://127.0.0.1:${(home.address() as AddressInfo).port}`;
+    await setStorage({ server, key: "paired", on: true });
     await connection;
   }, 60_000);
 

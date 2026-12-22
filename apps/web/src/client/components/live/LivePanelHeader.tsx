@@ -117,7 +117,7 @@ function PanelTools<S extends PanelStatus>({
   const driving = streaming && humanDrives && !guest;
   return (
     <div className="-mr-1 flex shrink-0 items-center gap-1">
-      {driving && (
+      {(driving || (takeover && humanDrives && !guest)) && (
         <Button
           size="sm"
           variant="outline"

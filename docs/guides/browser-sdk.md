@@ -76,6 +76,12 @@ sandbox claims `sandbox`. A place declares its fields in `options`, and the
 core stores them like any setting (`apps/web/src/server/api/options/place-settings.ts`),
 sealing a `secret` one.
 
+A place that suits one bot and never the whole server, such as the owner's own
+Chrome (`apps/web/src/server/api/own-chrome/`), goes in the plugin's
+`botBrowserPlace` instead. The owner picks it in that bot's settings, and the
+bot gets a profile of its own there (`placedBrowserProfile` in
+`apps/web/src/server/api/bots/browser.targets.ts`).
+
 A pool hands its place's `BrowserTransport` a profile name, never a path,
 because only the transport knows which machine Chrome runs on. `local`
 (`createChromiumTransport({ profilesDir })`) keeps profiles under the server's

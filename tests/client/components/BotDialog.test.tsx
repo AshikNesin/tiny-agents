@@ -71,6 +71,52 @@ const editing = {
 } as unknown as Bot;
 
 describe("BotDialog", () => {
+  const offerMyChrome = () =>
+    api.get("/features", () => ({
+      features: {},
+      switches: [],
+      plugins: [],
+      sandboxPlaces: [],
+      browserPlaces: [],
+      botBrowserPlaces: [
+        { id: "own-chrome", label: "My Chrome", note: "Your computer must be on." },
+      ],
+    }));
+  const dialog = (bot: Bot) =>
+    render(
+      <BotDialog
+        open
+        onOpenChange={() => {}}
+        models={models}
+        defaultModelId="test-model"
+        bot={bot}
+        onSaved={() => {}}
+      />,
+    );
+
+  it("lets a bot browse in the owner's Chrome", async () => {
+    offerMyChrome();
+    const saved: unknown[] = [];
+    api.patch("/bots/:id", (request) => {
+      saved.push(request.body);
+      return { ...editing, browserPlace: "own-chrome" };
+    });
+    dialog(editing);
+    await userEvent.click(await screen.findByLabelText("Where it browses"));
+    await userEvent.click(await screen.findByRole("option", { name: "My Chrome" }));
+    expect(await screen.findByText("Your computer must be on.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(saved).toMatchObject([{ browserPlace: "own-chrome" }]));
+  });
+
+  it("keeps a shared bot on the server's browser and says why", async () => {
+    offerMyChrome();
+    dialog({ ...editing, guestIds: [7] });
+    const choice = await screen.findByLabelText("Where it browses");
+    expect(choice).toHaveProperty("disabled", true);
+    expect(screen.getByText(/guests never act with your logins/)).toBeTruthy();
+  });
+
   it("is one form with the autonomy dial and no tabs, model, reasoning, YOLO or tool permissions", async () => {
     render(
       <BotDialog
@@ -129,6 +175,7 @@ describe("BotDialog", () => {
         skillIds: [],
         connectionIds: [],
         autonomy: "act",
+        browserPlace: null,
         guestIds: [],
       },
     ]);

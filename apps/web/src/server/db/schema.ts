@@ -28,6 +28,7 @@ export * from "./schema.artifacts";
 export * from "./schema.past-chats";
 export * from "./schema.assistants";
 export * from "./schema.self-heal";
+export * from "./schema.own-chrome";
 
 export const tasks = sqliteTable(
   "tasks",
@@ -84,6 +85,7 @@ export const bots = sqliteTable("bots", {
   memoryTidiedAt: ms("memory_tidied_at"),
   pinnedAt: ms("pinned_at"),
   browserProfile: text("browser_profile").$type<"shared" | "own">().notNull().default("shared"),
+  browserPlace: text("browser_place"),
   ...timestamps,
 });
 

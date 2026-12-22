@@ -15,5 +15,6 @@
     "webNavigation"
   ],
   "host_permissions": ["<all_urls>"],
+  "action": { "default_title": "tiny-agents", "default_popup": "panel.html" },
   "background": { "service_worker": "background.js", "type": "module" }
 }

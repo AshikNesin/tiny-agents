@@ -13,6 +13,7 @@ export interface BotDraft {
   connectionIds: string[];
   autonomy: Autonomy;
   guestIds: number[];
+  browserPlace: string | null;
 }
 
 export type BotPayload = Omit<BotDraft, "skillIds" | "connectionIds"> &
@@ -45,6 +46,7 @@ export function draftFrom(bot: Bot | null | undefined, modelId: string | undefin
     connectionIds: bot?.connectionIds ?? [],
     autonomy: bot?.autonomy ?? DEFAULT_AUTONOMY,
     guestIds: bot?.guestIds ?? [],
+    browserPlace: bot?.browserPlace ?? null,
   };
 }
 

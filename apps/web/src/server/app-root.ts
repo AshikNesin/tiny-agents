@@ -6,6 +6,7 @@ import type { BrowserSessions } from "@tiny-agents/sandbox/browser";
 import type { HostKeyStore, SandboxConnection } from "@tiny-agents/sandbox";
 import type { TerminalService } from "@tiny-agents/sandbox/terminal";
 import type { ComputerSessions } from "@tiny-agents/sandbox/computer";
+import { emptyOwnChromeState, type OwnChromeState } from "./api/own-chrome/own-chrome.state";
 import type { UpdateStatus } from "../shared/local-updates";
 import type { TurnBudget } from "./api/bots/bots.messaging";
 import type { BotChatEvent, PluginChange, RoutineHealth } from "./api/bots/bots.events";
@@ -65,6 +66,7 @@ export interface App {
   ownerWaits: WaitTracker;
   botMessagingStores: WeakMap<AgentRuntime, BotMessagingStore>;
   assistants: AssistantsState;
+  ownChrome: OwnChromeState;
   turnBudgets: WeakMap<object, TurnBudget>;
   botViewers: Map<string, number>;
   toolIntents: Map<string, Promise<string | null>>;
@@ -118,6 +120,7 @@ function emptyApp(): App {
     ownerWaits: new WaitTracker(),
     botMessagingStores: new WeakMap(),
     assistants: { running: new Map(), configured: new Map(), waiting: new Map() },
+    ownChrome: emptyOwnChromeState(),
     turnBudgets: new WeakMap(),
     botViewers: new Map(),
     toolIntents: new Map(),

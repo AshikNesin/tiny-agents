@@ -4,7 +4,7 @@ const PROTOCOL = "1.3";
 const COLORS = ["blue", "green", "purple", "orange", "cyan", "pink", "yellow", "red"];
 const BLOCK_RULE = 1;
 
-export function createDrivers({ send, blockedSites, onChange }) {
+export function createDrivers({ send, blockedSites, onChange, onCanceled }) {
   const drivers = new Map();
   const ownerOf = (tabId) => [...drivers.values()].find((driver) => driver.tabs.has(tabId));
 
@@ -112,7 +112,7 @@ export function createDrivers({ send, blockedSites, onChange }) {
     if (!driver) return;
     driver.tabs.delete(tabId);
     send({ event: "detached", driver: driver.id, tabId });
-    if (reason === "canceled_by_user") void api.stopAll();
+    if (reason === "canceled_by_user") void api.stopAll().then(onCanceled);
     else void remember();
   });
 
@@ -158,6 +158,11 @@ export function createDrivers({ send, blockedSites, onChange }) {
       }
       return {};
     },
+    async takeover({ driver: id, reason }) {
+      driverOf(id).takeover = reason;
+      onChange();
+      return {};
+    },
     async openTab({ driver: id }) {
       const driver = driverOf(id);
       const tab = await newTab();
@@ -184,8 +189,14 @@ export function createDrivers({ send, blockedSites, onChange }) {
         id,
         label,
         tabs: tabs.size,
-        takeover,
+        takeover: takeover ?? null,
       })),
+    async show(id) {
+      const tabId = [...driverOf(id).tabs].at(-1);
+      if (tabId === undefined) return;
+      const tab = await chrome.tabs.update(tabId, { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+    },
     async stopAll() {
       const ids = [...drivers.keys()];
       for (const id of ids) send({ event: "stopped", driver: id });

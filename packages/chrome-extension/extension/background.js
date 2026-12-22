@@ -1,21 +1,49 @@
 import { createDrivers } from "./drivers.js";
+import { UNPAIRED, openSocket, pair } from "./server.js";
 
 const PING_MS = 20_000;
 const RETRY_MS = [1_000, 2_000, 5_000, 15_000, 30_000];
+const WAKE = "wake";
+const NOTHING_SAVED = { server: "", key: "", on: false, blockedSites: [] };
 
+let settings = NOTHING_SAVED;
 let socket;
-let settings = { url: "", blockedSites: [] };
+let connecting = false;
 let failures = 0;
+let retryTimer;
+let problem = "";
+
+const ignoreClosedPanel = () => {};
+const connected = () => socket?.readyState === WebSocket.OPEN;
+const wanted = () => Boolean(settings.on && settings.key);
 
 const send = (message) => {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  if (connected()) socket.send(JSON.stringify(message));
 };
 
 const drivers = createDrivers({
   send,
   blockedSites: () => settings.blockedSites,
-  onChange: () => {},
+  onChange: changed,
+  onCanceled: () => chrome.storage.local.set({ on: false }),
 });
+
+const state = () => ({
+  server: settings.server,
+  paired: Boolean(settings.key),
+  on: settings.on,
+  blockedSites: settings.blockedSites,
+  connected: connected(),
+  problem,
+  drivers: drivers.list(),
+});
+
+function changed() {
+  const waiting = drivers.list().some((driver) => driver.takeover);
+  void chrome.action.setBadgeBackgroundColor({ color: "#b45309" });
+  void chrome.action.setBadgeText({ text: waiting ? "!" : "" });
+  chrome.runtime.sendMessage({ changed: state() }).catch(ignoreClosedPanel);
+}
 
 async function answer({ id, op, ...params }) {
   try {
@@ -27,29 +55,89 @@ async function answer({ id, op, ...params }) {
   }
 }
 
-function connect() {
-  if (!settings.url || socket) return;
-  const opened = new WebSocket(settings.url);
+function retry() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => void connect(), RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]);
+  failures += 1;
+}
+
+function serve(opened) {
   socket = opened;
   opened.onopen = () => {
     failures = 0;
+    problem = "";
+    changed();
   };
   opened.onmessage = ({ data }) => void answer(JSON.parse(data));
   opened.onclose = () => {
     if (socket !== opened) return;
     socket = undefined;
-    void drivers.stopAll();
-    setTimeout(connect, RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]);
-    failures += 1;
+    void drivers.stopAll().then(changed);
+    if (wanted()) retry();
   };
 }
 
-async function load() {
-  settings = { ...settings, ...(await chrome.storage.local.get(["url", "blockedSites"])) };
-  await drivers.applyBlockedSites();
-  connect();
+async function connect() {
+  if (!wanted() || socket || connecting) return;
+  connecting = true;
+  const { key } = settings;
+  try {
+    const opened = await openSocket(settings);
+    if (wanted() && settings.key === key) serve(opened);
+    else opened.close();
+  } catch (error) {
+    problem = error.message;
+    if (error.status === UNPAIRED) await chrome.storage.local.remove(["key", "server"]);
+    else retry();
+    changed();
+  } finally {
+    connecting = false;
+  }
 }
 
+async function disconnect() {
+  await drivers.stopAll();
+  const closing = socket;
+  socket = undefined;
+  closing?.close();
+}
+
+async function load() {
+  const before = settings;
+  settings = await chrome.storage.local.get(NOTHING_SAVED);
+  await drivers.applyBlockedSites();
+  if (!wanted() || settings.key !== before.key) await disconnect();
+  changed();
+  await connect();
+}
+
+const asks = {
+  state,
+  async pair({ link }) {
+    const { server, key } = await pair(link);
+    problem = "";
+    await chrome.storage.local.set({ server, key, on: true });
+  },
+  unpair: () => chrome.storage.local.remove(["server", "key", "on"]),
+  turn: ({ on }) => chrome.storage.local.set({ on }),
+  block: ({ sites }) => chrome.storage.local.set({ blockedSites: sites }),
+  handBack: ({ driver }) => send({ event: "handBack", driver }),
+  show: ({ driver }) => drivers.show(driver),
+};
+
+chrome.runtime.onMessage.addListener(({ ask, ...params }, _sender, reply) => {
+  Promise.resolve()
+    .then(() => asks[ask](params))
+    .then(
+      (result) => reply({ result: result ?? null }),
+      (error) => reply({ error: error.message }),
+    );
+  return true;
+});
+
 setInterval(() => send({ event: "ping" }), PING_MS);
+chrome.alarms.create(WAKE, { periodInMinutes: 0.5 });
+chrome.alarms.onAlarm.addListener(() => void connect());
+chrome.runtime.onStartup.addListener(() => void connect());
 chrome.storage.local.onChanged.addListener(() => void load());
 void drivers.closeLeftovers().then(load);

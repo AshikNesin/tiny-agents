@@ -95,6 +95,7 @@ const TRAVEL = {
   autonomy: "prepare",
   yoloByDefault: false,
   browserProfile: "shared",
+  browserPlace: null,
   guestIds: [],
   chatStartedAt: "2026-10-01T00:00:00.000Z",
   memoryCapturedThrough: null,

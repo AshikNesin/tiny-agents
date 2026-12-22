@@ -58,6 +58,7 @@ function bot(conversationId: string, overrides: Partial<Bot> = {}): Bot {
     pinnedAt: null,
     isDefault: false,
     browserProfile: "shared",
+    browserPlace: null,
     createdAt: FIXED_NOW,
     updatedAt: FIXED_NOW,
     toolPermissions: {},

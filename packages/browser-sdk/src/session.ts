@@ -53,6 +53,7 @@ export interface BrowserSession {
 export interface BrowserTransport {
   (profile: string, open: OpenBrowserOptions): Promise<BrowserSession>;
   wipe?(profile: string): Promise<void>;
+  takeover?(profile: string, reason: string | undefined): void;
 }
 
 export function browserProfileName(profile: string): string {

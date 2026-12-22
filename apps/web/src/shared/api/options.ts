@@ -86,6 +86,7 @@ export interface FeaturesData {
   plugins: string[];
   sandboxPlaces: SandboxPlaceView[];
   browserPlaces: BrowserPlaceView[];
+  botBrowserPlaces: BrowserPlaceView[];
 }
 
 export interface SaveFeatureBody {

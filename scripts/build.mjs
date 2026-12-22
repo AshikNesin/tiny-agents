@@ -85,6 +85,10 @@ async function build() {
 
   await fs.rm("dist/server/drizzle", { recursive: true, force: true });
   await fs.cp("apps/web/drizzle", "dist/server/drizzle", { recursive: true });
+  await fs.rm("dist/server/chrome-extension", { recursive: true, force: true });
+  await fs.cp("packages/chrome-extension/extension", "dist/server/chrome-extension", {
+    recursive: true,
+  });
   console.log(
     `✓ Server bundle written to dist/server/bundle.js (+ drizzle migrations); ${compressed} client files precompressed`,
   );

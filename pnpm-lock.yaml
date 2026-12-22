@@ -394,6 +394,9 @@ importers:
       '@tiny-agents/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@tiny-agents/browser-sdk':
+        specifier: workspace:*
+        version: link:../../packages/browser-sdk
       '@tiny-agents/live-view':
         specifier: workspace:*
         version: link:../../packages/live-view

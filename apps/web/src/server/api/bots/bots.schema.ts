@@ -5,6 +5,7 @@ import { MAX_ANSWER_TEXT } from "@tiny-agents/agent";
 
 const toolPermissions = z.record(z.string().min(1).max(128), z.enum(["allow", "ask", "off"]));
 const browserProfile = z.enum(["shared", "own"]);
+const browserPlace = z.string().min(1).max(32).nullable();
 
 export const createBotSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
@@ -21,6 +22,7 @@ export const createBotSchema = z.object({
   autonomy: z.enum(AUTONOMY_LEVELS).optional(),
   yoloByDefault: z.boolean().optional(),
   browserProfile: browserProfile.optional(),
+  browserPlace: browserPlace.optional(),
   skillIds: z.array(z.string()).max(200).optional(),
   connectionIds: z.array(z.string()).max(100).optional(),
   guestIds: z.array(z.number().int().positive()).max(50).optional(),
@@ -37,6 +39,7 @@ export const updateBotSchema = z.object({
   autonomy: z.enum(AUTONOMY_LEVELS).optional(),
   yoloByDefault: z.boolean().optional(),
   browserProfile: browserProfile.optional(),
+  browserPlace: browserPlace.optional(),
   skillIds: z.array(z.string()).max(200).optional(),
   connectionIds: z.array(z.string()).max(100).optional(),
   guestIds: z.array(z.number().int().positive()).max(50).optional(),

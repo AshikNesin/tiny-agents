@@ -35,6 +35,7 @@ export interface BotData {
   pinnedAt: Date | null;
   isDefault: boolean;
   browserProfile: BrowserProfile;
+  browserPlace: string | null;
   createdAt: Date;
   updatedAt: Date;
   toolPermissions: Record<string, ToolPermission>;
@@ -60,6 +61,7 @@ export interface BotCreateBody {
   autonomy?: Autonomy;
   yoloByDefault?: boolean;
   browserProfile?: BrowserProfile;
+  browserPlace?: string | null;
 }
 
 export type BotUpdateBody = Partial<BotCreateBody>;

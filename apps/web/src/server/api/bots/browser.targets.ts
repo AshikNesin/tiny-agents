@@ -7,9 +7,33 @@ export function ownBrowserProfile(botId: string): string {
   return `bot-${botId}`;
 }
 
-export function browserTargetForBot(bot: { id: string; browserProfile: string }): BrowserTarget {
+export function placedBrowserProfile(placeId: string, botId: string): string {
+  return `at-${placeId}--${botId}`;
+}
+
+export interface PlacedProfile {
+  placeId: string;
+  botId: string;
+}
+
+export function readPlacedProfile(profile: string): PlacedProfile | undefined {
+  const [, placeId, botId] = /^at-(.+?)--(.+)$/.exec(profile) ?? [];
+  return placeId && botId ? { placeId, botId } : undefined;
+}
+
+export function serverProfileOf(bot: { id: string; browserProfile: string }): string {
+  return bot.browserProfile === "own" ? ownBrowserProfile(bot.id) : SHARED_BROWSER_PROFILE;
+}
+
+export function browserTargetForBot(bot: {
+  id: string;
+  browserProfile: string;
+  browserPlace: string | null;
+}): BrowserTarget {
   return {
-    profile: bot.browserProfile === "own" ? ownBrowserProfile(bot.id) : SHARED_BROWSER_PROFILE,
+    profile: bot.browserPlace
+      ? placedBrowserProfile(bot.browserPlace, bot.id)
+      : serverProfileOf(bot),
     tab: bot.id,
   };
 }

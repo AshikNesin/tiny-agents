@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>tiny-agents</title>
+    <link rel="stylesheet" href="panel.css" />
+    <script type="module" src="panel.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>tiny-agents</h1>
+      <span id="status" role="status"></span>
+    </header>
+    <p id="problem" role="alert" hidden></p>
+
+    <form id="pairing" hidden>
+      <label for="link">Pairing link</label>
+      <input id="link" type="url" autocomplete="off" placeholder="https://…#pair=…" required />
+      <p class="note">Make one in tiny-agents: Settings, My Chrome, Connect a Chrome.</p>
+      <button type="submit" class="main">Connect</button>
+    </form>
+
+    <main id="paired" hidden>
+      <label class="switch">
+        <span>
+          Let bots use this Chrome
+          <small id="server"></small>
+        </span>
+        <input id="on" type="checkbox" role="switch" />
+      </label>
+      <section aria-label="Bots at work">
+        <ul id="bots"></ul>
+        <button id="stop" type="button" hidden>Stop all bots</button>
+      </section>
+      <form id="blocking">
+        <label for="sites">Sites bots can't open</label>
+        <textarea id="sites" rows="3" placeholder="mybank.com"></textarea>
+        <p class="note">One per line. Covers the site's subdomains too.</p>
+        <button type="submit">Save</button>
+        <span id="saved" role="status"></span>
+      </form>
+      <button id="unpair" type="button" class="quiet">Disconnect from this server</button>
+    </main>
+  </body>
+</html>

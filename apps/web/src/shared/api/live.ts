@@ -62,6 +62,7 @@ export interface BrowserStatus extends OpenFields {
   mode: "vnc" | "headless" | null;
   scale: number | null;
   takeover: string | null;
+  place: { label: string; hint: string | null } | null;
 }
 
 export interface ComputerStatus extends OpenFields {

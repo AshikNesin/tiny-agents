@@ -64,6 +64,7 @@ function bot(id: string, name: string): Bot {
     pinnedAt: null,
     isDefault: false,
     browserProfile: "shared",
+    browserPlace: null,
     createdAt: FIXED_NOW,
     updatedAt: FIXED_NOW,
     toolPermissions: {},

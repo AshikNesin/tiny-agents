@@ -50,7 +50,7 @@ export interface LiveSessionsOptions<U extends LiveSurface, S extends LiveEntry>
   idleMs: number;
   humanDriverWaitMs: number;
   launch(profile: string, onPhase: (phase: LivePhase) => void): Promise<U>;
-  enter(surface: U, base: LiveEntry): S;
+  enter(surface: U, base: LiveEntry, profile: string): S;
   surfaceOf(entry: S): U;
   wipe(profile: string): Promise<void>;
   checkProfile?(profile: string): void;
@@ -249,11 +249,15 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
             }
             throw new Error(options.closedWhileOpening);
           }
-          const opened = options.enter(surface, {
-            driver: "agent",
-            lastActivity: clock.now(),
-            idleMs: options.idleMs,
-          });
+          const opened = options.enter(
+            surface,
+            {
+              driver: "agent",
+              lastActivity: clock.now(),
+              idleMs: options.idleMs,
+            },
+            profile,
+          );
           live.set(profile, opened);
           openErrors.delete(profile);
           surface.onDisconnect?.(() => drop(profile, opened));

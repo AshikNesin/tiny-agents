@@ -69,6 +69,10 @@
   },
   {
     "method": "DELETE",
+    "path": "/api/v1/own-chrome/:id"
+  },
+  {
+    "method": "DELETE",
     "path": "/api/v1/passkey/:id"
   },
   {
@@ -358,6 +362,14 @@
   {
     "method": "GET",
     "path": "/api/v1/options"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/own-chrome"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/own-chrome/extension.zip"
   },
   {
     "method": "GET",
@@ -786,6 +798,18 @@
   {
     "method": "POST",
     "path": "/api/v1/observability/test"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/own-chrome/pair"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/own-chrome/pairing"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/own-chrome/ticket"
   },
   {
     "method": "POST",

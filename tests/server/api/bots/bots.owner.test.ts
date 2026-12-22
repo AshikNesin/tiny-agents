@@ -27,6 +27,7 @@ async function seed() {
       modelId: "m",
       conversationId: String(chat),
       browserProfile: "own",
+      browserPlace: null,
     })
     .returning();
   botIds.push(bot!.id);
@@ -54,6 +55,7 @@ describe("conversationOwner", () => {
       name: bot.name,
       modelId: "m",
       browserProfile: "own",
+      browserPlace: null,
       memoryEnabled: true,
       shared: false,
     };

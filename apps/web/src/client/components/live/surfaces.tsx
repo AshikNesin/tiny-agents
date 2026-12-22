@@ -50,26 +50,35 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     },
     startFailed: "Failed to open the browser",
     resetCopy: (status) =>
-      status?.profile !== "own"
+      status?.place
         ? {
             confirm: {
-              title: "Reset the shared browser?",
-              description:
-                "This closes the browser that every bot on the shared profile uses and deletes its cookies and logins, so all of those bots are signed out of every site.",
-              confirmLabel: "Reset",
-              destructive: true,
+              title: "Close this bot's tabs?",
+              description: `This closes the tabs the bot opened in ${status.place.label}. Your own tabs and logins stay.`,
+              confirmLabel: "Close tabs",
             },
-            done: "Shared browser wiped; the next session starts fresh.",
+            done: "The bot's tabs are closed.",
           }
-        : {
-            confirm: {
-              title: "Reset this bot's browser?",
-              description: "This closes the browser and deletes its cookies and logins.",
-              confirmLabel: "Reset",
-              destructive: true,
+        : status?.profile !== "own"
+          ? {
+              confirm: {
+                title: "Reset the shared browser?",
+                description:
+                  "This closes the browser that every bot on the shared profile uses and deletes its cookies and logins, so all of those bots are signed out of every site.",
+                confirmLabel: "Reset",
+                destructive: true,
+              },
+              done: "Shared browser wiped; the next session starts fresh.",
+            }
+          : {
+              confirm: {
+                title: "Reset this bot's browser?",
+                description: "This closes the browser and deletes its cookies and logins.",
+                confirmLabel: "Reset",
+                destructive: true,
+              },
+              done: "Browser profile wiped; the next session starts fresh.",
             },
-            done: "Browser profile wiped; the next session starts fresh.",
-          },
     mode: (status) => (status.active ? (status.mode ?? "headless") : null),
     headlessDetail: (status) => (status.url ? { text: status.url, testId: "browser-url" } : null),
     takeTitle: (bot) => `Click and type in the browser yourself. ${bot} waits.`,
@@ -77,7 +86,9 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     takeover: { done: "I'm done", note: "It waits until you press I'm done." },
     openPage: {
       to: (status, bot) =>
-        `/browser?profile=${encodeURIComponent(status?.profile !== "own" ? "shared" : `bot-${bot.id}`)}`,
+        status?.place
+          ? "/settings/own-chrome"
+          : `/browser?profile=${encodeURIComponent(status?.profile !== "own" ? "shared" : `bot-${bot.id}`)}`,
       label: "Open in the Browser page",
       forGuests: false,
     },
@@ -91,9 +102,12 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     connecting: "Connecting to the browser…",
     headless: {
       title: "No live view for this browser.",
-      note: (bot) => (
+      note: (bot, status) => (
         <SettingsLinkedText
-          text={`${bot} is using a headless browser on this server. Turn on Sandbox in Settings → Features to watch it and take control.`}
+          text={
+            status.place?.hint ??
+            `${bot} is using a headless browser on this server. Turn on Sandbox in Settings → Features to watch it and take control.`
+          }
         />
       ),
     },
