@@ -6,6 +6,7 @@ import type { ProblemState } from "../../../shared/machines/self-heal";
 import type { WorkerReport } from "../../../shared/api/handoff-result";
 import type { OwnerVerdict } from "../../../shared/api/self-heal";
 import { db, problemFixes, problems, type ProblemFixRow, type ProblemRow } from "../../db";
+import { workerReportShape } from "../t3code/handoffs.store";
 import { newestSamples, type Pending, type Sample } from "./self-heal.catch";
 
 const HOUR_MS = 60 * 60_000;
@@ -27,20 +28,11 @@ const sampleSchema: z.ZodType<Sample> = z.object({
   fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
 });
 
-const reportSchema: z.ZodType<WorkerReport> = z.object({
-  status: z.enum(["done", "failed", "needs_user"]),
-  summary: z.string(),
-  question: z.string().optional(),
-  threads: z.array(z.object({ link: z.string(), threadId: z.string() })),
-  pullRequests: z.array(z.object({ url: z.string(), merged: z.boolean() })),
-  checks: z.array(z.object({ command: z.string(), passed: z.boolean() })),
-});
-
 export const samplesOf = (row: ProblemRow): Sample[] =>
   parseJson("self-heal samples", row.samples, z.array(sampleSchema));
 
 export const reportOf = (fix: ProblemFixRow): WorkerReport | undefined =>
-  fix.report === null ? undefined : parseJson("self-heal report", fix.report, reportSchema);
+  fix.report === null ? undefined : parseJson("self-heal report", fix.report, workerReportShape);
 
 export const titleOf = (row: ProblemRow): string => row.title ?? row.message.slice(0, 90);
 

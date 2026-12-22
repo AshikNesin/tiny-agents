@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
 import type { Notification } from "@groot/core/notification/notifier";
 import { sanitizePeerText } from "@tiny-agents/agent";
-import type { OrchestratorOutput } from "@tiny-agents/t3code";
 import type {
   HandoffVerification,
   PullFacts,
@@ -29,7 +28,9 @@ import {
   type OwedReply,
   type Settlement,
 } from "./handoffs.store";
+import { followRun } from "./handoffs.follow";
 import {
+  pastDeadline,
   RUN_DEADLINE_MS,
   RUN_DEADLINE_TEXT,
   verifyReport,
@@ -80,17 +81,6 @@ function voiceOf(handoff: Pick<HandoffRow, "worker" | "workerNote">): Voice {
 function clipped(text: string, rest = "the rest is in T3 Code"): string {
   const clean = sanitizePeerText(text);
   return clean.length > SUMMARY_MAX ? `${clean.slice(0, SUMMARY_MAX).trimEnd()}… (${rest})` : clean;
-}
-
-function reportOfOutput(output: OrchestratorOutput): WorkerReport {
-  return {
-    status: output.status,
-    summary: output.summary,
-    ...(output.question?.trim() ? { question: output.question.trim() } : {}),
-    threads: output.threads,
-    pullRequests: output.pullRequests,
-    checks: output.checks ?? [],
-  };
 }
 
 const CI_TEXT: Record<PullFacts["ci"], string> = {
@@ -229,9 +219,6 @@ async function pathOf(handoff: HandoffRow): Promise<string> {
     : `/chats/${encodeURIComponent(handoff.botId)}`;
 }
 
-const pastDeadline = (run: HandoffRunRow) =>
-  Date.now() - run.createdAt.getTime() >= RUN_DEADLINE_MS;
-
 export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
   let stopped = false;
   let running: Promise<void> | undefined;
@@ -261,7 +248,7 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
   }
 
   async function check(run: HandoffRunRow, handoff: HandoffRow, report: WorkerReport) {
-    const late = pastDeadline(run);
+    const late = pastDeadline(run.createdAt, new Date());
     const before = verificationOf(handoff);
     const held = run.report !== null && before?.state === "checking";
     if (held && !late && Date.now() - before.checkedAt < recheckMs) return;
@@ -283,7 +270,10 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
 
   async function advance({ run, handoff }: OpenRun) {
     if (run.kind === "cancel") {
-      if (pastDeadline(run) || (await t3code().ended(run.threadId, run.runId))) {
+      if (
+        pastDeadline(run.createdAt, new Date()) ||
+        (await t3code().ended(run.threadId, run.runId))
+      ) {
         if (settleStop(run.id)) announcePluginChange({ type: "tasks.changed" });
       }
       return;
@@ -291,25 +281,25 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
     const held = reportOf(run);
     if (held) return check(run, handoff, held);
     if (run.worker === "sandbox") return deps.sandbox?.advance(handoff.id);
-    const late = pastDeadline(run);
-    const reading = await t3code()
-      .read(run.threadId, run.runId)
-      .catch((error: unknown) => {
-        if (late) return { state: "waiting" } as const;
+    const now = new Date();
+    const news = await followRun({ ...run, startedAt: run.createdAt }, now).catch(
+      (error: unknown) => {
+        if (pastDeadline(run.createdAt, now)) return { state: "no_answer" } as const;
         throw error;
-      });
-    if (reading.state === "output") return check(run, handoff, reportOfOutput(reading.output));
-    if (reading.state === "lost") {
+      },
+    );
+    if (news.state === "waiting") return;
+    if (news.state === "report") return check(run, handoff, news.report);
+    if (news.state === "lost") {
       return settle(run.id, {
         status: "failed",
-        summary: reading.note,
+        summary: news.note,
         question: null,
         report: null,
         verification: null,
-        reply: noteReply(handoff, reading.note),
+        reply: noteReply(handoff, news.note),
       });
     }
-    if (!late) return;
     await settle(run.id, {
       status: "needs_user",
       summary: NO_ANSWER,
