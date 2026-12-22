@@ -34,6 +34,7 @@ import type { ErrorReporter } from "@groot/core/errors";
 import type { BackendStatus, CredentialSubmitted } from "../shared/api/vault";
 import type { DictationEngine, DictationModelLoad } from "./api/dictation/dictation.engine";
 import type { LogExport } from "./api/observability/log-export";
+import type { SelfHealLoop } from "./api/self-heal/self-heal.run";
 
 export interface App {
   runtime: AgentRuntime | undefined;
@@ -95,6 +96,7 @@ export interface App {
   imageProcessor?: Promise<ImageProcessor>;
   errorReporter?: ErrorReporter;
   logExport?: LogExport;
+  selfHeal?: SelfHealLoop;
   modelRuntime?: Pick<AgentRuntime, "applyModelConfig">;
   modelListeners: Set<() => void>;
   updatesChannel?: SupervisorChannel;

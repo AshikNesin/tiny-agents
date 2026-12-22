@@ -39,6 +39,7 @@ import { localBrowserPlugin } from "./api/local-browser/local-browser.plugin";
 import { cdpBrowserPlugin } from "./api/cdp-browser/cdp-browser.plugin";
 import { sandboxBrowserPlugin } from "./api/sandbox-browser/sandbox-browser.plugin";
 import { skillsPlugin } from "./api/skills/skills.plugin";
+import { selfHealPlugin } from "./api/self-heal/self-heal.plugin";
 import { tasksPlugin } from "./api/tasks/tasks.plugin";
 import { webPlugin } from "./api/web/web.plugin";
 
@@ -101,6 +102,7 @@ function builtInPlugins(): readonly AppPlugin[] {
     computerPlugin,
     connectionsPlugin,
     assistantsPlugin,
+    selfHealPlugin,
   ];
 }
 

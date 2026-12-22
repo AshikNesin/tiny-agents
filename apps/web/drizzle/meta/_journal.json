@@ -484,6 +484,13 @@
       "when": 1797743230550,
       "tag": "0068_suggestions_from_new_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1797899114867,
+      "tag": "0069_self_heal",
+      "breakpoints": true
     }
   ]
 }

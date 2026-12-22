@@ -20,6 +20,7 @@ const roles = (botDefault: string | null): RolesResponse => ({
     chat_title: unset,
     vision: unset,
     classifier: unset,
+    self_heal: unset,
   },
 });
 

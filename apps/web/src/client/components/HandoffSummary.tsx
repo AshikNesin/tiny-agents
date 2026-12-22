@@ -63,7 +63,7 @@ function workerWords(handoff: CodeHandoff): string | null {
 const LINK =
   "hover:text-foreground inline-flex min-w-0 items-center gap-1 underline-offset-2 hover:underline";
 
-function OutLink({ href, children }: { href: string; children: string }) {
+export function OutLink({ href, children }: { href: string; children: string }) {
   const external = isWebHref(href);
   return (
     <a

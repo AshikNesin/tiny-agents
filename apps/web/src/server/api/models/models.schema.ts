@@ -14,6 +14,7 @@ export const ROLES = [
   "chat_title",
   "vision",
   "classifier",
+  "self_heal",
 ] as const;
 
 const name = z.string().trim().min(1).max(80);

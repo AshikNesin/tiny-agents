@@ -173,6 +173,10 @@
           "classifier": {
             "modelId": null,
             "fallback": true
+          },
+          "self_heal": {
+            "modelId": "test-model",
+            "fallback": true
           }
         }
       }
@@ -206,6 +210,10 @@
           "classifier": {
             "modelId": null,
             "fallback": true
+          },
+          "self_heal": {
+            "modelId": "test-model",
+            "fallback": true
           }
         }
       }
@@ -238,6 +246,10 @@
           },
           "classifier": {
             "modelId": null,
+            "fallback": true
+          },
+          "self_heal": {
+            "modelId": "test-model",
             "fallback": true
           }
         }

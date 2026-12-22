@@ -110,6 +110,8 @@ describe("notifications routes", () => {
       "run.failed",
       "task.failed",
       "code.needs_you",
+      "self_heal.needs_you",
+      "self_heal.fixed",
       "vault.alert",
     ]);
   });
