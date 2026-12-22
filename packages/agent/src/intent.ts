@@ -1,8 +1,5 @@
 import { Type, type TSchema } from "typebox";
-
-const INTENT_ARG = "intent";
-
-const MAX_INTENT_LENGTH = 160;
+import { INTENT_ARG, MAX_INTENT_LENGTH } from "./wire";
 
 const INTENT_DESCRIPTION =
   "Always set this. One short line, at most 80 characters, telling the owner what this call does and why, in plain words with no code: an imperative like " +
