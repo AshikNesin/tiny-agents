@@ -46,7 +46,9 @@ At runtime the Node entry reads `config.sentry`, which `defaultConfig()` fills
 from the validated `SENTRY_DSN` and `SENTRY_RELEASE`, and initialises
 `@sentry/node` when the DSN is set. The Node bundle bakes the release it
 uploaded under in as the default for `SENTRY_RELEASE`; a runtime value still
-wins. For stack traces to resolve, the runtime release must equal the uploaded
+wins. When the build knew no commit (Coolify gives `SOURCE_COMMIT` only to the
+running container by default), the server names the release from the runtime
+`SOURCE_COMMIT` or `SOURCE_VERSION`. For stack traces to resolve, the runtime release must equal the uploaded
 one, so **set `SENTRY_RELEASE` explicitly in both the build and the runtime
 environment** (for example `groot@$(git rev-parse --short HEAD)` in CI) rather
 than relying on the fallbacks.
