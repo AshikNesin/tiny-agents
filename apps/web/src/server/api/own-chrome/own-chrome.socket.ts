@@ -46,9 +46,8 @@ function accept(socket: WebSocket, { userId, chromeId }: Ticket): void {
     close: () => socket.close(),
   });
   chrome.onClose(holdLiveAccess({ userId }, chrome.close));
-  chrome.onEvent((event) => {
-    if (event.event !== "handBack" || event.driver === undefined) return;
-    handBack(event.driver).catch((error: unknown) =>
+  chrome.onHandBack((driver) => {
+    handBack(driver).catch((error: unknown) =>
       logger.warn({ error }, "Could not hand the owner's Chrome back to the bot"),
     );
   });
