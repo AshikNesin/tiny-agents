@@ -7,6 +7,7 @@ import type { Notification } from "@groot/core/notification/notifier";
 import { registerRedactor } from "@groot/core/notification/scrub";
 import type { ChatMessage, FinishedReply, WaitEvent } from "@tiny-agents/agent";
 import { secretRedactor } from "../../../../packages/agent/src/redact";
+import { STOPPED_BEFORE_REPLY } from "../../../../packages/agent/src/transcript";
 import { watchBot } from "../../../../apps/web/src/server/api/bots/bots.viewers";
 import { conversationOwner } from "../../../../apps/web/src/server/api/bots/bots.owner";
 import {
@@ -38,10 +39,13 @@ const asMessage = (reply: Reply, index: number): ChatMessage => ({
 function fakeRuntime() {
   const fake = createFakeRuntime();
   const starts = new Map<number, number>();
-  let replies: Reply[] = [];
+  let messages: ChatMessage[] = [];
   return Object.assign(fake, {
     setReplies: (next: Reply[]) => {
-      replies = next;
+      messages = next.map(asMessage);
+    },
+    setMessages: (next: ChatMessage[]) => {
+      messages = next;
     },
     wait: (event: WaitEvent) => fake.emitWait(event),
     activity: (busy: boolean, conversation = CONVERSATION) => {
@@ -51,7 +55,6 @@ function fakeRuntime() {
       }
       const startedAt = starts.get(conversation);
       starts.delete(conversation);
-      const messages = replies.map(asMessage);
       void runNotificationsStep(lastNotifier!).run({
         conversationId: conversation,
         chat: async () => ({ messages, busy: false, queued: [] }),
@@ -364,6 +367,54 @@ describe("run notifications", () => {
       message: "429 rate limited",
       path: `/chats/${botId}`,
     });
+  });
+
+  it("push a failure that ended the turn before the bot wrote anything", async () => {
+    const runtime = fakeRuntime();
+    const notifier = fakeNotifier();
+    wiring = startNotifications(runtime, notifier);
+    const earlier = Date.now() - 60_000;
+    runtime.activity(true);
+    runtime.setMessages([
+      { id: "u1", role: "user", text: "hello", status: "done", createdAt: earlier },
+      asMessage({ text: "Hi there.", createdAt: earlier + 1 }, 1),
+      {
+        id: "u2",
+        role: "user",
+        text: "and now?",
+        status: "unanswered",
+        error: "401 invalid api key",
+        createdAt: Date.now() + 1,
+      },
+    ]);
+    runtime.activity(false);
+    await until(() => notifier.sent.length === 1, "failed push");
+    expect(notifier.sent[0]).toMatchObject({
+      event: "run.failed",
+      title: "⚠️ Ops bot: reply failed",
+      message: "401 invalid api key",
+      path: `/chats/${botId}`,
+    });
+  });
+
+  it("stay quiet when the owner stopped the turn before any reply", async () => {
+    const runtime = fakeRuntime();
+    const notifier = fakeNotifier();
+    wiring = startNotifications(runtime, notifier);
+    runtime.activity(true);
+    runtime.setMessages([
+      {
+        id: "u1",
+        role: "user",
+        text: "never mind",
+        status: "unanswered",
+        error: STOPPED_BEFORE_REPLY,
+        createdAt: Date.now() + 1,
+      },
+    ]);
+    runtime.activity(false);
+    await settle();
+    expect(notifier.sent).toHaveLength(0);
   });
 
   it("stay quiet while the chat is open", async () => {

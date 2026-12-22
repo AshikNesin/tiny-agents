@@ -4,6 +4,7 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { registerRedactor } from "@groot/core/notification/scrub";
 import {
   finishedReplyOf,
+  lastTurnOf,
   secretRedactor,
   type AgentRuntime,
   type WaitEvent,
@@ -155,6 +156,11 @@ export function runNotificationsStep(notifier: Notifier = notificationService): 
         notifier.notify(botMessage(bot, fresh.at(-1)?.createdAt ?? startedAt, sent));
       }
       if (behind.kind !== "chat") return;
+      const turn = lastTurnOf(state);
+      if (turn.status === "failed" && turn.message.role === "user") {
+        notifier.notify(runFailed(bot, turn.message.createdAt, turn.error));
+        return;
+      }
       const last = state.messages.findLast((message) => message.role === "assistant");
       const reply = last ? finishedReplyOf(last) : undefined;
       if (!reply || reply.createdAt < startedAt) return;
