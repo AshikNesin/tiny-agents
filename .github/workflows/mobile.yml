@@ -52,7 +52,9 @@ jobs:
 
   android:
     name: Android
-    runs-on: tiny-ci
+    # Robolectric's native runtime has no Linux arm64 build, and tiny-ci can hand out arm64
+    # machines, where every Robolectric test fails. instabox-medium is x64.
+    runs-on: instabox-medium
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
