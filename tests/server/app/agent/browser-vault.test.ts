@@ -91,6 +91,8 @@ function loginBroker(options: { totp?: boolean } = {}): VaultBroker & {
     origin: string;
     value: string;
     allowedHosts: string[];
+    username?: string;
+    inject?: VaultSaveInput["inject"];
   }[];
 } {
   const item: VaultItemMeta = {
@@ -112,6 +114,8 @@ function loginBroker(options: { totp?: boolean } = {}): VaultBroker & {
     origin: string;
     value: string;
     allowedHosts: string[];
+    username?: string;
+    inject?: VaultSaveInput["inject"];
   }[] = [];
   const plan = async (use: VaultUse) =>
     item.origins.includes(use.target)
@@ -156,6 +160,8 @@ function loginBroker(options: { totp?: boolean } = {}): VaultBroker & {
         origin: input.origin,
         value: input.value.reveal(),
         allowedHosts,
+        username: input.username,
+        inject: input.inject,
       });
       return {
         handle: input.handle,
@@ -605,6 +611,63 @@ describe("browser_save_secret", () => {
     expect(await until(() => result(events), "result")).toContain('Handle "github" already exists');
     expect(broker.saved).toEqual([]);
     expect(runtime.pendingApprovals(ref)).toBe(0);
+  }, 20_000);
+
+  it("refuses a header name that cannot be sent before asking the owner", async () => {
+    const page = fakePage("https://dashboard.stripe.com");
+    const { runtime, ref, events, broker } = await open(page, [
+      [
+        "browser_save_secret",
+        { handle: "stripe-key", label: "Stripe", ref: "e2", inject: { name: "X Api Key" } },
+      ],
+    ]);
+    await runtime.submit(ref, { requestId: "r1", text: "save" });
+    expect(await until(() => result(events), "result")).toContain(
+      "Header name may contain only letters, digits and dashes.",
+    );
+    expect(runtime.pendingApprovals(ref)).toBe(0);
+    expect(broker.saved).toEqual([]);
+  }, 20_000);
+
+  it("shows and saves the username and header the owner approved", async () => {
+    const page = fakePage("https://dashboard.stripe.com");
+    const { runtime, ref, events, broker } = await open(page, [
+      [
+        "browser_save_secret",
+        {
+          handle: " Stripe-Key ",
+          label: "Stripe   key",
+          clipboard: true,
+          username: " kim ",
+          inject: { name: " X-Api-Key " },
+        },
+      ],
+    ]);
+    await runtime.submit(ref, { requestId: "r1", text: "save" });
+    const waiting = await until(() => {
+      const call = lastCall(events, "browser_save_secret");
+      return call?.status === "awaiting_approval" ? call : undefined;
+    }, "save approval");
+    expect(waiting.vault).toMatchObject({
+      handle: "stripe-key",
+      label: "Stripe key",
+      username: "kim",
+      hosts: ["dashboard.stripe.com"],
+    });
+    await runtime.decideApproval(ref, waiting.taskId!, "approved");
+    await until(() => result(events), "result");
+    expect(broker.saved).toMatchObject([
+      {
+        handle: "stripe-key",
+        label: "Stripe key",
+        username: "kim",
+        inject: { as: "header", name: "X-Api-Key", format: "{value}" },
+        allowedHosts: ["dashboard.stripe.com"],
+      },
+    ]);
+    expect(page.state.captured).toEqual([
+      { origin: "https://dashboard.stripe.com", clipboard: true },
+    ]);
   }, 20_000);
 
   it("refuses when the page moves to another origin before capture", async () => {
