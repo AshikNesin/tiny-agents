@@ -120,7 +120,10 @@ function BotRow({
           <span className="truncate">{bot.name}</span>
           {bot.isDefault && <DefaultBotMark />}
           {pinned && (
-            <Pin aria-label="Pinned" className="text-muted-foreground/60 size-3 shrink-0" />
+            <Pin
+              aria-label="Pinned"
+              className="text-muted-foreground/60 size-3 shrink-0 rotate-45"
+            />
           )}
         </span>
         {preview && (
