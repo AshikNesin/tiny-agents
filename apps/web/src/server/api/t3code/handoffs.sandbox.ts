@@ -1,5 +1,5 @@
 import { logger } from "@groot/core/logger";
-import type { AgentRuntime } from "@tiny-agents/agent";
+import { lastTurnOf, type AgentRuntime } from "@tiny-agents/agent";
 import type { Channel } from "@tiny-agents/plugin";
 import type { SandboxConnection } from "@tiny-agents/sandbox";
 import type { WorkerReport } from "../../../shared/api/handoff-result";
@@ -307,13 +307,15 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
     }
   }
 
-  async function wordsOf(conversationId: string | null): Promise<string> {
+  async function wordsOf(conversationId: string | null, cutShort: boolean): Promise<string> {
     if (!conversationId) return "";
     const state = await deps.runtime.readChat(Number(conversationId));
+    const turn = cutShort ? { status: "none" as const } : lastTurnOf(state);
     const last = state.messages.findLast(
       (message) => message.role === "assistant" && message.status !== "streaming",
     );
-    const text = last?.text.trim() ?? "";
+    const text =
+      turn.status === "failed" ? `The model failed: ${turn.error}` : (last?.text.trim() ?? "");
     return text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX).trimEnd()}…` : text;
   }
 
@@ -373,7 +375,7 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
     const startedAt = sandbox.workStartedAt?.getTime() ?? 0;
     const timedOut = Date.now() - startedAt >= workLimitMs;
     try {
-      const words = await wordsOf(sandbox.conversationId);
+      const words = await wordsOf(sandbox.conversationId, timedOut);
       const probe = await sh(connection, probeScript(handoffId), GIT_TIMEOUT_MS);
       const command = checkCommandOf(probe.stdout);
       let check: CheckRun | null = null;

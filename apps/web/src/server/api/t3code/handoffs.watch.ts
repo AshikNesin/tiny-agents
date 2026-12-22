@@ -207,7 +207,12 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
     if (after.status === "done" || after.status === "failed" || after.status === "needs_user") {
       deps.notify(
         codeUpdate(
-          { id: after.id, title: after.title, path: await pathOf(after) },
+          {
+            id: after.id,
+            title: after.title,
+            path: await pathOf(after),
+            from: workerOf(after).voice(after).from,
+          },
           after.status,
           after.status === "needs_user"
             ? (after.question ?? undefined)

@@ -418,15 +418,16 @@ export function botMessage(bot: BotRef, replyAt: number, sent: readonly string[]
 export type CodeUpdateKind = "done" | "failed" | "needs_user";
 
 export function codeUpdate(
-  handoff: { id: string; title: string; path: string },
+  handoff: { id: string; title: string; path: string; from: string },
   kind: CodeUpdateKind,
   text: string | undefined,
   at: number | string,
 ): Notification {
+  const from = handoff.from.charAt(0).toUpperCase() + handoff.from.slice(1);
   const title = {
-    done: `✅ T3 Code finished ${handoff.title}`,
-    failed: `⚠️ T3 Code could not finish ${handoff.title}`,
-    needs_user: `✋ T3 Code needs you on ${handoff.title}`,
+    done: `✅ ${from} finished ${handoff.title}`,
+    failed: `⚠️ ${from} could not finish ${handoff.title}`,
+    needs_user: `✋ ${from} needs you on ${handoff.title}`,
   }[kind];
   return {
     event: kind === "needs_user" ? "code.needs_you" : "code.update",
