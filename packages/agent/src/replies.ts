@@ -43,7 +43,8 @@ export function finishedReplyOf(message: ChatMessage): FinishedReply | undefined
 }
 
 export type LastTurn =
-  | { status: "none" | "stopped" }
+  | { status: "none" }
+  | { status: "stopped" }
   | { status: "failed"; error: string; message: ChatMessage; nextWaits: boolean }
   | { status: "replied"; message: ChatMessage };
 
