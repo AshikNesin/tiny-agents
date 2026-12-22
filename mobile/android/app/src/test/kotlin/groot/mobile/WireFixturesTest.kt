@@ -380,9 +380,9 @@ class WireFixturesTest {
             "get-bots-id" to setOf(
                 "$.isDefault", "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
                 "$.memoryCapturedThrough", "$.memoryTidiedAt", "$.updatedAt",
-                "$.autoReview", "$.yoloByDefault", "$.toolPermissions",
+                "$.autoReview", "$.browserPlace", "$.yoloByDefault", "$.toolPermissions",
             ),
-            "get-bots-id-browser" to setOf("$.profile"),
+            "get-bots-id-browser" to setOf("$.place", "$.profile"),
             "get-bots-id-computer" to setOf("$.profile"),
             "get-bots-id-stream" to setOf("$.state.cursor", "$.state.messages[].posted"),
             "get-browser" to setOf("$.browsers[].bots[].id"),
