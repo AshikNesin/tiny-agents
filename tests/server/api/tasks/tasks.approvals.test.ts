@@ -7,10 +7,10 @@ import {
   createTask,
   recordTaskWork,
 } from "../../../../apps/web/src/server/api/tasks/tasks.service";
+import type { TasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.host";
 import {
   decideTaskApproval,
   taskApprovalIntent,
-  type TasksHost,
 } from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import {
   closeAppRuntime,

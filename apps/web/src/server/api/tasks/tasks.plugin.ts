@@ -4,12 +4,12 @@ import { definePlugin } from "@tiny-agents/plugin";
 import { onRoutineHealth } from "../bots/bots.events";
 import type { AppPlugin } from "../../plugins";
 import { registerCheckinJobs, scheduleCheckins } from "./tasks.checkin";
-import { watchHookRouter } from "./tasks.hooks";
+import { setTasksHost } from "./tasks.host";
 import tasksRoutes from "./tasks.routes";
 import { taskStore } from "./tasks.store";
+import { watchHookRouter } from "./tasks.watch";
 import {
   routineHealthChanged,
-  setTasksHost,
   settleTask,
   settleUnsettled,
   taskContext,

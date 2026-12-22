@@ -14,8 +14,9 @@ import {
   taskApprovalSchema,
   updateTaskSchema,
 } from "./tasks.schema";
-import { makeWatchHook } from "./tasks.hooks";
+import { tasksHost } from "./tasks.host";
 import { viewTask, viewTasks } from "./tasks.view";
+import { makeWatchHook, watchHookState } from "./tasks.watch";
 import {
   answerTaskQuestions,
   decideTaskApproval,
@@ -30,8 +31,6 @@ import {
   replyToTask,
   stopTask,
   startSuggested,
-  tasksHost,
-  watchHookState,
   withdrawTaskMessage,
 } from "./tasks.work";
 import { taskEndpoints as E, taskStreams as S } from "../../../shared/api/tasks";
