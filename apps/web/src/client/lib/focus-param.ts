@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { isWaitFocus } from "../../shared/app-links";
 
-const FOCUS = /^(approval|question|takeover|credentials):\d+$/;
 const WAIT_MS = 10_000;
 
 export function useFocusParam(): void {
@@ -15,7 +15,7 @@ export function useFocusParam(): void {
       next.delete("focus");
       setSearchParams(next, { replace: true });
     };
-    if (!FOCUS.test(focus)) {
+    if (!isWaitFocus(focus)) {
       clear();
       return;
     }

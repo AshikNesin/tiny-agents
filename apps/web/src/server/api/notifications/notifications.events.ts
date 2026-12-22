@@ -1,3 +1,4 @@
+import { chatPath, taskPath, waitFocus, workPath } from "../../../shared/app-links";
 import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import type {
   Notification,
@@ -137,10 +138,8 @@ export interface BotRef {
   taskId?: string;
 }
 
-const chatPath = (bot: BotRef, focus?: string) =>
-  bot.taskId
-    ? `/tasks/${encodeURIComponent(bot.taskId)}`
-    : `/chats/${encodeURIComponent(bot.id)}${focus ? `?focus=${encodeURIComponent(focus)}` : ""}`;
+const pathOf = (bot: BotRef, focus?: string) =>
+  workPath({ taskId: bot.taskId, botId: bot.id }, focus);
 
 export const waitKey = (kind: "approval" | "question", conversation: number, task: number) =>
   `${kind}:${conversation}:${task}`;
@@ -194,7 +193,7 @@ export function approvalRequested(
       ? `Wants to use ${subject} (${tool}). Open the chat to approve or deny.`
       : `Wants to run ${tool}. Open the chat to approve or deny.`,
     ...ttlUntil(options.expiresAt),
-    path: chatPath(bot, `approval:${task}`),
+    path: pathOf(bot, waitFocus("approval", task)),
     urlTitle: "Open approval",
     priority: 1,
     dedupeKey: waitKey("approval", bot.conversationId, task),
@@ -210,7 +209,7 @@ export function takeoverRequested(bot: BotRef, task: number, reason?: string): N
     category: "needs_input",
     title: `✋ ${bot.name} needs you on the computer`,
     message: `${scrubText(reason, 160) ?? "Take over the computer"}. Open the chat to take control.`,
-    path: chatPath(bot, `takeover:${task}`),
+    path: pathOf(bot, waitFocus("takeover", task)),
     urlTitle: "Open chat",
     priority: 1,
     dedupeKey: waitKey("approval", bot.conversationId, task),
@@ -245,7 +244,7 @@ export function questionAsked(bot: BotRef, task: number, preview?: string): Noti
     category: "needs_input",
     title: `❓ ${bot.name} has a question`,
     message: scrubText(preview) ?? "Open the chat to answer.",
-    path: chatPath(bot, `question:${task}`),
+    path: pathOf(bot, waitFocus("question", task)),
     urlTitle: "Answer",
     priority: 1,
     dedupeKey: waitKey("question", bot.conversationId, task),
@@ -266,7 +265,7 @@ export function inputReminder(
     category: "needs_input",
     title: `⏰ ${bot.name} is still waiting`,
     message: `${kind === "approval" ? "An approval" : "A question"} has been waiting for ${minutes} min.`,
-    path: chatPath(bot, `${kind}:${task}`),
+    path: pathOf(bot, waitFocus(kind, task)),
     urlTitle: kind === "approval" ? "Open approval" : "Answer",
     priority: 1,
     dedupeKey: `reminder:${waitKey(kind, bot.conversationId, task)}`,
@@ -289,7 +288,7 @@ export function routineMessage(run: RoutineRunRef, text?: string | null): Notifi
     category: "notify",
     title: run.routineName,
     message: preview ? `${run.bot.name}: ${preview}` : `${run.bot.name} sent you a message.`,
-    path: `/chats/${encodeURIComponent(run.bot.id)}`,
+    path: chatPath(run.bot.id),
     urlTitle: "Open chat",
     priority: -1,
     ttlSeconds: 24 * 60 * 60,
@@ -329,7 +328,7 @@ export function taskUpdate(
     category: "notify",
     title: ready ? `✅ ${task.botName}: ${task.title}` : `⚠️ ${task.botName}: ${task.title}`,
     message: scrubText(outcome.text) ?? (ready ? "Ready for review." : "It went wrong."),
-    path: `/tasks/${encodeURIComponent(task.id)}`,
+    path: taskPath(task.id),
     urlTitle: "Open task",
     priority: ready ? -1 : 0,
     dedupeKey: `task:${task.id}:${outcome.kind}:${outcome.key}`,
@@ -375,7 +374,7 @@ export function runFailed(bot: BotRef, replyAt: number, error?: string): Notific
     category: "notify",
     title: `⚠️ ${bot.name}: reply failed`,
     message: scrubText(error) ?? "The model returned an error.",
-    path: chatPath(bot),
+    path: pathOf(bot),
     urlTitle: "Open chat",
     priority: 0,
     dedupeKey: `run-failed:${bot.conversationId}:${replyAt}`,
@@ -394,7 +393,7 @@ export function runLongDone(
     category: "notify",
     title: `✅ ${bot.name} finished`,
     message: scrubText(text) ?? `Done after ${minutes} min.`,
-    path: chatPath(bot),
+    path: pathOf(bot),
     urlTitle: "Open chat",
     priority: -1,
     dedupeKey: `long-done:${bot.conversationId}:${replyAt}`,
@@ -408,7 +407,7 @@ export function botMessage(bot: BotRef, replyAt: number, sent: readonly string[]
     category: "notify",
     title: `💬 ${bot.name}`,
     message: scrubText(sent.join("\n\n")) ?? `${bot.name} sent you a message.`,
-    path: chatPath(bot),
+    path: pathOf(bot),
     urlTitle: "Open chat",
     priority: 0,
     dedupeKey: `bot-message:${bot.conversationId}:${replyAt}`,
