@@ -24,7 +24,7 @@ import { agentDbPath, appEnv, applyGeneratedSecrets, applySavedOrigin, fauxMode 
 import { createWebApp, registerJobHandlers } from "./app";
 import { app as appRoot } from "./app-root";
 import { applyDatabaseDefaults, openNodeAppDatabase } from "./db/open";
-import { createLifecycle } from "./lifecycle";
+import { createCrashExit, createLifecycle } from "./lifecycle";
 import { startNotifications, notifyVaultAlert } from "./api/notifications/notifications.wiring";
 import { extractionSweep } from "./api/uploads/uploads.extraction";
 import { systemStarted } from "./api/notifications/notifications.events";
@@ -56,7 +56,7 @@ applyGeneratedSecrets();
 applySavedOrigin();
 
 bootstrap({
-  env: process.env,
+  env: { SENTRY_RELEASE: process.env.SENTRY_RELEASE, ...process.env },
   config: appConfig,
   db: (validated) => openNodeAppDatabase(validated, { besideBundle: here }),
   storage: (validated) => localStorage(uploadsRoot(validated)),
@@ -93,14 +93,14 @@ const app = createWebApp({
 const port = config.app.port;
 const clientRoot = path.resolve(process.cwd(), "apps/web");
 
+const crash = createCrashExit({ log: logger, flush: stopLogExport });
+process.on("uncaughtException", (error) => crash(error, "Uncaught error; shutting down"));
+
 async function openRuntime(turnHooks: AgentHooks): Promise<AgentRuntime> {
   mkdirSync(path.dirname(agentDbPath()), { recursive: true });
   const runtimeOptions = {
     hooks: () => [...pluginHooks(), turnHooks],
-    onFatal: (error: unknown) => {
-      logger.error({ error }, "Agent runtime failed; shutting down");
-      process.exit(1);
-    },
+    onFatal: (error: unknown) => crash(error, "Agent runtime failed; shutting down"),
     onReport: (error: unknown) => {
       logger.warn({ error }, "Agent runtime reported a non-fatal error");
     },
@@ -114,7 +114,7 @@ async function openRuntime(turnHooks: AgentHooks): Promise<AgentRuntime> {
     });
   } catch (error) {
     logger.error({ error }, "Failed to open agent runtime");
-    process.exit(1);
+    throw error;
   }
 }
 
@@ -376,7 +376,4 @@ async function createDevServer(): Promise<http.Server> {
   return server;
 }
 
-main().catch((error: unknown) => {
-  logger.fatal({ err: error }, "Failed to start server");
-  process.exit(1);
-});
+main().catch((error: unknown) => crash(error, "Failed to start server"));

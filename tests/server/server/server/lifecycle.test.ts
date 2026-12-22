@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { createLifecycle, type LifecyclePart } from "../../../../apps/web/src/server/lifecycle";
+import {
+  createCrashExit,
+  createLifecycle,
+  type LifecyclePart,
+} from "../../../../apps/web/src/server/lifecycle";
 
 function harness(options: { stopDeadlineMs?: number } = {}) {
   const log = { info: vi.fn(), warn: vi.fn() };
@@ -164,5 +168,31 @@ describe("lifecycle", () => {
     } finally {
       unhook();
     }
+  });
+});
+
+describe("a crash", () => {
+  it("is logged, then exits once the logs are flushed, even when flushing fails", async () => {
+    const events: string[] = [];
+    let flushed!: () => void;
+    const crash = createCrashExit({
+      log: { fatal: (_context, message) => void events.push(message) },
+      flush: () => new Promise<void>((resolve) => (flushed = resolve)),
+      exit: (code) => void events.push(`exit ${code}`),
+    });
+    crash(new Error("first"), "Runtime failed");
+    crash(new Error("second"), "Uncaught error");
+    await Promise.resolve();
+    expect(events).toEqual(["Runtime failed", "Uncaught error"]);
+    flushed();
+    await vi.waitFor(() => expect(events).toEqual(["Runtime failed", "Uncaught error", "exit 1"]));
+
+    const exit = vi.fn();
+    createCrashExit({
+      log: { fatal: () => undefined },
+      flush: () => Promise.reject(new Error("collector down")),
+      exit,
+    })(new Error("third"), "Runtime failed");
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
   });
 });

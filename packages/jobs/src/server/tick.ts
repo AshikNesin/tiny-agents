@@ -271,6 +271,7 @@ export class JobRunner {
           );
         })
         .catch((error: unknown) => {
+          jobLogger.error({ err: error }, `Job ${job.name} failed after its deadline`);
           reportError(error, { component: "jobs", jobName: job.name, jobId: job.id });
         })
         .then(() => flushJobLogs()),

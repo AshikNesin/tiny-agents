@@ -1,5 +1,11 @@
 import { logger } from "@groot/core/logger";
-import type { AgentHooks, AgentRuntime, ChatState } from "@tiny-agents/agent";
+import {
+  finishedReplyOf,
+  STOPPED_BEFORE_REPLY,
+  type AgentHooks,
+  type AgentRuntime,
+  type ChatState,
+} from "@tiny-agents/agent";
 import type { ListenerEvent, Listeners } from "@tiny-agents/plugin";
 import { conversationOwner, type ConversationOwner } from "./bots.owner";
 import { createDeliveries } from "./bots.delivery";
@@ -74,9 +80,47 @@ function emit<E extends ListenerEvent>(
   }
 }
 
+function failureOf(state: ChatState, startedAt: number): { error: string; model?: string } | null {
+  const newest = state.messages.findLast((message) => message.role !== "marker");
+  if (newest?.role === "user") {
+    if (newest.status !== "unanswered" || newest.error === STOPPED_BEFORE_REPLY) return null;
+    return { error: newest.error || "The model failed." };
+  }
+  if (newest?.role !== "assistant" || newest.createdAt < startedAt) return null;
+  const error = finishedReplyOf(newest)?.error;
+  if (error === undefined) return null;
+  return { error, ...(newest.model ? { model: newest.model } : {}) };
+}
+
+export function logFailedTurnStep(): SettledStep {
+  return {
+    name: "failed turn log",
+    async run({ conversationId, chat, owner, startedAt }) {
+      if (startedAt === undefined) return;
+      const failure = failureOf(await chat(), startedAt);
+      if (!failure) return;
+      const behind = await owner();
+      logger.error(
+        {
+          error: { name: "BotTurnError", message: failure.error },
+          conversationId,
+          conversationKind: behind?.kind,
+          botId: behind?.bot.id,
+          ...(behind?.kind === "task" ? { taskId: behind.taskId } : {}),
+          ...(behind?.kind === "routine" ? { routineId: behind.routineId } : {}),
+          model: failure.model,
+          durationMs: Date.now() - startedAt,
+        },
+        "Bot turn failed",
+      );
+    },
+  };
+}
+
 function settledSteps(runtime: AgentRuntime, options: TurnOptions): SettledStep[] {
   const deliveries = createDeliveries(runtime);
   return [
+    logFailedTurnStep(),
     {
       name: "deliveries",
       run: ({ conversationId, chat }) => deliveries.answer(conversationId, chat),

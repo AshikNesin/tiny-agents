@@ -28,6 +28,7 @@ import {
   type LogRecordExporter,
   type ReadableLogRecord,
 } from "@opentelemetry/sdk-logs";
+import { config } from "@groot/core/config";
 import {
   addLogForwarder,
   getRequestContext,
@@ -114,9 +115,11 @@ function exporterFor(plan: ExportPlan, timeoutMillis?: number): LogRecordExporte
 }
 
 function resourceFor(plan: ExportPlan) {
-  const named = resourceFromAttributes({ "service.name": DEFAULT_SERVICE_NAME }).merge(
-    detectResources({ detectors: [envDetector] }),
-  );
+  const release = config.sentry.release;
+  const named = resourceFromAttributes({
+    "service.name": DEFAULT_SERVICE_NAME,
+    ...(release ? { "service.version": release } : {}),
+  }).merge(detectResources({ detectors: [envDetector] }));
   return plan.source === "settings"
     ? named.merge(resourceFromAttributes({ "service.name": plan.serviceName }))
     : named;

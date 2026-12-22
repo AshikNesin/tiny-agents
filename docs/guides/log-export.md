@@ -40,6 +40,12 @@ the level as severity, every field as an attribute (objects as JSON), an
 `err`/`error` field as `exception.*`, and `requestId` inside a request. When a
 span is active (Sentry tracing), its trace and span ids are attached.
 
+Every log carries the build as `service.version` when the release is known (see
+[Sentry source maps](sentry-source-maps.md)). A bot turn that ends in an error
+is logged as `Bot turn failed`, with the conversation, its kind, the bot and the
+model, wherever the turn ran. A crash is logged as fatal, and the queue is
+flushed before the process exits.
+
 Logs are batched (`BATCH` in
 `apps/web/src/server/api/observability/log-export.ts`). When the collector is
 down, the queue drops the overflow and export backs off (`BACKOFF`, doubling up
