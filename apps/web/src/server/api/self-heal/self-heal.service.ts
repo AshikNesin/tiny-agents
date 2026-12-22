@@ -7,6 +7,7 @@ import type {
   ProblemPlace,
   SelfHealData,
 } from "../../../shared/api/self-heal";
+import { chatPath, taskPath } from "../../../shared/app-links";
 import { fixWaitsForOwner } from "../../../shared/machines/self-heal";
 import type { ProblemFixRow, ProblemRow } from "../../db";
 import { isT3CodeDown, t3code } from "../t3code/t3code.client";
@@ -27,10 +28,10 @@ function seenIn(row: ProblemRow): ProblemPlace[] {
   const places = new Map<string, ProblemPlace>();
   for (const { fields } of samplesOf(row)) {
     if (typeof fields.taskId === "string") {
-      const path = `/tasks/${encodeURIComponent(fields.taskId)}`;
+      const path = taskPath(fields.taskId);
       places.set(path, { label: "Open task", path });
     } else if (typeof fields.botId === "string") {
-      const path = `/chats/${encodeURIComponent(fields.botId)}`;
+      const path = chatPath(fields.botId);
       places.set(path, { label: "Open chat", path });
     }
   }

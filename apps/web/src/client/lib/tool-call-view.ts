@@ -1,3 +1,4 @@
+import { waitFocus } from "../../shared/app-links";
 import type { ChatMessage, ChatToolCall, ChatToolStatus } from "./chat-types";
 
 export type ToolPhase = "pending" | "running" | "waiting" | "done" | "failed";
@@ -86,10 +87,10 @@ function cardOf(call: ChatToolCall, readOnly: boolean): ToolCard | undefined {
 
 function anchorOf(card: ToolCard | undefined, taskId: number | undefined): string | undefined {
   if (taskId === undefined) return undefined;
-  if (card === "approval" || card === "vault-approval") return `approval:${taskId}`;
-  if (card === "question") return `question:${taskId}`;
-  if (card === "takeover") return `takeover:${taskId}`;
-  if (card === "credentials") return `credentials:${taskId}`;
+  if (card === "approval" || card === "vault-approval") return waitFocus("approval", taskId);
+  if (card === "question" || card === "takeover" || card === "credentials") {
+    return waitFocus(card, taskId);
+  }
   return undefined;
 }
 

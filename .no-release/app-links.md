@@ -1,0 +1,1 @@
+Internal refactor: `apps/web/src/shared/app-links.ts` writes the path to a task or a chat and the `focus` value that points at a wait, and reads that value back. Notifications, self-heal, hand-off notices, the tool call view and the chat page use it. No behaviour change.

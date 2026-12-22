@@ -7,6 +7,7 @@ import type {
   PullFacts,
   WorkerReport,
 } from "../../../shared/api/handoff-result";
+import { workPath } from "../../../shared/app-links";
 import { botMessages, db, type HandoffRow, type HandoffRunRow } from "../../db";
 import { submitToBot } from "../bots/bots.conversation";
 import { createDeliveries, relayText, type DeliveryRuntime } from "../bots/bots.delivery";
@@ -186,9 +187,7 @@ async function pathOf(handoff: HandoffRow): Promise<string> {
   const taskId = handoff.conversationId
     ? await taskIdOfConversation(handoff.conversationId)
     : undefined;
-  return taskId
-    ? `/tasks/${encodeURIComponent(taskId)}`
-    : `/chats/${encodeURIComponent(handoff.botId)}`;
+  return workPath({ taskId, botId: handoff.botId });
 }
 
 export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
