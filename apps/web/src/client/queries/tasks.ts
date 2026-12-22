@@ -128,16 +128,7 @@ function reopenedStatus(task: Pick<Task, "bot">): TaskStatus {
 }
 
 function reopenedState(task: Task): Task["state"] {
-  return taskState({
-    status: reopenedStatus(task),
-    delegated: task.bot !== null || task.conversationId !== null,
-    started: task.conversationId !== null,
-    busy: false,
-    waits: task.waits.approvals + task.waits.questions,
-    trouble: task.trouble,
-    waitingFor: task.waitingFor,
-    result: task.result,
-  });
+  return taskState({ ...task, assigned: task.bot !== null, status: reopenedStatus(task) }, false);
 }
 
 function taskActions(client: QueryClient) {
