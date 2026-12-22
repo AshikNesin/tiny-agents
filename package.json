@@ -30,6 +30,7 @@
     "test:client": "node scripts/vp-test.mjs",
     "test:repo-typecheck": "NODE_ENV=test REPO_TYPECHECK=1 node scripts/vp-test.mjs --config vitest.config.server.ts",
     "golden:check": "NODE_ENV=test vp test run --config vitest.config.server.ts tests/server/golden",
+    "tiny-agents": "tsx scripts/tiny-agents.ts",
     "golden:update": "GOLDEN_UPDATE=1 NODE_ENV=test vp test run --config vitest.config.server.ts tests/server/golden",
     "test:all": "pnpm test && pnpm test:client",
     "test:durations": "node scripts/record-test-durations.mjs",

@@ -5,7 +5,7 @@ import type { McpCaller } from "@groot/core/mcp/mcp.routes";
 import type { AgentRuntime, HarnessToolResult, WaitEvent } from "@tiny-agents/agent";
 import { app } from "../../app-root";
 import { assistantCalls, assistants, bots, db } from "../../db";
-import type { McpToolOffer } from "../../plugins";
+import type { McpToolOffer, McpToolResult } from "../../plugins";
 import type { Assistant, AssistantApproval } from "../../../shared/api/assistants";
 import { outsideCallerConfig } from "../bots/bots.conversation";
 
@@ -159,7 +159,7 @@ async function callTool(
   signal: AbortSignal,
   rt: AssistantsRuntime,
   waitMs: number,
-): Promise<{ text: string; isError?: boolean }> {
+): Promise<McpToolResult> {
   const assistant = await assistantOf(caller);
   if (!assistant.botId) {
     return { text: `${name} is not available: this connection has no bot.`, isError: true };
@@ -187,11 +187,17 @@ async function callTool(
     throw error;
   });
   if (!outcome.done) {
-    return { text: stillRunningText(name, rt.pendingApprovals(ref) > 0), isError: true };
+    const needsApproval = rt.pendingApprovals(ref) > 0;
+    return {
+      text: stillRunningText(name, needsApproval),
+      isError: true,
+      pending: needsApproval ? "approval" : "running",
+    };
   }
   running.delete(key);
   return {
     text: outcome.value.content,
+    ...(outcome.value.images ? { images: outcome.value.images } : {}),
     ...(outcome.value.isError ? { isError: true } : {}),
   };
 }

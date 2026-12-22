@@ -119,6 +119,9 @@ const OWNER_SECTIONS = defineSections([
       "claude",
       "grok",
       "chatgpt",
+      "cli",
+      "command line",
+      "terminal",
     ],
   },
   {

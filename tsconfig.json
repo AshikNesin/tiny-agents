@@ -52,6 +52,7 @@
     "packages/sandbox/src/**/*",
     "packages/sandbox-sdk/src/**/*",
     "packages/browser-sdk/src/**/*",
+    "packages/cli/src/**/*",
     "packages/computer-sdk/src/**/*",
     "packages/live-view/src/server/**/*",
     "tests/server/**/*",

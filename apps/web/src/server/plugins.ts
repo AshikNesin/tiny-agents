@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import { logger } from "@groot/core/logger";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
-import type { AgentHooks, AgentRuntime, Capability } from "@tiny-agents/agent";
+import type { AgentHooks, AgentRuntime, Capability, ToolImage } from "@tiny-agents/agent";
 import type { ModelProvider } from "@tiny-agents/models";
 import {
   checkPlugins,
@@ -38,6 +38,7 @@ import { exedevSandboxPlugin } from "./api/exedev-sandbox/exedev-sandbox.plugin"
 import { localBrowserPlugin } from "./api/local-browser/local-browser.plugin";
 import { cdpBrowserPlugin } from "./api/cdp-browser/cdp-browser.plugin";
 import { sandboxBrowserPlugin } from "./api/sandbox-browser/sandbox-browser.plugin";
+import { cliPlugin } from "./api/cli/cli.plugin";
 import { ownChromePlugin } from "./api/own-chrome/own-chrome.plugin";
 import { skillsPlugin } from "./api/skills/skills.plugin";
 import { selfHealPlugin } from "./api/self-heal/self-heal.plugin";
@@ -50,15 +51,19 @@ export interface PluginHost {
   channel: Channel;
 }
 
+export interface McpToolResult {
+  text: string;
+  images?: readonly ToolImage[];
+  isError?: boolean;
+  pending?: "approval" | "running";
+}
+
 export interface McpToolOffer {
   name: string;
   description: string;
   inputSchema: { type: "object"; [key: string]: unknown };
   readOnly: boolean;
-  call(
-    args: Record<string, unknown>,
-    options: { signal: AbortSignal },
-  ): Promise<{ text: string; isError?: boolean }>;
+  call(args: Record<string, unknown>, options: { signal: AbortSignal }): Promise<McpToolResult>;
 }
 
 type PluginSurface = Omit<Feature, "name" | "routes"> & {
@@ -105,6 +110,7 @@ function builtInPlugins(): readonly AppPlugin[] {
     computerPlugin,
     connectionsPlugin,
     assistantsPlugin,
+    cliPlugin,
     selfHealPlugin,
   ];
 }
