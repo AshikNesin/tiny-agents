@@ -43,6 +43,10 @@ export function selfStartLimit(setting: string | undefined): number {
     : SELF_STARTS_PER_DAY;
 }
 export const NOTHING_NEW = "NOTHING_NEW";
+
+export function isNothingNew(reply: string): boolean {
+  return /^\W*nothing[\s_]+new\W*$/i.test(reply.trim());
+}
 export const NEXT_LOOK = "its next look";
 
 export type SelfStartKind = "suggestion" | "follow_up" | "look";

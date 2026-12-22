@@ -136,6 +136,17 @@ describe("an ask routine", () => {
     expect(await postedIn(bot)).toEqual([]);
   });
 
+  it("stays quiet when the bot writes the same answer in its own words", async () => {
+    answer = () => "Nothing new.";
+    const { bot, routine } = await seedRoutine();
+
+    await tickRoutines(routinesHost(), ON_TIME);
+    const [run] = await settled(routine.id);
+
+    expect(run?.status).toBe("quiet");
+    expect(await postedIn(bot)).toEqual([]);
+  });
+
   it("lets the owner's next message see what the routine posted", async () => {
     const { bot, routine } = await seedRoutine();
     await tickRoutines(routinesHost(), ON_TIME);
