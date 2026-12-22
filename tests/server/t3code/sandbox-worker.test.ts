@@ -1,4 +1,5 @@
 import type { Context as PiContext, JsonObject } from "@earendil-works/pi-ai";
+import type { Notification } from "@groot/core/notification/notifier";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { AgentRuntime, ChatToolCall } from "../../../packages/agent/src/index";
@@ -63,6 +64,7 @@ let sandbox: FakeSandbox;
 let github: FakeGitHub;
 let chatTurn: Turn;
 let runTurn: Turn;
+let notes: Notification[] = [];
 const stops: Array<() => void> = [];
 const workers: SandboxWorker[] = [];
 
@@ -124,7 +126,7 @@ function worker(options: { workLimitMs?: number; connection?: FakeSandbox } = {}
   appRoot().t3code.sandbox = made;
   watch = startHandoffWatch({
     deliver: (owed) => deliverHandoffReply(runtime, owed),
-    notify: () => undefined,
+    notify: (note) => void notes.push(note),
     github: github.reader,
     pollMs: 3_600_000,
     recheckMs: 0,
@@ -145,6 +147,7 @@ function worker(options: { workLimitMs?: number; connection?: FakeSandbox } = {}
 
 beforeEach(async () => {
   await resetAppTables();
+  notes = [];
   chatTurn = codeOnce(CODE_ARGS);
   runTurn = () => say("Discounts now count in the cart total.");
   runtime = await openAppRuntime({
@@ -442,6 +445,25 @@ describe("a sandbox run", () => {
       "Preparing the checkout failed (exit 128):\nfatal: repository 'https://github.com/acme/shop/' not found",
     );
     expect(sandbox.ran(SETUP)).toEqual([]);
+  }, 30_000);
+
+  it("says the model failed, and names the sandbox, when the run dies before it changes a file", async () => {
+    const { tick } = worker();
+    runTurn = () =>
+      fauxAssistantMessage("", { stopReason: "error", errorMessage: "529 overloaded" });
+    sandbox.on(COMMIT, { stdout: "ahead=0\n" });
+    chatTurn = codeOnce({ ...CODE_ARGS, where: "sandbox" });
+    const bot = await seedBot();
+    await ask(bot);
+    await approve(bot);
+    const handoff = await until(() => db.query.handoffs.findFirst(), "the hand-off");
+    const failed = await finalStatus(handoff.id, tick, "failed");
+    expect(failed.summary).toBe(
+      "It changed no files, so there is no pull request.\n\nThe model failed: 529 overloaded",
+    );
+    expect(notes.map((note) => note.title)).toEqual([
+      "⚠️ The sandbox could not finish Fix the cart total",
+    ]);
   }, 30_000);
 
   it("prepares the same checkout again after a restart cut the first try off, and starts one run", async () => {
