@@ -122,6 +122,7 @@ export function createModelCatalog(config: ModelConfig, registry: CatalogModels)
           return usable(set) ?? firstChat();
         case "memory_capture":
         case "chat_title":
+        case "self_heal":
           return usable(set) ?? usable(options.bot) ?? catalog.forRole("bot_default");
         case "vision":
           return usable(set) ?? firstChat((m) => m.vision);

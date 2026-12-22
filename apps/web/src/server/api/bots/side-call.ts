@@ -10,7 +10,7 @@ export interface SideCallRuntime {
 }
 
 export interface SideCallRequest {
-  role: "memory_capture" | "chat_title";
+  role: "memory_capture" | "chat_title" | "self_heal";
   botModelId?: string;
   system: string;
   user: string;

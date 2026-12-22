@@ -6,6 +6,7 @@ import {
   type ExtractStatus,
 } from "../../../apps/web/src/shared/machines/extraction";
 import { handoffMachine } from "../../../apps/web/src/shared/machines/handoff";
+import { fixMachine, problemMachine } from "../../../apps/web/src/shared/machines/self-heal";
 import { memoryMachine } from "../../../apps/web/src/shared/machines/memory";
 import { pushSubscriptionMachine } from "../../../apps/web/src/shared/machines/push-subscription";
 import { routineRunMachine } from "../../../apps/web/src/shared/machines/routine-run";
@@ -19,6 +20,8 @@ const MACHINES: StateMachine<string>[] = [
   taskMachine,
   handoffMachine,
   pushSubscriptionMachine,
+  problemMachine,
+  fixMachine,
 ];
 
 describe.each(MACHINES.map((machine) => [machine.name, machine] as const))(

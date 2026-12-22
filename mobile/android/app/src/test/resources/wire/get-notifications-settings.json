@@ -125,6 +125,20 @@
       "defaultEnabled": true
     },
     {
+      "event": "self_heal.needs_you",
+      "label": "Self-heal needs you",
+      "description": "An error needs a setting changed, your decision, or your answer on its fix.",
+      "category": "needs_input",
+      "defaultEnabled": true
+    },
+    {
+      "event": "self_heal.fixed",
+      "label": "Self-heal fixed something",
+      "description": "A fix is live and the error stayed away for a day.",
+      "category": "notify",
+      "defaultEnabled": true
+    },
+    {
       "event": "vault.alert",
       "label": "Vault alerts",
       "description": "A vault value was revealed or an item deleted, or a bot was refused a fill.",

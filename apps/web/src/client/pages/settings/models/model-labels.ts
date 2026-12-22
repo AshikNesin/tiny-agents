@@ -58,6 +58,11 @@ export const ROLE_LABEL: Record<ModelRole, { title: string; description: string 
     title: "Auto-review",
     description: "Checks risky steps for you. If none is set, you're asked every time.",
   },
+  self_heal: {
+    title: "Self-heal",
+    description:
+      "Sorts the app's own errors. A small model is enough. If none is set, New bots' model.",
+  },
 };
 
 export const ROLES = Object.keys(ROLE_LABEL) as ModelRole[];

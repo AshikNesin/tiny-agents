@@ -19,6 +19,7 @@ import { PushoverKeys } from "../../components/PushoverKeys";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
 import { BackupSettings } from "../../components/BackupSettings";
 import { T3CodeSettings } from "../../components/T3CodeSettings";
+import { SelfHealSettings } from "../../components/SelfHealSettings";
 import { ObservabilitySettings } from "../../components/ObservabilitySettings";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { ModelsSettings } from "./models/ModelsSettings";
@@ -63,6 +64,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   ),
   t3code: <T3CodeSettings />,
   observability: <ObservabilitySettings />,
+  "self-heal": <SelfHealSettings />,
 };
 
 function SectionList({ guest }: { guest: boolean }) {

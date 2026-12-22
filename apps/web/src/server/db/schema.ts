@@ -27,6 +27,7 @@ export * from "./schema.handoffs";
 export * from "./schema.artifacts";
 export * from "./schema.past-chats";
 export * from "./schema.assistants";
+export * from "./schema.self-heal";
 
 export const tasks = sqliteTable(
   "tasks",
