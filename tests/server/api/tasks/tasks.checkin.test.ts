@@ -8,7 +8,7 @@ import {
   tickCheckins,
   tickMorning,
 } from "../../../../apps/web/src/server/api/tasks/tasks.checkin";
-import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work";
+import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.host";
 import {
   checkinDue,
   latestSlot,

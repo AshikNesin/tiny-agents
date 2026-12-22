@@ -38,7 +38,9 @@ import {
   type TaskRow,
 } from "./tasks.service";
 import { viewTasks } from "./tasks.view";
-import { followUp, lookAgain, suggestTask, type TasksHost } from "./tasks.work";
+import type { TasksHost } from "./tasks.host";
+import { tickWatches } from "./tasks.watch";
+import { followUp, suggestTask } from "./tasks.work";
 
 const CHECKIN_JOB = "tasks-checkin";
 const EVERY_TEN_MINUTES = "*/10 * * * *";
@@ -244,32 +246,6 @@ export async function checkIn(
   });
   if (start) await recordSelfStart(bot.id, "suggestion", now);
   return done("suggested", through);
-}
-
-export async function tickWatches(
-  host: TasksHost,
-  now: Date = new Date(),
-  timeZone: string = ownerTimeZone(),
-): Promise<number> {
-  const rows = (await listTasks()).filter(
-    (row) => row.origin === "watch" && row.botId !== null && row.conversationId !== null,
-  );
-  const views = await viewTasks(rows, host.runtime);
-  const dayStart = startOfLocalDay(now, timeZone);
-  let looked = 0;
-  for (const [index, row] of rows.entries()) {
-    if (views[index]?.state !== "waiting" || row.botId === null) continue;
-    if (!checkinDue(now, row.followedUpAt ?? row.createdAt, timeZone)) continue;
-    if (!(await mayStartItself(dayStart))) break;
-    try {
-      await lookAgain(host, row.id, now);
-      await recordSelfStart(row.botId, "look", now);
-      looked += 1;
-    } catch (error) {
-      logger.warn({ error, taskId: row.id }, "A watch could not look again");
-    }
-  }
-  return looked;
 }
 
 export async function tickCheckins(

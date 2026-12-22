@@ -10,7 +10,8 @@ import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/sh
 import { eq } from "drizzle-orm";
 import { bots, db, handoffs, tasks } from "../../../../apps/web/src/server/db";
 import { onTasksChanged } from "../../../../apps/web/src/server/api/tasks/tasks.service";
-import { followUp, tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work";
+import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.host";
+import { followUp } from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import { announceRoutineHealth } from "../../../../apps/web/src/server/api/bots/bots.events";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {

@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
@@ -6,24 +5,14 @@ import { createId } from "@groot/core/utils/id.utils";
 import {
   CHAT_WINDOW,
   STOPPED_BEFORE_REPLY,
-  type AgentRuntime,
   type ChatEvent,
   type ChatPage,
   type ChatState,
   type OwnerAnswer,
 } from "@tiny-agents/agent";
 import { gatedCall } from "@tiny-agents/agent/wire";
-import type { Channel } from "@tiny-agents/plugin";
-import { app } from "../../app-root";
 import { bots, db } from "../../db";
-import type {
-  TaskData,
-  TaskHandOverData,
-  TaskHookStateData,
-  TaskThread,
-  TaskWait,
-} from "../../../shared/api/tasks";
-import { NEXT_LOOK, sameTitle } from "../../../shared/checkin";
+import type { TaskData, TaskHandOverData, TaskThread, TaskWait } from "../../../shared/api/tasks";
 import { trustOf } from "../../../shared/autonomy";
 import { taskReportText } from "../../../shared/task-report";
 import { openConversation, type ApprovalChoice, type BotChat } from "../bots/bots.chat";
@@ -36,34 +25,32 @@ import { withPickedTools } from "../bots/chats.service";
 import { notifyTaskUpdate } from "../notifications/notifications.wiring";
 import type { Viewer } from "../people/access";
 import { ownerUserId } from "../people/people.service";
-import type { SideCaller } from "../bots/side-call";
 import { routeRequest, type RecentTask, type RouteCandidate } from "./tasks.router";
 import {
+  DESCRIPTION_CHARS,
   announceTasksChanged,
   closeRoutineTrouble,
   createTask,
   dismissTask,
-  dismissedSuggestions,
   findTask,
   findTaskByConversation,
-  findTaskByHook,
   listTasks,
   onTasksChanged,
   openRoutineTrouble,
   reassignTask,
   recordTaskWork,
   reopenTask,
+  requireDelegated,
   requireTask,
-  setWatchHook,
+  taskTitle,
   updateTask,
-  watchHookOf,
   type TaskRow,
 } from "./tasks.service";
+import type { TasksHost } from "./tasks.host";
 import { viewTask } from "./tasks.view";
+import { settleWatch } from "./tasks.watch";
 import {
   FOLLOW_UP_TEXT,
-  isNothingNew,
-  lookText,
   movedText,
   ownerReplyText,
   requestText,
@@ -75,53 +62,9 @@ import {
   taskThreadMessages,
 } from "../../../shared/task-protocol";
 
-type TaskWorkRuntime = Pick<
-  AgentRuntime,
-  | "createConversation"
-  | "configure"
-  | "submit"
-  | "catalog"
-  | "setYolo"
-  | "listCapabilities"
-  | "readChat"
-  | "readChatPage"
-  | "watchChat"
-  | "busyConversations"
-  | "pendingApprovals"
-  | "pendingQuestions"
-  | "decideApproval"
-  | "answerQuestions"
-  | "dismissQuestions"
-  | "abort"
-  | "withdraw"
->;
-
-export interface TasksHost {
-  runtime: TaskWorkRuntime;
-  sideCaller: SideCaller | undefined;
-  channel: Pick<Channel, "post">;
-}
-
-export function setTasksHost(host: TasksHost | undefined): void {
-  app().tasksHost = host;
-}
-
-export function tasksHost(): TasksHost {
-  const host = app().tasksHost;
-  if (!host) throw Boom.unavailable("Tasks are not ready yet. Try again in a moment.");
-  return host;
-}
-
-const TITLE_CHARS = 120;
-const DESCRIPTION_CHARS = 2_000;
 const REPORT_CHARS = 600;
 const THREAD_MESSAGES = 40;
 const PREVIEW_CHARS = 200;
-
-function taskTitle(text: string): string {
-  const line = text.trim().split("\n")[0]?.trim() ?? "";
-  return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS - 1).trimEnd()}…` : line;
-}
 
 interface Candidate extends RouteCandidate {
   isDefault: boolean;
@@ -278,104 +221,8 @@ export async function dismissSuggestion(id: string, reason: string | null): Prom
   }
 }
 
-const HOOK_GAP_MS = 60_000;
-
-export async function lookAgain(
-  host: TasksHost,
-  id: string,
-  now: Date,
-  payload?: string,
-): Promise<void> {
-  const row = await delegated(id);
-  await recordTaskWork(id, { followedUpAt: now });
-  await submitToBot(
-    row.botId,
-    {
-      requestId: taskRequestId.look(id, now),
-      text: lookText(payload),
-    },
-    host.runtime,
-    { ownConversationId: row.conversationId },
-  );
-}
-
-const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
-
-async function requireWatch(id: string): Promise<TaskRow> {
-  const row = await requireTask(id);
-  if (row.origin !== "watch") throw Boom.conflict("Only a watch can have a webhook URL");
-  return row;
-}
-
-export async function rotateWatchHook(
-  id: string,
-  now: Date,
-): Promise<{ token: string; madeAt: Date }> {
-  await requireWatch(id);
-  const token = randomBytes(24).toString("base64url");
-  await setWatchHook(id, sha256(token), now);
-  return { token, madeAt: now };
-}
-
-export async function watchHookState(id: string): Promise<TaskHookStateData> {
-  await requireWatch(id);
-  return watchHookOf(id);
-}
-
-export async function fireWatchHook(
-  host: TasksHost,
-  token: string,
-  payload: string,
-  now: Date,
-): Promise<boolean> {
-  const row = await findTaskByHook(sha256(token));
-  if (!row) throw Boom.notFound("No watch has this webhook URL");
-  if (row.status === "done") throw Boom.conflict("This watch has stopped");
-  if (row.followedUpAt && now.getTime() - row.followedUpAt.getTime() < HOOK_GAP_MS) return false;
-  if (
-    row.conversationId !== null &&
-    host.runtime.busyConversations().includes(Number(row.conversationId))
-  ) {
-    return false;
-  }
-  await lookAgain(host, row.id, now, payload);
-  return true;
-}
-
-async function reportFinding(watch: TaskRow & { botId: string }, finding: string): Promise<void> {
-  const title = taskTitle(finding);
-  const known = [
-    ...(await listTasks({ botId: watch.botId })).map((row) => row.title),
-    ...(await dismissedSuggestions(watch.botId)).map((item) => item.title),
-  ];
-  if (known.some((other) => sameTitle(other, title))) return;
-  const [first = "", ...more] = finding.trim().split("\n");
-  const rest = first.trim() === title ? more.join("\n").trim() : finding.trim();
-  await createTask({
-    title,
-    description: (rest || `Found by the watch "${watch.title}"`).slice(0, DESCRIPTION_CHARS),
-    status: "todo",
-    botId: watch.botId,
-    origin: "bot",
-  });
-}
-
-async function settleWatch(watch: TaskRow & { botId: string }, reply: string): Promise<void> {
-  const first = watch.result === null;
-  if (isNothingNew(reply)) {
-    await recordTaskWork(watch.id, {
-      ...(first ? { result: "Nothing to report yet." } : {}),
-      trouble: null,
-      waitingFor: NEXT_LOOK,
-    });
-  } else {
-    await recordTaskWork(watch.id, { result: reply, trouble: null, waitingFor: NEXT_LOOK });
-    if (!first) await reportFinding(watch, reply);
-  }
-}
-
 export async function followUp(host: TasksHost, id: string, now: Date): Promise<void> {
-  const row = await delegated(id);
+  const row = await requireDelegated(id);
   await recordTaskWork(id, { followedUpAt: now });
   await submitToBot(
     row.botId,
@@ -404,14 +251,6 @@ export async function moveTask(host: TasksHost, id: string, botId: string): Prom
     await start(host, row, botId, movedText(requestText(row), row.result));
   }
   return viewTask(await requireTask(id), host.runtime);
-}
-
-async function delegated(id: string): Promise<TaskRow & { botId: string; conversationId: string }> {
-  const row = await requireTask(id);
-  if (row.botId === null || row.conversationId === null) {
-    throw Boom.conflict("This task has no bot working on it");
-  }
-  return { ...row, botId: row.botId, conversationId: row.conversationId };
 }
 
 async function startWithReply(host: TasksHost, row: TaskRow, input: TaskReply): Promise<TaskData> {
@@ -447,7 +286,7 @@ export async function replyToTask(
     }
     return startWithReply(host, found, input);
   }
-  const row = await delegated(id);
+  const row = await requireDelegated(id);
   await reopenTask(id);
   await submitToBot(
     row.botId,
@@ -464,7 +303,7 @@ export async function replyToTask(
 }
 
 async function taskConversation(host: TasksHost, id: string): Promise<BotChat> {
-  const row = await delegated(id);
+  const row = await requireDelegated(id);
   return openConversation(row.botId, row.conversationId, host.runtime);
 }
 

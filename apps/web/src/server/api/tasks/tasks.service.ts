@@ -35,6 +35,8 @@ export interface TaskRow {
   closeProposed: boolean;
 }
 
+export type DelegatedTask = TaskRow & { botId: string; conversationId: string };
+
 export interface NewTask {
   title: string;
   description?: string;
@@ -53,6 +55,13 @@ export type TaskPatch = Partial<
 type DbTask = typeof tasks.$inferSelect;
 
 const DISMISSED_KEPT = 30;
+const TITLE_CHARS = 120;
+export const DESCRIPTION_CHARS = 2_000;
+
+export function taskTitle(text: string): string {
+  const line = text.trim().split("\n")[0]?.trim() ?? "";
+  return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS - 1).trimEnd()}…` : line;
+}
 
 export function onTasksChanged(listener: () => void): () => void {
   return onPluginChange((change) => {
@@ -367,4 +376,12 @@ export async function requireTask(id: string): Promise<TaskRow> {
   const row = await findTask(id);
   if (!row) throw Boom.notFound("Task not found");
   return row;
+}
+
+export async function requireDelegated(id: string): Promise<DelegatedTask> {
+  const row = await requireTask(id);
+  if (row.botId === null || row.conversationId === null) {
+    throw Boom.conflict("This task has no bot working on it");
+  }
+  return { ...row, botId: row.botId, conversationId: row.conversationId };
 }

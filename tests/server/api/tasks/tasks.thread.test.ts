@@ -3,7 +3,8 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { fauxAssistantMessage } from "../../../../packages/agent/src/testing";
 import type { ChatEvent, ChatPage } from "../../../../packages/agent/src";
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
-import { followTaskThread, tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work";
+import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.host";
+import { followTaskThread } from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,

@@ -28,7 +28,7 @@ import type { ExtractionState } from "./api/uploads/uploads.extraction";
 import type { Server } from "node:http";
 import type { DerivedKey } from "./crypto/secret-box";
 import type { RoutinesHost } from "./api/routines/routines.fire";
-import type { TasksHost } from "./api/tasks/tasks.work";
+import type { TasksHost } from "./api/tasks/tasks.host";
 import type { ImageProcessor } from "@tiny-agents/agent";
 import type { PinnedFetch } from "@tiny-agents/agent/node";
 import type { ErrorReporter } from "@groot/core/errors";
