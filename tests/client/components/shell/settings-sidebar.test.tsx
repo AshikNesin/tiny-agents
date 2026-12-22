@@ -79,6 +79,7 @@ describe("the settings sidebar", () => {
           ["Models", "/settings/models"],
           ["People", "/settings/people"],
           ["Browser", "/settings/browser"],
+          ["Sandbox", "/settings/sandbox"],
           ["Skills", "/skills"],
           ["Memory", "/memory"],
           ["Connections", "/connections"],

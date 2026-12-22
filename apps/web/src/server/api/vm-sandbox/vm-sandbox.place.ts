@@ -133,8 +133,7 @@ export const vmPlace: AppSandboxPlace<VmSetting> = {
     const { host, port, user, privateKey } = endpoint;
     return { key: JSON.stringify([host, port, user, privateKey]), machine: sshMachine(endpoint) };
   },
-  setupHint: (input) =>
-    vmHost(input) ? undefined : "Set the sandbox host in Settings → Features.",
+  setupHint: (input) => (vmHost(input) ? undefined : "Set the sandbox host in Settings → Sandbox."),
   publicKey: vmPublicKey,
   prepare: writeVmPublicKey,
 };

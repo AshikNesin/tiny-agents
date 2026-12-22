@@ -14,6 +14,7 @@ import { BrowserSettings } from "@/components/BrowserSettings";
 import { FeatureSettings } from "@/components/FeatureSettings";
 import { OptionFields } from "@/components/OptionFields";
 import { PeopleSettings } from "@/components/PeopleSettings";
+import { SandboxSettings } from "@/components/SandboxSettings";
 import { UpdatesSettings } from "@/components/UpdatesSettings";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
@@ -52,6 +53,7 @@ describe("settings sections while they load", () => {
   it.each([
     ["Assistants", () => <AssistantsSettings />, "Loading assistants"],
     ["Browser", () => <BrowserSettings />, "Loading browser settings"],
+    ["Sandbox", () => <SandboxSettings />, "Loading sandbox settings"],
     ["Features", () => <FeatureSettings />, "Loading features"],
     ["option fields", () => <OptionFields feature="clock" />, "Loading settings"],
     ["Updates", () => <UpdatesSettings />, "Loading updates"],

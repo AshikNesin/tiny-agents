@@ -48,7 +48,7 @@ You need Docker (Docker Desktop, OrbStack, Colima or Docker Engine) and about
    ```
 
 3. Restart `pnpm dev`, then turn on **Sandbox** (and **Computer** if you
-   want it) in Settings → Features, and **Browser** in Settings → Browser. The browser panel,
+   want it) in Settings → Sandbox, and **Browser** in Settings → Browser. The browser panel,
    "Open computer" and the Terminal page now use the container.
 
 ## Everyday commands
@@ -69,14 +69,14 @@ The container restarts with Docker (`restart: unless-stopped`).
   `SANDBOX_PORT=2223` in `.env`.
 - **More apps on the desktop:** `SANDBOX_EXTRA_PACKAGES="libreoffice-calc gimp"
   pnpm sandbox:up` bakes them into the image. The extra desktop packages in
-  Settings → Features still work too; the app installs those over SSH on first use.
+  Settings → Sandbox still work too; the app installs those over SSH on first use.
 - **The key inline** instead of a file (for an env that can't hold files):
   `SANDBOX_SSH_KEY` takes the private key, with `\n` for newlines.
 
 ## A VM of your own without Tailscale
 
 With no `SANDBOX_SSH_KEY_FILE` or `SANDBOX_SSH_KEY`, the app makes its own SSH
-key. Turn on Sandbox in Settings → Features: the card shows the public key.
+key. Turn on Sandbox in Settings → Sandbox: the card shows the public key.
 Add that line to `~/.ssh/authorized_keys` for the sandbox user on the VM, and
 set the host there.
 
@@ -161,7 +161,7 @@ Docker reads the mounts when it creates the container, so run
 ## Differences from the VM
 
 - **Confined commands need systemd.** `exec` with vault `secrets`, and
-  every command when the sandbox outbound allowlist (Settings → Features) is set,
+  every command when the sandbox outbound allowlist (Settings → Sandbox) is set,
   runs in a transient systemd unit (`sandbox-egress.ts`). The container has no
   systemd, so those fail. Leave the allowlist empty with the local sandbox, and use
   the browser's vault fill rather than secrets in commands.

@@ -15,6 +15,7 @@ describe("the ⌘K Settings group", () => {
       "Models",
       "People",
       "Browser",
+      "Sandbox",
       "Features",
       "Use from other apps",
       "T3 Code",
@@ -25,6 +26,16 @@ describe("the ⌘K Settings group", () => {
     ]);
     group.items.find((i) => i.label === "Notifications")!.onSelect();
     expect(opened).toEqual(["/settings/notifications"]);
+  });
+
+  it("opens Sandbox settings and finds it by its keywords", () => {
+    const opened: string[] = [];
+    const group = settingsCommandGroup(false, (to) => opened.push(to));
+    const item = group.items.find((i) => i.label === "Sandbox")!;
+    expect(item.keywords).toContain("computer");
+    expect(item.keywords).toContain("instabox");
+    item.onSelect();
+    expect(opened).toEqual(["/settings/sandbox"]);
   });
 
   it("opens T3 Code settings and finds it by its keywords", () => {

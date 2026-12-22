@@ -42,7 +42,7 @@ function instaboxSettings(setting: (key: InstaboxSetting) => string | undefined)
   const apiKey = setting("instaboxApiKey");
   if (!apiKey) {
     throw new Error(
-      "The sandbox runs on Instabox but has no API key. Add it in Settings → Features → Sandbox.",
+      "The sandbox runs on Instabox but has no API key. Add it in Settings → Sandbox.",
     );
   }
   return {

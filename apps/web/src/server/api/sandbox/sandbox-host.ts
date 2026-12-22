@@ -67,7 +67,7 @@ export function sandboxSetupHint(
   env: AppEnv = appEnv(),
   places: Places = pluginSandboxPlaces(),
 ): string | undefined {
-  if (!featureOn("sandbox")) return "Turn on Sandbox in Settings → Features.";
+  if (!featureOn("sandbox")) return "Turn on Sandbox in Settings → Sandbox.";
   const place = chosenPlace(env, places);
   return place?.setupHint(placeSettings(place, env));
 }
@@ -85,7 +85,7 @@ function sandboxTarget(env: AppEnv, places: Places): SandboxTarget | undefined {
   if (!place) {
     const id = sandboxPlaceId(env);
     const error = new Error(
-      `The sandbox runs on "${id}", which no plugin here offers. Choose where it runs in Settings → Features → Sandbox.`,
+      `The sandbox runs on "${id}", which no plugin here offers. Choose where it runs in Settings → Sandbox.`,
     );
     return {
       key: JSON.stringify(["missing", id]),

@@ -1,6 +1,6 @@
 # The sandbox on Instabox
 
-Choose Instabox under Settings → Features → Sandbox, "Where it runs", and the
+Choose Instabox under Settings → Sandbox, "Where it runs", and the
 app runs its sandbox on an [Instabox](https://instabox.sh) machine instead of
 a VM you connect. Bots get the same shell, files, browser, live view, desktop
 and terminal tabs, because all of them go through the one `SandboxConnection`
@@ -51,7 +51,7 @@ The API key stays in the app. The machine sees only the SSH token.
 
 1. Make a personal API key in the Instabox dashboard with `machines:read` and
    `machines:write`. It doesn't need `machines:delete`.
-2. In Settings → Features, turn on Sandbox, choose Instabox under "Where it
+2. In Settings → Sandbox, turn on Sandbox, choose Instabox under "Where it
    runs", and paste the key. The app seals it with `SECRETS_KEY`, as it does
    other keys, and never shows it again. If the server sets
    `SANDBOX_PROVIDER`, unset it first: the env var wins over Settings, and the
