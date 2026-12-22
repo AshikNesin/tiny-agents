@@ -2,7 +2,6 @@ package groot.mobile
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -44,7 +43,7 @@ class BackNavigationTest {
         compose.onNodeWithText("About").performScrollTo().performClick()
         compose.onNodeWithText("Could not reach your server").assertDoesNotExist()
         compose.mainClock.autoAdvance = false
-        val back = compose.onAllNodes(hasAnyDescendant(hasContentDescription("Navigate up")) and hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes().last()
+        val back = compose.onAllNodes(hasContentDescription("Back") and hasClickAction()).fetchSemanticsNodes().last()
         val tap = back.config[SemanticsActions.OnClick].action!!
         compose.runOnUiThread {
             tap()

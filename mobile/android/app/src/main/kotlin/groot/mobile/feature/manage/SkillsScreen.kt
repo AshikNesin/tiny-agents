@@ -2,7 +2,6 @@ package groot.mobile.feature.manage
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +25,6 @@ import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.Skill
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.AppCard
-import groot.mobile.ui.components.Chip
 import groot.mobile.ui.components.ConfirmDialog
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
@@ -35,7 +33,6 @@ import groot.mobile.ui.components.LoadableContent
 import groot.mobile.ui.components.PrimaryButton
 import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.SecondaryButton
-import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
 import groot.mobile.ui.components.plural
 import groot.mobile.ui.components.rememberResource
@@ -57,7 +54,7 @@ fun SkillsRoute(container: AppContainer, onBack: () -> Unit) {
                 EmptyState(
                     "No skills yet",
                     icon = AppIcons.Sparkle,
-                    body = "A skill is a set of instructions a bot pulls in when it needs them. Import from GitHub in the web app, or write one here.",
+                    body = "Instructions a bot reads when it needs them.",
                     actionLabel = "New skill",
                     onAction = { creating = true },
                 )
@@ -66,10 +63,10 @@ fun SkillsRoute(container: AppContainer, onBack: () -> Unit) {
                     items(skills, key = { it.id }) { skill ->
                         AppCard(onClick = { editing = skill }) {
                             Text(skill.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                            Text(skill.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(skill.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 listOfNotNull(
-                                    if (skill.botIds.isEmpty()) "No bots use it" else plural(skill.botIds.size, "bot"),
+                                    if (skill.botIds.isEmpty()) "No bots use it" else if (skill.allBots) "Every bot" else plural(skill.botIds.size, "bot"),
                                     if (skill.fileCount > 0) plural(skill.fileCount, "file") else null,
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.labelSmall,
@@ -132,19 +129,13 @@ private fun SkillForm(
             label = "Name",
             placeholder = "weekly-report",
             isError = name.isNotEmpty() && !nameOk,
-            supporting = "Lowercase letters, digits and hyphens",
+            supporting = if (name.isNotEmpty() && !nameOk) "Lowercase letters, digits and hyphens" else null,
         )
         Field(description, { description = it }, label = "Description", placeholder = "When a bot should use it")
         Field(body, { body = it }, label = "Instructions", singleLine = false, minLines = 5, maxLines = 16)
-        EveryBotRow(checked = allBots, onCheckedChange = { allBots = it })
-        if (bots.isNotEmpty()) {
-            SectionLabel("Bots that can use it")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-                for (bot in bots) Chip(bot.name, selected = bot.id in botIds, onClick = { if (!botIds.remove(bot.id)) botIds.add(bot.id) })
-            }
-        }
+        BotAccess(allBots, bots, botIds, onAllBots = { allBots = it }, onToggle = { bot -> if (!botIds.remove(bot.id)) botIds.add(bot.id) })
         Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton("Save", enabled = nameOk && description.isNotBlank() && !deleting, loading = saving, onClick = { onSave(name.trim(), description.trim(), body, botIds.toList(), allBots) })
+            PrimaryButton("Save", modifier = Modifier.weight(1f), enabled = nameOk && description.isNotBlank() && !deleting, loading = saving, onClick = { onSave(name.trim(), description.trim(), body, botIds.toList(), allBots) })
             if (skill != null) SecondaryButton("Delete", destructive = true, enabled = !saving, loading = deleting, onClick = { confirmDelete = true })
         }
     }

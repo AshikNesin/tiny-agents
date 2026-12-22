@@ -49,6 +49,7 @@ import groot.mobile.ui.components.TimeField
 import groot.mobile.ui.components.dateTime
 import groot.mobile.ui.components.upcoming
 import java.time.LocalDate
+import java.time.ZoneId
 
 data class RoutineListActions(
     val canCreate: Boolean,
@@ -70,15 +71,12 @@ internal fun ScheduledList(state: Loadable<List<Routine>>, actions: RoutineListA
             EmptyState(
                 "Nothing scheduled",
                 icon = AppIcons.Clock,
-                body = "A schedule sends a bot the same prompt at set times, like a morning summary.",
+                body = "Have a bot do something at set times, like a morning summary.",
                 actionLabel = if (actions.canCreate) "New schedule" else null,
                 onAction = actions.onCreate,
             )
         } else {
             LazyColumn(contentPadding = PaddingValues(S.lg), verticalArrangement = Arrangement.spacedBy(S.sm), modifier = Modifier.fillMaxSize()) {
-                item(key = "new-routine") {
-                    SecondaryButton("New schedule", icon = AppIcons.Plus, onClick = actions.onCreate, enabled = actions.canCreate)
-                }
                 items(routines, key = { it.id }) { routine -> RoutineCard(routine, onClick = { actions.onOpen(routine) }) }
             }
         }
@@ -162,7 +160,7 @@ private fun RoutineCard(routine: Routine, onClick: () -> Unit) {
         }
         Text(
             listOfNotNull(
-                routine.scheduleDescription,
+                scheduleText(routine.scheduleDescription),
                 when (routine.state) {
                     "paused" -> "Paused"
                     "done" -> "Done"
@@ -177,6 +175,8 @@ private fun RoutineCard(routine: Routine, onClick: () -> Unit) {
         )
     }
 }
+
+internal fun scheduleText(description: String, zone: ZoneId = ZoneId.systemDefault()): String = description.removeSuffix(" (${zone.id})")
 
 internal enum class RoutineAct { Run, Pause, Resume, Delete }
 
@@ -214,15 +214,15 @@ internal fun RoutineSheet(routine: Routine, loadRuns: suspend () -> List<Routine
     }
     Sheet(onDismiss = actions.onDismiss, title = routine.name) {
         Text(routine.prompt, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 6, overflow = TextOverflow.Ellipsis)
-        Text("${routine.scheduleDescription} · ${routine.botName}", style = MaterialTheme.typography.labelMedium)
+        Text("${scheduleText(routine.scheduleDescription)} · ${routine.botName}", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton("Run now", icon = AppIcons.Play, onClick = actions.onRun, loading = busy == RoutineAct.Run, enabled = busy == null)
+            PrimaryButton("Run now", onClick = actions.onRun, loading = busy == RoutineAct.Run, enabled = busy == null)
             if (routine.enabled) {
-                SecondaryButton("Pause", icon = AppIcons.Pause, onClick = actions.onPause, loading = busy == RoutineAct.Pause, enabled = busy == null)
+                SecondaryButton("Pause", onClick = actions.onPause, loading = busy == RoutineAct.Pause, enabled = busy == null)
             } else {
-                SecondaryButton("Resume", icon = AppIcons.Play, onClick = actions.onResume, loading = busy == RoutineAct.Resume, enabled = busy == null)
+                SecondaryButton("Resume", onClick = actions.onResume, loading = busy == RoutineAct.Resume, enabled = busy == null)
             }
-            SecondaryButton("Edit", icon = AppIcons.Pencil, onClick = actions.onEdit, enabled = busy == null)
+            SecondaryButton("Edit", onClick = actions.onEdit, enabled = busy == null)
             SecondaryButton("Delete", destructive = true, onClick = { confirmDelete = true }, loading = busy == RoutineAct.Delete, enabled = busy == null)
         }
         SectionLabel("Recent runs")
@@ -262,7 +262,7 @@ private fun RoutineForm(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
             for (bot in bots) Chip(bot.name, selected = bot.id == botId, onClick = { botId = bot.id })
         }
-        SectionLabel("Schedule (your time zone)")
+        SectionLabel("When")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
             for (kind in ScheduleForm.Kind.entries) Chip(kind.label, selected = form.kind == kind, onClick = { form = form.copy(kind = kind, date = form.date.ifBlank { LocalDate.now().plusDays(1).toString() }) })
         }

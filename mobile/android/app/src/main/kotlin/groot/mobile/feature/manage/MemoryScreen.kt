@@ -23,7 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
@@ -47,17 +47,9 @@ private const val SHARED_SCOPE = "__shared__"
 private const val SAVE_PAGE = "save"
 private const val UNDO_PAGE = "undo"
 private const val DELETE_PAGE = "delete"
+private const val NEARLY_FULL = 0.8
 private const val NEW_TOPIC = "new-topic"
 private val PAGE_ACTS = setOf(SAVE_PAGE, UNDO_PAGE, DELETE_PAGE)
-
-private val SOURCE_LABELS = mapOf(
-    "user" to "You",
-    "tool" to "Bot",
-    "capture" to "Auto-learned",
-    "dream" to "Dream",
-    "undo" to "Undo",
-    "migration" to "Migrated",
-)
 
 private data class EditingTarget(
     val scope: String,
@@ -66,6 +58,12 @@ private data class EditingTarget(
     val charLimit: Int,
     val page: MemoryPage?,
 )
+
+internal fun pageTitle(path: String): String = when (path) {
+    "USER.md" -> "About you"
+    "MEMORY.md" -> "Notes"
+    else -> path.substringAfter('/').removeSuffix(".md").replace('-', ' ').replaceFirstChar(Char::uppercase)
+}
 
 private fun slugifyTopic(raw: String): String =
     raw.trim()
@@ -120,18 +118,15 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
                         verticalArrangement = Arrangement.spacedBy(S.sm),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        item(key = "label:core") {
-                            SectionLabel(if (isShared) "Shared across all bots" else "${currentBot?.name ?: "Bot"} core")
-                        }
                         item(key = "core:$effectiveKey:$corePath") {
                             MemoryPageCard(
-                                path = corePath,
+                                title = pageTitle(corePath),
                                 page = corePage,
                                 charLimit = coreLimit,
                                 placeholder = if (isShared) {
-                                    "Who you are, preferences, timezone, standing rules. Tap to edit."
+                                    "Who you are and how you like things done."
                                 } else {
-                                    "Durable notes and decisions for ${currentBot?.name ?: "this bot"}. Tap to edit."
+                                    "What ${currentBot?.name ?: "this bot"} should keep in mind."
                                 },
                                 onClick = {
                                     editing = EditingTarget(
@@ -146,11 +141,11 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
                         }
                         if (topics.isNotEmpty()) {
                             item(key = "label:topics") {
-                                SectionLabel(if (isShared) "Shared topics" else "Topics")
+                                SectionLabel("Topics")
                             }
                             items(topics, key = { it.id }) { topic ->
                                 MemoryPageCard(
-                                    path = topic.path,
+                                    title = pageTitle(topic.path),
                                     page = topic,
                                     charLimit = topic.charLimit,
                                     placeholder = "(empty)",
@@ -169,7 +164,7 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
                         if (!isShared && currentBot != null && pages.any { it.content.isNotBlank() }) {
                             item(key = "dream:${currentBot.id}") {
                                 SecondaryButton(
-                                    "Consolidate (Dream)",
+                                    "Tidy up",
                                     loading = "dream:${currentBot.id}" in pending,
                                     onClick = {
                                         resource.act("dream:${currentBot.id}", "Could not consolidate memory.") {
@@ -190,7 +185,7 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
                 pending = pending,
                 onDismiss = { editing = null },
                 onSave = { content ->
-                    resource.act(SAVE_PAGE, "Could not save ${target.path}.", done = { editing = null }) {
+                    resource.act(SAVE_PAGE, "Could not save ${pageTitle(target.path)}.", done = { editing = null }) {
                         container.api.saveMemoryPage(
                             scope = target.scope,
                             botId = target.botId,
@@ -202,13 +197,13 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
                 },
                 onUndo = {
                     val id = target.page?.id ?: return@MemoryPageSheet
-                    resource.act(UNDO_PAGE, "Could not undo ${target.path}.", done = { editing = null }) {
+                    resource.act(UNDO_PAGE, "Could not undo ${pageTitle(target.path)}.", done = { editing = null }) {
                         container.api.undoMemoryPage(id)
                     }
                 },
                 onDelete = {
                     val id = target.page?.id ?: return@MemoryPageSheet
-                    resource.act(DELETE_PAGE, "Could not delete ${target.path}.", done = { editing = null }) {
+                    resource.act(DELETE_PAGE, "Could not delete ${pageTitle(target.path)}.", done = { editing = null }) {
                         container.api.deleteMemoryPage(id)
                     }
                 },
@@ -219,11 +214,10 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
             val isShared = effectiveKey == SHARED_SCOPE
             NewTopicSheet(
                 scope = if (isShared) "owner" else "bot",
-                scopeLabel = if (isShared) "shared across all bots" else (currentBot?.name ?: "this bot"),
                 creating = NEW_TOPIC in pending,
                 onDismiss = { addingTopic = false },
                 onCreate = { path, content ->
-                    resource.act(NEW_TOPIC, "Could not create $path.", done = { addingTopic = false }) {
+                    resource.act(NEW_TOPIC, "Could not create ${pageTitle(path)}.", done = { addingTopic = false }) {
                         container.api.saveMemoryPage(
                             scope = if (isShared) "owner" else "bot",
                             botId = if (isShared) null else effectiveKey,
@@ -239,38 +233,27 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
 
 @Composable
 private fun MemoryPageCard(
-    path: String,
+    title: String,
     page: MemoryPage?,
     charLimit: Int,
     placeholder: String,
     onClick: () -> Unit,
 ) {
     val content = page?.content?.trim().orEmpty()
-    val sourceLabel = page?.let { SOURCE_LABELS[it.lastSource] ?: it.lastSource }
     AppCard(onClick = onClick) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                path,
-                style = MaterialTheme.typography.labelMedium,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                "${content.length}/$charLimit",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (content.length > charLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (sourceLabel != null) {
-            Text(
-                "v${page.revision} · $sourceLabel",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            if (content.length > charLimit * NEARLY_FULL) {
+                Text(
+                    "${content.length}/$charLimit",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (content.length > charLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Text(
             text = content.ifEmpty { placeholder },
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = if (content.isNotEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
@@ -296,16 +279,18 @@ private fun MemoryPageSheet(
     val removeLabel = if (isCore) "Clear" else "Delete"
     var confirmRemove by remember(target) { mutableStateOf(false) }
 
-    Sheet(onDismiss = onDismiss, title = target.path) {
-        Text(
-            "$trimmedLength / ${target.charLimit} chars",
-            style = MaterialTheme.typography.labelSmall,
-            color = if (overLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Sheet(onDismiss = onDismiss, title = pageTitle(target.path)) {
+        if (trimmedLength > target.charLimit * NEARLY_FULL) {
+            Text(
+                "$trimmedLength of ${target.charLimit} characters",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (overLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Field(
             value = content,
             onValueChange = { content = it },
-            placeholder = "- Write Markdown notes here",
+            placeholder = "Write notes here",
             singleLine = false,
             minLines = 5,
         )
@@ -321,7 +306,7 @@ private fun MemoryPageSheet(
     }
     if (confirmRemove) {
         ConfirmDialog(
-            title = "$removeLabel ${target.path}?",
+            title = "$removeLabel ${pageTitle(target.path)}?",
             text = "Bots stop remembering what it says.",
             confirmLabel = removeLabel,
             destructive = true,
@@ -338,7 +323,6 @@ private fun MemoryPageSheet(
 @Composable
 private fun NewTopicSheet(
     scope: String,
-    scopeLabel: String,
     creating: Boolean,
     onDismiss: () -> Unit,
     onCreate: (path: String, content: String) -> Unit,
@@ -349,21 +333,8 @@ private fun NewTopicSheet(
     val prefix = if (scope == "owner") "shared" else "topics"
     val fullPath = if (slug.isNotEmpty()) "$prefix/$slug.md" else ""
 
-    Sheet(onDismiss = onDismiss, title = "New topic page") {
-        Text(
-            "Loaded on demand for $scopeLabel.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Field(value = name, onValueChange = { name = it }, placeholder = "Topic name (e.g. deployment)")
-        if (fullPath.isNotEmpty()) {
-            Text(
-                fullPath,
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    Sheet(onDismiss = onDismiss, title = "New topic") {
+        Field(value = name, onValueChange = { name = it }, placeholder = "Topic, like deployment")
         Field(
             value = content,
             onValueChange = { content = it },

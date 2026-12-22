@@ -18,19 +18,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
+import groot.mobile.data.api.NotificationEventDef
 import groot.mobile.data.api.NotificationPrefs
 import groot.mobile.data.api.NotificationSettingsView
 import groot.mobile.data.api.PushoverStatus
 import groot.mobile.feature.manage.VaultToggleRow
 import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.Chip
+import groot.mobile.ui.components.Disclosure
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.LoadableContent
 import groot.mobile.ui.components.PrimaryButton
 import groot.mobile.ui.components.ScreenColumn
 import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.SecondaryButton
-import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.TimeField
 import groot.mobile.ui.components.rememberResource
 
@@ -86,16 +87,15 @@ private fun DeliveryCard(selected: String, enabled: Boolean, onChoose: (String) 
     AppCard {
         Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
             Text("Send notifications to", style = MaterialTheme.typography.titleSmall)
-            Hint("One place at a time, for when a bot needs you or work finishes.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
                 for ((id, label) in DESTINATIONS) {
                     Chip(label, selected = id == selected, enabled = enabled, onClick = { if (id != selected) onChoose(id) })
                 }
             }
             when (selected) {
-                "webpush" -> Hint("This phone and any other signed-in phone get them. Settings shows whether this one is receiving.")
+                "webpush" -> Unit
                 "pushover" -> pushover()
-                "off" -> Hint("Nothing is sent. Bots work the same.")
+                "off" -> Hint("Nothing is sent.")
                 else -> Hint("Pick one.")
             }
         }
@@ -145,33 +145,34 @@ internal fun pushoverFacts(status: PushoverStatus): String {
     return listOfNotNull(state, status.devices.takeIf { it.isNotEmpty() }?.joinToString(", "), quota).joinToString(" · ")
 }
 
+internal fun eventGroups(events: List<NotificationEventDef>): List<Pair<String, List<NotificationEventDef>>> =
+    events.groupBy { it.category }.toList().sortedBy { (category, _) -> CATEGORY_LABELS.keys.indexOf(category).takeIf { it >= 0 } ?: Int.MAX_VALUE }
+
 @Composable
 private fun Preferences(view: NotificationSettingsView, draft: NotificationPrefs, onChange: (NotificationPrefs) -> Unit) {
     AppCard {
         Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            Text("What to send", style = MaterialTheme.typography.titleSmall)
-            Hint("Messages never include tool arguments, outputs or secrets.")
-            for (category in view.events.map { it.category }.distinct()) {
-                SectionLabel(CATEGORY_LABELS[category] ?: category)
-                for (def in view.events.filter { it.category == category }) {
-                    VaultToggleRow(
-                        title = def.label,
-                        summary = if (def.locked) "${def.description} Always on." else def.description,
-                        checked = draft.enabled(def),
-                        enabled = !def.locked,
-                        onChange = { onChange(draft.withEvent(def.event, it)) },
-                    )
+            for ((category, defs) in eventGroups(view.events)) {
+                Disclosure(CATEGORY_LABELS[category] ?: category, summary = "${defs.count(draft::enabled)} of ${defs.size} on") {
+                    for (def in defs) {
+                        VaultToggleRow(
+                            title = def.label,
+                            summary = def.description,
+                            checked = draft.enabled(def),
+                            enabled = !def.locked,
+                            onChange = { onChange(draft.withEvent(def.event, it)) },
+                        )
+                    }
                 }
             }
         }
     }
     AppCard {
         Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            Text("Quiet hours", style = MaterialTheme.typography.titleSmall)
             val quiet = draft.quietHours
             VaultToggleRow(
-                title = "Hold updates during quiet hours",
-                summary = "Updates arrive as one digest when quiet hours end. Requests for your input still arrive, silently.",
+                title = "Quiet hours",
+                summary = "Updates wait and arrive together. Requests still arrive, silently.",
                 checked = quiet.enabled,
                 onChange = { onChange(draft.copy(quietHours = quiet.copy(enabled = it))) },
             )
@@ -182,8 +183,8 @@ private fun Preferences(view: NotificationSettingsView, draft: NotificationPrefs
                 }
                 Field(quiet.timezone, { onChange(draft.copy(quietHours = quiet.copy(timezone = it))) }, label = "Time zone", placeholder = "Asia/Kolkata")
                 VaultToggleRow(
-                    title = "Requests for your input still make a sound",
-                    summary = "Only approvals and questions break the silence.",
+                    title = "Requests make a sound",
+                    summary = null,
                     checked = quiet.urgentBypass,
                     onChange = { onChange(draft.copy(quietHours = quiet.copy(urgentBypass = it))) },
                 )
@@ -192,12 +193,13 @@ private fun Preferences(view: NotificationSettingsView, draft: NotificationPrefs
     }
     AppCard {
         Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            Text("Timing", style = MaterialTheme.typography.titleSmall)
+            Disclosure("Timing") {
             NumberField("Long reply (minutes)", "Replies this long notify when they finish.", draft.longRunMinutes) { onChange(draft.copy(longRunMinutes = it)) }
             NumberField("Reminder (minutes)", "One reminder for unanswered requests. 0 turns it off.", draft.reminderMinutes) { onChange(draft.copy(reminderMinutes = it)) }
             NumberField("Grouping window (seconds)", "Requests from one chat within it arrive as one.", draft.coalesceSeconds) { onChange(draft.copy(coalesceSeconds = it)) }
             if (view.settings.deliverTo == "pushover") {
                 Field(draft.device, { onChange(draft.copy(device = it)) }, label = "Pushover device (optional)", placeholder = "All devices")
+            }
             }
         }
     }

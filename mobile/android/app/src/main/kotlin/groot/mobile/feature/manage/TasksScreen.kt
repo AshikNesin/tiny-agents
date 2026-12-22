@@ -366,12 +366,21 @@ fun TasksScreen(
     filter: BotFilter = BotFilter(),
 ) {
     val only = filter.only?.takeIf { id -> filter.bots.any { it.id == id } }
-    ScreenScaffold(title = "Tasks", onBack = actions.onBack) {
+    val busy = when (tab) {
+        TasksTab.Scheduled -> (routines as? Loadable.Ready)?.value.orEmpty().map { it.botId }
+        TasksTab.Done -> (state as? Loadable.Ready)?.value.orEmpty().filter { it.state == "done" }.mapNotNull { it.botId }
+        TasksTab.Open -> (state as? Loadable.Ready)?.value.orEmpty().filter { it.state != "done" }.mapNotNull { it.botId }
+    }.distinct()
+    ScreenScaffold(
+        title = "Tasks",
+        onBack = actions.onBack,
+        actions = { if (tab == TasksTab.Scheduled) IconBtn(AppIcons.Plus, "New schedule", enabled = routineActions.canCreate, onClick = routineActions.onCreate) },
+    ) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.padding(horizontal = S.lg, vertical = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
                 for (option in TasksTab.entries) Chip(option.label, selected = tab == option, onClick = { onTabChange(option) })
             }
-            if (filter.bots.size > 1) BotFilterRow(filter.bots, only, filter.onPick)
+            if (only != null || busy.size > 1) BotFilterRow(filter.bots.filter { it.id == only || it.id in busy }, only, filter.onPick)
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     TasksTab.Scheduled -> ScheduledList(routines.map { list -> list.filter { only == null || it.botId == only } }, routineActions)
@@ -415,7 +424,7 @@ private fun DoneList(done: List<OwnerTask>, actions: TaskListActions) {
 private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>, actions: TaskListActions) {
     val sections = taskSections(tasks)
     if (sections.isEmpty()) {
-        EmptyState("All clear", icon = AppIcons.Tasks, body = "Nothing needs you and nothing is running. Hand something over below.")
+        EmptyState("All clear", icon = AppIcons.Tasks, body = "Hand something over below.")
         return
     }
     LazyColumn(contentPadding = PaddingValues(horizontal = S.lg, vertical = S.xs), modifier = Modifier.fillMaxSize()) {

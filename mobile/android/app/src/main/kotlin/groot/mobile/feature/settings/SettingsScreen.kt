@@ -139,7 +139,6 @@ fun SettingsScreen(
             if (!guest) {
                 SettingsNavigationRow(
                     title = "People",
-                    summary = "Guests you share bots with",
                     icon = rememberVectorPainter(AppIcons.Users),
                     onClick = onOpenPeople,
                 )
@@ -175,8 +174,7 @@ fun SettingsScreen(
             }
             SettingsSection(title = "Notifications") {
                 SettingsNavigationRow(
-                    title = "Where and what to send",
-                    summary = "Phone, Pushover or off, events, quiet hours",
+                    title = "What to send",
                     icon = rememberVectorPainter(AppIcons.Settings),
                     onClick = onOpenNotifications,
                 )

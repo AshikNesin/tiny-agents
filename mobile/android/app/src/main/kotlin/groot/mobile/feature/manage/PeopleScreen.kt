@@ -49,7 +49,7 @@ fun PeopleRoute(container: AppContainer, onBack: () -> Unit) {
                 EmptyState(
                     "No guests yet",
                     icon = AppIcons.Users,
-                    body = "Add someone, then share a bot with them from the bot's settings. They join its chat and see nothing else.",
+                    body = "Guests see only the bots you share with them.",
                     actionLabel = "Add a guest",
                     onAction = { adding = true },
                 )
@@ -62,7 +62,7 @@ fun PeopleRoute(container: AppContainer, onBack: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(guest.name ?: guest.email, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        listOfNotNull(guest.email.takeIf { guest.name != null }, "${plural(guest.botIds.size, "bot")} shared").joinToString(" · "),
+                                        listOfNotNull(guest.email.takeIf { guest.name != null }, if (guest.botIds.isEmpty()) "No bots shared" else "${plural(guest.botIds.size, "bot")} shared").joinToString(" · "),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -82,7 +82,7 @@ fun PeopleRoute(container: AppContainer, onBack: () -> Unit) {
         Sheet(onDismiss = { adding = false }, title = "Add a guest") {
             Field(name, { name = it }, label = "Name", placeholder = "Optional")
             Field(email, { email = it }, label = "Email", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-            Field(password, { password = it }, label = "Password", password = true, supporting = "At least 6 characters. Give it to them yourself.")
+            Field(password, { password = it }, label = "Password", password = true, supporting = "At least 6 characters. Send it to them yourself.")
             PrimaryButton(
                 "Add",
                 enabled = email.contains('@') && password.length >= MIN_PASSWORD,

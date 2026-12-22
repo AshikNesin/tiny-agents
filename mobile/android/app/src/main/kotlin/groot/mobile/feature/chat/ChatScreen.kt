@@ -229,11 +229,11 @@ fun ChatPane(
 
     if (attachMenu) {
         Sheet(onDismiss = { attachMenu = false }) {
-            MenuRow(AppIcons.Image, "Photos", summary = "Pick images from your gallery", onClick = {
+            MenuRow(AppIcons.Image, "Photos", onClick = {
                 attachMenu = false
                 pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             })
-            MenuRow(AppIcons.File, "Files", summary = "PDFs, documents, spreadsheets, code, up to 25 MB each", onClick = {
+            MenuRow(AppIcons.File, "Files", summary = "Up to 25 MB each", onClick = {
                 attachMenu = false
                 pickFiles.launch(arrayOf("*/*"))
             })
@@ -397,7 +397,6 @@ private fun ChatEmpty(bot: BotListEntry, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(S.md),
     ) {
         BotAvatar(bot.name, size = Dims.avatarLarge)
-        Text(bot.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(
             bot.description.ifBlank { "Ask anything to get started." },
             style = MaterialTheme.typography.bodyLarge,

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.0
+
+### Minor Changes
+
+- Simpler screens. Setup screens show what you need first and fold the rest under More options, with a line saying what is set. Notifications are grouped, memory pages have plain names, and repeated or empty facts are gone.
+
 ## 0.35.0
 
 ### Minor Changes

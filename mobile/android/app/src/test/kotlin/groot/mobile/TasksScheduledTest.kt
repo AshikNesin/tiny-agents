@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -67,7 +68,7 @@ class TasksScheduledTest {
         compose.onNodeWithText("Scheduled").performClick()
         compose.onNodeWithText("Morning summary").assertIsDisplayed()
         compose.onNodeWithText("Invoice reminders").performClick()
-        compose.onNodeWithText("New schedule").performClick()
+        compose.onNodeWithContentDescription("New schedule").performClick()
         assertEquals(listOf("r2"), opened)
         assertEquals(1, created)
     }

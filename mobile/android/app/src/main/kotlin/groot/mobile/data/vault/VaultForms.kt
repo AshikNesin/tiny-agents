@@ -33,6 +33,8 @@ object VaultKinds {
         else -> emptyList()
     }
 
+    fun isExtra(field: String): Boolean = field in EXTRA_FIELDS
+
     fun usesWebsite(kind: String): Boolean = kind == "login" || kind == "card"
 
     fun fieldLabel(field: String): String = when (field) {
@@ -69,6 +71,7 @@ object VaultKinds {
         else -> backend
     }
 
+    private val EXTRA_FIELDS = setOf("totp", "notes", "card_holder", "card_billing_address", "identity_address")
     private val SECRET_FIELDS = setOf("password", "totp", "card_number", "card_cvc", "value")
 }
 

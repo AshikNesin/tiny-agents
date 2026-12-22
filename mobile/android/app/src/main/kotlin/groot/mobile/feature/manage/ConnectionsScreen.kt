@@ -35,8 +35,8 @@ import groot.mobile.feature.chat.openLink
 import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.AppCard
-import groot.mobile.ui.components.Chip
 import groot.mobile.ui.components.ConfirmDialog
+import groot.mobile.ui.components.Disclosure
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.IconBtn
@@ -77,7 +77,7 @@ fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
                 EmptyState(
                     "No connections yet",
                     icon = AppIcons.Plug,
-                    body = "Connect an MCP server to give your bots its tools: your tracker, your docs, your calendar.",
+                    body = "Add an MCP server to give bots its tools.",
                     actionLabel = "Add a connection",
                     onAction = { creating = true },
                 )
@@ -92,7 +92,10 @@ fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
                                 Text(statusLabel(status), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(
-                                "${connection.tools.count { it.enabled }} of ${connection.tools.size} tools on · ${plural(connection.botIds.size, "bot")}",
+                                listOfNotNull(
+                                    if (connection.tools.isEmpty()) null else "${connection.tools.count { it.enabled }} of ${connection.tools.size} tools on",
+                                    if (connection.allBots) "Every bot" else plural(connection.botIds.size, "bot"),
+                                ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -124,16 +127,13 @@ fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
         Sheet(onDismiss = { creating = false }, title = "Add a connection") {
             Field(name, { name = it }, label = "Name", placeholder = "Linear")
             Field(url, { url = it }, label = "Server URL", placeholder = "https://mcp.example.com/mcp", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-            Field(headerName, { headerName = it }, label = "Auth header (optional)", placeholder = "Authorization")
-            if (headerName.isNotBlank()) Field(secret, { secret = it }, label = "Header value", placeholder = "Bearer …", password = true)
-            Text(
-                "A server that signs in with OAuth needs no header: add it, then tap Sign in.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Disclosure("Auth header", summary = "Only if the server needs a key") {
+                Field(headerName, { headerName = it }, label = "Header", placeholder = "Authorization")
+                Field(secret, { secret = it }, label = "Value", placeholder = "Bearer …", password = true)
+            }
             PrimaryButton(
                 "Add",
-                enabled = name.isNotBlank() && url.isNotBlank() && (headerName.isBlank() || secret.isNotEmpty()),
+                enabled = name.isNotBlank() && url.isNotBlank() && headerName.isBlank() == secret.isEmpty(),
                 loading = ADD in pending,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
@@ -173,24 +173,18 @@ private fun ConnectionSheet(
             SecondaryButton("Reconnect", icon = AppIcons.Refresh, loading = RECONNECT in pending, onClick = { onAct(RECONNECT, "Could not reconnect.") { container.api.reconnectConnection(connection.id) } })
             SecondaryButton("Remove", destructive = true, loading = REMOVE in pending, onClick = { confirmRemove = true })
         }
-        EveryBotRow(
-            checked = connection.allBots,
+        BotAccess(
+            allBots = connection.allBots,
+            bots = bots,
+            chosen = connection.botIds,
             enabled = !changing,
-            onCheckedChange = { on -> onAct(CHANGE, "Could not update the connection.") { container.api.setConnectionAllBots(connection.id, on) } },
-        )
-        if (bots.isNotEmpty()) {
-            SectionLabel("Bots that can use it")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-                for (bot in bots) {
-                    val on = bot.id in connection.botIds
-                    Chip(bot.name, selected = on, enabled = !changing, onClick = {
-                        onAct(CHANGE, "Could not update the connection.") {
-                            container.api.setConnectionBots(connection.id, if (on) connection.botIds - bot.id else connection.botIds + bot.id)
-                        }
-                    })
+            onAllBots = { on -> onAct(CHANGE, "Could not update the connection.") { container.api.setConnectionAllBots(connection.id, on) } },
+            onToggle = { bot ->
+                onAct(CHANGE, "Could not update the connection.") {
+                    container.api.setConnectionBots(connection.id, if (bot.id in connection.botIds) connection.botIds - bot.id else connection.botIds + bot.id)
                 }
-            }
-        }
+            },
+        )
         if (connection.tools.isNotEmpty()) {
             SectionLabel("Tools")
             for (tool in connection.tools) {

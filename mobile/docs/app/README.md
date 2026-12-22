@@ -77,6 +77,9 @@ from the owner's bubble). A change to these rules in one client must be made in 
   spacing; both activities use it. Amber text uses `Accents.warningText`, which is darker on a light background.
 - **Buttons.** They shrink a little while pressed, keep their width while a spinner replaces the label, and turn grey
   when off. A main button gives a short buzz. A screen's spinner waits 200 ms, so a quick load never flashes one.
+- **One job per screen.** A form shows what the job needs. Rare options go in a `Disclosure`
+  (`ui/components/Disclosure.kt`), whose summary says what is set, above all who may use something. Help text stays
+  only where the label is not enough.
 - **Times and dates** are picked (`TimeField`, `DateField` in `ui/components/Pickers.kt`), not typed.
 
 ### Streams and reconnects

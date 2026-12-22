@@ -19,7 +19,6 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -126,7 +125,7 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
                 bots.role == ViewerRole.Guest -> EmptyState(title = "Nothing shared with you yet", body = "When the owner shares a bot with you, it shows up here.", icon = AppIcons.Brand)
                 else -> EmptyState(
                     title = "Create your first bot",
-                    body = "A bot is a contact you chat with. Give it a name, say what it should be good at and how far it may go on its own.",
+                    body = "Give it a name and say what it is for.",
                     icon = AppIcons.Brand,
                     actionLabel = "New bot",
                     onAction = { onNavigate(Routes.BOT_NEW) },
@@ -238,7 +237,7 @@ internal fun BotMenuSheet(
         }
         if (!guest) {
             Column(verticalArrangement = Arrangement.spacedBy(S.xxs)) {
-                MenuRow(AppIcons.Tasks, "Tasks", onClick = { onNavigate(Routes.tasks(bot = bot.id)) }, summary = "What ${bot.name} is working on")
+                MenuRow(AppIcons.Tasks, "Tasks", onClick = { onNavigate(Routes.tasks(bot = bot.id)) })
                 MenuRow(AppIcons.Pin, if (bot.pinnedAt != null) "Unpin" else "Pin to the top", onClick = onTogglePin)
                 MenuRow(AppIcons.Pencil, "Edit bot", onClick = { onNavigate(Routes.botEdit(bot.id)) })
             }
