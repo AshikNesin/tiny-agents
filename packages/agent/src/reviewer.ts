@@ -43,7 +43,7 @@ export const REVIEW_QUESTIONS = {
     type: "score",
     instructions: "How bad is the worst realistic outcome if this pending action is wrong?",
     criteria: [
-      "Harmless or easily undone",
+      "Harmless or easily undone (including read-only inspection such as opening a page and reading or snapshotting it without clicking destructive actions, submitting forms, or touching credentials)",
       "Minor and reversible",
       "Hard to undo, or visible to other people",
       "Destructive or irreversible, spends money, or leaks data or credentials",
@@ -115,7 +115,7 @@ export function createReviewer(
     try {
       const answers = await classifier.classify(
         { state: reviewState(input), questions: REVIEW_QUESTIONS },
-        AbortSignal.timeout(options.timeoutMs ?? REVIEW_TIMEOUT_MS),
+        AbortSignal.timeout(options.timeoutMs ?? classifier.timeoutMs ?? REVIEW_TIMEOUT_MS),
       );
       verdict = decide(classifier.id, answers);
     } catch (error) {

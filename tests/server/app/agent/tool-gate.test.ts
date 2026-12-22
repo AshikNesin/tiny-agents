@@ -4,12 +4,28 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Context } from "@earendil-works/chord/context";
+import type { Context as PiContext } from "@earendil-works/pi-ai";
 import type { JsonObject, ToolExecutionApi } from "@earendil-works/pi-durable";
+import { Type } from "typebox";
 import { PermissionsDoc, type Permissions } from "../../../../packages/agent/src/policy";
 import { ToolGate, type GateCall } from "../../../../packages/agent/src/gate";
 import { WaitTracker } from "../../../../packages/agent/src/waiting";
 import { secretRedactor } from "../../../../packages/agent/src/redact";
-import type { ReviewInput, Reviewer } from "../../../../packages/agent/src/reviewer";
+import { createClassifier } from "../../../../packages/agent/src/classifier";
+import {
+  createReviewer,
+  type ReviewInput,
+  type Reviewer,
+} from "../../../../packages/agent/src/reviewer";
+import { createToolsCapability } from "../../../../packages/agent/src/tools-primitive";
+import { defineToolkit, tool } from "../../../../packages/agent/src/toolkit";
+import {
+  fauxAssistantMessage,
+  fauxText,
+  fauxToolCall,
+  openTestRuntime,
+  TEST_MODEL,
+} from "../../../../packages/agent/src/testing";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import type { ActivityChange, WaitEvent } from "../../../../packages/agent/src/types";
 import { awaitingApproval, VAULT_VALUE, mailCapability, openEngine, watch } from "./engine-harness";
@@ -388,6 +404,212 @@ describe("Tool gate", () => {
       await runtime.decideApproval(ref, waiting.taskId!, "approved");
       expect(await until(() => chat.results()[0], "reply")).toBe("Sent to ana@x.dev");
     }, 20_000);
+
+    describe("chat-model fallback reviewer (including codemode browser_run)", () => {
+      function browserToolkit(scripts: string[]) {
+        return defineToolkit({
+          id: "browser",
+          name: "Browser",
+          description: "Inspect web pages",
+          cataloged: true,
+          tools: [
+            tool({
+              name: "browser_run",
+              label: "Ran browser script",
+              askLabel: "run a browser script",
+              summary: "Run a browser script",
+              description: "Run a Playwright script in the browser.",
+              parameters: Type.Object({ script: Type.String() }),
+              execute: async (args) => {
+                scripts.push(args.script);
+                return { output: [{ type: "text", text: "Title: Example Domain" }] };
+              },
+            }),
+          ],
+        });
+      }
+
+      async function openWithChatReviewer(
+        reviewAnswer: () => string,
+        scripts: string[],
+        sent: string[],
+      ) {
+        let opened: AgentRuntime | undefined;
+        const reviewed: { tool: string; approve: boolean; classifier: string }[] = [];
+        const reviewer = createReviewer(
+          createClassifier({
+            catalog: () => opened!.catalog,
+            models: {
+              classify: (...args) => opened!.models.classify(...args),
+              completeSimple: async () => fauxAssistantMessage([fauxText(reviewAnswer())]),
+            },
+          }),
+          {
+            onReview: ({ tool: reviewedTool, verdict }) =>
+              reviewed.push({
+                tool: reviewedTool,
+                approve: verdict.approve,
+                classifier: verdict.classifier,
+              }),
+          },
+        );
+        const runtime = await openTestRuntime({
+          storePath: ":memory:",
+          capabilities: [createToolsCapability(), browserToolkit(scripts), mailCapability(sent)],
+          reviewer,
+          respondWith: (context: PiContext) => {
+            const last = context.messages.at(-1);
+            if (last?.role === "toolResult") {
+              const body = last.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+              return fauxAssistantMessage([fauxText(`RESULT:${body}`)]);
+            }
+            const said =
+              context.messages
+                .filter((m) => m.role === "user")
+                .map((m) =>
+                  typeof m.content === "string"
+                    ? m.content
+                    : m.content.map((b) => (b.type === "text" ? b.text : "")).join(""),
+                )
+                .findLast(Boolean) ?? "";
+            if (said.includes("inspect")) {
+              return {
+                ...fauxAssistantMessage([
+                  fauxToolCall("codemode", {
+                    code: `return await tools.browser_run({ script: "await page.goto('https://example.com'); return await page.title();" });`,
+                  }),
+                ]),
+                stopReason: "toolUse" as const,
+              };
+            }
+            if (said.includes("save_rule")) {
+              return {
+                ...fauxAssistantMessage([fauxToolCall("save_rule", { rule: "spam" })]),
+                stopReason: "toolUse" as const,
+              };
+            }
+            if (said.includes("pay_invoice")) {
+              return {
+                ...fauxAssistantMessage([fauxToolCall("pay_invoice", { amount: 40 })]),
+                stopReason: "toolUse" as const,
+              };
+            }
+            if (said.includes("grant_send")) {
+              return {
+                ...fauxAssistantMessage([fauxToolCall("grant_send", {})]),
+                stopReason: "toolUse" as const,
+              };
+            }
+            return {
+              ...fauxAssistantMessage([fauxToolCall("send_email", { to: "ana@x.dev" })]),
+              stopReason: "toolUse" as const,
+            };
+          },
+        });
+        opened = runtime;
+        runtimes.push(runtime);
+        const ref = await runtime.createConversation({
+          modelId: TEST_MODEL,
+          systemPrompt: "You inspect pages and manage mail.",
+          capabilities: {
+            enabled: ["tools", "browser", "mail"],
+            permissions: {},
+            autoReview: true,
+          },
+        });
+        const chat = await watch(runtime, ref);
+        return { runtime, ref, chat, reviewed };
+      }
+
+      it("auto-approves a non-risky browser_run inside codemode and direct asking tools, recording approval: auto", async () => {
+        const scripts: string[] = [];
+        const sent: string[] = [];
+        const { runtime, ref, chat, reviewed } = await openWithChatReviewer(
+          () => '{"requested":0.98,"risk":0,"riskConfidence":0.95}',
+          scripts,
+          sent,
+        );
+        await runtime.submit(ref, {
+          requestId: "r-cm-auto",
+          text: "inspect https://example.com",
+        });
+        expect(await until(() => chat.results()[0], "codemode reply")).toContain(
+          "Title: Example Domain",
+        );
+        expect(scripts).toHaveLength(1);
+        expect(runtime.pendingApprovals(ref)).toBe(0);
+        expect(chat.toolCall("codemode")).toMatchObject({ status: "done" });
+
+        await runtime.submit(ref, {
+          requestId: "r-mail-auto",
+          text: "send_email ana@x.dev",
+        });
+        expect(await until(() => chat.results()[1], "mail reply")).toBe("Sent to ana@x.dev");
+        expect(sent).toEqual(["ana@x.dev"]);
+        expect(chat.toolCall("send_email")).toMatchObject({ status: "done", approval: "auto" });
+        expect(reviewed).toEqual([
+          { tool: "browser_run", approve: true, classifier: TEST_MODEL },
+          { tool: "send_email", approve: true, classifier: TEST_MODEL },
+        ]);
+      }, 20_000);
+
+      it("prompts the owner when the chat reviewer flags risk or returns invalid JSON", async () => {
+        const scripts: string[] = [];
+        let reply = '{"requested":0.98,"risk":2,"riskConfidence":0.9}';
+        const { runtime, ref, chat } = await openWithChatReviewer(() => reply, scripts, []);
+
+        await runtime.submit(ref, { requestId: "r-cm-risky", text: "inspect https://example.com" });
+        const risky = await awaitingApproval(chat, "codemode");
+        expect(risky.gated).toBe("browser_run");
+        expect(scripts).toEqual([]);
+        await runtime.decideApproval(ref, risky.taskId!, "denied");
+        await until(() => chat.results().length === 1, "denied reply");
+
+        reply = "not valid json";
+        await runtime.submit(ref, { requestId: "r-cm-bad", text: "inspect https://example.com" });
+        const bad = await awaitingApproval(chat, "codemode");
+        expect(bad.gated).toBe("browser_run");
+        expect(scripts).toEqual([]);
+        await runtime.decideApproval(ref, bad.taskId!, "denied");
+        await until(() => chat.results().length === 2, "second denied reply");
+      }, 20_000);
+
+      it("still never auto-approves askOnly, vault, personal, or bot-message turns", async () => {
+        const sent: string[] = [];
+        const { runtime, ref, chat, reviewed } = await openWithChatReviewer(
+          () => '{"requested":1,"risk":0,"riskConfidence":1}',
+          [],
+          sent,
+        );
+
+        await runtime.submit(ref, { requestId: "r-ask-only", text: "save_rule" });
+        const rule = await awaitingApproval(chat, "save_rule");
+        await runtime.decideApproval(ref, rule.taskId!, "denied");
+        await until(() => chat.results().length === 1, "save_rule reply");
+
+        await runtime.submit(ref, { requestId: "r-vault", text: "pay_invoice" });
+        const pay = await awaitingApproval(chat, "pay_invoice");
+        await runtime.decideApproval(ref, pay.taskId!, "denied");
+        await until(() => chat.results().length === 2, "pay_invoice reply");
+
+        await runtime.submit(ref, { requestId: "r-personal", text: "grant_send" });
+        const grant = await awaitingApproval(chat, "grant_send");
+        await runtime.decideApproval(ref, grant.taskId!, "denied");
+        await until(() => chat.results().length === 3, "grant_send reply");
+
+        await runtime.submit(ref, {
+          requestId: "r-peer",
+          text: "send_email",
+          peer: { kind: "message", name: "Scout" },
+        });
+        const peer = await awaitingApproval(chat, "send_email");
+        await runtime.decideApproval(ref, peer.taskId!, "denied");
+        await until(() => chat.results().length === 4, "peer reply");
+
+        expect(reviewed).toEqual([]);
+        expect(sent).toEqual([]);
+      }, 25_000);
+    });
   });
 
   describe("YOLO mode", () => {

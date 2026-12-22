@@ -418,14 +418,7 @@ async function moveOrRefuse(from: readonly string[], moveTo: string | undefined)
   if (!moveTo) throw Boom.conflict("In use", { in_use: users });
   if (from.includes(moveTo)) throw Boom.badRequest("Move them to another model.");
   const target = await modelOrThrow(moveTo);
-  const classifierRole = users.roles.includes("classifier");
   const chatUsers = users.bots.length > 0 || users.roles.some((role) => role !== "classifier");
-  if (classifierRole && chatUsers) {
-    throw Boom.badRequest("Move the classifier role to another classifier model first.");
-  }
-  if (classifierRole && target.type !== "classifier") {
-    throw Boom.badRequest("The classifier role needs a classifier model.");
-  }
   if (chatUsers && target.type !== "chat") throw Boom.badRequest("Move them to a chat model.");
   await db
     .update(bots)

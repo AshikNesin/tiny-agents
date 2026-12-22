@@ -492,7 +492,7 @@ describe("models routes", () => {
     expect(await db.$count(vaultItems)).toBe(0);
   });
 
-  it("moves the classifier role only to a classifier, and bots only to a chat model", async () => {
+  it("moves the classifier role to a classifier or chat model, and bots only to a chat model", async () => {
     const token1 = await stepUp();
     const account = (await createAccount(token1)).body.data;
     const chatId = account.models[0].id as string;
@@ -518,28 +518,24 @@ describe("models routes", () => {
       (await call("/models/roles", { method: "PUT", json: { classifier: clef!.id } })).status,
     ).toBe(200);
 
-    const onChat = await call(`/models/${clef!.id}?moveTo=${chatId}`, { method: "DELETE" });
-    expect(onChat.status).toBe(400);
-    expect(message(onChat)).toBe("The classifier role needs a classifier model.");
-    expect(await roleOf("classifier")).toBe(clef!.id);
-    const moved = await call(`/models/${clef!.id}?moveTo=${jev!.id}`, { method: "DELETE" });
-    expect(moved.status).toBe(200);
+    const movedToClassifier = await call(`/models/${clef!.id}?moveTo=${jev!.id}`, {
+      method: "DELETE",
+    });
+    expect(movedToClassifier.status).toBe(200);
     expect(await roleOf("classifier")).toBe(jev!.id);
 
     await db.insert(bots).values({ name: "Uses it", modelId: chatId, conversationId: "77002" });
     const onClassifier = await call(`/models/${chatId}?moveTo=${jev!.id}`, { method: "DELETE" });
     expect(onClassifier.status).toBe(400);
     expect(message(onClassifier)).toBe("Move them to a chat model.");
-    const mixed = await call(`/models/providers/${account.id}?moveTo=test-model`, {
+
+    const movedAccount = await call(`/models/providers/${account.id}?moveTo=test-model`, {
       method: "DELETE",
       stepUp: token1,
     });
-    expect(mixed.status).toBe(400);
-    expect(message(mixed)).toBe("Move the classifier role to another classifier model first.");
-
-    const onPi = await call(`/models/${chatId}?moveTo=test-model`, { method: "DELETE" });
-    expect(onPi.status).toBe(200);
+    expect(movedAccount.status).toBe(200);
     expect((await db.select().from(bots))[0]?.modelId).toBe("test-model");
+    expect(await roleOf("classifier")).toBe("test-model");
   });
 
   it("asks for a new key when the endpoint's host changes", async () => {
@@ -554,17 +550,43 @@ describe("models routes", () => {
     expect(moved.body.error?.message).toMatch(/new endpoint/);
   });
 
-  it("sets roles and reports which are fallbacks; a classifier role needs a classifier", async () => {
+  it("sets roles and reports fallbacks; classifier accepts chat or classifier, other roles need chat", async () => {
     const created = (await createAccount(await stepUp())).body.data;
     const modelId = created.models[0].id as string;
-    const set = await call("/models/roles", { method: "PUT", json: { chat_title: modelId } });
+    const [jev] = await db
+      .insert(models)
+      .values([
+        {
+          providerId: created.id as string,
+          upstreamId: "typesafe/jev",
+          name: "Jev",
+          type: "classifier",
+          source: "manual",
+          contextWindow: 32_000,
+          maxOutputTokens: 0,
+          imageInput: false,
+          reasoning: false,
+        },
+      ])
+      .returning();
+    const set = await call("/models/roles", {
+      method: "PUT",
+      json: { chat_title: modelId, classifier: modelId },
+    });
     expect(set.status).toBe(200);
     expect(set.body.data.roles.chat_title).toEqual({ modelId, fallback: false });
+    expect(set.body.data.roles.classifier).toEqual({ modelId, fallback: false });
     expect(set.body.data.roles.vision.fallback).toBe(true);
-    const wrong = await call("/models/roles", { method: "PUT", json: { classifier: modelId } });
+    const wrong = await call("/models/roles", { method: "PUT", json: { chat_title: jev!.id } });
     expect(wrong.status).toBe(400);
-    const reset = await call("/models/roles", { method: "PUT", json: { chat_title: null } });
+    expect(wrong.body.error?.message).toBe("Pick a chat model.");
+    const reset = await call("/models/roles", {
+      method: "PUT",
+      json: { chat_title: null, classifier: null },
+    });
     expect(reset.body.data.roles.chat_title.fallback).toBe(true);
+    expect(reset.body.data.roles.classifier.fallback).toBe(true);
+    expect(reset.body.data.roles.classifier.modelId).toBeTruthy();
   });
 
   it("adds, edits and deletes a model by hand", async () => {
