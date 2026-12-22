@@ -1,3 +1,4 @@
+import { oneLine } from "@tiny-agents/std";
 import { and, desc, eq, inArray, isNotNull, lt, notInArray } from "drizzle-orm";
 import {
   RUN_TOOL_CALL_LIMIT,
@@ -24,7 +25,7 @@ export function runRequestId(routineId: string, scheduledFor: Date): string {
 }
 
 export function preview(text: string, max: number): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, max);
+  return oneLine(text).slice(0, max);
 }
 
 type InitialStatus = (typeof routineRunMachine.initial)[number];

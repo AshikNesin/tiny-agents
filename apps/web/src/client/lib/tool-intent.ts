@@ -1,3 +1,4 @@
+import { clip, oneLine } from "@tiny-agents/std";
 import { gatedCall, statedIntent as statedLine } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "./chat-types";
 
@@ -13,14 +14,6 @@ const SCRIPT_KEYS = ["code", "script"];
 const COMMAND_KEYS = ["command", "cmd"];
 const TARGET_LENGTH = 48;
 const INTENT_LENGTH = 120;
-
-function oneLine(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
-
-function clip(text: string, length: number): string {
-  return text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
-}
 
 function stringArg(args: Record<string, unknown>, keys: string[]): string | undefined {
   for (const key of keys) {

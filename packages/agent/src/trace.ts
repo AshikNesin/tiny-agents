@@ -1,3 +1,4 @@
+import { oneLine } from "@tiny-agents/std";
 import type { EntryRecord, UsageState } from "@earendil-works/pi-durable";
 import type { AssistantMessage, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import { userMessagesOf } from "./transcript";
@@ -75,7 +76,7 @@ export interface ConversationTrace {
 }
 
 function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = oneLine(text);
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 

@@ -49,3 +49,11 @@ export function notifyEach<A extends unknown[]>(
     }
   }
 }
+
+export function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+export function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}

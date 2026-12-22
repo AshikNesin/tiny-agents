@@ -1,3 +1,4 @@
+import { clip, oneLine } from "@tiny-agents/std";
 import { logger } from "@groot/core/logger";
 import { gatedCall, statedIntent } from "@tiny-agents/agent/wire";
 import type { SideCaller } from "./side-call";
@@ -13,10 +14,6 @@ export interface IntentCall {
   id: string;
   name: string;
   args?: Record<string, unknown>;
-}
-
-function oneLine(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
 }
 
 export function intentPrompt(call: IntentCall): { system: string; user: string } {
@@ -45,7 +42,7 @@ export function cleanIntent(raw: string): string | null {
       .replace(/[.。]+$/, ""),
   );
   if (!intent || /[{};]|=>/.test(intent)) return null;
-  return intent.length > INTENT_MAX ? `${intent.slice(0, INTENT_MAX - 1).trimEnd()}…` : intent;
+  return clip(intent, INTENT_MAX);
 }
 
 async function askModel(

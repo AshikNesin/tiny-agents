@@ -1,3 +1,4 @@
+import { oneLine } from "@tiny-agents/std";
 import { useState } from "react";
 import { ArrowLeftRight, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@groot/ui/dialog";
@@ -33,7 +34,7 @@ export function BotHandoff({ call, botName }: { call: ChatToolCall; botName: str
   const [open, setOpen] = useState(false);
   const to = typeof call.args?.to === "string" ? call.args.to : "";
   const text = typeof call.args?.text === "string" ? call.args.text : "";
-  const snippet = text.replace(/\s+/g, " ").trim().slice(0, 60);
+  const snippet = oneLine(text).slice(0, 60);
   const { phase } = viewOf(call);
   const failed = phase === "failed" && call.status !== "expired";
   const running = phase === "pending" || phase === "running";

@@ -1,3 +1,4 @@
+import { clip } from "@tiny-agents/std";
 import {
   section,
   type ToolExecutionApi,
@@ -76,7 +77,7 @@ const REPLY_FROM: Record<CodeWorker, string> = { t3: "T3 Code", sandbox: "the sa
 
 function firstLine(text: string): string {
   const line = text.trim().split("\n")[0]?.trim() ?? "";
-  return line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line;
+  return clip(line, 80);
 }
 
 function sandboxAsking(repo: string | undefined, goal: string, note: string | null): string {

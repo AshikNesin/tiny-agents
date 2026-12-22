@@ -1,3 +1,4 @@
+import { clip, oneLine } from "@tiny-agents/std";
 import type { ArtifactKind } from "@tiny-agents/agent";
 
 export const PREVIEW_SOURCE_CHARS = 4_000;
@@ -49,13 +50,11 @@ export function artifactPreview(kind: ArtifactKind, content: string): string | n
     .map((line) =>
       kind === "code" || kind === "mermaid"
         ? line.trimEnd()
-        : (kind === "markdown" ? markdownLine(line) : line).replace(/\s+/g, " ").trim(),
+        : oneLine(kind === "markdown" ? markdownLine(line) : line),
     )
     .filter((line) => line.trim() !== "")
     .slice(0, PREVIEW_LINES);
   const joined = lines.join("\n");
   if (!joined) return null;
-  return joined.length > PREVIEW_CHARS
-    ? `${joined.slice(0, PREVIEW_CHARS - 1).trimEnd()}…`
-    : joined;
+  return clip(joined, PREVIEW_CHARS);
 }

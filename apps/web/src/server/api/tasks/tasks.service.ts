@@ -1,3 +1,4 @@
+import { clip } from "@tiny-agents/std";
 import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { announcePluginChange, onPluginChange } from "../bots/bots.events";
@@ -60,7 +61,7 @@ export const DESCRIPTION_CHARS = 2_000;
 
 export function taskTitle(text: string): string {
   const line = text.trim().split("\n")[0]?.trim() ?? "";
-  return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS - 1).trimEnd()}…` : line;
+  return clip(line, TITLE_CHARS);
 }
 
 export function onTasksChanged(listener: () => void): () => void {
