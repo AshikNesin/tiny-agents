@@ -13,7 +13,7 @@ import { createDeliveries, relayText, type DeliveryRuntime } from "../bots/bots.
 import { conversationOwner } from "../bots/bots.owner";
 import { codeUpdate } from "../notifications/notifications.events";
 import { announcePluginChange } from "../bots/bots.events";
-import { resend, taskIdOfConversation } from "./handoffs.service";
+import { taskIdOfConversation } from "./handoffs.service";
 import {
   holdReport,
   markReplyDelivered,
@@ -28,7 +28,6 @@ import {
   type OwedReply,
   type Settlement,
 } from "./handoffs.store";
-import { followRun } from "./handoffs.follow";
 import {
   pastDeadline,
   RUN_DEADLINE_MS,
@@ -39,7 +38,8 @@ import {
 } from "./handoffs.verify";
 import { isT3CodeDown, t3code } from "./t3code.client";
 import { keepSignedIn } from "./t3code.status";
-import type { SandboxWorker } from "./handoffs.sandbox";
+import { resend } from "./handoffs.t3";
+import { sandboxWorker, workerOf } from "./handoffs.worker";
 
 const POLL_MS = 2_000;
 const DOWN_POLL_MS = 15_000;
@@ -50,33 +50,6 @@ const FROM = "T3 Code";
 const NO_ANSWER = `No answer from ${FROM} in ${RUN_DEADLINE_TEXT}.`;
 
 type FinalVerdict = Extract<Verdict, { kind: "final" }>;
-
-interface Voice {
-  from: string;
-  ranIn: string | null;
-  words: string;
-  checks: string;
-  rest: string;
-}
-
-function voiceOf(handoff: Pick<HandoffRow, "worker" | "workerNote">): Voice {
-  if (handoff.worker === "sandbox") {
-    return {
-      from: "the sandbox",
-      ranIn: `Ran in the sandbox${handoff.workerNote ? `: ${handoff.workerNote}` : ""}.`,
-      words: "The sandbox run's own words",
-      checks: "Checks tiny-agents ran itself",
-      rest: "the rest is in the pull request",
-    };
-  }
-  return {
-    from: FROM,
-    ranIn: null,
-    words: `${FROM}'s own words`,
-    checks: `Checks ${FROM} says it ran`,
-    rest: "the rest is in T3 Code",
-  };
-}
 
 function clipped(text: string, rest = "the rest is in T3 Code"): string {
   const clean = sanitizePeerText(text);
@@ -114,7 +87,7 @@ function reportReply(
   report: WorkerReport,
   verdict: FinalVerdict,
 ): string {
-  const voice = voiceOf(handoff);
+  const voice = workerOf(handoff).voice(handoff);
   const from = voice.from[0]!.toUpperCase() + voice.from.slice(1);
   const name = `**${handoff.title}** (${handoff.id})`;
   const head = verdict.reason
@@ -162,7 +135,7 @@ function noteReply(handoff: Pick<HandoffRow, "id" | "title">, note: string): str
 export async function deliverHandoffReply(rt: DeliveryRuntime, owed: OwedReply): Promise<void> {
   const { handoff } = owed;
   const requestId = `code-${owed.runId}`;
-  const peer = { kind: "reply" as const, name: voiceOf(handoff).from };
+  const peer = { kind: "reply" as const, name: workerOf(handoff).voice(handoff).from };
   const submission = { requestId, text: owed.reply, peer };
   const conversationId = handoff.conversationId;
   const owner = conversationId ? await conversationOwner(conversationId) : undefined;
@@ -200,7 +173,6 @@ export interface WatchDeps {
   deliver(owed: OwedReply): Promise<void>;
   notify(notification: Notification): void;
   github: PullReader;
-  sandbox?: SandboxWorker;
   pollMs?: number;
   recheckMs?: number;
 }
@@ -280,14 +252,7 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
     }
     const held = reportOf(run);
     if (held) return check(run, handoff, held);
-    if (run.worker === "sandbox") return deps.sandbox?.advance(handoff.id);
-    const now = new Date();
-    const news = await followRun({ ...run, startedAt: run.createdAt }, now).catch(
-      (error: unknown) => {
-        if (pastDeadline(run.createdAt, now)) return { state: "no_answer" } as const;
-        throw error;
-      },
-    );
+    const news = await workerOf(run).news(run);
     if (news.state === "waiting") return;
     if (news.state === "report") return check(run, handoff, news.report);
     if (news.state === "lost") {
@@ -373,7 +338,7 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
     await poll();
     await retryUnsent();
     await sweep();
-    await deps.sandbox?.sweep();
+    await sandboxWorker()?.sweep();
   }
 
   function tick(): Promise<void> {

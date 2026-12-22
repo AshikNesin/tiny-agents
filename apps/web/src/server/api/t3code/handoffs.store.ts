@@ -66,6 +66,42 @@ export const reportOf = (run: HandoffRunRow): WorkerReport | undefined =>
 
 const into = (to: HandoffStatus) => inArray(handoffs.status, handoffMachine.sourcesOf(to));
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export function markRunning(tx: Tx, id: string, round: { first: boolean }): void {
+  tx.update(handoffs)
+    .set({
+      status: "running",
+      question: null,
+      ...(round.first ? { summary: null } : {}),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(handoffs.id, id), into("running")))
+    .run();
+}
+
+export function closeForStop(tx: Tx, id: string): boolean {
+  const stopping = tx
+    .update(handoffs)
+    .set({ status: "stopping", question: null, updatedAt: new Date() })
+    .where(and(eq(handoffs.id, id), into("stopping")))
+    .returning({ id: handoffs.id })
+    .all();
+  if (stopping.length === 0) return false;
+  tx.update(handoffRuns)
+    .set({ settledAt: new Date() })
+    .where(and(eq(handoffRuns.handoffId, id), isNull(handoffRuns.settledAt)))
+    .run();
+  return true;
+}
+
+export function markStopped(tx: Tx, id: string): void {
+  tx.update(handoffs)
+    .set({ status: "stopped", updatedAt: new Date() })
+    .where(and(eq(handoffs.id, id), into("stopped")))
+    .run();
+}
+
 export interface HandoffClaim {
   botId: string;
   conversationId: string;
@@ -120,21 +156,12 @@ export function recordRun(
   handoffId: string,
   run: { sendKey: string; threadId: string; runId: string },
 ): void {
-  const firstSend = run.sendKey === handoffId;
   db.transaction((tx) => {
     tx.insert(handoffRuns)
       .values({ handoffId, ...run })
       .onConflictDoNothing()
       .run();
-    tx.update(handoffs)
-      .set({
-        status: "running",
-        question: null,
-        ...(firstSend ? { summary: null } : {}),
-        updatedAt: new Date(),
-      })
-      .where(and(eq(handoffs.id, handoffId), into("running")))
-      .run();
+    markRunning(tx, handoffId, { first: run.sendKey === handoffId });
   });
 }
 
@@ -268,17 +295,7 @@ export function stoppingHandoff(
   cancel: { sendKey: string; threadId: string; runId: string },
 ): boolean {
   return db.transaction((tx) => {
-    const stopping = tx
-      .update(handoffs)
-      .set({ status: "stopping", question: null, updatedAt: new Date() })
-      .where(and(eq(handoffs.id, id), into("stopping")))
-      .returning({ id: handoffs.id })
-      .all();
-    if (stopping.length === 0) return false;
-    tx.update(handoffRuns)
-      .set({ settledAt: new Date() })
-      .where(and(eq(handoffRuns.handoffId, id), isNull(handoffRuns.settledAt)))
-      .run();
+    if (!closeForStop(tx, id)) return false;
     tx.insert(handoffRuns)
       .values({ handoffId: id, kind: "cancel", ...cancel })
       .onConflictDoNothing()
@@ -297,10 +314,7 @@ export function settleStop(runId: string): HandoffRow | undefined {
       .all();
     const handoffId = settled[0]?.handoffId;
     if (!handoffId) return undefined;
-    tx.update(handoffs)
-      .set({ status: "stopped", updatedAt: new Date() })
-      .where(and(eq(handoffs.id, handoffId), into("stopped")))
-      .run();
+    markStopped(tx, handoffId);
     return tx.select().from(handoffs).where(eq(handoffs.id, handoffId)).get();
   });
 }

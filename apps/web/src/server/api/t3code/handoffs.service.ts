@@ -2,31 +2,24 @@ import { eq, inArray } from "drizzle-orm";
 import type { CodeRoute, CodeStore, CodeTaskRecord } from "@tiny-agents/agent";
 import { T3Refused } from "@tiny-agents/t3code";
 import { Boom } from "@groot/core/errors";
-import { app } from "../../app-root";
 import { handoffStatusLabels } from "../../../shared/machines/handoff";
 import type { CodeHandoffData, HandoffPullRequest } from "../../../shared/api/t3code";
 import { bots, db, tasks, type HandoffRow } from "../../db";
 import { conversationOwner, type ConversationBot } from "../bots/bots.owner";
 import { isT3CodeDown, problemOf, t3code } from "./t3code.client";
-import { branchOf, repoRef } from "./handoffs.sandbox-shell";
-import { openSandboxRound } from "./handoffs.sandbox-store";
-import type { SandboxWorker } from "./handoffs.sandbox";
+import { repoRef } from "./handoffs.sandbox-shell";
 import {
   checksOf,
   claimHandoff,
   handoffById,
   handoffByKey,
   handoffsOfBot,
-  markUnsent,
   pullsOf,
   recentHandoffs,
-  recordRun,
-  runBySendKey,
-  runsOf,
-  stoppingHandoff,
   threadsOf,
   verificationOf,
 } from "./handoffs.store";
+import { NO_SANDBOX, sandboxWorker, workerOf } from "./handoffs.worker";
 
 const TITLE_MAX = 80;
 
@@ -45,20 +38,8 @@ function titleOf(brief: string): string {
   return line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1).trimEnd()}…` : line;
 }
 
-function unsentMessage(error: unknown): string {
-  const reason = error instanceof Error ? error.message : String(error);
-  return `T3 Code is offline or not set up, and the sandbox could not take this coding task instead (it needs a sandbox and repo as owner/name), so it was not started. ${reason} Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.`;
-}
-
 const NO_REPO =
   'A sandbox run needs repo as owner/name, for example "acme/shop". Ask the owner which repository, then call code_start again.';
-
-const NO_SANDBOX =
-  'No sandbox is set up, so the sandbox cannot take this. Tell the owner; they set the sandbox host in Settings → Features. Or use where: "t3".';
-
-function sandboxWorker(): SandboxWorker | undefined {
-  return app().t3code.sandbox;
-}
 
 function downReason(error: unknown): string {
   if (error instanceof T3Refused) return "refusing work";
@@ -129,99 +110,6 @@ async function taskOf(
   return latest ?? { error: "This chat has no coding task yet. Start one with code_start." };
 }
 
-export async function resend(row: HandoffRow): Promise<HandoffRow | { error: string }> {
-  const bot = await db.query.bots.findFirst({
-    where: eq(bots.id, row.botId),
-    columns: { name: true },
-  });
-  return send(row, bot?.name ?? "a bot");
-}
-
-async function send(row: HandoffRow, requester: string): Promise<HandoffRow | { error: string }> {
-  try {
-    const sent = await t3code().start({
-      requestId: row.id,
-      brief: row.brief,
-      requester,
-      ...(row.repo ? { repo: row.repo } : {}),
-    });
-    recordRun(row.id, { sendKey: row.id, ...sent });
-  } catch (error) {
-    if (!isT3CodeDown(error)) throw error;
-    const reason = unsentMessage(error);
-    await markUnsent(row.id, reason);
-    return { error: reason };
-  }
-  return (await handoffById(row.id)) ?? row;
-}
-
-export async function followUp(
-  row: HandoffRow,
-  message: string,
-  key: string,
-): Promise<{ error: string } | undefined> {
-  if (row.worker === "sandbox") {
-    const worker = sandboxWorker();
-    return worker ? worker.send(row, message, key) : { error: NO_SANDBOX };
-  }
-  if (row.status === "starting" || row.status === "unsent") {
-    return { error: `${row.id} has not reached T3 Code yet. It is sent once T3 Code answers.` };
-  }
-  if (row.status === "stopping") {
-    return { error: `${row.id} is being stopped. Send this once it shows stopped.` };
-  }
-  const sendKey = `${row.id}-reply-${key}`;
-  if (await runBySendKey(sendKey)) return undefined;
-  const first = (await runsOf(row.id))[0];
-  if (!first) return { error: `${row.id} never reached T3 Code. Start it again with code_start.` };
-  try {
-    const sent = await t3code().reply(first.threadId, row.id, message, sendKey);
-    recordRun(row.id, { sendKey, threadId: first.threadId, runId: sent.runId });
-  } catch (error) {
-    if (!isT3CodeDown(error)) throw error;
-    return {
-      error: `T3 Code could not be reached, so the message was not sent. ${error instanceof Error ? error.message : String(error)} Tell the owner, and try again later.`,
-    };
-  }
-  return undefined;
-}
-
-export async function stop(row: HandoffRow): Promise<{ stopping: boolean } | { error: string }> {
-  if (row.worker === "sandbox") {
-    const worker = sandboxWorker();
-    return worker ? { stopping: await worker.stop(row) } : { error: NO_SANDBOX };
-  }
-  if (row.status !== "running" && row.status !== "needs_user") return { stopping: false };
-  const last = (await runsOf(row.id)).at(-1);
-  if (!last) return { stopping: false };
-  const sendKey = `${row.id}-cancel-${last.id}`;
-  try {
-    const sent = await t3code().cancel(last.threadId, row.id, sendKey);
-    return {
-      stopping: stoppingHandoff(row.id, { sendKey, threadId: last.threadId, runId: sent.runId }),
-    };
-  } catch (error) {
-    if (!isT3CodeDown(error)) throw error;
-    return {
-      error: `T3 Code could not be told to stop it. ${error instanceof Error ? error.message : String(error)}`,
-    };
-  }
-}
-
-async function startInSandbox(row: HandoffRow): Promise<CodeTaskRecord | { error: string }> {
-  const worker = sandboxWorker();
-  if (!worker) return { error: NO_SANDBOX };
-  if (row.status === "starting") {
-    openSandboxRound(row.id, {
-      sendKey: row.id,
-      branch: branchOf(row.title, row.id),
-      prompt: null,
-    });
-    worker.begin(row.id);
-  }
-  return recordOf((await handoffById(row.id)) ?? row);
-}
-
 export const codeStore: CodeStore = {
   route,
 
@@ -240,11 +128,8 @@ export const codeStore: CodeStore = {
         ...(input.repo ? { repo: input.repo } : {}),
         ...(sandbox ? { worker: "sandbox" as const, workerNote: sandbox.note } : {}),
       }));
-    if (row.worker === "sandbox") return startInSandbox(row);
-    if (row.status === "unsent") return { error: row.summary ?? unsentMessage("") };
-    if (row.status !== "starting") return recordOf(row);
-    const sent = await send(row, turn.bot.name);
-    return "error" in sent ? sent : recordOf(sent);
+    const started = await workerOf(row).start(row, turn.bot.name);
+    return "error" in started ? started : recordOf(started);
   },
 
   async send(input) {
@@ -253,7 +138,7 @@ export const codeStore: CodeStore = {
     const row = await taskOf(turn.bot, input.conversationId, input.task);
     if ("error" in row) return row;
     return (
-      (await followUp(row, input.message, input.idempotencyKey)) ?? {
+      (await workerOf(row).send(row, input.message, input.idempotencyKey)) ?? {
         task: row.id,
         worker: row.worker,
       }
@@ -265,7 +150,7 @@ export const codeStore: CodeStore = {
     if (turn.shared) return { error: SHARED_MSG };
     const row = await taskOf(turn.bot, input.conversationId, input.task);
     if ("error" in row) return row;
-    const result = await stop(row);
+    const result = await workerOf(row).stop(row);
     return "error" in result ? result : { task: row.id, worker: row.worker, ...result };
   },
 };

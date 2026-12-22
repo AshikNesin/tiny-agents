@@ -126,7 +126,6 @@ function worker(options: { workLimitMs?: number; connection?: FakeSandbox } = {}
     deliver: (owed) => deliverHandoffReply(runtime, owed),
     notify: () => undefined,
     github: github.reader,
-    sandbox: made,
     pollMs: 3_600_000,
     recheckMs: 0,
   });

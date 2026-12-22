@@ -1,0 +1,1 @@
+Internal refactor: T3 Code and the sandbox are two adapters of one coding worker, `workerOf` in `apps/web/src/server/api/t3code/handoffs.worker.ts`, and both open and stop a round through the same writes. No behaviour change.

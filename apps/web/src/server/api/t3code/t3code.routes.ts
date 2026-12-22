@@ -10,8 +10,9 @@ import { parseBody } from "@groot/core/utils/controller.utils";
 import { t3codeEndpoints as E, t3codeSignInCallback } from "../../../shared/api/t3code";
 import { reply, routes } from "../routes";
 import { announcePluginChange } from "../bots/bots.events";
-import { followUp, getHandoff, listHandoffs, stop, viewHandoff } from "./handoffs.service";
+import { getHandoff, listHandoffs, viewHandoff } from "./handoffs.service";
 import { dismissHandoff } from "./handoffs.store";
+import { workerOf } from "./handoffs.worker";
 import { finishSignIn, startSignIn } from "./t3code.sign-in";
 import { checkT3Code, t3codeStatus } from "./t3code.status";
 
@@ -32,7 +33,7 @@ const replySchema = z.object({ text: z.string().trim().min(1).max(20_000) });
 router.on(E.reply, "signedIn", async (c) => {
   const row = await getHandoff(c.req.param("id"));
   const { text } = await parseBody(c, replySchema);
-  const failed = await followUp(row, text, createId());
+  const failed = await workerOf(row).send(row, text, createId());
   if (failed) throw Boom.upstreamFailed(failed.error);
   announcePluginChange({ type: "tasks.changed" });
   return reply(c, await viewHandoff(row.id));
@@ -40,7 +41,7 @@ router.on(E.reply, "signedIn", async (c) => {
 
 router.on(E.stop, "signedIn", async (c) => {
   const row = await getHandoff(c.req.param("id"));
-  const result = await stop(row);
+  const result = await workerOf(row).stop(row);
   if ("error" in result) throw Boom.upstreamFailed(result.error);
   announcePluginChange({ type: "tasks.changed" });
   return reply(c, await viewHandoff(row.id));
