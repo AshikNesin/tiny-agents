@@ -40,6 +40,7 @@ export interface ChatToolCall {
   expiresAt?: number;
   vault?: ChatVaultUse;
   asking?: string;
+  gated?: string;
   credentials?: ChatCredentialRequest;
   takeover?: { status: "pending" | "released" | "expired"; reason: string };
   sources?: { url: string; title: string }[];

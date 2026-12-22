@@ -70,6 +70,31 @@ class AllowEveryBotTest {
     }
 
     @Test
+    fun `Always allow names the tool a codemode script waits on, which is the one the server checks`() {
+        val allowed = mutableListOf<String?>()
+        val actions = ChatActions(
+            botName = "Ops",
+            labels = sampleLabels,
+            askOnlyTools = setOf("send_money"),
+            readOnly = false,
+            now = { FIXED_NOW },
+            onDecide = { _, _, name, _ -> allowed.add(name) },
+            onAnswer = { _, _ -> },
+            onOpenCredentials = {},
+            onCancelCredentials = {},
+            onOpenComputer = {},
+            onOpenLink = {},
+        )
+        val script = tool("codemode", mapOf("code" to "return await tools.run_command({ command: 'pnpm test' })"), ToolStatus.AwaitingApproval, taskId = 7)
+            .copy(gated = "run_command")
+        compose.setContent {
+            GrootTheme { WorkSummary(listOf(script), null, streaming = true, startedAt = FIXED_NOW, createdAt = FIXED_NOW, actions = actions) }
+        }
+        compose.onNodeWithText("Always allow").performClick()
+        assertEquals(listOf<String?>("run_command"), allowed)
+    }
+
+    @Test
     fun `a wrapped tool that must always ask offers no Always allow`() {
         val actions = ChatActions(
             botName = "Ops",

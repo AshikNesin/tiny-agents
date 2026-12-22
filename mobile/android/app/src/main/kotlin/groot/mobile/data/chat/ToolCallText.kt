@@ -44,11 +44,11 @@ fun toolAskLabel(labels: ToolLabels, name: String): String = labels.ask[name] ?:
 private const val CALL_TOOL_NAME = "call_tool"
 
 fun gatedCall(call: ToolCall): ToolCall {
-    if (call.name != CALL_TOOL_NAME) return call
+    if (call.name != CALL_TOOL_NAME) return call.gated?.let { call.copy(name = it) } ?: call
     val inner = (call.args["name"] as? String) ?: (call.args["tool"] as? String)
     if (inner.isNullOrBlank()) return call
     val args = (call.args["arguments"] as? Map<*, *>).orEmpty().entries.associate { (key, value) -> key.toString() to value }
-    return call.copy(name = inner, args = args)
+    return call.copy(name = call.gated ?: inner, args = args)
 }
 
 private const val SUMMARY_LENGTH = 60

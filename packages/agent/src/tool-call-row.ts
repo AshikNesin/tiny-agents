@@ -21,6 +21,7 @@ export interface LiveTool {
   taskId?: number;
   output?: string;
   details?: unknown;
+  gated?: string;
 }
 
 const MAX_TOOL_OUTPUT = 4000;
@@ -104,6 +105,7 @@ export function liveToolRow(slot: LiveTool): ToolCallRow {
     ...(asked.pending ? { questions: asked.questions } : {}),
     ...(vault ? { vault } : {}),
     ...(asking ? { asking } : {}),
+    ...(waiting && slot.gated ? { gated: slot.gated } : {}),
     ...(credentials ? { credentials } : {}),
     ...(takeover ? { takeover } : {}),
     ...(expiresAt !== undefined ? { expiresAt } : {}),

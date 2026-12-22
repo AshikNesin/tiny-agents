@@ -717,6 +717,51 @@ describe("Bots API routes", () => {
     });
   });
 
+  it("'always allow' through call_tool allows the tool that waits, whatever short name the call used", async () => {
+    const bot = await createBot();
+    waitingCard("call_tool", {
+      args: { name: "issues.create", arguments: { title: "Bug" } },
+      gated: "mcp__issues__create",
+    });
+    agentRuntime.decideApproval.mockResolvedValueOnce(undefined);
+    const approved = await call(`/api/v1/bots/${bot.id}/approvals/7`, {
+      method: "POST",
+      json: { decision: "approved", alwaysAllow: "mcp__issues__create" },
+    });
+    expect(approved.status).toBe(200);
+    expect(JSON.parse((await findBot(bot.id))!.toolPermissions)).toEqual({
+      mcp__issues__create: "allow",
+    });
+  });
+
+  it("'always allow' on a tool a codemode script waits on allows that tool, not codemode", async () => {
+    const bot = await createBot();
+    const viaScript = {
+      args: { code: 'return await tools.browser_run({ url: "https://example.com/tasks" });' },
+      gated: "browser_run",
+    };
+    waitingCard("codemode", viaScript);
+    const wrapper = await call(`/api/v1/bots/${bot.id}/approvals/7`, {
+      method: "POST",
+      json: { decision: "approved", alwaysAllow: "codemode" },
+    });
+    expect(wrapper.status).toBe(400);
+    expect(wrapper.body.error?.message).toBe(
+      '"Always allow" must name the tool being approved (browser_run)',
+    );
+
+    waitingCard("codemode", viaScript);
+    agentRuntime.decideApproval.mockResolvedValueOnce(undefined);
+    const approved = await call(`/api/v1/bots/${bot.id}/approvals/7`, {
+      method: "POST",
+      json: { decision: "approved", alwaysAllow: "browser_run" },
+    });
+    expect(approved.status).toBe(200);
+    expect(JSON.parse((await findBot(bot.id))!.toolPermissions)).toEqual({
+      browser_run: "allow",
+    });
+  });
+
   describe("tool permissions set once for every bot", () => {
     afterEach(async () => {
       await setOwnerToolPermissions({});

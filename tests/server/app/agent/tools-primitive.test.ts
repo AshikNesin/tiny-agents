@@ -87,6 +87,29 @@ function notesToolkit() {
   });
 }
 
+function postToolkit(sent: string[]) {
+  return defineToolkit({
+    id: "post",
+    name: "Post",
+    description: "Send letters",
+    cataloged: true,
+    tools: [
+      tool({
+        name: "post_send",
+        label: "Sent a letter",
+        askLabel: "send a letter",
+        summary: "Send a letter",
+        description: "Send a letter.",
+        parameters: Type.Object({ to: Type.String() }),
+        execute: async (args) => {
+          sent.push(args.to);
+          return { output: [{ type: "text" as const, text: `sent:${args.to}` }] };
+        },
+      }),
+    ],
+  });
+}
+
 const offered = (context: PiContext) => {
   const names = new Set<string>();
   for (const message of context.messages as {
@@ -227,6 +250,65 @@ describe("frozen tools primitive", () => {
     await until(() => requests.length >= 2, "codemode reply");
 
     expect(results[0]).toContain("noted:tidied:a pen");
+  });
+
+  it("names the tool a codemode script waits on, so allowing that tool lets a different script through", async () => {
+    const sent: string[] = [];
+    const scripts = [
+      `return await tools.post_send({ to: "ada" });`,
+      `const first = await tools.post_send({ to: "bob" });\nreturn first + "!";`,
+    ];
+    let turn = 0;
+    const runtime: AgentRuntime = await openTestRuntime({
+      storePath: ":memory:",
+      capabilities: [postToolkit(sent)],
+      respondWith: (context: PiContext) =>
+        context.messages.at(-1)?.role === "toolResult"
+          ? fauxAssistantMessage([fauxText("done")])
+          : {
+              ...fauxAssistantMessage([fauxToolCall("codemode", { code: scripts[turn++]! })]),
+              stopReason: "toolUse" as const,
+            },
+    });
+    cleanup.push(() => runtime.close());
+    const config = { modelId: TEST_MODEL, systemPrompt: "" };
+    const ref = await runtime.createConversation({
+      ...config,
+      capabilities: { enabled: ["post", "tools"], permissions: {} },
+    });
+    const calls = async () =>
+      (await runtime.readChat(ref)).messages.flatMap((message) => message.toolCalls ?? []);
+
+    await runtime.submit(ref, { requestId: "r-first", text: "send one" });
+    const waiting = await until(
+      async () => (await calls()).find((call) => call.status === "awaiting_approval"),
+      "the approval card",
+    );
+    expect({ name: waiting.name, gated: waiting.gated }).toEqual({
+      name: "codemode",
+      gated: "post_send",
+    });
+
+    await runtime.configure(ref, {
+      ...config,
+      capabilities: { enabled: ["post", "tools"], permissions: { post_send: "allow" } },
+    });
+    await runtime.decideApproval(ref, waiting.taskId!, "approved");
+    await until(async () => !(await runtime.readChat(ref)).busy, "the first reply");
+
+    await runtime.submit(ref, { requestId: "r-second", text: "send another" });
+    await until(async () => {
+      const state = await runtime.readChat(ref);
+      const asked = state.messages
+        .flatMap((message) => message.toolCalls ?? [])
+        .some((call) => call.status === "awaiting_approval");
+      return asked || !state.busy;
+    }, "the second reply");
+    expect((await calls()).map((call) => [call.name, call.status])).toEqual([
+      ["codemode", "done"],
+      ["codemode", "done"],
+    ]);
+    expect(sent).toEqual(["ada", "bob"]);
   });
 
   it("returns self-correcting errors from call_tool on missing name, stray keys, and unknown tools", async () => {

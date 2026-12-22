@@ -24,18 +24,18 @@ export function defaultPermission(tool: {
 
 export const CALL_TOOL_NAME = "call_tool";
 
-export function gatedCall(call: { name: string; args?: Record<string, unknown> }): {
+export function gatedCall(call: { name: string; args?: Record<string, unknown>; gated?: string }): {
   name: string;
   args: Record<string, unknown>;
 } {
   const args = call.args ?? {};
-  if (call.name !== CALL_TOOL_NAME) return { name: call.name, args };
+  if (call.name !== CALL_TOOL_NAME) return { name: call.gated ?? call.name, args };
   const inner =
     typeof args.name === "string" ? args.name : typeof args.tool === "string" ? args.tool : "";
   if (inner.trim() === "") return { name: call.name, args };
   const innerArgs = args.arguments;
   return {
-    name: inner,
+    name: call.gated ?? inner,
     args:
       innerArgs && typeof innerArgs === "object" && !Array.isArray(innerArgs)
         ? (innerArgs as Record<string, unknown>)
