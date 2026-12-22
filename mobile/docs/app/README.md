@@ -296,7 +296,8 @@ not count environment variables as test inputs and would otherwise reuse an earl
 - Android only. There is no iOS app.
 - These stay in the web app: setting up T3 Code, the Models section of Settings (providers), passkey sign-in,
   creating vault items, importing skills from GitHub, and the connection tool playground.
-- Routine schedules are entered and shown in IST, like the server.
+- A one-time schedule is entered in the phone's time zone. Repeating ones run in the schedule's own zone, or the
+  server's when it has none (ADR 0086), and the form does not say so on a phone set to another zone.
 - Plain-HTTP servers are allowed, with a warning on the sign-in screen.
 - The app has not been run on a device or emulator in the build environment. It is verified by JVM tests
   against a real server and by rendered screenshots only.

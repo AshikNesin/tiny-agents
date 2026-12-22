@@ -16,6 +16,7 @@ import groot.mobile.ui.components.MdBlock
 import groot.mobile.ui.components.MdStyle
 import groot.mobile.ui.components.inlineMarkdown
 import groot.mobile.ui.components.parseMarkdown
+import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -138,15 +139,48 @@ class AppLogicTest {
     }
 
     @Test
-    fun `schedule presets become cron, interval or once, in IST`() {
+    fun `schedule presets become cron, interval or once`() {
         assertEquals(Schedule.Cron("30 7 * * *"), ScheduleForm(time = "07:30").toSchedule())
         assertEquals(Schedule.Cron("0 9 * * 1-5"), ScheduleForm(kind = ScheduleForm.Kind.Weekdays).toSchedule())
         assertEquals(Schedule.Cron("15 18 * * 5"), ScheduleForm(kind = ScheduleForm.Kind.Weekly, weekday = 5, time = "18:15").toSchedule())
         assertEquals(Schedule.Interval(120), ScheduleForm(kind = ScheduleForm.Kind.Interval, minutes = 120).toSchedule())
-        assertEquals(Schedule.Once("2026-12-01T09:05:00+05:30"), ScheduleForm(kind = ScheduleForm.Kind.Once, date = "2026-12-01", time = "9:05").toSchedule())
         assertNull(ScheduleForm(time = "25:00").toSchedule())
         assertNotNull(ScheduleForm(kind = ScheduleForm.Kind.Interval, minutes = 5).error)
         assertNotNull(ScheduleForm(kind = ScheduleForm.Kind.Cron, cron = "* * *").error)
+    }
+
+    private fun phoneIn(zone: String, check: () -> Unit) {
+        val before = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        try {
+            check()
+        } finally {
+            TimeZone.setDefault(before)
+        }
+    }
+
+    private fun once(date: String, time: String) = ScheduleForm(kind = ScheduleForm.Kind.Once, date = date, time = time)
+
+    @Test
+    fun `a one-time schedule is saved at the phone's own time, summer and winter`() {
+        phoneIn("Asia/Kolkata") { assertEquals(Schedule.Once("2026-12-01T09:05:00+05:30"), once("2026-12-01", "9:05").toSchedule()) }
+        phoneIn("America/New_York") {
+            assertEquals(Schedule.Once("2026-12-01T09:05:00-05:00"), once("2026-12-01", "9:05").toSchedule())
+            assertEquals(Schedule.Once("2026-07-01T09:05:00-04:00"), once("2026-07-01", "9:05").toSchedule())
+        }
+        phoneIn("UTC") { assertEquals(Schedule.Once("2026-12-01T09:05:00Z"), once("2026-12-01", "9:05").toSchedule()) }
+        assertNull(once("2026-02-31", "9:05").toSchedule())
+    }
+
+    @Test
+    fun `a one-time schedule opens at the phone's own time, whatever offset it was saved with`() {
+        phoneIn("Asia/Kolkata") {
+            assertEquals(once("2026-12-01", "09:00"), ScheduleForm.of(Schedule.Once("2026-12-01T03:30:00.000Z")))
+            assertEquals(once("2026-12-01", "09:00"), ScheduleForm.of(Schedule.Once("2026-12-01T09:00:00+05:30")))
+        }
+        phoneIn("America/New_York") {
+            assertEquals(once("2026-11-30", "22:30"), ScheduleForm.of(Schedule.Once("2026-12-01T09:00:00+05:30")))
+        }
     }
 
     @Test
@@ -155,7 +189,6 @@ class AppLogicTest {
         assertEquals("07:05", ScheduleForm.of(Schedule.Cron("5 7 * * *")).time)
         assertEquals(3, ScheduleForm.of(Schedule.Cron("0 8 * * 3")).weekday)
         assertEquals(ScheduleForm.Kind.Cron, ScheduleForm.of(Schedule.Cron("*/5 9-17 * * *")).kind)
-        assertEquals("2026-12-01", ScheduleForm.of(Schedule.Once("2026-12-01T09:00:00+05:30")).date)
         val weekly = ScheduleForm.of(Schedule.Cron("15 18 * * 5"))
         assertEquals(Schedule.Cron("15 18 * * 5"), weekly.toSchedule())
     }

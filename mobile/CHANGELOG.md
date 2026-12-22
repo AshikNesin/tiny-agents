@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.1
+
+### Patch Changes
+
+- A one-time schedule runs at the time you pick, whatever time zone your phone is in, and opens at that same time when you edit it.
+
 ## 0.36.0
 
 ### Minor Changes

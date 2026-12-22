@@ -1,6 +1,12 @@
 package groot.mobile.feature.manage
 
 import groot.mobile.data.api.Schedule
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 data class ScheduleForm(
     val kind: Kind = Kind.Daily,
@@ -29,7 +35,7 @@ data class ScheduleForm(
             Kind.Weekdays -> if (timeOk) Schedule.Cron("$minute $hour * * 1-5") else null
             Kind.Weekly -> if (timeOk && weekday in 0..6) Schedule.Cron("$minute $hour * * $weekday") else null
             Kind.Interval -> if (minutes in MIN_INTERVAL..MAX_INTERVAL) Schedule.Interval(minutes) else null
-            Kind.Once -> if (timeOk && DATE.matches(date.trim())) Schedule.Once("${date.trim()}T${"%02d:%02d".format(hour, minute)}:00+05:30") else null
+            Kind.Once -> if (timeOk) runCatching { LocalDate.parse(date.trim()) }.getOrNull()?.let { Schedule.Once(phoneTime(it, LocalTime.of(hour, minute))) } else null
             Kind.Cron -> if (cron.trim().split(Regex("\\s+")).size == 5) Schedule.Cron(cron.trim()) else null
         }
     }
@@ -51,17 +57,20 @@ data class ScheduleForm(
         const val MAX_INTERVAL = 1440
         val WEEKDAYS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
         private val TIME = Regex("^(\\d{1,2}):(\\d{2})$")
-        private val DATE = Regex("^\\d{4}-\\d{2}-\\d{2}$")
         private val DAILY = Regex("^(\\d{1,2}) (\\d{1,2}) \\* \\* \\*$")
         private val WEEKDAY = Regex("^(\\d{1,2}) (\\d{1,2}) \\* \\* 1-5$")
         private val WEEKLY = Regex("^(\\d{1,2}) (\\d{1,2}) \\* \\* ([0-6])$")
-        private val ONCE = Regex("^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}:\\d{2})")
+        private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
+
+        private fun phoneTime(date: LocalDate, time: LocalTime) = ZonedDateTime.of(date, time, ZoneId.systemDefault()).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+
+        private fun onPhone(at: String): ZonedDateTime? = runCatching { OffsetDateTime.parse(at).atZoneSameInstant(ZoneId.systemDefault()) }.getOrNull()
 
         private fun clock(match: MatchResult) = "%02d:%02d".format(match.groupValues[2].toInt(), match.groupValues[1].toInt())
 
         fun of(schedule: Schedule): ScheduleForm = when (schedule) {
             is Schedule.Interval -> ScheduleForm(kind = Kind.Interval, minutes = schedule.minutes)
-            is Schedule.Once -> ONCE.find(schedule.at)?.let { ScheduleForm(kind = Kind.Once, date = it.groupValues[1], time = it.groupValues[2]) }
+            is Schedule.Once -> onPhone(schedule.at)?.let { ScheduleForm(kind = Kind.Once, date = it.toLocalDate().toString(), time = it.format(CLOCK)) }
                 ?: ScheduleForm(kind = Kind.Once)
             is Schedule.Cron -> {
                 val expr = schedule.expr.trim()
