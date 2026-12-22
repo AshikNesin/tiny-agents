@@ -18,6 +18,7 @@ import {
   type SessionName,
   TERMINAL_SETTINGS,
 } from "../../../../packages/sandbox/src/terminal/tmux";
+import { has } from "../../../capabilities";
 
 const name = (n: number) => `ta-term-${n}` as SessionName;
 
@@ -216,16 +217,7 @@ describe("isBusy", () => {
   });
 });
 
-const hasTmux = (() => {
-  try {
-    execFileSync("tmux", ["-V"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-})();
-
-describe.skipIf(!hasTmux)("settings chain against real tmux", () => {
+describe.skipIf(!has("tmux"))("settings chain against real tmux", () => {
   const socket = `ta-test-${process.pid}`;
   const run = (command: string) =>
     execFileSync("sh", ["-c", command.replace("-L ta-terminal", `-L ${socket}`)], {

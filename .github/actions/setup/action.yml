@@ -21,6 +21,11 @@ inputs:
       scripts/layout-scan.mjs, and the real-Chromium server tests in every
       shard). Needs deps other than none.
     default: "false"
+  desktop:
+    description: >
+      Set to "true" for the X desktop with GTK Python that
+      tests/server/app/agent/computer-helper.test.ts drives.
+    default: "false"
   github-token:
     description: Token for the gh fallback when a release download fails.
     default: ""
@@ -156,3 +161,12 @@ runs:
         echo "$HOME/.ci-tools/bin" >> "$GITHUB_PATH"
         "$HOME/.ci-tools/bin/rg" --version | head -1
         "$HOME/.ci-tools/bin/gitleaks" version
+
+    - name: Install an X desktop
+      if: inputs.desktop == 'true'
+      shell: bash
+      run: |
+        sudo -n apt-get update -qq
+        sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+          xvfb xfwm4 mousepad xdotool wmctrl scrot dbus-x11 at-spi2-core \
+          python3-gi gir1.2-atspi-2.0 gir1.2-gtk-3.0

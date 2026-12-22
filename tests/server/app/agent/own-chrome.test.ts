@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -19,13 +19,11 @@ import { attachPlugins } from "../../../../apps/web/src/server/plugins";
 import { getBrowserSessions } from "../../../../apps/web/src/server/api/bots/browser.sessions";
 import { authToken, fakeCatalog, fakeModel, useTestRuntime } from "../../fixtures";
 import { api, createTestApp } from "../../helpers";
+import { has } from "../../../capabilities";
+import { openChromiumPath } from "../../../chromium";
 
 const EXTENSION = resolve("packages/chrome-extension/extension");
-const chromiumPath = [chromium.executablePath(), "/usr/bin/chromium"].find(
-  (path) => path && existsSync(path),
-);
-
-describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
+describe.skipIf(!has("open-chromium"))("My Chrome, from pairing to Stop", () => {
   const cleanups: (() => Promise<unknown> | void)[] = [];
   afterAll(async () => {
     for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -48,7 +46,7 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
 
   beforeAll(async () => {
     vi.stubEnv("BROWSER_ALLOWED_PRIVATE_HOSTS", "127.0.0.1");
-    vi.stubEnv("BROWSER_EXECUTABLE_PATH", chromiumPath!);
+    vi.stubEnv("BROWSER_EXECUTABLE_PATH", openChromiumPath!);
     const profiles = mkdtempSync(join(tmpdir(), "bot-profiles-"));
     vi.stubEnv("BROWSER_PROFILES_DIR", profiles);
     cleanups.push(() =>
@@ -111,7 +109,7 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
       rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
     );
     person = await chromium.launchPersistentContext(profile, {
-      executablePath: chromiumPath!,
+      executablePath: openChromiumPath!,
       args: [
         "--no-sandbox",
         "--headless=new",

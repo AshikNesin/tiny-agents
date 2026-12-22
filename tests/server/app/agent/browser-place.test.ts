@@ -18,12 +18,8 @@ import { setFeature } from "../../../../apps/web/src/server/api/options/features
 import { appEnv } from "../../../../apps/web/src/server/env";
 import { pluginBrowserPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
 import { until } from "../../fixtures/until";
-
-const chromiumPath = [
-  chromium.executablePath(),
-  "/usr/bin/chromium",
-  "/usr/bin/google-chrome",
-].find((path) => path && existsSync(path));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
 afterEach(async () => {
@@ -150,7 +146,7 @@ async function headlessShellWithDebugPort(): Promise<string> {
   return `ws://127.0.0.1:${port}${path}`;
 }
 
-describe.skipIf(!chromiumPath)("the CDP-URL browser place", () => {
+describe.skipIf(!has("chromium"))("the CDP-URL browser place", () => {
   it("drives the browser at BROWSER_CDP_URL", async () => {
     const server: Server = createServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/html" });

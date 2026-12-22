@@ -39,8 +39,9 @@ The thread is still polled while a turn runs (0089); it does not stream.
 
 - A thread response is larger: whole messages instead of names. It is still
   capped at the last `THREAD_MESSAGES`.
-- A tool's screenshot in a task's thread does not show yet, because the image
-  route reads the bot's main chat.
+- A tool's screenshot in a task's thread is served by the task's own image
+  route (`taskToolImage` in `shared/api/tasks.ts`), because the bot's route
+  reads its main chat.
 
 ## Alternatives considered
 

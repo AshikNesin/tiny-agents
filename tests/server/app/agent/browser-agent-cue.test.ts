@@ -1,13 +1,8 @@
-import { existsSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import { pageSession } from "../../../../packages/browser-sdk/src/local";
-
-const chromiumPath = [
-  chromium.executablePath(),
-  "/usr/bin/chromium",
-  "/usr/bin/google-chrome",
-].find((path) => path && existsSync(path));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
 afterEach(async () => {
@@ -27,7 +22,7 @@ const cueState = (page: Page) =>
       : null;
   });
 
-describe.skipIf(!chromiumPath)("agent cue in real Chromium", () => {
+describe.skipIf(!has("chromium"))("agent cue in real Chromium", () => {
   let browser: Browser;
   beforeAll(async () => {
     browser = await chromium.launch({ executablePath: chromiumPath, args: ["--no-sandbox"] });
@@ -94,7 +89,7 @@ describe.skipIf(!chromiumPath)("agent cue in real Chromium", () => {
   }, 30_000);
 });
 
-describe.skipIf(!chromiumPath)("a screenshot of a watched 2x browser", () => {
+describe.skipIf(!has("chromium"))("a screenshot of a watched 2x browser", () => {
   it("is the page at CSS size, and repaints nothing a live view would show", async () => {
     const dense = await chromium.launch({
       executablePath: chromiumPath,

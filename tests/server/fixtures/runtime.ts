@@ -92,6 +92,7 @@ const FAKE_METHODS = [
   "withdraw",
   "readChat",
   "readChatPage",
+  "toolImage",
   "watchChat",
   "isBusy",
   "usedTokens",
@@ -322,6 +323,7 @@ export function createFakeRuntime(overrides: Partial<FakeRuntime> = {}): FakeRun
     withdraw: vi.fn<AgentRuntime["withdraw"]>(async () => "withdrawn"),
     readChat: vi.fn<AgentRuntime["readChat"]>(async (ref) => transcript(Number(ref))),
     readChatPage: vi.fn<AgentRuntime["readChatPage"]>(async () => undefined),
+    toolImage: vi.fn<AgentRuntime["toolImage"]>(async () => undefined),
     watchChat: vi.fn<AgentRuntime["watchChat"]>(async (ref, listener) => {
       const initial = transcript(Number(ref));
       await listener([{ type: "snapshot", state: initial }]);

@@ -1,13 +1,8 @@
-import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { pageSession } from "../../../../packages/browser-sdk/src/local";
-
-const chromiumPath = [
-  chromium.executablePath(),
-  "/usr/bin/chromium",
-  "/usr/bin/google-chrome",
-].find((path) => path && existsSync(path));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const open = { viewportWidth: 1280, viewportHeight: 800 };
 
@@ -35,7 +30,7 @@ async function sessionOn(html: string) {
   return { session, refOf };
 }
 
-describe.skipIf(!chromiumPath)("a failed click or type tells the agent why, in one line", () => {
+describe.skipIf(!has("chromium"))("a failed click or type tells the agent why, in one line", () => {
   it("names the overlay that covers the target", async () => {
     const { session, refOf } = await sessionOn(PAGE);
     await expect(session.click(refOf('button "Buy"'))).rejects.toThrow(

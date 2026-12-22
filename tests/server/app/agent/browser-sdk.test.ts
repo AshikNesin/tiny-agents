@@ -4,15 +4,10 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { connectBrowser, openLocalBrowser } from "../../../../packages/browser-sdk/src/index";
-
-const chromiumPath = [
-  chromium.executablePath(),
-  "/usr/bin/chromium",
-  "/usr/bin/google-chrome",
-].find((path) => path && existsSync(path));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
 afterEach(async () => {
@@ -65,7 +60,7 @@ async function chromeWithDebugPort(): Promise<string> {
   });
 }
 
-describe.skipIf(!chromiumPath)("connectBrowser against a real CDP endpoint", () => {
+describe.skipIf(!has("chromium"))("connectBrowser against a real CDP endpoint", () => {
   it("drives the page, reports its live page and releases the endpoint on close", async () => {
     const port = await serve();
     const cdpUrl = await chromeWithDebugPort();
@@ -141,7 +136,7 @@ describe.skipIf(!chromiumPath)("connectBrowser against a real CDP endpoint", () 
   });
 });
 
-describe.skipIf(!chromiumPath)("openLocalBrowser", () => {
+describe.skipIf(!has("chromium"))("openLocalBrowser", () => {
   it("starts Chromium on this machine and keeps a profile the caller gave it", async () => {
     const port = await serve();
     const profileDir = mkdtempSync(join(tmpdir(), "browser-sdk-local-"));
@@ -159,5 +154,5 @@ describe.skipIf(!chromiumPath)("openLocalBrowser", () => {
     ]);
     await browser.close();
     expect(existsSync(profileDir)).toBe(true);
-  });
+  }, 30_000);
 });

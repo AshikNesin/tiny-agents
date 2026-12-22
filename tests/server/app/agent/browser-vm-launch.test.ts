@@ -13,16 +13,6 @@ import {
   teardownStackCommand,
 } from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 
-const hasPython = (() => {
-  try {
-    execFileSync("python3", ["--version"], { stdio: "pipe" });
-    return true;
-  } catch {
-    return false;
-  }
-})();
-const runIfPython = hasPython ? describe : describe.skip;
-
 const FAKES: Record<string, string> = {
   Xtigervnc: `#!/usr/bin/env python3
 import os, signal, socket, sys, time
@@ -89,6 +79,7 @@ while True:
         time.sleep(0.05)
 `,
 };
+import { has } from "../../../capabilities";
 
 function alive(pid: number): boolean {
   try {
@@ -161,7 +152,7 @@ function run(command: string, env: NodeJS.ProcessEnv, timeoutMs: number): Promis
   });
 }
 
-runIfPython("browser stack launch script", () => {
+describe.skipIf(!has("python3"))("browser stack launch script", () => {
   let tools: string;
   let root: string;
   let home: string;

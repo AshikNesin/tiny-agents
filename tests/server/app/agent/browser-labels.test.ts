@@ -1,20 +1,15 @@
-import { existsSync } from "node:fs";
 import { chromium, type Browser } from "playwright-core";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import { pageSession } from "../../../../packages/browser-sdk/src/local";
-
-const chromiumPath = [
-  chromium.executablePath(),
-  "/usr/bin/chromium",
-  "/usr/bin/google-chrome",
-].find((path) => path && existsSync(path));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-describe.skipIf(!chromiumPath)("labeled screenshots in real Chromium", () => {
+describe.skipIf(!has("chromium"))("labeled screenshots in real Chromium", () => {
   let browser: Browser;
   beforeAll(async () => {
     browser = await chromium.launch({ executablePath: chromiumPath, args: ["--no-sandbox"] });

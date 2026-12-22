@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,12 +9,8 @@ import { pageSession } from "../../../../packages/browser-sdk/src/local";
 import { createChromiumTransport } from "../../../../packages/browser-sdk/src/chromium-transport";
 import type { BrowserSession } from "../../../../packages/browser-sdk/src/session";
 import { navigationGuard } from "../../../../packages/browser-sdk/src/navigation-guard";
-
-const chromiumPath = [
-  chromium.executablePath(),
-  "/usr/bin/chromium",
-  "/usr/bin/google-chrome",
-].find((path) => path && existsSync(path));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const open = { viewportWidth: 1280, viewportHeight: 800, allowedPrivateHosts: "localhost" };
 const html = (body: string) => ({ headers: { "content-type": "text/html" }, body });
@@ -47,7 +43,7 @@ function readText(session: BrowserSession): Promise<string> {
   return session.text();
 }
 
-describe.skipIf(!chromiumPath)("bot checks in real Chromium", () => {
+describe.skipIf(!has("chromium"))("bot checks in real Chromium", () => {
   it("waits through a challenge that solves itself and returns the real page", async () => {
     const site = await serve((_path, headers) =>
       headers.cookie?.includes("aws-waf-token=ok")

@@ -202,6 +202,29 @@ describe("a task's page", () => {
     );
   });
 
+  it("shows the screenshot a step took", async () => {
+    api.get("/tasks", () => [handed({ state: "review" })]);
+    threadIs({
+      messages: [
+        said("user", "m1", "Look at the page"),
+        said("assistant", "m2", "Here it is.", {
+          tools: ["browser_screenshot"],
+          toolCalls: [
+            { id: "s1", name: "browser_screenshot", args: {}, status: "done", image: true },
+          ],
+        }),
+      ],
+      waits: [],
+      busy: false,
+    });
+    mount();
+
+    expect(await screen.findByAltText("Screenshot")).toHaveAttribute(
+      "src",
+      "/api/v1/tasks/t9/tool-images/s1",
+    );
+  });
+
   it("leaves the reply box alone while an approval waits, so a approves it on arrival", async () => {
     api.get("/tasks", () => [
       handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } }),

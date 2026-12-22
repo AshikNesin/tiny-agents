@@ -111,24 +111,6 @@ describe("the desktop helper over the sandbox connection", () => {
   });
 });
 
-const PYTHONS = ["/usr/bin/python3", "/usr/bin/python3.12", "/usr/bin/python3.11"];
-const NEEDED = ["Xvfb", "dbus-launch", "xfwm4", "mousepad", "xdotool", "wmctrl", "scrot"];
-
-function realDesktopPython(): string | undefined {
-  const has = (command: string) => spawnSync("which", [command]).status === 0;
-  if (!NEEDED.every(has)) return undefined;
-  return PYTHONS.find(
-    (python) =>
-      existsSync(python) &&
-      spawnSync(python, [
-        "-c",
-        "import gi; gi.require_version('Atspi', '2.0'); gi.require_version('Gtk', '3.0'); from gi.repository import Atspi, Gtk",
-      ]).status === 0,
-  );
-}
-
-const python = realDesktopPython();
-
 const UNREADABLE_APP = `
 import gi
 gi.require_version("Gtk", "3.0")
@@ -144,6 +126,8 @@ blank.set_default_size(200, 120)
 blank.show_all()
 Gtk.main()
 `;
+import { has } from "../../../capabilities";
+import { desktopPython } from "../../../desktop-python";
 
 function stopQuietly(child: ChildProcess): void {
   try {
@@ -154,7 +138,7 @@ function stopQuietly(child: ChildProcess): void {
   }
 }
 
-describe.skipIf(!python)("the desktop helper on a real X desktop", () => {
+describe.skipIf(!has("x-desktop"))("the desktop helper on a real X desktop", () => {
   const display = `:${150 + (process.pid % 300)}`;
   const state = mkdtempSync(path.join(tmpdir(), "ta-desk-"));
   const script = path.join(state, "helper.py");
@@ -164,7 +148,7 @@ describe.skipIf(!python)("the desktop helper on a real X desktop", () => {
 
   const send = (line: string) =>
     new Promise<string>((resolve, reject) => {
-      const child = spawn(python!, [script, state], { env });
+      const child = spawn(desktopPython!, [script, state], { env });
       let out = "";
       child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString("utf8")));
       child.on("error", reject);
@@ -315,7 +299,11 @@ describe.skipIf(!python)("the desktop helper on a real X desktop", () => {
   }, 30_000);
 
   it("says which parts of the screen have nothing to read, and where to look instead", async () => {
-    const app = spawn(python!, ["-c", UNREADABLE_APP], { env, stdio: "ignore", detached: true });
+    const app = spawn(desktopPython!, ["-c", UNREADABLE_APP], {
+      env,
+      stdio: "ignore",
+      detached: true,
+    });
     try {
       const seen = await until(async () => {
         const now = (await helper.observe()).text;

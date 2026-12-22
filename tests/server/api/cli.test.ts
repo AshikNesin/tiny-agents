@@ -1,9 +1,8 @@
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium } from "playwright-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { definePlugin } from "../../../packages/plugin/src/index";
@@ -27,10 +26,9 @@ import {
 import type { Assistant } from "../../../apps/web/src/shared/api/assistants";
 import { closeAppRuntime, openAppRuntime, resetAppTables, seedBot, until } from "../fixtures";
 import { api, createTestApp, setAppConfig, signIn } from "../helpers";
+import { has } from "../../capabilities";
+import { openChromiumPath } from "../../chromium";
 
-const chromiumPath = [chromium.executablePath(), "/usr/bin/chromium"].find(
-  (path) => path && existsSync(path),
-);
 const only = (id: string) => plugins().filter((plugin) => plugin.id === id);
 const app = createTestApp();
 
@@ -46,7 +44,7 @@ describe("the tiny-agents command", () => {
 
   beforeEach(async () => {
     vi.stubEnv("BROWSER_ALLOWED_PRIVATE_HOSTS", "127.0.0.1");
-    vi.stubEnv("BROWSER_EXECUTABLE_PATH", chromiumPath ?? "");
+    vi.stubEnv("BROWSER_EXECUTABLE_PATH", openChromiumPath ?? "");
     folder = mkdtempSync(join(tmpdir(), "cli-"));
     env = {};
     approve = true;
@@ -213,7 +211,7 @@ describe("the tiny-agents command", () => {
     await client.close();
   });
 
-  describe.skipIf(!chromiumPath)("with a bot that has a browser", () => {
+  describe.skipIf(!has("open-chromium"))("with a bot that has a browser", () => {
     it("opens, types, clicks, reads and saves a screenshot", async () => {
       await cli("login", server);
       await cli("whoami");

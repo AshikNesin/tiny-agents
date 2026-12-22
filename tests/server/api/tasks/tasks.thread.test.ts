@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { Context as PiContext } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 import { notificationService } from "@groot/core/notification/notification.service";
-import { fauxAssistantMessage } from "../../../../packages/agent/src/testing";
+import {
+  fauxAssistantMessage,
+  fauxText,
+  fauxToolCall,
+} from "../../../../packages/agent/src/testing";
+import { defineToolkit, tool } from "../../../../packages/agent/src/toolkit";
 import type { ChatEvent, ChatPage } from "../../../../packages/agent/src";
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
 import { followTaskThread, tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work";
@@ -239,5 +246,57 @@ describe("reading a task's older messages", () => {
       ["user", "Book a hotel"],
     ]);
     expect(page.body.data!.hasMore).toBe(false);
+  });
+});
+
+describe("a screenshot a tool took in a task's thread", () => {
+  const SHOT =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const camera = defineToolkit({
+    id: "browser",
+    name: "Browser",
+    description: "Takes screenshots",
+    tools: [
+      tool({
+        name: "snap",
+        label: "Take a screenshot",
+        askLabel: "take a screenshot",
+        summary: "Took a screenshot",
+        description: "Take a screenshot",
+        policy: { readOnly: true },
+        parameters: Type.Object({}),
+        replay: "safe",
+        execute: async () => ({ output: [{ type: "image", data: SHOT, mimeType: "image/png" }] }),
+      }),
+    ],
+  });
+
+  it("is served from the task, and only for a call that took one", async () => {
+    const runtime = await openAppRuntime({
+      capabilities: [camera],
+      respondWith: (context: PiContext) =>
+        context.messages.some((message) => message.role === "toolResult")
+          ? fauxAssistantMessage([fauxText("Here it is.")])
+          : {
+              ...fauxAssistantMessage([fauxToolCall("snap", {})]),
+              stopReason: "toolUse" as const,
+            },
+    });
+    await resetAppTables();
+    stop = startTestSettled(runtime, { plugins: ["tasks"] });
+    app = createTestApp();
+    const id = await handed("Look at the page", await bot("Watcher"));
+    const { messages } = (await call<TaskThread>(`/tasks/${id}/thread`)).body.data!;
+    const shot = messages.flatMap((message) => message.toolCalls ?? []).find((step) => step.image)!;
+    const image = (callId: string) =>
+      app.request(`/api/v1/tasks/${id}/tool-images/${callId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+    const served = await image(shot.id);
+    expect(served.status).toBe(200);
+    expect(served.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await served.arrayBuffer()).toString("base64")).toBe(SHOT);
+    expect((await image("no-such-call")).status).toBe(404);
   });
 });

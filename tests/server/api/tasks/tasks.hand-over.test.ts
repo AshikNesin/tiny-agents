@@ -466,6 +466,23 @@ describe("handing a task over", () => {
     expect(await runtime.yolo(Number(await handOverTo(trusted.id)))).toBe(true);
   });
 
+  it("goes by the bot's own dial, not its chat's YOLO default", async () => {
+    await open({ reply: () => "Done." });
+    const made = await call<{ id: string; conversationId: string }>("/bots", {
+      method: "POST",
+      json: { name: "Careful", modelId: TEST_MODEL, autonomy: "look", yoloByDefault: true },
+    });
+    const careful = made.body.data!;
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Renew the domain", botId: careful.id },
+    });
+    const { conversationId } = await inState(handed.body.data!.task.id, "review");
+
+    expect(await runtime.yolo(Number(careful.conversationId))).toBe(true);
+    expect(await runtime.yolo(Number(conversationId))).toBe(false);
+  });
+
   it("lets a bot doing the safe part make easy-to-undo changes, and a suggesting bot ask", async () => {
     await open({
       respondWith: (context: PiContext) => {

@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -14,6 +13,8 @@ import {
   refusesNavigation,
 } from "../../../../packages/browser-sdk/src/navigation-guard";
 import { checkPublicUrl, isPrivateAddress } from "../../../../packages/browser-sdk/src/public-url";
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const servers: Server[] = [];
 afterEach(async () => {
@@ -371,12 +372,6 @@ describe("browser navigation guard (S7b)", () => {
     expect(chrome.sent).toEqual([]);
   });
 
-  const chromiumPath = [
-    chromium.executablePath(),
-    "/usr/bin/chromium",
-    "/usr/bin/google-chrome",
-  ].find((path) => path && existsSync(path));
-
   async function realChrome() {
     const target = await serve(() => ({ body: "secret" }));
     const T = `http://127.0.0.1:${target.port}`;
@@ -413,7 +408,7 @@ describe("browser navigation guard (S7b)", () => {
     const S = `http://localhost:${site.port}`;
     return { browser, page, session, target, site, S };
   }
-  it.skipIf(!chromiumPath)(
+  it.skipIf(!has("chromium"))(
     "in real Chromium, a page stuck in a loop doesn't hang guarding its tab",
     async () => {
       const { browser, session, S } = await realChrome();
@@ -433,7 +428,7 @@ describe("browser navigation guard (S7b)", () => {
     30_000,
   );
 
-  it.skipIf(!chromiumPath)(
+  it.skipIf(!has("chromium"))(
     "in real Chromium, navigating to a page that loops once loaded still returns",
     async () => {
       const { browser, session, S } = await realChrome();
@@ -449,7 +444,7 @@ describe("browser navigation guard (S7b)", () => {
     30_000,
   );
 
-  it.skipIf(!chromiumPath)(
+  it.skipIf(!has("chromium"))(
     "in real Chromium, a released tab loads the owner's private pages again",
     async () => {
       const { browser, page, session, target, S } = await realChrome();
@@ -467,7 +462,7 @@ describe("browser navigation guard (S7b)", () => {
     30_000,
   );
 
-  it.skipIf(!chromiumPath)(
+  it.skipIf(!has("chromium"))(
     "in real Chromium, a public page's redirect to 127.0.0.1 never reaches it",
     async () => {
       const { browser, page, session, target, site, S } = await realChrome();
@@ -486,7 +481,7 @@ describe("browser navigation guard (S7b)", () => {
     30_000,
   );
 
-  it.skipIf(!chromiumPath)(
+  it.skipIf(!has("chromium"))(
     "in real Chromium, a refused redirect commits no error page that could interrupt the next navigation",
     async () => {
       const { browser, page, session, S } = await realChrome();
@@ -507,7 +502,7 @@ describe("browser navigation guard (S7b)", () => {
     30_000,
   );
 
-  it.skipIf(!chromiumPath)(
+  it.skipIf(!has("chromium"))(
     "in real Chromium, a meta refresh, a script and window.open after the load never reach 127.0.0.1",
     async () => {
       const { browser, page, session, target, S } = await realChrome();

@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { chromium, type Browser, type Page } from "playwright-core";
@@ -11,13 +10,8 @@ import {
   refOrigin,
 } from "../../../../packages/browser-sdk/src/fill";
 import { SecretValue, VaultTargetMovedError } from "../../../../packages/agent/src/vault";
-
-const executable = [
-  process.env.CHROMIUM_PATH,
-  "/opt/pw-browsers/chromium",
-  "/usr/bin/chromium",
-  "/headless-shell/headless-shell",
-].find((path): path is string => Boolean(path && existsSync(path)));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const LOGIN = `<!doctype html><form>
   <label for="u">Email</label><input id="u" name="email" type="email">
@@ -75,7 +69,7 @@ const MOBILE_LOGIN = `<!doctype html><body>
 
 const OTP = `<!doctype html><form><input name="otp" inputmode="numeric" placeholder="Verification code"></form>`;
 
-describe.skipIf(!executable)("vault fills in the page", () => {
+describe.skipIf(!has("chromium"))("vault fills in the page", () => {
   let browser: Browser;
   let server: Server;
   let origin: string;
@@ -107,7 +101,7 @@ describe.skipIf(!executable)("vault fills in the page", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     framer = `http://localhost:${(server.address() as AddressInfo).port}`;
-    browser = await chromium.launch({ executablePath: executable, args: ["--no-sandbox"] });
+    browser = await chromium.launch({ executablePath: chromiumPath, args: ["--no-sandbox"] });
     page = await browser.newPage();
   }, 120_000);
 

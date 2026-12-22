@@ -27,6 +27,7 @@ import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { TypingIndicator } from "../../components/ui/transcript-parts";
 import { TASK_THREAD } from "../../lib/chat-mode";
 import { waitsOnOwner } from "../../lib/tool-call-view";
+import { ToolImageContext, taskToolImageUrl } from "../../lib/tool-images";
 import { taskDraftKey } from "../../lib/composer-browser";
 import { useTaskActions, useTaskInbox } from "../../queries/tasks";
 import { useTaskChat } from "../../store/task-threads";
@@ -200,6 +201,7 @@ function TaskThread({ task }: { task: Task }) {
   const editQueued = async (item: OutboxEntry) => {
     if (await chat.withdraw(item.requestId)) composerRef.current?.restoreText(item.text);
   };
+  const imageUrl = useMemo(() => taskToolImageUrl(task.id), [task.id]);
   const pages: TranscriptPages = {
     hasMore: chat.hasMore,
     loadingOlder: chat.loadingOlder,
@@ -229,23 +231,25 @@ function TaskThread({ task }: { task: Task }) {
               <Spinner className="size-5" />
             </div>
           ) : (
-            <Transcript
-              botName={botName}
-              timeline={chat.timeline}
-              pages={pages}
-              actions={actions}
-              contentTestId={TASK_THREAD.contentTestId}
-              tail={
-                busy &&
-                chat.typing && (
-                  <MessageScrollerItem messageId="typing">
-                    <Message>
-                      <TypingIndicator label={`${botName} is working`} />
-                    </Message>
-                  </MessageScrollerItem>
-                )
-              }
-            />
+            <ToolImageContext.Provider value={imageUrl}>
+              <Transcript
+                botName={botName}
+                timeline={chat.timeline}
+                pages={pages}
+                actions={actions}
+                contentTestId={TASK_THREAD.contentTestId}
+                tail={
+                  busy &&
+                  chat.typing && (
+                    <MessageScrollerItem messageId="typing">
+                      <Message>
+                        <TypingIndicator label={`${botName} is working`} />
+                      </Message>
+                    </MessageScrollerItem>
+                  )
+                }
+              />
+            </ToolImageContext.Provider>
           )}
         </div>
       </ChatScrollerProvider>

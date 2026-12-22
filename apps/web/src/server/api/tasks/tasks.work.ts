@@ -11,6 +11,7 @@ import {
   type ChatPage,
   type ChatState,
   type OwnerAnswer,
+  type ToolImage,
 } from "@tiny-agents/agent";
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { Channel } from "@tiny-agents/plugin";
@@ -85,6 +86,7 @@ type TaskWorkRuntime = Pick<
   | "listCapabilities"
   | "readChat"
   | "readChatPage"
+  | "toolImage"
   | "watchChat"
   | "busyConversations"
   | "pendingApprovals"
@@ -185,9 +187,12 @@ async function start(
       columns: { autonomy: true },
     });
     const upTo = bot ? trustOf(bot.autonomy) : undefined;
-    if (upTo) {
-      await host.runtime.setYolo(conversationRef(conversationId), true, await ownerUserId(), upTo);
-    }
+    await host.runtime.setYolo(
+      conversationRef(conversationId),
+      upTo !== undefined,
+      await ownerUserId(),
+      upTo,
+    );
     await recordTaskWork(row.id, { conversationId });
     await submitToBot(botId, { requestId, text }, host.runtime, {
       ownConversationId: conversationId,
@@ -515,6 +520,20 @@ export async function readTaskThread(host: TasksHost, id: string): Promise<TaskT
     -THREAD_MESSAGES,
   );
   return { messages, waits: waitsIn(state), busy: state.busy, queued: [...state.queued] };
+}
+
+export async function taskToolImage(
+  host: TasksHost,
+  id: string,
+  callId: string,
+): Promise<ToolImage> {
+  const { conversationId } = await requireTask(id);
+  const image =
+    conversationId === null
+      ? undefined
+      : await host.runtime.toolImage(conversationRef(conversationId), callId);
+  if (!image) throw Boom.notFound("No image for this tool call");
+  return image;
 }
 
 export async function readTaskPage(

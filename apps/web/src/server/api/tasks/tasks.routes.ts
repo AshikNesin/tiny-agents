@@ -3,6 +3,7 @@ import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/contr
 import { reply, routes } from "../routes";
 import { answerQuestionsSchema, chatHistorySchema } from "../bots/bots.schema";
 import { openSse } from "../bots/bots.sse";
+import { imageReply } from "../bots/tool-image-reply";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import * as taskService from "./tasks.service";
 import {
@@ -29,12 +30,17 @@ import {
   reportOnDone,
   replyToTask,
   stopTask,
+  taskToolImage,
   startSuggested,
   tasksHost,
   watchHookState,
   withdrawTaskMessage,
 } from "./tasks.work";
-import { taskEndpoints as E, taskStreams as S } from "../../../shared/api/tasks";
+import {
+  taskEndpoints as E,
+  taskStreams as S,
+  taskToolImage as taskToolImagePage,
+} from "../../../shared/api/tasks";
 import type { BotStreamEvent } from "../../../shared/bot-stream";
 
 const router = routes();
@@ -84,6 +90,12 @@ router.on(E.thread, async (c) => {
 router.on(E.threadPage, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   return reply(c, await readTaskPage(tasksHost(), id, parseQuery(c, chatHistorySchema)));
+});
+
+router.on(taskToolImagePage, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const callId = parseStringParam(c.req.param("callId"), "callId");
+  return imageReply(c, await taskToolImage(tasksHost(), id, callId));
 });
 
 router.on(S.thread, async (c) => {

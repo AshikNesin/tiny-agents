@@ -576,6 +576,8 @@ async function drawRefLabels(page: Page): Promise<{ id: string; count: number }>
   return { id, count: inView.length };
 }
 
+const LEAVE_MS = 2_000;
+
 async function leaveForBlank(page: Page): Promise<void> {
   let last: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -584,7 +586,14 @@ async function leaveForBlank(page: Page): Promise<void> {
       return;
     } catch (error) {
       last = error;
-      await page.waitForLoadState("load", { timeout: 5_000 }).catch(waitTimedOut);
+      const left = await page.waitForURL("about:blank", { timeout: LEAVE_MS }).then(
+        () => true,
+        (late: unknown) => {
+          waitTimedOut(late);
+          return false;
+        },
+      );
+      if (left) return;
     }
   }
   survived("leaving the refused page for about:blank")(last);
@@ -757,6 +766,7 @@ async function settle(page: Page): Promise<void> {
 }
 
 const TITLE_MS = 1_000;
+const lastTitles = new WeakMap<Page, { url: string; title: string }>();
 
 async function titleOf(page: Page): Promise<string | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -768,7 +778,15 @@ async function titleOf(page: Page): Promise<string | undefined> {
     late,
   ]);
   clearTimeout(timer);
-  return title?.trim() || undefined;
+  const url = page.url();
+  if (title === undefined) {
+    const last = lastTitles.get(page);
+    return last?.url === url ? last.title : undefined;
+  }
+  const named = title.trim();
+  if (!named) return undefined;
+  lastTitles.set(page, { url, title: named });
+  return named;
 }
 
 async function clickTarget(page: Page, target: LocatorTarget) {

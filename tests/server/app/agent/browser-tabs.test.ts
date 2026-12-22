@@ -1,16 +1,11 @@
-import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { pageSession } from "../../../../packages/browser-sdk/src/local";
 import { navigationGuard } from "../../../../packages/browser-sdk/src/navigation-guard";
-
-const chromiumPath = [
-  chromium.executablePath(),
-  "/usr/bin/chromium",
-  "/usr/bin/google-chrome",
-].find((path) => path && existsSync(path));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const open = { viewportWidth: 1280, viewportHeight: 800, allowedPrivateHosts: "localhost" };
 
@@ -22,6 +17,7 @@ afterEach(async () => {
 const PAGES: Record<string, string> = {
   "/": `<title>Results</title><a href="/item" target="_blank">Open item</a>`,
   "/item": `<title>Item</title><h1>The item</h1>`,
+  "/busy": `<title>Busy</title><a href="/item" target="_blank">Open item</a><script>addEventListener("message", () => { const end = Date.now() + 4000; while (Date.now() < end); })</script>`,
   "/slow": `<title>Slow</title><button onclick="const end = Date.now() + 800; while (Date.now() < end); window.open('/item')">Open slowly</button>`,
 };
 
@@ -35,7 +31,7 @@ async function serve() {
   return `http://localhost:${(server.address() as AddressInfo).port}`;
 }
 
-describe.skipIf(!chromiumPath)("an agent's tabs in real Chromium", () => {
+describe.skipIf(!has("chromium"))("an agent's tabs in real Chromium", () => {
   it("follows a link into the tab it opened, then switches back and closes it", async () => {
     const base = await serve();
     const browser = await chromium.launch({ executablePath: chromiumPath, args: ["--no-sandbox"] });
@@ -61,6 +57,21 @@ describe.skipIf(!chromiumPath)("an agent's tabs in real Chromium", () => {
     await session.closeTabAt!(1);
     expect(await session.tabs!()).toEqual([{ url: `${base}/`, title: "Results", current: true }]);
     await expect(session.closeTabAt!(0)).rejects.toThrow("only tab");
+  }, 30_000);
+
+  it("still names a tab whose page is too busy to answer", async () => {
+    const base = await serve();
+    const browser = await chromium.launch({ executablePath: chromiumPath, args: ["--no-sandbox"] });
+    cleanups.push(() => browser.close());
+    const page = await browser.newPage();
+    const session = pageSession(page, open, {
+      close: async () => {},
+      guard: await navigationGuard(browser),
+    });
+    await session.navigate(`${base}/busy`);
+    await page.evaluate("postMessage(1); 1");
+
+    expect(await session.tabs!()).toEqual([{ url: `${base}/busy`, title: "Busy", current: true }]);
   }, 30_000);
 
   it("follows a tab that a slow click handler opens", async () => {

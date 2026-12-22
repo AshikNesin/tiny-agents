@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { connect, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -12,12 +12,8 @@ import {
   PROXY_BYPASS_FLAG,
   startEgressProxy,
 } from "../../../../packages/browser-sdk/src/egress-proxy";
-
-const chromiumPath = [
-  chromium.executablePath(),
-  "/usr/bin/chromium",
-  "/usr/bin/google-chrome",
-].find((path) => path && existsSync(path));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
 afterEach(async () => {
@@ -159,7 +155,7 @@ describe("the browser's egress proxy, with more than one checked address", () =>
   });
 });
 
-describe.skipIf(!chromiumPath)("DNS rebinding in real Chromium (local transport)", () => {
+describe.skipIf(!has("chromium"))("DNS rebinding in real Chromium (local transport)", () => {
   async function openBrowser(resolveHost: (host: string) => Promise<string[]>, rules: string) {
     const profilesDir = mkdtempSync(join(tmpdir(), "ta-egress-"));
     cleanups.push(() => rmSync(profilesDir, { recursive: true, force: true }));
@@ -241,5 +237,36 @@ describe.skipIf(!chromiumPath)("DNS rebinding in real Chromium (local transport)
     );
     expect(session.url()).toBe("about:blank");
     expect(target.hits).toEqual([]);
+  }, 30_000);
+
+  it("goes on to the next address after a refused one, with many tabs busy at once", async () => {
+    const proxy = await startEgressProxy({
+      exempt: new Set(),
+      resolveHost: async () => ["10.0.0.7"],
+    });
+    cleanups.push(() => proxy.close());
+    const browser = await chromium.launch({
+      executablePath: chromiumPath,
+      args: ["--no-sandbox", `--proxy-server=${proxy.url}`, PROXY_BYPASS_FLAG],
+    });
+    cleanups.push(() => browser.close());
+    const guard = await navigationGuard(browser, { resolveHost: null });
+
+    const said = await Promise.all(
+      Array.from({ length: 12 }, async () => {
+        const session = pageSession(
+          await browser.newPage(),
+          { viewportWidth: 1280, viewportHeight: 800 },
+          { close: async () => {}, guard },
+        );
+        await session.navigate("https://router.lan:8123/").catch(() => {});
+        return session.navigate("http://router.lan:8123/").then(
+          () => "opened",
+          (error: Error) => error.message,
+        );
+      }),
+    );
+
+    expect(new Set(said)).toEqual(new Set(["Private and local addresses can't be fetched."]));
   }, 30_000);
 });

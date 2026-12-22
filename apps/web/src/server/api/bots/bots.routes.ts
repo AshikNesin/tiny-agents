@@ -1,5 +1,3 @@
-import type { AppContext } from "@groot/core/types";
-import type { ToolImage } from "@tiny-agents/agent";
 import { onModelsChanged } from "../models/models.config";
 import { onChatPosted, onPluginChange } from "./bots.events";
 import { reply, routes } from "../routes";
@@ -11,6 +9,7 @@ import * as botsService from "./bots.service";
 import * as toolPermissions from "./tool-permissions";
 import * as chatsService from "./chats.service";
 import * as pastChats from "./chats.history";
+import { imageReply } from "./tool-image-reply";
 import { openSse } from "./bots.sse";
 import { followBotChat } from "./bots.stream";
 import {
@@ -190,16 +189,6 @@ router.on(E.rewind, "signedIn", async (c) => {
   const { at } = await parseBody(c, rewindChatSchema);
   return reply(c, await chatsService.rewindChat(id, at));
 });
-
-function imageReply(c: AppContext, image: ToolImage) {
-  const bytes = Buffer.from(image.data, "base64");
-  return c.body(bytes, 200, {
-    "X-Content-Type-Options": "nosniff",
-    "Content-Type": image.mimeType,
-    "Cache-Control": "private, max-age=31536000, immutable",
-    "Content-Length": String(bytes.byteLength),
-  });
-}
 
 router.on(toolImage, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");

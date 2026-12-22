@@ -497,6 +497,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/tasks/:id/tool-images/:callId"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/terminal/sessions"
   },
   {

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,11 +12,10 @@ import {
 } from "../../../../packages/browser-sdk/src/extension/index";
 import type { BrowserSession } from "../../../../packages/browser-sdk/src/session";
 import { refusal } from "../../../../packages/chrome-extension/extension/cdp-rules.js";
+import { has } from "../../../capabilities";
+import { openChromiumPath } from "../../../chromium";
 
 const EXTENSION = resolve("packages/chrome-extension/extension");
-const chromiumPath = [chromium.executablePath(), "/usr/bin/chromium"].find(
-  (path) => path && existsSync(path),
-);
 const OPEN = { viewportWidth: 1000, viewportHeight: 700, allowedPrivateHosts: "127.0.0.1" };
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
@@ -40,7 +39,7 @@ async function listen(
   return (server.address() as AddressInfo).port;
 }
 
-describe.skipIf(!chromiumPath)("a person's own Chrome, through the extension", () => {
+describe.skipIf(!has("open-chromium"))("a person's own Chrome, through the extension", () => {
   let site: string;
   let person: BrowserContext;
   let worker: Worker;
@@ -118,7 +117,7 @@ describe.skipIf(!chromiumPath)("a person's own Chrome, through the extension", (
       rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
     );
     person = await chromium.launchPersistentContext(profile, {
-      executablePath: chromiumPath!,
+      executablePath: openChromiumPath!,
       args: [
         "--no-sandbox",
         "--headless=new",

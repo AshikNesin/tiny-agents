@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -15,12 +15,8 @@ import {
   type BrowserSessions,
   type BrowserTransport,
 } from "../../../../packages/agent/src/toolkits/browser";
-
-const chromiumPath = [
-  chromium.executablePath(),
-  "/usr/bin/chromium",
-  "/usr/bin/google-chrome",
-].find((path) => path && existsSync(path));
+import { has } from "../../../capabilities";
+import { chromiumPath } from "../../../chromium";
 
 const PAGES: Record<string, string> = {
   "/signup": `<title>Sign up</title><main>
@@ -50,7 +46,7 @@ async function serve(): Promise<string> {
   return `http://localhost:${(server.address() as AddressInfo).port}`;
 }
 
-describe.skipIf(!chromiumPath)("browser_run drives a real page with one script", () => {
+describe.skipIf(!has("chromium"))("browser_run drives a real page with one script", () => {
   let browser: Browser;
   let sessions: BrowserSessions;
   let profiles: string;

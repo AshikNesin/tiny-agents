@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { chromiumPath, openChromiumPath } from "./chromium";
+import { desktopPython } from "./desktop-python";
 
 const bash = (script: string) =>
   spawnSync("bash", ["-c", script], { stdio: "ignore" }).status === 0;
@@ -20,6 +22,19 @@ const CAPABILITIES = {
     probe: () => bash('f="$(mktemp)" && chmod 600 -- "$f"; ok=$?; rm -f "$f"; exit $ok'),
   },
   python3: { what: "python3 on PATH", probe: () => bash("type -P python3") },
+  tmux: { what: "tmux on PATH", probe: () => bash("type -P tmux") },
+  chromium: {
+    what: "Chromium or Chrome (pnpm exec playwright install chromium)",
+    probe: () => chromiumPath !== undefined,
+  },
+  "open-chromium": {
+    what: "Chromium, which loads unpacked extensions as Chrome no longer does (pnpm exec playwright install chromium)",
+    probe: () => openChromiumPath !== undefined,
+  },
+  "x-desktop": {
+    what: "an X desktop with GTK Python (the apt packages in .github/actions/setup)",
+    probe: () => desktopPython !== undefined,
+  },
 } satisfies Record<string, { what: string; probe: () => boolean }>;
 
 export type Capability = keyof typeof CAPABILITIES;

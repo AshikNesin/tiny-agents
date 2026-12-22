@@ -13,7 +13,7 @@ import type { CodeHandoffData } from "./t3code";
 import type { ApprovalIntent } from "./bots";
 import type { Deleted } from "./common";
 import type { BotStreamEvent } from "../bot-stream";
-import { endpoint, stream } from "./endpoint";
+import { endpoint, page, stream } from "./endpoint";
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
@@ -167,6 +167,8 @@ export const taskEndpoints = {
   hookState: endpoint<TaskHookState>()("get", "/tasks/:id/hook"),
   hook: endpoint<TaskHookMade>()("post", "/tasks/:id/hook"),
 };
+
+export const taskToolImage = page("/tasks/:id/tool-images/:callId");
 
 export const taskStreams = {
   thread: stream<BotStreamEvent>()("/tasks/:id/stream"),
