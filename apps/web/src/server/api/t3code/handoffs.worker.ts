@@ -7,7 +7,7 @@ import { openSandboxRound } from "./handoffs.sandbox-store";
 import { handoffById } from "./handoffs.store";
 import { t3Worker } from "./handoffs.t3";
 
-export interface Voice {
+interface Voice {
   from: string;
   ranIn: string | null;
   words: string;
