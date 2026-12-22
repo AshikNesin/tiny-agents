@@ -4,7 +4,7 @@ import { logger } from "@groot/core/logger";
 import { createId } from "@groot/core/utils/id.utils";
 import {
   CHAT_WINDOW,
-  STOPPED_BEFORE_REPLY,
+  lastTurnOf,
   type ChatEvent,
   type ChatPage,
   type ChatState,
@@ -500,22 +500,11 @@ export async function settleTask(
   const task = await findTaskByConversation(String(conversationId));
   if (!task) return;
   const state = await chat();
-  const newest = state.messages.findLast((message) => message.role !== "marker");
-  if (newest?.role === "user" && newest.status === "unanswered") {
-    if (newest.error === STOPPED_BEFORE_REPLY) await recordStop(task);
-    else await recordTrouble(task, newest.error || "The model failed.", newest.id);
-    return;
-  }
-  const last = state.messages.findLast((message) => message.role === "assistant");
-  if (!last || last.status === "streaming") return;
-  if (last.status === "error") {
-    await recordTrouble(task, last.error || "The model failed.", last.id);
-    return;
-  }
-  if (last.status === "stopped") {
-    await recordStop(task);
-    return;
-  }
+  const turn = lastTurnOf(state);
+  if (turn.status === "none") return;
+  if (turn.status === "stopped") return recordStop(task);
+  if (turn.status === "failed") return recordTrouble(task, turn.error, turn.message.id);
+  const last = turn.message;
   if (task.origin === "watch" && task.botId !== null) {
     const waits =
       host.runtime.pendingApprovals(conversationId) + host.runtime.pendingQuestions(conversationId);

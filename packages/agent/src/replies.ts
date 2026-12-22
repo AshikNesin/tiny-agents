@@ -1,4 +1,5 @@
 import { REPORT_ROUTINE_BLOCKED } from "./toolkits/routines";
+import { STOPPED_BEFORE_REPLY } from "./transcript";
 import type { ChatMessage, ChatState, ChatToolCall, FinishedReply } from "./types";
 
 function blockedReasonOf(calls: ChatToolCall[] | undefined): string | undefined {
@@ -39,6 +40,34 @@ export function finishedReplyOf(message: ChatMessage): FinishedReply | undefined
     ...(stoppedBy !== undefined ? { stoppedBy } : {}),
     ...(sent?.length ? { sent } : {}),
   };
+}
+
+export type LastTurn =
+  | { status: "none" | "stopped" }
+  | { status: "failed"; error: string; message: ChatMessage; nextWaits: boolean }
+  | { status: "replied"; message: ChatMessage };
+
+export function lastTurnOf({ messages }: Pick<ChatState, "messages">): LastTurn {
+  const newest = messages.findLast((message) => message.role !== "marker");
+  const asked = newest?.role === "user" ? newest : undefined;
+  const unanswered = asked?.status === "unanswered";
+  const message = unanswered
+    ? asked
+    : messages.findLast((candidate) => candidate.role === "assistant");
+  if (!message || message.status === "streaming") return { status: "none" };
+  const stopped = unanswered
+    ? message.error === STOPPED_BEFORE_REPLY
+    : message.status === "stopped";
+  if (stopped) return { status: "stopped" };
+  if (unanswered || message.status === "error") {
+    return {
+      status: "failed",
+      error: message.error || "The model failed.",
+      message,
+      nextWaits: asked !== undefined && !unanswered,
+    };
+  }
+  return { status: "replied", message };
 }
 
 export type TurnOutcome =
