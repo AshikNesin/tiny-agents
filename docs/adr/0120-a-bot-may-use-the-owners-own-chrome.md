@@ -34,6 +34,8 @@ owner's Chrome that way would hand every bot the owner's logins.
   minutes. It becomes a device key, stored only as a hash, which opens the
   extension's socket and nothing else. Removing the Chrome in Settings
   closes its socket at once.
+  [ADR 0121](0121-logins-are-copied-one-way-into-the-shared-browser.md) also
+  lets it write login copies.
 
 ## Consequences
 

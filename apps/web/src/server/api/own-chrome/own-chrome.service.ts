@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import type { ExtensionChrome } from "@tiny-agents/browser-sdk/extension";
+import { removeLoginsOf } from "./logins";
 import { app } from "../../app-root";
 import { db, ownChromes } from "../../db";
 import type { Jsonified } from "../../../shared/json";
@@ -55,6 +56,7 @@ export async function listOwnChromes(): Promise<Jsonified<OwnChrome>[]> {
 }
 
 export async function removeOwnChrome(id: string): Promise<void> {
+  await removeLoginsOf(id);
   const [removed] = await db
     .delete(ownChromes)
     .where(eq(ownChromes.id, id))

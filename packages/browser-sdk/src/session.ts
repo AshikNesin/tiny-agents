@@ -1,3 +1,4 @@
+import type { SiteLogin } from "./site-login";
 import type { Duplex } from "node:stream";
 import type { SecretCapture, SecretFill } from "./fill";
 import type { SecretValue } from "./secret";
@@ -47,6 +48,8 @@ export interface BrowserSession {
   hideCue?(): Promise<void>;
   screenshot(options?: { labels?: boolean }): Promise<{ data: string; labeled?: number }>;
   cdp?(method: string, params?: Record<string, unknown>): Promise<unknown>;
+  replaceLogin?(login: SiteLogin): Promise<void>;
+  restoreLogin?(login: SiteLogin): Promise<void>;
   close(): Promise<void>;
 }
 

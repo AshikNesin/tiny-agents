@@ -18,7 +18,7 @@ export function readPairingLink(text) {
 
 const notJson = () => ({});
 
-async function post(server, path, body) {
+export async function post(server, path, body) {
   const response = await fetch(`${server}/api/v1/own-chrome/${path}`, {
     method: "POST",
     credentials: "omit",

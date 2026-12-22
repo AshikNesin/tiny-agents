@@ -82,6 +82,10 @@ Chrome (`apps/web/src/server/api/own-chrome/`), goes in the plugin's
 bot gets a profile of its own there (`placedBrowserProfile` in
 `apps/web/src/server/api/bots/browser.targets.ts`).
 
+A plugin that must set a browser up before any bot uses it, such as the one that
+copies logins, offers `prepareBrowser`. It gets the profile name and the open
+session.
+
 A pool hands its place's `BrowserTransport` a profile name, never a path,
 because only the transport knows which machine Chrome runs on. `local`
 (`createChromiumTransport({ profilesDir })`) keeps profiles under the server's

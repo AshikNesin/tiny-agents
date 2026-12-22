@@ -31,6 +31,25 @@ If Chrome is closed or the switch is off, the bot says so. It never moves to
 another browser by itself. With two Chromes connected, bots use the one that
 connected last.
 
+## Copy a login for when your computer sleeps
+
+Bots on the server's shared browser can stay signed in without your Chrome:
+
+1. Open the site in your Chrome, signed in.
+2. Open the extension and press Copy my login.
+
+From then on each change is sent again. Every bot whose browser profile is
+Shared is signed in there; give a bot its own profile to keep it out. Remove the
+copy in the extension or in Settings → My Chrome, and the bots are signed out.
+
+This needs `SECRETS_KEY` on the server. It copies cookies and localStorage. If a
+site still asks the bot to log in, it ties the login to your computer or keeps it
+elsewhere: use My Chrome for that site. If the site keeps its login in
+localStorage, leave its tab open while you copy. The reasons are in
+[ADR 0121](../adr/0121-logins-are-copied-one-way-into-the-shared-browser.md).
+
+## Limits
+
 A bot you share with guests can't use your Chrome, since they would act with
 your logins. The limits and what they don't cover are in
 [ADR 0120](../adr/0120-a-bot-may-use-the-owners-own-chrome.md).

@@ -41,6 +41,23 @@ function botRow({ id, label, tabs, takeover }) {
   return row;
 }
 
+function loginRow(site) {
+  const row = document.createElement("li");
+  const name = document.createElement("span");
+  name.textContent = site;
+  const remove = button("Remove", () => ask("forgetLogin", { site }));
+  remove.setAttribute("aria-label", `Remove the copy of ${site}`);
+  row.append(name, remove);
+  return row;
+}
+
+let siteHere = "";
+
+async function readSiteHere() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  siteHere = await ask("siteToCopy", { url: tab?.url ?? "" });
+}
+
 function statusOf({ paired, on, connected }) {
   if (!paired) return "Not connected";
   if (!on) return "Off";
@@ -54,6 +71,9 @@ function draw(state) {
   el("server").textContent = state.server;
   el("on").checked = state.on;
   el("bots").replaceChildren(...state.drivers.map(botRow));
+  el("logins").replaceChildren(...state.logins.map(loginRow));
+  el("copy").hidden = !siteHere || state.logins.includes(siteHere);
+  el("copy").textContent = `Copy my ${siteHere} login`;
   el("stop").hidden = state.drivers.length === 0;
   if (document.activeElement !== el("sites")) el("sites").value = state.blockedSites.join("\n");
   show(state.problem);
@@ -76,6 +96,7 @@ el("pairing").addEventListener("submit", (event) => {
 });
 el("on").addEventListener("change", () => void attempt(ask("turn", { on: el("on").checked })));
 el("stop").addEventListener("click", () => void attempt(ask("turn", { on: false })));
+el("copy").addEventListener("click", () => void attempt(ask("copyLogin", { site: siteHere })));
 el("unpair").addEventListener("click", () => void attempt(ask("unpair")));
 el("blocking").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -96,4 +117,8 @@ el("blocking").addEventListener("submit", (event) => {
 chrome.runtime.onMessage.addListener(({ changed }) => {
   if (changed) draw(changed);
 });
-void attempt(ask("state").then(draw));
+void attempt(
+  readSiteHere()
+    .then(() => ask("state"))
+    .then(draw),
+);

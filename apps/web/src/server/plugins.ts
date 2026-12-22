@@ -1,6 +1,7 @@
 import type { Server } from "node:http";
 import { logger } from "@groot/core/logger";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
+import type { BrowserSession } from "@tiny-agents/browser-sdk";
 import type { AgentHooks, AgentRuntime, Capability, ToolImage } from "@tiny-agents/agent";
 import type { ModelProvider } from "@tiny-agents/models";
 import {
@@ -73,6 +74,7 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
   sandboxPlace?: AppSandboxPlace;
   browserPlace?: AppBrowserPlace;
   botBrowserPlace?: AppBrowserPlace;
+  prepareBrowser?: (profile: string, session: BrowserSession) => Promise<void>;
   mcpTools?: (caller: McpCaller) => Promise<readonly McpToolOffer[]>;
 };
 
@@ -236,6 +238,10 @@ export function pluginBotBrowserPlaces(list: readonly AppPlugin[] = plugins()): 
     "bot browser",
     list.flatMap((plugin) => plugin.surface?.botBrowserPlace ?? []),
   );
+}
+
+export async function prepareBrowser(profile: string, session: BrowserSession): Promise<void> {
+  for (const plugin of plugins()) await plugin.surface?.prepareBrowser?.(profile, session);
 }
 
 export function pluginProviders(list: readonly AppPlugin[] = plugins()): ModelProvider[] {

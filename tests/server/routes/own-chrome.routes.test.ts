@@ -4,7 +4,8 @@ import { unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { WebSocket } from "ws";
 import { attachPlugins } from "../../../apps/web/src/server/plugins";
-import { bots, db, ownChromes } from "../../../apps/web/src/server/db";
+import { bots, chromeLogins, db, ownChromes } from "../../../apps/web/src/server/db";
+import { resealLogins } from "../../../apps/web/src/server/api/own-chrome/logins";
 import { getBrowserSessions } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import { authToken, fakeCatalog, fakeModel, useTestRuntime } from "../fixtures";
 import { api, createTestApp } from "../helpers";
@@ -191,5 +192,80 @@ describe("a bot that browses in the owner's Chrome", () => {
     ).rejects.toThrow("The owner's Chrome is not connected.");
     const status = (await call("GET", `/bots/${id}/browser`)).body.data;
     expect(status).toMatchObject({ active: false, place: { label: "My Chrome" } });
+  });
+});
+
+describe("copying a login", () => {
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await db.delete(chromeLogins);
+    await db.delete(ownChromes);
+  });
+
+  const login = (key: string, more: object = {}) => ({
+    key,
+    site: "example.com",
+    starts: true,
+    cookies: [
+      {
+        name: "sid",
+        value: "s3cret-session",
+        domain: ".example.com",
+        path: "/",
+        httpOnly: true,
+        secure: true,
+      },
+    ],
+    storage: [{ origin: "https://app.example.com", items: { token: "s3cret-token" } }],
+    ...more,
+  });
+  const copy = (key: string, more?: object) => anyone("/own-chrome/copy-login", login(key, more));
+
+  it("stores it sealed, and lists only the site and when it was copied", async () => {
+    expect((await copy(await pair())).status).toBe(200);
+    expect(JSON.stringify(await db.select().from(chromeLogins))).not.toContain("s3cret");
+    expect((await call("GET", "/own-chrome/logins")).body.data).toEqual([
+      { site: "example.com", copiedAt: expect.any(String) },
+    ]);
+  });
+
+  it("refuses a Chrome that is not paired, and what belongs to another site", async () => {
+    expect((await copy("wrong")).status).toBe(401);
+    const key = await pair();
+    const other = login(key).cookies.map((cookie) => ({ ...cookie, domain: ".notexample.com" }));
+    expect((await copy(key, { cookies: other })).status).toBe(400);
+    const storage = [{ origin: "https://example.com.evil.test", items: {} }];
+    expect((await copy(key, { storage })).status).toBe(400);
+    expect((await copy(key, { site: "com" })).status).toBe(400);
+    expect(await db.select().from(chromeLogins)).toEqual([]);
+  });
+
+  it("takes changes only from the Chrome that copied it, until it is removed", async () => {
+    const [mine, theirs] = [await pair(), await pair("Other")];
+    await copy(mine);
+    expect((await copy(theirs, { starts: false })).status).toBe(404);
+    await anyone("/own-chrome/forget-login", { key: theirs, site: "example.com" });
+    expect((await copy(mine, { starts: false })).status).toBe(200);
+    expect((await call("DELETE", "/own-chrome/logins/example.com")).status).toBe(200);
+    expect((await copy(mine, { starts: false })).status).toBe(404);
+  });
+
+  it("removes the logins a Chrome copied when that Chrome is removed", async () => {
+    await copy(await pair());
+    const [{ id }] = (await call("GET", "/own-chrome")).body.data;
+    await call("DELETE", `/own-chrome/${id}`);
+    expect((await call("GET", "/own-chrome/logins")).body.data).toEqual([]);
+    expect((await db.select().from(chromeLogins)).map((row) => row.sealed)).toEqual([null]);
+  });
+
+  it("keeps a copy readable when SECRETS_KEY changes", async () => {
+    const key = await pair();
+    await copy(key);
+    vi.stubEnv("SECRETS_KEY_PREVIOUS", process.env.SECRETS_KEY!);
+    vi.stubEnv("SECRETS_KEY", "bmV3LXRlc3Qta2V5LW5vdC1mb3ItcHJvZHVjdGlvbi1hdC1hbGw");
+    expect(await resealLogins()).toBe(1);
+    expect(await resealLogins()).toBe(0);
+    vi.stubEnv("SECRETS_KEY_PREVIOUS", "");
+    expect((await copy(key, { starts: false })).status).toBe(200);
   });
 });

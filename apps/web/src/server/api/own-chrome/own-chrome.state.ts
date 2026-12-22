@@ -8,6 +8,11 @@ interface ConnectedChrome {
 export interface OwnChromeState {
   pairing: Map<string, { userId: number; expiresAt: number }>;
   connected: ConnectedChrome[];
+  applying: Promise<void>;
 }
 
-export const emptyOwnChromeState = (): OwnChromeState => ({ pairing: new Map(), connected: [] });
+export const emptyOwnChromeState = (): OwnChromeState => ({
+  pairing: new Map(),
+  connected: [],
+  applying: Promise.resolve(),
+});

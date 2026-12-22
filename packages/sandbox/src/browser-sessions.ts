@@ -43,6 +43,7 @@ export type BrowserClock = LiveClock;
 
 export interface BrowserSessionsOptions {
   transport: BrowserTransport;
+  prepare?(profile: string, session: BrowserSession): Promise<void>;
   idleMinutes?: number;
   allowedPrivateHosts?: string;
   viewportWidth?: number;
@@ -116,6 +117,9 @@ export function createBrowserSessions(options: BrowserSessionsOptions): BrowserS
         scale: options.scale === 1 ? 1 : 2,
         onPhase,
       });
+      await options
+        .prepare?.(key, session)
+        .catch(survived(`preparing the browser ${key} for its bots`));
       return session;
     },
     enter: (session, base, profile) => ({ session, tabs: new Map(), profile, ...base }),

@@ -4,7 +4,16 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type BrowserContext, type Page } from "playwright-core";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { nodeRequestListener } from "../../../../apps/web/src/server/node-listener";
 import { attachPlugins } from "../../../../apps/web/src/server/plugins";
 import { getBrowserSessions } from "../../../../apps/web/src/server/api/bots/browser.sessions";
@@ -39,6 +48,12 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
 
   beforeAll(async () => {
     vi.stubEnv("BROWSER_ALLOWED_PRIVATE_HOSTS", "127.0.0.1");
+    vi.stubEnv("BROWSER_EXECUTABLE_PATH", chromiumPath!);
+    const profiles = mkdtempSync(join(tmpdir(), "bot-profiles-"));
+    vi.stubEnv("BROWSER_PROFILES_DIR", profiles);
+    cleanups.push(() =>
+      rmSync(profiles, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
+    );
     token = await authToken("my-chrome@example.com");
     useTestRuntime({
       createConversation: vi.fn(async () => 4321),
@@ -51,8 +66,28 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
     } as never);
     const listener = nodeRequestListener(app.fetch);
     const home = createServer((req, res) => {
-      if (req.url !== "/shop") return void listener(req, res);
+      const { pathname, searchParams } = new URL(req.url!, "http://127.0.0.1");
+      if (!pathname.startsWith("/shop")) return void listener(req, res);
       res.setHeader("content-type", "text/html");
+      if (pathname === "/shop/login") {
+        const who = searchParams.get("who")!;
+        res.setHeader("set-cookie", [
+          `sid=${who}; HttpOnly; Path=/shop`,
+          "visit=laptop; Max-Age=86400; Path=/shop",
+        ]);
+        return void res.end(`<h1>Welcome</h1><script>localStorage.token = "t-${who}"</script>`);
+      }
+      if (pathname === "/shop/renew") {
+        res.setHeader("set-cookie", "visit=bot; Max-Age=86400; Path=/shop");
+        return void res.end("<h1>Renewed</h1>");
+      }
+      if (pathname === "/shop/account") {
+        const sent = (req.headers.cookie ?? "").split("; ").filter((c) => /^(sid|visit)=/.test(c));
+        return void res.end(
+          `<h1>${sent.sort().join(" ") || "Please log in"}</h1><p></p>` +
+            `<script>document.querySelector("p").textContent = "token " + localStorage.token</script>`,
+        );
+      }
       res.end("<h1>The shop</h1>");
     });
     const sockets = attachPlugins(home);
@@ -143,6 +178,86 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
     await panel.getByText("Connected", { exact: true }).waitFor();
     const { session: again } = await getBrowserSessions().acquire(target);
     expect((await again.navigate(`${server}/shop`)).status).toBe(200);
+  });
+
+  describe("copying a login to the bots' shared browser", () => {
+    const shared = { profile: "shared", tab: "shared" };
+    let shop: Page;
+
+    const botSees = async () => {
+      const { session } = await getBrowserSessions().acquire(shared);
+      await session.navigate(`${server}/shop/account`);
+      return session.text!();
+    };
+
+    beforeEach(async () => {
+      shop = await person.newPage();
+      await shop.goto(`${server}/shop/login?who=sam`);
+      await shop.bringToFront();
+      await panel.reload();
+      await panel.getByRole("button", { name: "Copy my 127.0.0.1 login" }).click();
+      await panel.getByRole("button", { name: "Remove the copy of 127.0.0.1" }).waitFor();
+    });
+    afterEach(async () => {
+      await shop.close();
+      const copied = panel.getByRole("button", { name: "Remove the copy of 127.0.0.1" });
+      if (await copied.count()) await copied.click();
+      await copied.waitFor({ state: "detached" });
+      await getBrowserSessions().close(shared);
+    });
+
+    it("signs the bot in, follows the laptop, and signs it out when removed", async () => {
+      expect(await botSees()).toBe("sid=sam visit=laptop\n\ntoken t-sam");
+      await shop.goto(`${server}/shop/login?who=kim`);
+      await expect.poll(botSees, { timeout: 15_000 }).toBe("sid=kim visit=laptop\n\ntoken t-kim");
+      await panel.getByRole("button", { name: "Remove the copy of 127.0.0.1" }).click();
+      await expect.poll(botSees).toBe("Please log in\n\ntoken undefined");
+      expect(await call("GET", "/own-chrome/logins")).toEqual([]);
+    }, 40_000);
+
+    it("gives the bot's browser each cookie with the limits its site set", async () => {
+      const { code } = await call("POST", "/own-chrome/pairing");
+      const { key } = await call("POST", "/own-chrome/pair", { code, name: "Laptop" });
+      const cookie = { path: "/", httpOnly: true, secure: true };
+      await call("POST", "/own-chrome/copy-login", {
+        key,
+        site: "example.com",
+        starts: true,
+        cookies: [
+          { ...cookie, name: "wide", value: "1", domain: ".example.com", sameSite: "None" },
+          { ...cookie, name: "__Host-one", value: "2", domain: "app.example.com" },
+        ],
+        storage: [],
+      });
+      const { session } = await getBrowserSessions().acquire(shared);
+      const { cookies } = (await session.cdp!("Network.getCookies", {
+        urls: ["https://app.example.com/"],
+      })) as { cookies: Record<string, unknown>[] };
+      expect(cookies.sort((a, b) => String(a.name).localeCompare(String(b.name)))).toMatchObject([
+        { name: "__Host-one", value: "2", domain: "app.example.com", httpOnly: true, secure: true },
+        { name: "wide", value: "1", domain: ".example.com", sameSite: "None", httpOnly: true },
+      ]);
+      await call("DELETE", "/own-chrome/logins/example.com");
+    }, 40_000);
+
+    it("keeps what the site renewed for the bot when its browser opens again", async () => {
+      await botSees();
+      const { session } = await getBrowserSessions().acquire(shared);
+      await session.navigate(`${server}/shop/renew`);
+      await getBrowserSessions().close(shared);
+      expect(await botSees()).toBe("sid=sam visit=bot\n\ntoken t-sam");
+    }, 40_000);
+
+    it("stops copying once the owner removes the login in Settings", async () => {
+      await botSees();
+      await call("DELETE", "/own-chrome/logins/127.0.0.1");
+      expect(await botSees()).toBe("Please log in\n\ntoken undefined");
+      await shop.goto(`${server}/shop/login?who=kim`);
+      await panel
+        .getByRole("button", { name: "Remove the copy of 127.0.0.1" })
+        .waitFor({ state: "detached" });
+      expect(await botSees()).toBe("Please log in\n\ntoken undefined");
+    }, 40_000);
   });
 
   it("forgets the server once the owner removes this Chrome in Settings", async () => {

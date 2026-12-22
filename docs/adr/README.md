@@ -115,6 +115,7 @@ names the removing commit in plain text instead of a link.
 | 0118 | [Web tools are direct](0118-web-tools-are-direct.md)                                                                                                        | accepted (amends 0080)                                                         |
 | 0119 | [The app sorts its own errors and asks for fixes](0119-self-heal.md)                                                                                        | accepted (builds on 0101, 0113, 0115)                                          |
 | 0120 | [A bot may use the owner's own Chrome](0120-a-bot-may-use-the-owners-own-chrome.md)                                                                         | accepted                                                                       |
+| 0121 | [Logins are copied one way, into the shared browser](0121-logins-are-copied-one-way-into-the-shared-browser.md)                                             | accepted                                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                                    |
 

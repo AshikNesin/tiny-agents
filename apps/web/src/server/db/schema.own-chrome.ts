@@ -12,3 +12,13 @@ export const ownChromes = sqliteTable("own_chromes", {
   lastSeenAt: ms("last_seen_at"),
   createdAt: createdAt(),
 });
+
+export const chromeLogins = sqliteTable("chrome_logins", {
+  id: id(),
+  site: text("site").notNull().unique(),
+  chromeId: text("chrome_id").references(() => ownChromes.id, { onDelete: "set null" }),
+  sealed: text("sealed"),
+  origins: text("origins", { mode: "json" }).$type<string[]>().notNull(),
+  copiedAt: ms("copied_at").notNull(),
+  appliedAt: ms("applied_at"),
+});

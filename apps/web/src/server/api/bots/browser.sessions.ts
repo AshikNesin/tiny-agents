@@ -5,7 +5,7 @@ import {
   type BrowserTarget,
   type BrowserTransport,
 } from "@tiny-agents/sandbox/browser";
-import { pluginBotBrowserPlaces, pluginBrowserPlaces } from "../../plugins";
+import { pluginBotBrowserPlaces, pluginBrowserPlaces, prepareBrowser } from "../../plugins";
 import { readPlacedProfile } from "./browser.targets";
 import type { AppBrowserPlace } from "./browser-place";
 import { chosenPlaceId, placeSetting } from "../options/place-settings";
@@ -95,6 +95,7 @@ export function getBrowserSessions(env: AppEnv = appEnv()): BrowserSessions {
     scale: Number(env.BROWSER_SCALE) === 1 ? 1 : 2,
     allowedPrivateHosts: option("browserAllowedPrivateHosts", env),
     transport: browserTransport(env),
+    prepare: prepareBrowser,
   }));
 }
 
