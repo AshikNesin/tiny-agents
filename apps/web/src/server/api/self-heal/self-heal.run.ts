@@ -153,6 +153,8 @@ async function sendNext(deps: HealDeps, now: Date): Promise<void> {
   }
 }
 
+const NO_ANSWER = "T3 Code gave no answer in 6 hours.";
+
 async function fail({ fix, problem }: OpenFix, summary: string, now: Date): Promise<void> {
   if (!(await moveFix(fix.id, "failed", { summary, settledAt: now }))) return;
   await moveProblem(problem.id, "gave_up", { reason: summary });
@@ -206,10 +208,9 @@ async function checkPulls(deps: HealDeps, open: OpenFix, now: Date): Promise<voi
   if (now.getTime() - (fix.checkedAt?.getTime() ?? 0) < PULL_RECHECK_MS) return;
   await noteFix(fix.id, { checkedAt: now });
   const pulls = await Promise.all(report.pullRequests.map((pull) => deps.github.read(pull.url)));
-  if (pulls.every((pull) => pull.state === "merged")) return finish(open, report, now);
-  if (pulls.every((pull) => pull.state === "closed")) {
-    await fail(open, "The pull request was closed without merging.", now);
-  }
+  if (pulls.some((pull) => pull.state !== "merged" && pull.state !== "closed")) return;
+  if (pulls.some((pull) => pull.state === "merged")) return finish(open, report, now);
+  await fail(open, "The pull request was closed without merging.", now);
 }
 
 async function advance(deps: HealDeps, open: OpenFix, now: Date): Promise<void> {
@@ -226,10 +227,15 @@ async function advance(deps: HealDeps, open: OpenFix, now: Date): Promise<void> 
   const held = reportOf(fix);
   if (held && fix.checkedAt) return settle(deps, open, held, now);
   if (!fix.threadId || !fix.runId) return fail(open, "The request to T3 Code was lost.", now);
-  const news = await followRun({ threadId: fix.threadId, runId: fix.runId, startedAt }, now);
+  const news = await followRun({ threadId: fix.threadId, runId: fix.runId, startedAt }, now).catch(
+    async (error: unknown) => {
+      if (isT3CodeDown(error) && pastDeadline(startedAt, now)) await fail(open, NO_ANSWER, now);
+      throw error;
+    },
+  );
   if (news.state === "report") return settle(deps, open, news.report, now);
   if (news.state === "lost") return fail(open, news.note, now);
-  if (news.state === "no_answer") return fail(open, "T3 Code gave no answer in 6 hours.", now);
+  if (news.state === "no_answer") return fail(open, NO_ANSWER, now);
 }
 
 async function advanceFixes(deps: HealDeps, now: Date): Promise<void> {

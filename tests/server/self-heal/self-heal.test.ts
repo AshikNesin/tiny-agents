@@ -402,6 +402,40 @@ describe("sending bugs to T3 Code", () => {
     ]);
   });
 
+  it("gives up after 6 hours when T3 Code went away once the request was sent", async () => {
+    failTurn(REFUSED);
+    await heal(0);
+    t3.state.unreachable = true;
+    await heal(359);
+    expect(await fixes()).toMatchObject([{ status: "running" }]);
+    await heal(1);
+    expect(await fixes()).toMatchObject([
+      { status: "failed", summary: "T3 Code gave no answer in 6 hours." },
+    ]);
+    expect(await all()).toMatchObject([{ state: "gave_up" }]);
+  });
+
+  it("ends a fix whose pull requests ended differently: one merged, one closed", async () => {
+    const SECOND = `${PR}0`;
+    github.set(PR, { state: "open" });
+    github.set(SECOND, { state: "open" });
+    failTurn(REFUSED);
+    await heal(0);
+    const id = (await fixes())[0]!.id;
+    const pullRequests = [
+      { url: PR, merged: false },
+      { url: SECOND, merged: false },
+    ];
+    t3.finish(runOf(1), result(id, { pullRequests }));
+    await heal(1);
+    expect(await fixes()).toMatchObject([{ status: "waiting_merge" }]);
+    github.set(PR, { state: "merged" });
+    github.set(SECOND, { state: "closed" });
+    await heal(11);
+    expect(await fixes()).toMatchObject([{ status: "done" }]);
+    expect(await all()).toMatchObject([{ state: "verifying" }]);
+  });
+
   it("gives up at once on a result it cannot read", async () => {
     failTurn(REFUSED);
     await heal(0);
