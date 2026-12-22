@@ -147,6 +147,41 @@ describe("the Web Push channel", () => {
     });
   });
 
+  it("reaches a push service that takes only high, normal and low urgency", async () => {
+    const fcm = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      const urgency = new Headers(init?.headers).get("urgency") ?? "";
+      return ["high", "normal", "low"].includes(urgency)
+        ? new Response(null, { status: 201 })
+        : new Response("invalid urgency header defined.", { status: 400 });
+    });
+    const keys = await generateVapidKeys();
+    const phone = device("d1", "https://fcm.googleapis.com/fcm/send/abc");
+    const channel = createWebPushChannel({
+      store: { hasActive: () => true, targets: async () => [phone.target], report: async () => {} },
+      keys: async () => keys,
+      subject: () => "https://agents.example.com",
+      fetch: fcm as typeof fetch,
+    });
+    for (const priority of [-2, -1, 0, 1] as const) {
+      expect(await channel.send({ ...message, priority })).toEqual({ ok: true, providerId: "1/1" });
+    }
+  });
+
+  it("says why a push service refused", async () => {
+    const keys = await generateVapidKeys();
+    const phone = device("d1", "https://fcm.googleapis.com/fcm/send/abc");
+    const channel = createWebPushChannel({
+      store: { hasActive: () => true, targets: async () => [phone.target], report: async () => {} },
+      keys: async () => keys,
+      subject: () => "https://agents.example.com",
+      fetch: (async () => new Response("bad header", { status: 400 })) as typeof fetch,
+    });
+    expect(await channel.send(message)).toMatchObject({
+      ok: false,
+      detail: "HTTP 400: bad header",
+    });
+  });
+
   it("doesn't retry a message every push service refused", async () => {
     const { channel } = await setup({
       "https://fcm.googleapis.com/fcm/send/abc": 413,

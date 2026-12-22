@@ -56,13 +56,16 @@ export type PushPayload =
     }
   | { v: 1; kind: "dismiss"; tag: string };
 
-const URGENCY: Record<NotificationPriority, string> = {
+type Urgency = "high" | "normal" | "low";
+
+const URGENCY: Record<NotificationPriority, Urgency> = {
   1: "high",
   0: "normal",
   [-1]: "low",
-  [-2]: "very-low",
+  [-2]: "low",
 };
 
+const REFUSAL_MAX = 200;
 const DEFAULT_TTL_SECONDS = 24 * 60 * 60;
 const DISMISS_TTL_SECONDS = 24 * 60 * 60;
 
@@ -84,8 +87,18 @@ export function showPayload(message: OutgoingMessage): PushPayload {
 
 export interface PushRequest {
   payload: PushPayload;
-  urgency: string;
+  urgency: Urgency;
   ttlSeconds: number;
+}
+
+async function refusalText(response: Response): Promise<string> {
+  const status = `HTTP ${response.status}`;
+  try {
+    const text = (await response.text()).trim().slice(0, REFUSAL_MAX);
+    return text ? `${status}: ${text}` : status;
+  } catch (error) {
+    return `${status} (unreadable answer: ${(error as Error).name})`;
+  }
 }
 
 export async function pushTo(
@@ -129,6 +142,7 @@ export async function pushTo(
     return { kind: "failed", detail: (error as Error).name || "network error" };
   }
   const status = response.status;
+  if (status === 400) return { kind: "rejected", detail: await refusalText(response) };
   await response.body?.cancel().catch(() => undefined);
   if (status >= 200 && status < 300) return { kind: "sent" };
   if (status === 404 || status === 410) return { kind: "gone", detail: `HTTP ${status}` };
