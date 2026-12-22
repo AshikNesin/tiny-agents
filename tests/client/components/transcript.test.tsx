@@ -428,8 +428,10 @@ describe("Jump to latest message button", () => {
     const readChat: ChatView & { loadOlder(): Promise<void> } = {
       messages,
       timeline: chatTimeline(messages, []),
-      outbox: [],
+      held: [],
       busy: false,
+      waitingOnYou: false,
+      working: false,
       typing: false,
       health: "live",
       hasMore: false,

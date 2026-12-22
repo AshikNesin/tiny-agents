@@ -54,8 +54,11 @@ const echo = (requestId: string, text: string, extra: Partial<Echo> = {}): ChatA
   echo: { requestId, text, createdAt: 1, offline: false, ...extra },
 });
 
-const outbox = (session: ChatSession) =>
-  chatView(session).outbox.map((entry) => `${entry.requestId}:${entry.state}`);
+const outbox = (session: ChatSession) => {
+  const view = chatView(session);
+  const echoes = view.timeline.flatMap((item) => (item.kind === "echo" ? [item.echo] : []));
+  return [...echoes, ...view.held].map((entry) => `${entry.requestId}:${entry.state}`);
+};
 
 const file = (uploadId: string): AttachmentRef[] => [
   { uploadId, kind: "file", name: "notes.txt", mimeType: "text/plain", size: 5 },
@@ -157,7 +160,7 @@ describe("chat session: held messages (issue #9)", () => {
       type: "queued",
       items: [{ requestId: "req-1", mode: "followUp", text: "wait up" }],
     });
-    expect(chatView(later).outbox).toEqual([
+    expect(chatView(later).held).toEqual([
       { requestId: "req-1", text: "wait up", state: "queued" },
     ]);
   });
@@ -278,6 +281,21 @@ describe("chat view: unread divider and typing (issues #3, #2)", () => {
       snapshot([user("u1", "old"), user("u2", "new"), reply("a2", "live", { createdAt: 6_000 })]),
     );
     expect(chatView(live).unreadDividerId).toBeNull();
+  });
+
+  it("says the bot is waiting on the owner, not working, while a call asks for approval", () => {
+    const running = reply("a1", "", {
+      toolCalls: [{ id: "t", name: "exec", args: {}, status: "running" }],
+    });
+    const asking = reply("a1", "", {
+      toolCalls: [{ id: "t", name: "exec", args: {}, status: "awaiting_approval" }],
+    });
+    const working = chatView(play(snapshot([user("u1", "hi"), running], { busy: true })));
+    expect([working.waitingOnYou, working.working]).toEqual([false, true]);
+    const parked = chatView(play(snapshot([user("u1", "hi"), asking], { busy: true })));
+    expect([parked.waitingOnYou, parked.working]).toEqual([true, false]);
+    const idle = chatView(play(snapshot([user("u1", "hi"), running])));
+    expect([idle.waitingOnYou, idle.working]).toEqual([false, false]);
   });
 
   it("shows typing dots while the bot works with nothing on screen to show it", () => {
