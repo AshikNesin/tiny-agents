@@ -17,8 +17,10 @@ import { CommandLineSettings } from "../../components/CommandLineSettings";
 import { PeopleSettings } from "../../components/PeopleSettings";
 import { PhoneNotificationSettings } from "../../components/PhoneNotificationSettings";
 import { FeatureSettings } from "../../components/FeatureSettings";
+import { OptionFields } from "../../components/OptionFields";
 import { PushoverKeys } from "../../components/PushoverKeys";
 import { SandboxSettings } from "../../components/SandboxSettings";
+import { SETTINGS_ROW, SettingsGroup } from "../../components/SettingsRows";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
 import { BackupSettings } from "../../components/BackupSettings";
 import { T3CodeSettings } from "../../components/T3CodeSettings";
@@ -33,11 +35,23 @@ import {
   type SettingsSectionId,
 } from "./sections";
 
+function AccountClock() {
+  if (viewerRole(useViewer()) !== "owner") return null;
+  return (
+    <SettingsGroup title="Clock" description="What bots read as now.">
+      <div className={SETTINGS_ROW}>
+        <OptionFields feature="clock" />
+      </div>
+    </SettingsGroup>
+  );
+}
+
 const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   account: (
     <div className="space-y-8">
       <AccountSection />
       <ThemeSettings />
+      <AccountClock />
       <PasskeyManager />
     </div>
   ),

@@ -56,6 +56,7 @@ beforeEach(() => {
   api = fakeApi();
   api.get("/bots", () => []);
   api.get("/models", () => ({ models: [], defaultModelId: null }));
+  api.get("/options", () => ({ options: [] }));
   useBotsStore.setState({ bots: [] });
 });
 

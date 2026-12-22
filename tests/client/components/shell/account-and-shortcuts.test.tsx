@@ -20,6 +20,7 @@ import { useKeyCommands } from "@/components/keys";
 import { fakeApi } from "../../fakes/api";
 import { signedInAs } from "../../fakes/viewer";
 import { AppQueryProvider } from "../../query-provider";
+import type { OptionsData } from "../../../../apps/web/src/shared/api/options";
 
 vi.mock("@/lib/sse", async () => (await import("../../fakes/sse")).sseModule);
 
@@ -29,8 +30,29 @@ function Where() {
   return <output data-testid="where">{useLocation().pathname}</output>;
 }
 
-function renderShell(path: string) {
-  signedInAs(api, "owner");
+function clockOptions(value: string | null = null): OptionsData {
+  return {
+    options: [
+      {
+        key: "timeZone",
+        secret: false,
+        value,
+        set: value !== null,
+        env: null,
+        field: null,
+        core: {
+          feature: "clock",
+          label: "Time zone",
+          hint: "The time zone bots use for today's date, and routines without their own.",
+          placeholder: "Asia/Kolkata",
+        },
+      },
+    ],
+  };
+}
+
+function renderShell(path: string, role: "owner" | "guest" = "owner") {
+  signedInAs(api, role);
   render(
     <GrootUIProvider>
       <ConfirmProvider>
@@ -65,6 +87,7 @@ beforeEach(() => {
   api.get("/code/status", () => ({ harnesses: [] }));
   api.get("/models", () => ({ models: [], defaultModelId: null }));
   api.get("/tasks", () => []);
+  api.get("/options", () => clockOptions());
   api.post("/auth/logout", () => ({}));
   useBotsStore.setState({ bots: [] });
   useUiStore.setState({ needsYou: 0, botDialogOpen: false });
@@ -85,6 +108,39 @@ describe("Settings → Account", () => {
     expect(await screen.findByRole("heading", { name: "Account", level: 1 })).toBeInTheDocument();
     expect(await screen.findByText("Theme")).toBeInTheDocument();
     expect(await screen.findByText("Your passkeys")).toBeInTheDocument();
+  });
+
+  it("shows the Clock settings for the owner and saves the time zone", async () => {
+    let state = clockOptions();
+    api.get("/options", () => state);
+    const saved: unknown[] = [];
+    api.put("/options/:key", (request) => {
+      const { value } = request.body as { value: string };
+      saved.push([request.params.key, value]);
+      state = clockOptions(value);
+      return state;
+    });
+
+    renderShell("/settings/account", "owner");
+
+    const clock = await screen.findByRole("region", { name: "Clock" });
+    expect(within(clock).getByText("What bots read as now.")).toBeInTheDocument();
+    const field = await within(clock).findByLabelText("Time zone");
+    await userEvent.type(field, "Europe/London");
+    await userEvent.click(within(clock).getByRole("button", { name: "Save" }));
+
+    expect(saved).toEqual([["timeZone", "Europe/London"]]);
+  });
+
+  it("hides Clock from guests and never asks the server for owner options", async () => {
+    renderShell("/settings/account", "guest");
+
+    expect(await screen.findByRole("heading", { name: "Account", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByText("Theme")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Clock" })).toBeNull();
+    expect(screen.queryByText("What bots read as now.")).toBeNull();
+    expect(screen.queryByLabelText("Time zone")).toBeNull();
+    expect(api.sent("GET", "/options")).toHaveLength(0);
   });
 });
 
