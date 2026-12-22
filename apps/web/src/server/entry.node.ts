@@ -20,7 +20,14 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
 import { AgentRuntime, type AgentHooks } from "@tiny-agents/agent";
 import { appConfig } from "./config";
-import { agentDbPath, appEnv, applyGeneratedSecrets, applySavedOrigin, fauxMode } from "./env";
+import {
+  agentDbPath,
+  appEnv,
+  applyGeneratedSecrets,
+  applySavedOrigin,
+  fauxMode,
+  hostRelease,
+} from "./env";
 import { createWebApp, registerJobHandlers } from "./app";
 import { app as appRoot } from "./app-root";
 import { applyDatabaseDefaults, openNodeAppDatabase } from "./db/open";
@@ -56,7 +63,7 @@ applyGeneratedSecrets();
 applySavedOrigin();
 
 bootstrap({
-  env: { SENTRY_RELEASE: process.env.SENTRY_RELEASE, ...process.env },
+  env: { SENTRY_RELEASE: process.env.SENTRY_RELEASE ?? hostRelease(process.env), ...process.env },
   config: appConfig,
   db: (validated) => openNodeAppDatabase(validated, { besideBundle: here }),
   storage: (validated) => localStorage(uploadsRoot(validated)),

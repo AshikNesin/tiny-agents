@@ -107,6 +107,20 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     defaultEnabled: true,
   },
   {
+    event: "self_heal.needs_you",
+    label: "Self-heal needs you",
+    description: "An error needs a setting changed, your decision, or your answer on its fix.",
+    category: "needs_input",
+    defaultEnabled: true,
+  },
+  {
+    event: "self_heal.fixed",
+    label: "Self-heal fixed something",
+    description: "A fix is live and the error stayed away for a day.",
+    category: "notify",
+    defaultEnabled: true,
+  },
+  {
     event: "vault.alert",
     label: "Vault alerts",
     description: "A vault value was revealed or an item deleted, or a bot was refused a fill.",
@@ -437,6 +451,60 @@ export function t3codeSignIn(detail: string, at: number): Notification {
     urlTitle: "Open Settings",
     priority: 0,
     dedupeKey: `t3code:sign-in:${at}`,
+  };
+}
+
+const SELF_HEAL_PATH = "/settings/self-heal";
+
+export interface SelfHealNeed {
+  id: string;
+  state: string;
+  title: string;
+  text: string;
+}
+
+export function selfHealNeedsYou(needs: readonly SelfHealNeed[]): Notification {
+  const [first] = needs;
+  const one = needs.length === 1 && first;
+  return {
+    event: "self_heal.needs_you",
+    category: "needs_input",
+    title: one ? `🩹 ${scrubText(first.title, 80)}` : `🩹 ${needs.length} errors need you`,
+    message: one
+      ? (scrubText(first.text) ?? "Open it to decide.")
+      : needs.map((need) => `• ${scrubText(need.title, 80)}`).join("\n"),
+    path: SELF_HEAL_PATH,
+    urlTitle: "Open self-heal",
+    priority: 0,
+    dedupeKey: `self-heal:${needs.map((need) => `${need.id}:${need.state}`).join(",")}`,
+  };
+}
+
+export function selfHealFixed(id: string, title: string, proven: boolean): Notification {
+  return {
+    event: "self_heal.fixed",
+    category: "notify",
+    title: `✅ Fixed: ${scrubText(title, 80)}`,
+    message: proven
+      ? "It has not come back in a day. Open it to see the chats it broke."
+      : "It has not come back in a day, but it was rare, so that is not proof.",
+    path: SELF_HEAL_PATH,
+    urlTitle: "Open self-heal",
+    priority: -1,
+    dedupeKey: `self-heal:${id}:fixed`,
+  };
+}
+
+export function selfHealBlocked(message: string, at: number): Notification {
+  return {
+    event: "self_heal.needs_you",
+    category: "needs_input",
+    title: "🩹 Self-heal is stuck",
+    message: scrubText(message) ?? message,
+    path: SELF_HEAL_PATH,
+    urlTitle: "Open self-heal",
+    priority: 0,
+    dedupeKey: `self-heal:blocked:${at}`,
   };
 }
 

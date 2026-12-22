@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.18
+
+### Patch Changes
+
+- Keep the notification list in step with the server, which gained the self-heal events.
+
 ## 0.33.17
 
 ### Patch Changes

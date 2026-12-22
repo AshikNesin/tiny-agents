@@ -20,7 +20,13 @@ export interface ModelsResponse {
   providers: ProviderSummary[];
 }
 
-export type ModelRole = "bot_default" | "memory_capture" | "chat_title" | "vision" | "classifier";
+export type ModelRole =
+  | "bot_default"
+  | "memory_capture"
+  | "chat_title"
+  | "vision"
+  | "classifier"
+  | "self_heal";
 
 export interface Overrides {
   contextWindow?: number;

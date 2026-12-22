@@ -4,6 +4,7 @@ import { LIBRARY_NAV } from "../../components/shell/nav";
 import {
   Activity,
   AppWindow,
+  Bandage,
   Bell,
   Cpu,
   Server,
@@ -138,6 +139,14 @@ const OWNER_SECTIONS = defineSections([
       "datadog",
       "telemetry",
     ],
+  },
+  {
+    id: "self-heal",
+    label: "Self-heal",
+    group: "System",
+    icon: Bandage,
+    description: "Errors the app found in its own logs, and the fixes it asked for.",
+    keywords: ["errors", "bugs", "failures", "fix", "repair", "incidents", "crash", "logs"],
   },
   {
     id: "server",

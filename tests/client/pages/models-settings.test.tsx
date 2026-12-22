@@ -49,6 +49,7 @@ const ROLES: RolesResponse = {
     chat_title: unset,
     vision: unset,
     classifier: unset,
+    self_heal: unset,
   },
 };
 const CATALOG: ModelsResponse = {

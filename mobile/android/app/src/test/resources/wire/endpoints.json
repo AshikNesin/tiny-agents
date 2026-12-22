@@ -389,6 +389,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/self-heal"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/settings"
   },
   {
@@ -829,6 +833,18 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/self-heal/fixes/:id/reply"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/self-heal/problems/:id/verdict"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/self-heal/run"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/settings"
   },
   {
@@ -1006,6 +1022,10 @@
   {
     "method": "PUT",
     "path": "/api/v1/options/:key"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/self-heal"
   },
   {
     "method": "PUT",

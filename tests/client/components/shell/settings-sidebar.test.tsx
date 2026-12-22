@@ -91,6 +91,7 @@ describe("the settings sidebar", () => {
           ["Use from other apps", "/settings/mcp"],
           ["T3 Code", "/settings/t3code"],
           ["Observability", "/settings/observability"],
+          ["Self-heal", "/settings/self-heal"],
           ["Server", "/settings/server"],
         ],
       },
