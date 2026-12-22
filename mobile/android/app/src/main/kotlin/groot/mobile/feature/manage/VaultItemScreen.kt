@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
+import groot.mobile.data.api.VaultItem
 import groot.mobile.data.api.VaultItemDetail
 import groot.mobile.data.vault.VaultKinds
 import groot.mobile.data.vault.VaultPolicyDraft
@@ -40,6 +41,7 @@ import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.Chip
 import groot.mobile.ui.components.IconBtn
+import groot.mobile.ui.components.Loadable
 import groot.mobile.ui.components.LoadableContent
 import groot.mobile.ui.components.PrimaryButton
 import groot.mobile.ui.components.ResourceViewModel
@@ -57,7 +59,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun VaultItemRoute(container: AppContainer, handle: String, onRenamed: (String) -> Unit, onGone: () -> Unit, onBack: () -> Unit) {
     val detail = rememberResource("vault-item:$handle") { container.api.vaultItem(handle) }
-    ScreenScaffold(title = "Vault item", onBack = onBack) {
+    val state by detail.state.collectAsStateWithLifecycle()
+    val loaded = (state as? Loadable.Ready)?.value?.item
+    ScreenScaffold(title = loaded?.label ?: "Vault item", subtitle = loaded?.let(::itemFacts), onBack = onBack) {
         LoadableContent(detail) { data ->
             key(data.item.updatedAt) {
                 VaultItemContent(container, detail, data, onRenamed, onGone)
@@ -65,6 +69,12 @@ fun VaultItemRoute(container: AppContainer, handle: String, onRenamed: (String) 
         }
     }
 }
+
+private fun itemFacts(item: VaultItem): String = listOfNotNull(
+    VaultKinds.label(item.kind),
+    VaultKinds.backendLabel(item.backend),
+    item.lastUsedAt?.let { "used ${relativeTime(it)}${item.lastUsedBy?.let { by -> " by $by" }.orEmpty()}" },
+).joinToString(" · ")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,6 +87,7 @@ private fun VaultItemContent(
 ) {
     val item = data.item
     val gate = rememberStepUpGate()
+    val pending by resource.pending.collectAsStateWithLifecycle()
     val bots by container.bots.state.collectAsStateWithLifecycle()
     var policy by remember { mutableStateOf(VaultPolicyDraft.of(item)) }
     var editing by remember { mutableStateOf<String?>(null) }
@@ -87,7 +98,7 @@ private fun VaultItemContent(
 
     fun savePolicy(next: VaultPolicyDraft) {
         gate.run { token ->
-            resource.act("Couldn't save.") {
+            resource.act(SAVE_POLICY, "Couldn't save.") {
                 val saved = container.api.updateVaultItem(item.handle, vaultPolicyBody(item.kind, next), token)
                 container.notices.show("Saved")
                 if (saved.handle != item.handle) onRenamed(saved.handle)
@@ -96,19 +107,6 @@ private fun VaultItemContent(
     }
 
     ScreenColumn {
-        Column {
-            Text(item.label, style = MaterialTheme.typography.titleLarge)
-            Text(
-                listOfNotNull(
-                    VaultKinds.label(item.kind),
-                    item.handle,
-                    VaultKinds.backendLabel(item.backend),
-                    item.lastUsedAt?.let { "used ${relativeTime(it)}${item.lastUsedBy?.let { by -> " by $by" }.orEmpty()}" },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         if (data.stale || data.backendError != null) {
             AppCard {
                 Text(
@@ -119,16 +117,17 @@ private fun VaultItemContent(
             }
         }
 
-        SectionLabel("Values")
-        Text(
-            when {
-                forApp -> "Used by the app itself. Change it in Settings, Models on the web."
-                !data.canUpdate -> "Read-only here: edit it in ${if (item.backend == "local") "the source app" else VaultKinds.backendLabel(item.backend)}."
-                else -> "Values never leave the vault except to you, here, or into the page or request a bot is approved for."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (!canEdit) {
+            Text(
+                if (forApp) {
+                    "Used by the app itself. Change it in Settings, Models on the web."
+                } else {
+                    "Read-only here: edit it in ${if (item.backend == "local") "the source app" else VaultKinds.backendLabel(item.backend)}."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         AppCard {
             Column(verticalArrangement = Arrangement.spacedBy(S.md)) {
                 if (data.fields.isEmpty()) {
@@ -158,31 +157,27 @@ private fun VaultItemContent(
         }
 
         if (!forApp) {
-            SectionLabel("Who may use it")
-            AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(S.md)) {
-                    VaultToggleRow(
-                        title = "Let bots use this item",
-                        summary = if (item.disabled) "Off" else "On",
-                        checked = !item.disabled,
-                        onChange = { on -> savePolicy(VaultPolicyDraft.of(item).copy(disabled = !on)) },
-                    )
-                    VaultPolicyForm(
-                        kind = item.kind,
-                        value = policy,
-                        onChange = { policy = it },
-                        defaultTools = item.effectiveTools,
-                        bots = bots.bots,
-                    )
-                    PrimaryButton("Save", onClick = { savePolicy(policy) }, enabled = isValidHandle(policy.handle))
-                }
+            VaultToggleRow(
+                title = "Let bots use it",
+                summary = null,
+                checked = !item.disabled,
+                enabled = SAVE_POLICY !in pending,
+                onChange = { on -> savePolicy(VaultPolicyDraft.of(item).copy(disabled = !on)) },
+            )
+            if (!item.disabled) {
+                VaultPolicyForm(
+                    kind = item.kind,
+                    value = policy,
+                    onChange = { policy = it },
+                    defaultTools = item.effectiveTools,
+                    bots = bots.bots,
+                )
+                PrimaryButton("Save", onClick = { savePolicy(policy) }, enabled = policy != VaultPolicyDraft.of(item) && isValidHandle(policy.handle), loading = SAVE_POLICY in pending, modifier = Modifier.fillMaxWidth())
             }
         }
 
-        SectionLabel("Activity")
-        if (data.events.isEmpty()) {
-            Text("Not used yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
+        if (data.events.isNotEmpty()) {
+            SectionLabel("Activity")
             AppCard {
                 Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
                     for (event in data.events) {
@@ -206,17 +201,16 @@ private fun VaultItemContent(
         }
 
         if (!forApp) {
-            SecondaryButton("Delete", icon = AppIcons.Trash, destructive = true, onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth())
+            SecondaryButton("Delete", icon = AppIcons.Trash, destructive = true, onClick = { confirmDelete = true }, loading = DELETE_ITEM in pending, modifier = Modifier.fillMaxWidth())
         }
     }
 
     editing?.let { field ->
         var draft by remember(field) { mutableStateOf("") }
         Sheet(onDismiss = { editing = null }, title = VaultKinds.fieldLabel(field)) {
-            Text("Saved straight to the backend; tiny-agents keeps no copy.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             VaultValueInput(field, draft, { draft = it }, label = "New value")
-            PrimaryButton("Save", modifier = Modifier.fillMaxWidth(), enabled = draft.isNotEmpty(), onClick = {
-                resource.act("Couldn't save.", done = {
+            PrimaryButton("Save", modifier = Modifier.fillMaxWidth(), enabled = draft.isNotEmpty(), loading = SAVE_VALUE in pending, onClick = {
+                resource.act(SAVE_VALUE, "Couldn't save.", done = {
                     editing = null
                     container.notices.show("${VaultKinds.fieldLabel(field)} saved")
                 }) {
@@ -265,7 +259,7 @@ private fun delete(
     onGone: () -> Unit,
 ) {
     gate.run { token ->
-        resource.act("Couldn't delete.", done = {
+        resource.act(DELETE_ITEM, "Couldn't delete.", done = {
             container.notices.show(if (purge) "Deleted" else "Unlinked")
             onGone()
         }) {
@@ -286,6 +280,7 @@ private fun ValueRow(
 ) {
     val gate = rememberStepUpGate()
     val context = LocalContext.current
+    val pending by resource.pending.collectAsStateWithLifecycle()
     val revealed = remember { mutableStateMapOf<String, String>() }
     val shown = revealed[field]
     LaunchedEffect(shown) {
@@ -305,18 +300,18 @@ private fun ValueRow(
             )
         }
         if (canReveal) {
-            IconBtn(AppIcons.Eye, if (shown != null) "Hide ${VaultKinds.fieldLabel(field)}" else "Reveal ${VaultKinds.fieldLabel(field)}", onClick = {
+            if (plain == null) IconBtn(AppIcons.Eye, if (shown != null) "Hide ${VaultKinds.fieldLabel(field)}" else "Reveal ${VaultKinds.fieldLabel(field)}", loading = "reveal:$field" in pending, onClick = {
                 if (shown != null) {
                     revealed.remove(field)
                 } else {
                     gate.run { token ->
-                        resource.act("Couldn't reveal it.") { revealed[field] = container.api.revealVaultValue(handle, field, token) }
+                        resource.act("reveal:$field", "Couldn't reveal it.") { revealed[field] = container.api.revealVaultValue(handle, field, token) }
                     }
                 }
             })
-            IconBtn(AppIcons.Copy, "Copy ${VaultKinds.fieldLabel(field)}", onClick = {
+            IconBtn(AppIcons.Copy, "Copy ${VaultKinds.fieldLabel(field)}", loading = "copy:$field" in pending, onClick = {
                 gate.run { token ->
-                    resource.act("Couldn't copy it.") {
+                    resource.act("copy:$field", "Couldn't copy it.") {
                         val value = container.api.revealVaultValue(handle, field, token, purpose = "copy")
                         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
                             ClipData.newPlainText(VaultKinds.fieldLabel(field), value).apply {
@@ -349,3 +344,6 @@ private fun outcomeLabel(outcome: String): String = when (outcome) {
 }
 
 private const val SHOW_MS = 30_000L
+private const val SAVE_POLICY = "policy"
+private const val SAVE_VALUE = "value"
+private const val DELETE_ITEM = "delete"

@@ -55,15 +55,18 @@ class BotsStore(
 
     private var feed: Job? = null
     private var pendingRefresh: Job? = null
+    private var staticLoad: Job? = null
+    private var staticLoaded = false
 
     fun start() {
         if (feed != null) return
         feed = scope.launch {
-            launch { loadStatic() }
+            loadStatic()
             launch { refresh() }
             api.eventsFeed().collect { signal ->
                 when (signal) {
                     SseSignal.Open -> {
+                        loadStatic()
                         refreshSoon(0)
                         refreshTasks()
                     }
@@ -78,15 +81,22 @@ class BotsStore(
         feed?.cancel()
         feed = null
         pendingRefresh?.cancel()
+        staticLoad?.cancel()
+        staticLoad = null
+        staticLoaded = false
         _state.value = BotsState()
     }
 
-    private suspend fun loadStatic() {
-        _state.update { it.copy(role = viewerRole()) }
-        runQuietly { val models = api.models(); _state.update { it.copy(models = models) } }
-        runQuietly {
-            val capabilities = api.capabilities()
-            _state.update { it.copy(capabilities = capabilities, labels = ToolLabels.of(capabilities)) }
+    private fun loadStatic() {
+        if (staticLoaded || staticLoad?.isActive == true) return
+        staticLoad = scope.launch {
+            val role = loadQuietly { if (api.isGuest()) ViewerRole.Guest else ViewerRole.Owner }
+            _state.update { it.copy(role = role ?: it.role ?: ViewerRole.Owner) }
+            val models = loadQuietly { api.models() }
+            if (models != null) _state.update { it.copy(models = models) }
+            val capabilities = loadQuietly { api.capabilities() }
+            if (capabilities != null) _state.update { it.copy(capabilities = capabilities, labels = ToolLabels.of(capabilities)) }
+            staticLoaded = role != null && models != null && capabilities != null
         }
     }
 
@@ -162,21 +172,16 @@ class BotsStore(
         }
     }
 
-    private suspend fun viewerRole(): ViewerRole =
+    private suspend fun <T> loadQuietly(load: suspend () -> T): T? =
         try {
-            if (api.isGuest()) ViewerRole.Guest else ViewerRole.Owner
+            load()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            ViewerRole.Owner
+            null
         }
 
     private suspend fun runQuietly(block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
+        loadQuietly(block)
     }
 }

@@ -14,12 +14,11 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import groot.kit.theme.GrootTheme
 import groot.mobile.data.parseShareIntent
 import groot.mobile.feature.share.ShareOutcome
 import groot.mobile.feature.share.ShareRoute
 import groot.mobile.feature.share.ShareViewModel
-import groot.mobile.ui.brand.BrandPalette
+import groot.mobile.ui.brand.BrandTheme
 import groot.mobile.ui.components.LocalAvatars
 import groot.mobile.ui.components.LocalContainer
 import kotlinx.coroutines.runBlocking
@@ -44,7 +43,7 @@ class ShareActivity : ComponentActivity() {
 
         setContent {
             val themeMode by container.themeModeStore.themeMode.collectAsStateWithLifecycle(initialValue = initialMode)
-            GrootTheme(mode = themeMode, palette = BrandPalette) {
+            BrandTheme(mode = themeMode) {
                 CompositionLocalProvider(
                     LocalContainer provides container,
                     LocalAvatars provides container.avatars,

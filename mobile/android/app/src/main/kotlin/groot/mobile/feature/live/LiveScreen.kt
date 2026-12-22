@@ -175,9 +175,9 @@ fun LiveRoute(container: AppContainer, target: LiveTarget, title: String, onBack
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (state.driving) {
-                            PrimaryButton("Hand back", onClick = { viewModel.setDriver(false) }, modifier = Modifier.weight(1f))
+                            PrimaryButton("Hand back", loading = state.switching, onClick = { viewModel.setDriver(false) }, modifier = Modifier.weight(1f))
                         } else {
-                            PrimaryButton("Take control", icon = AppIcons.Pointer, onClick = { viewModel.setDriver(true) }, modifier = Modifier.weight(1f))
+                            PrimaryButton("Take control", icon = AppIcons.Pointer, loading = state.switching, onClick = { viewModel.setDriver(true) }, modifier = Modifier.weight(1f))
                         }
                         if (!target.isBrowser && state.driving) {
                             SecondaryButton("Apps", icon = AppIcons.Grid, onClick = {
@@ -214,7 +214,10 @@ fun LiveRoute(container: AppContainer, target: LiveTarget, title: String, onBack
     if (apps) {
         Sheet(onDismiss = { apps = false }, title = "Open an app") {
             val list = state.apps
-            if (list == null) {
+            if (list == null && state.appsError != null) {
+                Text(state.appsError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                SecondaryButton("Try again", onClick = viewModel::loadApps)
+            } else if (list == null) {
                 Text("Loading", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 for (app in list) {

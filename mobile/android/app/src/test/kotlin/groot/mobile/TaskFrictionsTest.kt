@@ -186,11 +186,11 @@ class TaskFrictionsTest {
                             ),
                         ),
                     ),
-                    TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
+                    TaskPageActions(onReply = { _, _ -> }, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
                 )
             }
         }
-        compose.onNodeWithText("Used ask_owner").assertIsDisplayed()
+        compose.onNodeWithText("Used ask owner").assertIsDisplayed()
         compose.onNode(SemanticsMatcher("shows blank text") { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.isBlank() } }).assertDoesNotExist()
     }
 
@@ -218,7 +218,7 @@ class TaskFrictionsTest {
                 TaskScreen(
                     Loadable.Ready(TaskPage(handed.copy(code = listOf(handoff)), TaskThread(emptyList(), emptyList(), busy = false))),
                     TaskPageActions(
-                        onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {},
+                        onReply = { _, _ -> }, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {},
                         onOpenLink = { opened.add(it) }, onRetry = {}, onBack = {},
                     ),
                 )

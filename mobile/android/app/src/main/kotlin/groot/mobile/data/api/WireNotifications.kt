@@ -44,6 +44,8 @@ data class NotificationPrefs(
 
     fun withEvent(event: String, on: Boolean): NotificationPrefs = copy(events = events + (event to on))
 
+    fun sameAs(other: NotificationPrefs): Boolean = copy(raw = other.raw) == other
+
     fun toJson(): JSONObject {
         val out = JSONObject(raw.toString())
         out.put("deliverTo", deliverTo)

@@ -1,6 +1,5 @@
 package groot.mobile.feature.manage
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -30,6 +30,7 @@ import groot.mobile.data.vault.isValidHandle
 import groot.mobile.data.vault.splitLines
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.Chip
+import groot.mobile.ui.components.Disclosure
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.IconBtn
 import java.security.SecureRandom
@@ -76,6 +77,17 @@ fun VaultValueInput(field: String, value: String, onChange: (String) -> Unit, la
     }
 }
 
+internal fun policySummary(value: VaultPolicyDraft, bots: List<BotListEntry>): String = listOfNotNull(
+    value.handle.ifEmpty { null },
+    when {
+        value.bots == null -> "Every bot"
+        value.bots.isEmpty() -> "No bots"
+        else -> value.bots.map { id -> bots.firstOrNull { it.id == id }?.name ?: "Deleted bot" }.joinToString(", ")
+    },
+    value.origins.ifEmpty { null }?.joinToString(", ") { it.substringAfter("://") },
+    if (value.allowUnattended) "in schedules" else null,
+).joinToString(" · ")
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VaultPolicyForm(
@@ -84,6 +96,7 @@ fun VaultPolicyForm(
     onChange: (VaultPolicyDraft) -> Unit,
     defaultTools: List<String>,
     bots: List<BotListEntry>,
+    named: Boolean = true,
 ) {
     var originsText by remember { mutableStateOf(value.origins.joinToString("\n")) }
     var hostsText by remember { mutableStateOf(value.hosts.joinToString("\n")) }
@@ -91,31 +104,6 @@ fun VaultPolicyForm(
     val card = kind == "card"
 
     Column(verticalArrangement = Arrangement.spacedBy(S.md)) {
-        Field(
-            value = value.handle,
-            onValueChange = { onChange(value.copy(handle = it.lowercase())) },
-            label = "Handle",
-            placeholder = "github",
-            monospace = true,
-            supporting = "The only name bots see. Lowercase letters, digits and dashes.",
-            isError = value.handle.isNotEmpty() && !isValidHandle(value.handle),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-        )
-        if (VaultKinds.usesWebsite(kind)) {
-            Field(
-                value = originsText,
-                onValueChange = {
-                    originsText = it
-                    onChange(value.copy(origins = splitLines(it)))
-                },
-                label = "Fills only on",
-                placeholder = "https://github.com",
-                singleLine = false,
-                minLines = 2,
-                supporting = "Exact origins, one per line. Subdomains don't count. Left empty on a new item, its websites are used.",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            )
-        }
         if (kind == "api_key" || "run_command" in value.tools) {
             Field(
                 value = hostsText,
@@ -127,7 +115,7 @@ fun VaultPolicyForm(
                 placeholder = "api.example.com",
                 singleLine = false,
                 minLines = 2,
-                supporting = "Hostnames the key may go to, one per line.",
+                supporting = "One per line.",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
             if (kind == "api_key") {
@@ -158,71 +146,96 @@ fun VaultPolicyForm(
                     )
                 }
             }
-            Text(
-                if (card) "Cards always ask, every time." else "Approvals expire after 10 minutes.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (card) {
+                Text("Cards always ask, every time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        VaultToggleRow(
-            title = "Use in schedules",
-            summary = if (card) {
-                "Cards are never used without you present."
-            } else {
-                "Allow it in routines and messages from other bots (you're still asked when it needs approval)."
-            },
-            checked = !card && value.allowUnattended,
-            enabled = !card,
-            onChange = { onChange(value.copy(allowUnattended = it)) },
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(S.xs)) {
-            Text("Bots", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-                Chip("Every bot", onClick = { onChange(value.copy(bots = if (value.bots == null) emptyList() else null)) }, selected = value.bots == null)
-                if (value.bots != null) {
-                    for (bot in bots) {
-                        val picked = bot.id in value.bots
-                        Chip(bot.name, onClick = {
-                            onChange(value.copy(bots = if (picked) value.bots - bot.id else value.bots + bot.id))
-                        }, selected = picked)
+        Disclosure("More options", summary = policySummary(value, bots), forceOpen = named && !isValidHandle(value.handle)) {
+            Field(
+                value = value.handle,
+                onValueChange = { onChange(value.copy(handle = it.lowercase())) },
+                label = "Handle",
+                placeholder = "github",
+                monospace = true,
+                supporting = if (value.handle.isEmpty() || isValidHandle(value.handle)) "The only name bots see." else "Lowercase letters, digits and dashes.",
+                isError = value.handle.isNotEmpty() && !isValidHandle(value.handle),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+            )
+            if (VaultKinds.usesWebsite(kind)) {
+                Field(
+                    value = originsText,
+                    onValueChange = {
+                        originsText = it
+                        onChange(value.copy(origins = splitLines(it)))
+                    },
+                    label = "Fills only on",
+                    placeholder = "https://github.com",
+                    singleLine = false,
+                    minLines = 2,
+                    supporting = "One per line. Subdomains don't count. A new item uses its website if this is empty.",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+            }
+            VaultToggleRow(
+                title = "Use in schedules",
+                summary = if (card) {
+                    "Cards are never used without you present."
+                } else {
+                    "Also when another bot asks. Approval still applies."
+                },
+                checked = !card && value.allowUnattended,
+                enabled = !card,
+                onChange = { onChange(value.copy(allowUnattended = it)) },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(S.xs)) {
+                Text("Bots", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
+                    Chip("Every bot", onClick = { onChange(value.copy(bots = if (value.bots == null) emptyList() else null)) }, selected = value.bots == null)
+                    if (value.bots != null) {
+                        for (bot in bots) {
+                            val picked = bot.id in value.bots
+                            Chip(bot.name, onClick = {
+                                onChange(value.copy(bots = if (picked) value.bots - bot.id else value.bots + bot.id))
+                            }, selected = picked)
+                        }
                     }
                 }
             }
+            Field(
+                value = toolsText,
+                onValueChange = {
+                    toolsText = it
+                    onChange(value.copy(tools = splitLines(it)))
+                },
+                label = "Tools",
+                placeholder = defaultTools.joinToString(", "),
+                supporting = "Empty: ${defaultTools.joinToString(", ").ifEmpty { "none" }}. Add run_command to pass it to sandbox commands as an env var.",
+                monospace = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+            )
+            Field(
+                value = value.whenToUse,
+                onValueChange = { onChange(value.copy(whenToUse = it)) },
+                label = "When to use",
+                placeholder = "For the work GitHub account",
+                supporting = "A hint for the bot.",
+            )
         }
-        Field(
-            value = toolsText,
-            onValueChange = {
-                toolsText = it
-                onChange(value.copy(tools = splitLines(it)))
-            },
-            label = "Tools",
-            placeholder = defaultTools.joinToString(", "),
-            supporting = "Empty: ${defaultTools.joinToString(", ").ifEmpty { "none" }}. Add run_command to pass it to sandbox commands as an env var.",
-            monospace = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-        )
-        Field(
-            value = value.whenToUse,
-            onValueChange = { onChange(value.copy(whenToUse = it)) },
-            label = "When to use",
-            placeholder = "For the work GitHub account",
-            supporting = "A hint for the bot.",
-        )
     }
 }
 
 @Composable
-fun VaultToggleRow(title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+fun VaultToggleRow(title: String, summary: String?, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }.padding(vertical = S.sm),
+        Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(vertical = S.sm),
         horizontalArrangement = Arrangement.spacedBy(S.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

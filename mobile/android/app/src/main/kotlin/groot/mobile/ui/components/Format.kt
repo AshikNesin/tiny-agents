@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 fun relativeTime(epochMs: Long, now: Long = System.currentTimeMillis()): String {
@@ -26,6 +27,20 @@ fun shortDate(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
 
 fun dateTime(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     dateTimeFormat().format(Instant.ofEpochMilli(epochMs).atZone(zone))
+
+private val TIME_OF_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+fun upcoming(epochMs: Long, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String {
+    val at = Instant.ofEpochMilli(epochMs).atZone(zone)
+    val time = TIME_OF_DAY.format(at)
+    return when (ChronoUnit.DAYS.between(Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), at.toLocalDate())) {
+        0L -> "today $time"
+        1L -> "tomorrow $time"
+        else -> "${shortDate(epochMs, zone)}, $time"
+    }
+}
+
+fun plural(count: Int, word: String): String = "$count $word${if (count == 1) "" else "s"}"
 
 fun fileSize(bytes: Long): String = when {
     bytes < 1024 -> "$bytes B"

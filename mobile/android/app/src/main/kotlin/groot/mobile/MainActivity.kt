@@ -16,10 +16,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import groot.mobile.push.PushStatus
-import groot.kit.theme.GrootTheme
 import groot.kit.theme.ThemeMode
 import groot.mobile.data.parseAppLink
-import groot.mobile.ui.brand.BrandPalette
+import groot.mobile.ui.brand.BrandTheme
 import groot.mobile.ui.components.LocalAvatars
 import groot.mobile.ui.components.LocalContainer
 import kotlinx.coroutines.CompletableDeferred
@@ -53,7 +52,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themeMode by store.themeMode.collectAsStateWithLifecycle(initialValue = initialMode)
-            GrootTheme(mode = themeMode, palette = BrandPalette) {
+            BrandTheme(mode = themeMode) {
                 CompositionLocalProvider(LocalContainer provides container, LocalAvatars provides container.avatars) {
                     TinyAgentsRoot(container)
                 }

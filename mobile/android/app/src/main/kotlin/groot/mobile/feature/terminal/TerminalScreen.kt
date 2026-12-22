@@ -139,7 +139,7 @@ fun TerminalRoute(container: AppContainer, onBack: () -> Unit) {
         actions = {
             if (state.status == "ready") {
                 IconBtn(AppIcons.Keyboard, if (keyboard) "Hide the keyboard" else "Show the keyboard", onClick = { keyboard = !keyboard })
-                IconBtn(AppIcons.Plus, "New tab", onClick = viewModel::newTab)
+                IconBtn(AppIcons.Plus, "New tab", onClick = viewModel::newTab, loading = state.opening)
                 IconBtn(AppIcons.More, "More", onClick = { menu = true })
             }
         },
@@ -169,7 +169,7 @@ fun TerminalRoute(container: AppContainer, onBack: () -> Unit) {
             state.tabs.isEmpty() -> EmptyState(
                 "No tabs open",
                 icon = AppIcons.Terminal,
-                body = "A tab is a shell on the sandbox that keeps running when you leave.",
+                body = "Tabs keep running when you leave.",
                 actionLabel = "New tab",
                 onAction = viewModel::newTab,
             )
@@ -209,7 +209,7 @@ fun TerminalRoute(container: AppContainer, onBack: () -> Unit) {
 
     if (menu) {
         Sheet(onDismiss = { menu = false }, title = "Terminal") {
-            MenuRow(AppIcons.Copy, "Paste", summary = "Type what is on the clipboard", onClick = {
+            MenuRow(AppIcons.Copy, "Paste", onClick = {
                 menu = false
                 val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
                 if (!clip.isNullOrEmpty()) type(TerminalInput.paste(clip, viewModel.emulator.bracketedPaste))

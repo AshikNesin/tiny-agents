@@ -13,12 +13,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import groot.kit.theme.GrootTheme
 import groot.kit.theme.ThemeMode
 import groot.mobile.data.Session
 import groot.mobile.data.api.BotListEntry
@@ -59,13 +60,15 @@ import groot.mobile.feature.share.ShareSheet
 import groot.mobile.feature.terminal.TERMINAL_KEYS
 import groot.mobile.feature.terminal.TerminalLink
 import groot.mobile.feature.terminal.TerminalTabs
-import groot.mobile.ui.brand.BrandPalette
+import groot.mobile.ui.brand.BrandTheme
+import groot.mobile.ui.components.DateField
 import groot.mobile.ui.components.KeyBar
 import groot.mobile.ui.components.Loadable
 import groot.mobile.ui.components.LocalAvatars
 import groot.mobile.ui.components.LocalContainer
 import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.data.api.LiveStatus
+import groot.mobile.ui.components.TimeField
 import tinyagents.terminal.TerminalColors
 import tinyagents.terminal.TerminalEmulator
 import tinyagents.vnc.Keysyms
@@ -193,7 +196,7 @@ class ScreenshotTest {
                     ),
                 ),
             ),
-            TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
+            TaskPageActions(onReply = { _, _ -> }, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
         )
     }
 
@@ -229,6 +232,10 @@ class ScreenshotTest {
             KeyBar(keys = LIVE_KEYS, held = setOf(Keysyms.Control_L), onKey = {})
         }
     }
+
+    @Test fun timePickerLight() = capture("time_picker_light", ThemeMode.Light, { compose.onNodeWithText("22:15").performClick() }) { TimeField("From", "22:15", {}) }
+
+    @Test fun datePickerDark() = capture("date_picker_dark", ThemeMode.Dark, { compose.onNodeWithText("Wed 4 Mar 2099").performClick() }) { DateField("Date", "2099-03-04", {}) }
 
     @Test fun shareDark() = capture("share_dark", ThemeMode.Dark) { Share(sampleShareDraft) }
 
@@ -272,7 +279,7 @@ class ScreenshotTest {
         val container = ApplicationProvider.getApplicationContext<GrootMobileApp>().container
         val avatars = fakeAvatarStore().also { store -> runBlocking { sampleBots.forEach { store.load(it.name) } } }
         compose.setContent {
-            GrootTheme(mode = mode, palette = BrandPalette) {
+            BrandTheme(mode = mode) {
                 CompositionLocalProvider(
                     LocalContainer provides container,
                     LocalAvatars provides avatars,
@@ -284,7 +291,7 @@ class ScreenshotTest {
         compose.waitForIdle()
         act()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
     @Composable

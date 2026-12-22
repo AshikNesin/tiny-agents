@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.36.0
+
+### Minor Changes
+
+- Simpler screens. Setup screens show what you need first and fold the rest under More options, with a line saying what is set. Notifications are grouped, memory pages have plain names, and repeated or empty facts are gone.
+
+## 0.35.0
+
+### Minor Changes
+
+- A smoother app. Text is crisper, buttons respond as you press them and keep their size while working, and screens and tasks slide instead of jumping. Times and dates are picked, not typed. Changing where notifications go keeps your other unsaved changes.
+
+## 0.34.1
+
+### Patch Changes
+
+- Easier to read. Choices have an outline, so they look like buttons. A task's approval says what the bot wants in words instead of code. Amber text is darker in the light theme, settings groups show as cards, the vault lists your items first, and schedules say today or tomorrow.
+
+## 0.34.0
+
+### Minor Changes
+
+- Buttons answer the first tap. Approvals, answers, sign-ins, saves and deletes show a spinner, and a second tap no longer sends twice or shows an error. Always allow works for tools a bot reaches through the catalog. Messages no longer cover the send button, forms keep what you typed when a save fails, rotating the phone keeps your place, and deleting or signing out asks first.
+
 ## 0.33.20
 
 ### Patch Changes

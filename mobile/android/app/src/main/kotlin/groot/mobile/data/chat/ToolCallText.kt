@@ -7,6 +7,8 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToLong
+import org.json.JSONException
+import org.json.JSONObject
 
 data class ToolLabels(
     val done: Map<String, String> = emptyMap(),
@@ -39,6 +41,16 @@ fun toolLabel(labels: ToolLabels, name: String): String {
 
 fun toolAskLabel(labels: ToolLabels, name: String): String = labels.ask[name] ?: "use ${toolLabel(labels, name)}"
 
+private const val CALL_TOOL_NAME = "call_tool"
+
+fun gatedCall(call: ToolCall): ToolCall {
+    if (call.name != CALL_TOOL_NAME) return call
+    val inner = (call.args["name"] as? String) ?: (call.args["tool"] as? String)
+    if (inner.isNullOrBlank()) return call
+    val args = (call.args["arguments"] as? Map<*, *>).orEmpty().entries.associate { (key, value) -> key.toString() to value }
+    return call.copy(name = inner, args = args)
+}
+
 private const val SUMMARY_LENGTH = 60
 private val TELLING_ARGS = listOf("title", "query", "url", "name", "id", "to", "text")
 
@@ -70,7 +82,8 @@ private fun midSentence(text: String): String =
 fun stepLabel(call: ToolCall, labels: ToolLabels): String =
     if (call.name == "load_skill") "Loaded a skill" else toolLabel(labels, call.name)
 
-fun stepTitle(call: ToolCall, labels: ToolLabels): String {
+fun stepTitle(made: ToolCall, labels: ToolLabels): String {
+    val call = gatedCall(made)
     statedIntent(call)?.let { return it }
     val summary = argSummary(call)
     return stepLabel(call, labels) + if (summary.isNotEmpty()) " “$summary”" else ""
@@ -88,6 +101,17 @@ fun approvalPayload(call: ToolCall): String {
 
 data class ApprovalFact(val label: String, val value: String)
 
+fun previewFacts(preview: String): List<ApprovalFact>? {
+    val args = try {
+        JSONObject(preview)
+    } catch (_: JSONException) {
+        return null
+    }
+    return args.keys().asSequence().map { key ->
+        ApprovalFact(key.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }, args.get(key).toString())
+    }.toList()
+}
+
 data class ApprovalText(
     val title: String,
     val facts: List<ApprovalFact>,
@@ -104,7 +128,8 @@ private fun newBotFacts(args: Map<String, Any?>): List<ApprovalFact> {
     }
 }
 
-fun approvalText(call: ToolCall, botName: String, labels: ToolLabels): ApprovalText {
+fun approvalText(made: ToolCall, botName: String, labels: ToolLabels): ApprovalText {
+    val call = gatedCall(made)
     val ask = toolAskLabel(labels, call.name)
     val intent = statedIntent(call)
     val code = codeArg(call)

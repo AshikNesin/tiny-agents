@@ -5,6 +5,9 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -22,6 +25,7 @@ import groot.mobile.data.Session
 import groot.mobile.data.ViewerRole
 import groot.mobile.push.PushStatus
 import groot.mobile.ui.brand.AppIcons
+import groot.mobile.ui.components.ConfirmDialog
 import groot.mobile.ui.makerUrl
 
 @Composable
@@ -43,6 +47,7 @@ fun SettingsRoute(
     val bots by viewModel.bots.collectAsStateWithLifecycle()
     val testNote by viewModel.testNote.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
     SettingsScreen(
         themeMode = themeMode,
         onThemeModeChange = viewModel::setThemeMode,
@@ -61,6 +66,7 @@ fun SettingsRoute(
         onOpenAbout = onOpenAbout,
         push = push,
         testNote = testNote,
+        signingOut = signingOut,
         onSendTest = viewModel::sendTestNotification,
         onRetryPush = viewModel::retryPush,
         onOpenNotificationSettings = { openNotificationSettings(context) },
@@ -89,7 +95,22 @@ fun SettingsScreen(
     onSendTest: () -> Unit = {},
     onRetryPush: () -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
+    signingOut: Boolean = false,
 ) {
+    var confirmSignOut by remember { mutableStateOf(false) }
+    if (confirmSignOut) {
+        ConfirmDialog(
+            title = "Sign out?",
+            text = "This phone stops getting notifications until you sign in again.",
+            confirmLabel = "Sign out",
+            destructive = true,
+            onConfirm = {
+                confirmSignOut = false
+                onSignOut()
+            },
+            onDismiss = { confirmSignOut = false },
+        )
+    }
     GrootSettingsScreen(
         themeMode = themeMode,
         onThemeModeChange = onThemeModeChange,
@@ -118,12 +139,15 @@ fun SettingsScreen(
             if (!guest) {
                 SettingsNavigationRow(
                     title = "People",
-                    summary = "Guests you share bots with",
                     icon = rememberVectorPainter(AppIcons.Users),
                     onClick = onOpenPeople,
                 )
             }
-            SettingsActionRow(title = "Sign out", icon = rememberVectorPainter(AppIcons.LogOut), onClick = onSignOut)
+            SettingsActionRow(
+                title = if (signingOut) "Signing out\u2026" else "Sign out",
+                icon = rememberVectorPainter(AppIcons.LogOut),
+                onClick = { if (!signingOut) confirmSignOut = true },
+            )
         }
         if (!guest) {
             SettingsSection(title = "Bots") {
@@ -150,8 +174,7 @@ fun SettingsScreen(
             }
             SettingsSection(title = "Notifications") {
                 SettingsNavigationRow(
-                    title = "Where and what to send",
-                    summary = "Phone, Pushover or off, events, quiet hours",
+                    title = "What to send",
                     icon = rememberVectorPainter(AppIcons.Settings),
                     onClick = onOpenNotifications,
                 )

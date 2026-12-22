@@ -62,7 +62,7 @@ private fun subtitle(item: VaultItem): String {
     if (item.cardLast4 != null) return "${item.cardBrand.orEmpty()} ••${item.cardLast4}${item.cardExpiry?.let { " · $it" }.orEmpty()}"
     if (item.kind == "identity") return listOfNotNull(item.username, VaultKinds.label(item.kind)).joinToString(" · ")
     val where = if (item.kind == "api_key") item.hosts else item.origins
-    return listOfNotNull(item.username, where.joinToString(", ").ifEmpty { null }).joinToString(" · ").ifEmpty { "No origin yet" }
+    return listOfNotNull(item.username, where.joinToString(", ") { it.substringAfter("://") }.ifEmpty { null }).joinToString(" · ").ifEmpty { "No origin yet" }
 }
 
 @Composable
@@ -70,6 +70,7 @@ fun VaultRoute(container: AppContainer, onOpen: (String) -> Unit, onNew: (String
     val resource = rememberResource("vault") { container.api.vaultOverview() }
     val state by resource.state.collectAsStateWithLifecycle()
     var picker by remember { mutableStateOf(false) }
+    val pending by resource.pending.collectAsStateWithLifecycle()
     var linking by remember { mutableStateOf<UnlinkedVaultItem?>(null) }
     val overview = (state as? Loadable.Ready<VaultOverview>)?.value
 
@@ -79,8 +80,8 @@ fun VaultRoute(container: AppContainer, onOpen: (String) -> Unit, onNew: (String
         title = "Vault",
         onBack = onBack,
         actions = {
-            IconBtn(AppIcons.Refresh, "Refresh", onClick = {
-                resource.act("Couldn't refresh the vault.") { container.api.vaultOverview(refresh = true) }
+            IconBtn(AppIcons.Refresh, "Refresh", loading = REFRESH in pending, onClick = {
+                resource.act(REFRESH, "Couldn't refresh the vault.") { container.api.vaultOverview(refresh = true) }
             })
             IconBtn(AppIcons.Plus, "New item", enabled = overview?.canCreate == true, onClick = { picker = true })
         },
@@ -92,7 +93,6 @@ fun VaultRoute(container: AppContainer, onOpen: (String) -> Unit, onNew: (String
 
     if (picker && overview != null) {
         Sheet(onDismiss = { picker = false }, title = "New item") {
-            Text("Saved in ${VaultKinds.backendLabel(overview.primaryBackend)}.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             for (kind in VaultKinds.ORDER) {
                 MenuRow(kindIcon(kind), VaultKinds.label(kind), onClick = {
                     picker = false
@@ -121,11 +121,9 @@ private fun VaultList(
 ) {
     val botItems = data.items.filter { it.audience == "bots" }
     val appItems = data.items.filter { it.audience == "app" }
+    val showBackend = data.backends.count { it.configured } > 1
     ScreenColumn {
-        SectionLabel("Backends")
-        for (backend in data.backends) {
-            BackendCard(container, resource, backend, movable = if (backend.name == "onepassword") data.movableToOnePassword else 0)
-        }
+        if (!data.canCreate) Backends(container, resource, data)
         if (data.items.isEmpty()) {
             EmptyState(
                 "No vault items yet",
@@ -145,38 +143,50 @@ private fun VaultList(
             val items = botItems.filter { it.kind == kind }
             if (items.isEmpty()) continue
             SectionLabel("${VaultKinds.section(kind)} · ${items.size}")
-            for (item in items) ItemRow(item, onOpen)
+            for (item in items) ItemRow(item, onOpen, showBackend)
         }
         if (appItems.isNotEmpty()) {
             SectionLabel("Used by the app · ${appItems.size}")
             Text(
-                "Keys the server uses itself, such as model providers'. Bots never see them; change them in Settings, Models on the web.",
+                "Bots never see these. Change them on the web, in Settings, Models.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            for (item in appItems) ItemRow(item, onOpen)
+            for (item in appItems) ItemRow(item, onOpen, showBackend)
         }
         if (data.unlinked.isNotEmpty()) {
             SectionLabel("Not linked yet · ${data.unlinked.size}")
             Text(
-                "In the vault, but no bot can use them until you give them a handle.",
+                "No bot can use these yet.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             for (candidate in data.unlinked) UnlinkedRow(candidate, onLink)
         }
+        if (data.canCreate && storageWorthShowing(data)) Backends(container, resource, data)
+    }
+}
+
+internal fun storageWorthShowing(data: VaultOverview): Boolean =
+    data.movableToOnePassword > 0 || data.backends.count { it.configured } > 1 || data.backends.any { it.configured && it.problem != null }
+
+@Composable
+private fun Backends(container: AppContainer, resource: ResourceViewModel<VaultOverview>, data: VaultOverview) {
+    SectionLabel("Where it is stored")
+    for (backend in data.backends) {
+        BackendCard(container, resource, backend, movable = if (backend.name == "onepassword") data.movableToOnePassword else 0)
     }
 }
 
 @Composable
-private fun ItemRow(item: VaultItem, onOpen: (String) -> Unit) {
+private fun ItemRow(item: VaultItem, onOpen: (String) -> Unit, showBackend: Boolean) {
     AppCard(onClick = { onOpen(item.handle) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(S.md), verticalAlignment = Alignment.CenterVertically) {
             AppIcon(kindIcon(item.kind), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f)) {
                 Text(item.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(subtitle(item), VaultKinds.backendLabel(item.backend), if (item.disabled) "Off" else null).joinToString(" · "),
+                    listOfNotNull(subtitle(item), if (showBackend) VaultKinds.backendLabel(item.backend) else null, if (item.disabled) "Off" else null).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -216,6 +226,7 @@ private fun UnlinkedRow(item: UnlinkedVaultItem, onLink: (UnlinkedVaultItem) -> 
 @Composable
 private fun BackendCard(container: AppContainer, resource: ResourceViewModel<VaultOverview>, backend: VaultBackend, movable: Int) {
     val problem = backend.problem
+    val pending by resource.pending.collectAsStateWithLifecycle()
     AppCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(VaultKinds.backendLabel(backend.name), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -238,8 +249,9 @@ private fun BackendCard(container: AppContainer, resource: ResourceViewModel<Vau
             SecondaryButton(
                 "Move $movable local item${if (movable == 1) "" else "s"} here",
                 modifier = Modifier.fillMaxWidth(),
+                loading = MOVE in pending,
                 onClick = {
-                    resource.act("Couldn't move the items.") {
+                    resource.act(MOVE, "Couldn't move the items.") {
                         val result = container.api.moveVaultToOnePassword()
                         val moved = "Moved ${result.moved.size} item${if (result.moved.size == 1) "" else "s"} to 1Password"
                         container.notices.show(
@@ -273,7 +285,7 @@ private fun LinkSheet(
     var busy by remember { mutableStateOf(false) }
     Sheet(onDismiss = onDismiss, title = "Let bots use “${candidate.title}”") {
         Text(
-            "Give it a handle and say where it may be used. The value stays in ${VaultKinds.backendLabel(candidate.backend)}.",
+            "The value stays in ${VaultKinds.backendLabel(candidate.backend)}.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -298,3 +310,6 @@ private fun LinkSheet(
         })
     }
 }
+
+private const val REFRESH = "refresh"
+private const val MOVE = "move"

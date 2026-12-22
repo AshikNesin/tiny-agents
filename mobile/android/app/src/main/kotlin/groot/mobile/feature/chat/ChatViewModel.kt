@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import groot.mobile.AppContainer
 import groot.mobile.data.FileActions
+import groot.mobile.data.OwnerChoice
 import groot.mobile.data.PickedFile
 import groot.mobile.data.ViewerRole
 import groot.mobile.data.api.AttachmentRef
@@ -59,8 +60,9 @@ class ChatViewModel(private val container: AppContainer, val botId: String) : Vi
 
     private var picked: List<PickedMention> = emptyList()
 
-    private val _fillingCredentials = MutableStateFlow(false)
-    val fillingCredentials: StateFlow<Boolean> = _fillingCredentials.asStateFlow()
+    val pending: StateFlow<Set<String>> = container.chats.pending
+
+    val settling: StateFlow<Map<Int, OwnerChoice>> = container.decisions.settling
 
     private val _skills = MutableStateFlow<List<Skill>>(emptyList())
     val skills: StateFlow<List<Skill>> = _skills.asStateFlow()
@@ -117,15 +119,25 @@ class ChatViewModel(private val container: AppContainer, val botId: String) : Vi
             viewModelScope.launch {
                 val file = container.files.describe(uri)
                 _staged.update { it + StagedUpload(id, file) }
-                try {
-                    val ref = container.files.upload(file)
-                    _staged.update { list -> list.map { if (it.id == id) it.copy(ref = ref) else it } }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    _staged.update { list -> list.map { if (it.id == id) it.copy(error = e.message ?: "Upload failed") else it } }
-                }
+                upload(id, file)
             }
+        }
+    }
+
+    fun retryStaged(id: String) {
+        val failed = _staged.value.firstOrNull { it.id == id && it.error != null } ?: return
+        _staged.update { list -> list.map { if (it.id == id) it.copy(error = null) else it } }
+        viewModelScope.launch { upload(id, failed.file) }
+    }
+
+    private suspend fun upload(id: String, file: PickedFile) {
+        try {
+            val ref = container.files.upload(file)
+            _staged.update { list -> list.map { if (it.id == id) it.copy(ref = ref) else it } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _staged.update { list -> list.map { if (it.id == id) it.copy(error = e.message ?: "Upload failed") else it } }
         }
     }
 
@@ -140,6 +152,11 @@ class ChatViewModel(private val container: AppContainer, val botId: String) : Vi
         val staged = _staged.value
         if (staged.any { it.uploading }) {
             container.notices.show("Wait for the uploads to finish.")
+            return
+        }
+        val failed = staged.filter { it.error != null }
+        if (failed.isNotEmpty()) {
+            container.notices.show("${failed.first().file.name} did not upload. Try it again or remove it, then send.")
             return
         }
         val attachments = staged.mapNotNull { it.ref }
@@ -173,11 +190,22 @@ class ChatViewModel(private val container: AppContainer, val botId: String) : Vi
     }
 
     fun decide(taskId: Int, approved: Boolean, alwaysAllow: String? = null, grant: Boolean = false, everyBot: Boolean = false) {
-        container.chats.decideApproval(botId, taskId, approved, alwaysAllow, grant, everyBot)
+        val choice = when {
+            everyBot -> OwnerChoice.EveryBot
+            alwaysAllow != null -> OwnerChoice.AlwaysAllow
+            grant -> OwnerChoice.ThisChat
+            approved -> OwnerChoice.Approve
+            else -> OwnerChoice.Deny
+        }
+        container.decisions.settle(taskId, choice, "Could not send your decision.") {
+            container.api.decideApproval(botId, taskId, approved, alwaysAllow, grant, everyBot)
+        }
     }
 
-    fun answer(taskId: Int, answers: List<OwnerAnswer>?) = act("Could not send your answers.") {
-        container.api.answerQuestions(botId, taskId, answers)
+    fun answer(taskId: Int, answers: List<OwnerAnswer>?) {
+        container.decisions.settle(taskId, if (answers == null) OwnerChoice.Dismiss else OwnerChoice.Answer, "Could not send your answers.") {
+            container.api.answerQuestions(botId, taskId, answers)
+        }
     }
 
     fun loadOlder() = container.chats.loadOlder(botId)
@@ -187,18 +215,15 @@ class ChatViewModel(private val container: AppContainer, val botId: String) : Vi
     }
 
     fun submitCredentials(taskId: Int, values: Map<String, String>, save: Boolean, done: () -> Unit) {
-        if (!_fillingCredentials.compareAndSet(false, true)) return
-        act("Could not fill the sign-in.") {
-            try {
-                container.api.submitCredentials(taskId, values, save)
-                done()
-            } finally {
-                _fillingCredentials.value = false
-            }
+        container.decisions.settle(taskId, OwnerChoice.SignIn, "Could not fill the sign-in.") {
+            container.api.submitCredentials(taskId, values, save)
+            done()
         }
     }
 
-    fun cancelCredentials(taskId: Int) = act("Could not cancel the request.") { container.api.cancelCredentialRequest(taskId) }
+    fun cancelCredentials(taskId: Int) {
+        container.decisions.settle(taskId, OwnerChoice.NotNow, "Could not cancel the request.") { container.api.cancelCredentialRequest(taskId) }
+    }
 
     fun save(ref: AttachmentRef, opened: (Uri) -> Unit) = act("Could not save the file.") {
         val uri = container.files.saveToDownloads(ref)

@@ -59,6 +59,29 @@ same way (picked names first, then typed names; a name two bots share asks you t
 `lib/tool-call-view.ts` and `lib/attachment-notes.ts` the same way (the last hides the server's notes for the model
 from the owner's bubble). A change to these rules in one client must be made in the other.
 
+### Taps that write
+
+- **Decisions.** Every approval, answer and sign-in goes through `OwnerDecisions` (`data/OwnerDecisions.kt`), shared by
+  the chat, the task page and the Tasks list. The tapped button spins and the card's other buttons lock until the card
+  goes away. A failure unlocks it; a 409 says the request is no longer waiting. A tool wrapped in `call_tool` shows and
+  allows the tool inside it (`gatedCall`, the web's rule).
+  On a task, the card lists every value the tool gets (`previewFacts`); a preview the server cut short shows as it came.
+- **Saves.** `ResourceViewModel.act` takes a key and ignores a second tap on it until the write and the reload that
+  follows are done. A form stays open, with what was typed, until its save works.
+- **Notices.** Messages show under the top bar, and inside a sheet while one is open, so they never cover the composer.
+  Deleting, removing and signing out ask first.
+
+### Look and feel
+
+- **Type and colour.** `BrandTheme` (`ui/brand/`) wraps the kit's theme with the app's palette and tighter letter
+  spacing; both activities use it. Amber text uses `Accents.warningText`, which is darker on a light background.
+- **Buttons.** They shrink a little while pressed, keep their width while a spinner replaces the label, and turn grey
+  when off. A main button gives a short buzz. A screen's spinner waits 200 ms, so a quick load never flashes one.
+- **One job per screen.** A form shows what the job needs. Rare options go in a `Disclosure`
+  (`ui/components/Disclosure.kt`), whose summary says what is set, above all who may use something. Help text stays
+  only where the label is not enough.
+- **Times and dates** are picked (`TimeField`, `DateField` in `ui/components/Pickers.kt`), not typed.
+
 ### Streams and reconnects
 
 - **Event streams.** `ApiClient.events()` reads `GET /bots/:id/stream` (one chat) and `GET /events` (the
@@ -200,7 +223,7 @@ card), a note, a paperclip to add more files, and Send.
   them, then posts one message: the note, a blank line, then the shared text, with the files attached. The send runs
   through `ChatStore`, so a message the server does not answer keeps retrying with the same request id. The sheet
   closes when the server takes it, or after 8 s with "Sending when you are back online". Closing the sheet without
-  sending deletes what it uploaded. The app then opens on the chat the share went to.
+  sending deletes what it uploaded. A file that did not upload stops the send, so nothing goes missing silently. The app then opens on the chat the share went to.
 - **Direct Share.** `data/ShareTargets.kt` publishes the top four bots in the drawer's order (pinned, then recent) as
   sharing shortcuts with their faces (`res/xml/shortcuts.xml`). Android's share sheet lists them, and picking one
   opens the sheet with that bot chosen (`EXTRA_SHORTCUT_ID` is `bot:<id>`). The same shortcuts appear on a long press

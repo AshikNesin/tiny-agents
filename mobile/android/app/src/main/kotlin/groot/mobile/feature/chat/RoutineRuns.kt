@@ -126,7 +126,7 @@ fun RoutineRunsLine(runs: List<RoutineRunCard>, modifier: Modifier = Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(S.xs), verticalAlignment = Alignment.CenterVertically) {
                     summary.failedText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, maxLines = 1) }
                     if (summary.failedText != null && summary.blockedText != null) Dot()
-                    summary.blockedText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Accents.warning, maxLines = 1) }
+                    summary.blockedText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Accents.warningText, maxLines = 1) }
                 }
             }
         }
@@ -175,7 +175,7 @@ private fun RunDetail(run: RoutineRunCard, showName: Boolean) {
             if (run.trigger == "manual") Text("· run now", style = MaterialTheme.typography.labelSmall, color = muted)
         }
         run.output?.takeIf { it.isNotBlank() }?.let { Markdown(it) }
-        run.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (blocked(run)) Accents.warning else MaterialTheme.colorScheme.error) }
+        run.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (blocked(run)) Accents.warningText else MaterialTheme.colorScheme.error) }
     }
 }
 

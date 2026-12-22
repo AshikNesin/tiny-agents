@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -33,6 +34,9 @@ class ChatStore(
 ) {
     private val _sessions = MutableStateFlow<Map<String, ChatSession>>(emptyMap())
     val sessions: StateFlow<Map<String, ChatSession>> = _sessions.asStateFlow()
+
+    private val _pending = MutableStateFlow<Set<String>>(emptySet())
+    val pending: StateFlow<Set<String>> = _pending.asStateFlow()
 
     private val streams = HashMap<String, Job>()
 
@@ -67,6 +71,7 @@ class ChatStore(
         streams.values.forEach { it.cancel() }
         streams.clear()
         _sessions.value = emptyMap()
+        _pending.value = emptySet()
     }
 
     suspend fun send(botId: String, submission: OwnerSubmission): Boolean {
@@ -99,17 +104,30 @@ class ChatStore(
         }
     }
 
-    fun stop(botId: String) = act("Could not stop the reply.") { api.abort(botId) }
+    fun stop(botId: String) = once(stopKey(botId), "Could not stop the reply.") {
+        try {
+            api.abort(botId)
+        } finally {
+            _pending.update { it - stopKey(botId) }
+        }
+    }
 
-    fun withdraw(botId: String, requestId: String) = act("Could not cancel the message.") { api.withdrawMessage(botId, requestId) }
+    fun withdraw(botId: String, requestId: String) = once(requestId, "Could not cancel the message.") {
+        try {
+            api.withdrawMessage(botId, requestId)
+        } catch (e: Exception) {
+            _pending.update { it - requestId }
+            throw e
+        }
+    }
+
+    private fun once(key: String, failure: String, block: suspend () -> Unit): Job? =
+        if (key in _pending.getAndUpdate { it + key }) null else act(failure, block)
 
     fun setYolo(botId: String, on: Boolean) = act("Could not make tools ask first.") {
         api.setYolo(botId, on)
         dispatch(botId, ChatAction.Stream(BotStreamEvent.Yolo(on)))
     }
-
-    fun decideApproval(botId: String, taskId: Int, approved: Boolean, alwaysAllow: String? = null, grant: Boolean = false, everyBot: Boolean = false) =
-        act("Could not send your decision.") { api.decideApproval(botId, taskId, approved, alwaysAllow, grant, everyBot) }
 
     fun loadOlder(key: String) {
         val session = _sessions.value[key] ?: return
@@ -139,6 +157,8 @@ class ChatStore(
     }
 
     companion object {
+        fun stopKey(botId: String): String = "stop:$botId"
+
         private const val FIRST_RETRY_MS = 2_000L
         private const val MAX_RETRY_MS = 15_000L
     }

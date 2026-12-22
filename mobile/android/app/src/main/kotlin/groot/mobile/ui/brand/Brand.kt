@@ -1,7 +1,10 @@
 package groot.mobile.ui.brand
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import groot.kit.theme.GrootTheme
 import groot.kit.tokens.GrootColors
 import groot.kit.tokens.GrootPalette
 
@@ -23,7 +26,7 @@ private val LightColors = GrootColors(
     surfaceContainerLow = Color(0xFFF7F7F8),
     surfaceContainer = Color(0xFFF2F2F4),
     surfaceContainerHigh = Color(0xFFE7E7EB),
-    cardSurface = Color(0xFFFFFFFF),
+    cardSurface = Color(0xFFF7F7F8),
     outline = Color(0xFFB4B4BC),
     outlineVariant = Color(0xFFE6E6EA),
     error = Color(0xFFDC2626),
@@ -64,6 +67,11 @@ object Accents {
     val success = Color(0xFF22C55E)
     val warning = Color(0xFFF59E0B)
     val info = Color(0xFF3B82F6)
+    private val warningOnLight = Color(0xFFB45309)
+
+    val warningText: Color
+        @Composable @ReadOnlyComposable
+        get() = if (GrootTheme.isDark) warning else warningOnLight
 
     private val tilePalette: List<Color> = listOf(
         Color(0xFF60A5FA),

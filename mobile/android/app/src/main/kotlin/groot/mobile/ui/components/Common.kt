@@ -1,9 +1,15 @@
 package groot.mobile.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -42,19 +48,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +87,7 @@ import groot.mobile.data.AvatarStore
 import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
+import kotlinx.coroutines.delay
 
 val LocalContainer = staticCompositionLocalOf<AppContainer> { error("No AppContainer provided") }
 
@@ -95,17 +112,28 @@ fun IconBtn(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     background: Color = Color.Transparent,
     iconSize: Dp = Dims.icon,
+    loading: Boolean = false,
 ) {
+    val filled = background != Color.Transparent
+    val off = !enabled && !loading
+    val fill by animateColorAsState(if (filled && off) MaterialTheme.colorScheme.surfaceContainerHigh else background, label = "icon-button-fill")
+    val ink = if (!off) tint else (if (filled) MaterialTheme.colorScheme.onSurfaceVariant else tint).copy(alpha = if (filled) 1f else DISABLED_ALPHA)
+    val press = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(Dims.iconButton)
+            .pressScale(press)
             .clip(CircleShape)
-            .background(background)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .background(fill)
+            .clickable(press, LocalIndication.current, enabled = enabled && !loading, role = Role.Button, onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        AppIcon(icon, contentDescription = null, tint = if (enabled) tint else tint.copy(alpha = DISABLED_ALPHA), size = iconSize)
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(iconSize), color = tint, strokeWidth = Dims.stroke)
+        } else {
+            AppIcon(icon, contentDescription = null, tint = ink, size = iconSize)
+        }
     }
 }
 
@@ -118,9 +146,13 @@ fun PrimaryButton(
     loading: Boolean = false,
     icon: ImageVector? = null,
 ) {
+    val haptics = LocalHapticFeedback.current
     PillButton(
         text = text,
-        onClick = onClick,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            onClick()
+        },
         modifier = modifier,
         enabled = enabled && !loading,
         loading = loading,
@@ -153,6 +185,18 @@ fun SecondaryButton(
 }
 
 @Composable
+private fun Modifier.pressScale(source: InteractionSource): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, label = "press-scale")
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+private const val PRESSED_SCALE: Float = 0.96f
+
+@Composable
 private fun PillButton(
     text: String,
     onClick: () -> Unit,
@@ -163,22 +207,30 @@ private fun PillButton(
     container: Color,
     content: Color,
 ) {
-    Row(
+    val off = !enabled && !loading
+    val filled = container == MaterialTheme.colorScheme.primary
+    val fill by animateColorAsState(if (off && filled) MaterialTheme.colorScheme.surfaceContainerHigh else container, label = "button-fill")
+    val label = if (!off) content else (if (filled) MaterialTheme.colorScheme.onSurfaceVariant else content.copy(alpha = DISABLED_ALPHA))
+    val press = remember { MutableInteractionSource() }
+    Box(
         modifier = modifier
             .defaultMinSize(minHeight = Dims.iconButton)
+            .pressScale(press)
             .clip(RoundedCornerShape(Dims.fieldRadius))
-            .background(container.copy(alpha = if (enabled || loading) 1f else DISABLED_ALPHA))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(fill)
+            .clickable(press, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = S.lg, vertical = S.sm),
-        horizontalArrangement = Arrangement.spacedBy(S.sm, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
-        if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(Dims.iconSmall), color = content, strokeWidth = Dims.stroke)
-        } else if (icon != null) {
-            AppIcon(icon, contentDescription = null, tint = content, size = Dims.iconSmall)
+        Row(
+            Modifier.alpha(if (loading) 0f else 1f),
+            horizontalArrangement = Arrangement.spacedBy(S.sm, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) AppIcon(icon, contentDescription = null, tint = label, size = Dims.iconSmall)
+            Text(text, color = label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, maxLines = 1)
         }
-        Text(text, color = content, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, maxLines = 1)
+        if (loading) CircularProgressIndicator(modifier = Modifier.size(Dims.iconSmall), color = content, strokeWidth = Dims.stroke)
     }
 }
 
@@ -191,13 +243,13 @@ fun Chip(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
-    val container = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
+    val container by animateColorAsState(if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0f), label = "chip-fill")
     val content = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(Dims.chipRadius))
             .background(container)
-            .border(Dims.hairline, if (selected) MaterialTheme.colorScheme.outlineVariant else Color.Transparent, RoundedCornerShape(Dims.chipRadius))
+            .border(Dims.hairline, if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.outline, RoundedCornerShape(Dims.chipRadius))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = S.md, vertical = S.xs)
             .alpha(if (enabled) 1f else DISABLED_ALPHA),
@@ -285,6 +337,8 @@ fun BotAvatar(name: String, modifier: Modifier = Modifier, size: Dp = Dims.avata
         )
     }
 }
+
+private const val LOADING_DELAY_MS: Long = 200
 
 private const val TILE_BG_ALPHA: Float = 0.16f
 
@@ -402,7 +456,7 @@ fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = S.lg)
-            .padding(bottom = S.xl)
+            .padding(top = S.lg, bottom = S.xl)
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(S.md),
         content = content,
@@ -411,8 +465,13 @@ fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope
 
 @Composable
 fun LoadingBox(modifier: Modifier = Modifier) {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LOADING_DELAY_MS)
+        slow = true
+    }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(modifier = Modifier.size(Dims.iconLarge), color = MaterialTheme.colorScheme.onSurfaceVariant, strokeWidth = Dims.stroke)
+        if (slow) CircularProgressIndicator(modifier = Modifier.size(Dims.iconLarge), color = MaterialTheme.colorScheme.onSurfaceVariant, strokeWidth = Dims.stroke)
     }
 }
 
@@ -459,6 +518,7 @@ fun Field(
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    fill: ContentType? = null,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.xs)) {
         if (label != null) {
@@ -478,7 +538,7 @@ fun Field(
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(if (fill != null) Modifier.semantics { contentType = fill } else Modifier),
             decorationBox = { inner ->
                 Box(
                     modifier = Modifier
@@ -526,6 +586,7 @@ fun Sheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
+        LocalNotices.current?.let { NoticeHost(it) }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -570,6 +631,7 @@ fun MenuRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     destructive: Boolean = false,
+    enabled: Boolean = true,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
@@ -577,7 +639,8 @@ fun MenuRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dims.fieldRadius))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .defaultMinSize(minHeight = S.touchTarget)
             .padding(horizontal = S.sm, vertical = S.sm),
         horizontalArrangement = Arrangement.spacedBy(S.lg),

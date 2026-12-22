@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Environment
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -42,7 +44,6 @@ import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.LoadableContent
 import groot.mobile.ui.components.Loadable
-import groot.mobile.ui.components.LoadingBox
 import groot.mobile.ui.components.Markdown
 import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.rememberResource
@@ -76,7 +77,10 @@ fun ArtifactRoute(container: AppContainer, botId: String, artifactId: String, se
         onBack = onBack,
         actions = {
             if (detail != null && shown != null && (detail.binary || detail.page)) {
-                IconBtn(AppIcons.Download, "Download", onClick = { download(context, container, detail, shown) })
+                IconBtn(AppIcons.Download, "Download", onClick = {
+                    download(context, container, detail, shown)
+                    container.notices.show("Downloading ${detail.name}")
+                })
             }
         },
     ) {
@@ -92,11 +96,12 @@ private fun ArtifactBody(container: AppContainer, detail: ArtifactDetail, seq: I
             ArtifactPage(url, headers)
         }
         ArtifactView.Image -> {
-            val bitmap by produceState<android.graphics.Bitmap?>(null, detail.id, seq) {
-                value = container.images.artifact(detail.botId, detail.id, seq)
+            var attempt by remember { mutableIntStateOf(0) }
+            val picture by produceState<Loadable<Bitmap>>(Loadable.Loading, detail.id, seq, attempt) {
+                value = Loadable.Loading
+                value = container.images.artifact(detail.botId, detail.id, seq)?.let { Loadable.Ready(it) } ?: Loadable.Failed("The picture did not arrive.")
             }
-            val image = bitmap
-            if (image == null) LoadingBox() else {
+            LoadableContent(picture, onRetry = { attempt++ }) { image ->
                 Image(
                     bitmap = image.asImageBitmap(),
                     contentDescription = detail.title,
@@ -111,7 +116,9 @@ private fun ArtifactBody(container: AppContainer, detail: ArtifactDetail, seq: I
             body = "This file can't be previewed here. Download it to open it in another app.",
         )
         ArtifactView.Markdown, ArtifactView.Text -> {
-            val version by produceState<Loadable<ArtifactVersion>>(Loadable.Loading, detail.id, seq) {
+            var attempt by remember { mutableIntStateOf(0) }
+            val version by produceState<Loadable<ArtifactVersion>>(Loadable.Loading, detail.id, seq, attempt) {
+                value = Loadable.Loading
                 value = try {
                     Loadable.Ready(container.api.artifactVersion(detail.botId, detail.id, seq))
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -120,7 +127,7 @@ private fun ArtifactBody(container: AppContainer, detail: ArtifactDetail, seq: I
                     Loadable.Failed(e.message ?: "Could not load this version.")
                 }
             }
-            LoadableContent(version, onRetry = {}) { loaded ->
+            LoadableContent(version, onRetry = { attempt++ }) { loaded ->
                 if (artifactViewOf(detail) == ArtifactView.Markdown) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(S.lg)) {
                         Markdown(loaded.content)

@@ -13,6 +13,7 @@ import groot.mobile.data.FileActions
 import groot.mobile.data.ImageStore
 import groot.mobile.data.LivePip
 import groot.mobile.data.Notices
+import groot.mobile.data.OwnerDecisions
 import groot.mobile.data.SessionStore
 import groot.mobile.data.ShareTarget
 import groot.mobile.data.ShareTargets
@@ -70,6 +71,8 @@ class AppContainer(context: Context) {
 
     val chats = ChatStore(api, scope, notices)
 
+    val decisions = OwnerDecisions(scope, notices)
+
     val images = ImageStore(api)
 
     val avatars = AvatarStore(appContext.cacheDir)
@@ -101,6 +104,7 @@ class AppContainer(context: Context) {
             session.state.map { it.signedIn to it.serverUrl }.distinctUntilChanged().collect { (signedIn, _) ->
                 bots.stop()
                 chats.clear()
+                decisions.clear()
                 images.clear()
                 stepUp.clear()
                 if (signedIn) bots.start()

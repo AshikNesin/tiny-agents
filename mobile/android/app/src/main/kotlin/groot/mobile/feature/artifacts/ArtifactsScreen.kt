@@ -47,7 +47,7 @@ fun ArtifactsRoute(container: AppContainer, onOpen: (ArtifactListItem) -> Unit, 
                 EmptyState(
                     "No artifacts yet",
                     icon = AppIcons.File,
-                    body = "Reports, pages, code and images your bots make show up here.",
+                    body = "What your bots make shows up here.",
                 )
             } else {
                 val now = System.currentTimeMillis()
