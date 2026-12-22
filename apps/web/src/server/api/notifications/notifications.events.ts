@@ -7,7 +7,7 @@ import type {
 } from "@groot/core/notification/notifier";
 import { scrubText } from "@groot/core/notification/scrub";
 
-export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
+export const NOTIFICATION_EVENTS = [
   {
     event: "approval.requested",
     label: "Approval needed",
@@ -129,7 +129,14 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     defaultEnabled: true,
     locked: true,
   },
-];
+] as const satisfies readonly NotificationEventDef[];
+
+type EventName = (typeof NOTIFICATION_EVENTS)[number]["event"];
+
+function eventOf(name: EventName): Pick<Notification, "event" | "category"> {
+  const { event, category } = NOTIFICATION_EVENTS.find((def) => def.event === name)!;
+  return { event, category };
+}
 
 export interface BotRef {
   id: string;
@@ -186,8 +193,7 @@ export function approvalRequested(
 ): Notification {
   const subject = scrubText(options.subject, 120);
   return {
-    event: "approval.requested",
-    category: "needs_input",
+    ...eventOf("approval.requested"),
     title: `✋ ${bot.name} needs approval`,
     message: subject
       ? `Wants to use ${subject} (${tool}). Open the chat to approve or deny.`
@@ -205,8 +211,7 @@ export function approvalRequested(
 
 export function takeoverRequested(bot: BotRef, task: number, reason?: string): Notification {
   return {
-    event: "approval.requested",
-    category: "needs_input",
+    ...eventOf("approval.requested"),
     title: `✋ ${bot.name} needs you on the computer`,
     message: `${scrubText(reason, 160) ?? "Take over the computer"}. Open the chat to take control.`,
     path: pathOf(bot, waitFocus("takeover", task)),
@@ -225,8 +230,7 @@ export function credentialRequested(
   expiresAt: number | undefined,
 ): Notification {
   return {
-    event: "credential.requested",
-    category: "needs_input",
+    ...eventOf("credential.requested"),
     title: `🔑 ${bot.name}: sign-in needed`,
     message: `${scrubText(subject, 160) ?? "A site needs your login"}. Open the request to fill it in.`,
     path: `/vault/requests/${task}`,
@@ -240,8 +244,7 @@ export function credentialRequested(
 
 export function questionAsked(bot: BotRef, task: number, preview?: string): Notification {
   return {
-    event: "question.asked",
-    category: "needs_input",
+    ...eventOf("question.asked"),
     title: `❓ ${bot.name} has a question`,
     message: scrubText(preview) ?? "Open the chat to answer.",
     path: pathOf(bot, waitFocus("question", task)),
@@ -261,8 +264,7 @@ export function inputReminder(
   actions?: NotificationActions,
 ): Notification {
   return {
-    event: "input.reminder",
-    category: "needs_input",
+    ...eventOf("input.reminder"),
     title: `⏰ ${bot.name} is still waiting`,
     message: `${kind === "approval" ? "An approval" : "A question"} has been waiting for ${minutes} min.`,
     path: pathOf(bot, waitFocus(kind, task)),
@@ -284,8 +286,7 @@ export interface RoutineRunRef {
 export function routineMessage(run: RoutineRunRef, text?: string | null): Notification {
   const preview = scrubText(text);
   return {
-    event: "routine.succeeded",
-    category: "notify",
+    ...eventOf("routine.succeeded"),
     title: run.routineName,
     message: preview ? `${run.bot.name}: ${preview}` : `${run.bot.name} sent you a message.`,
     path: chatPath(run.bot.id),
@@ -299,8 +300,7 @@ export function routineMessage(run: RoutineRunRef, text?: string | null): Notifi
 
 export function morningBrief(text: string, day: string): Notification {
   return {
-    event: "brief.morning",
-    category: "notify",
+    ...eventOf("brief.morning"),
     title: "Morning brief",
     message: text,
     path: "/tasks",
@@ -324,8 +324,7 @@ export function taskUpdate(
 ): Notification {
   const ready = outcome.kind === "ready";
   return {
-    event: ready ? "task.ready" : "task.failed",
-    category: "notify",
+    ...eventOf(ready ? "task.ready" : "task.failed"),
     title: ready ? `✅ ${task.botName}: ${task.title}` : `⚠️ ${task.botName}: ${task.title}`,
     message: scrubText(outcome.text) ?? (ready ? "Ready for review." : "It went wrong."),
     path: taskPath(task.id),
@@ -356,8 +355,7 @@ export function routineTrouble(
         ? "It could not go on without you."
         : "The schedule's run failed.";
   return {
-    event: "routine.failed",
-    category: "notify",
+    ...eventOf("routine.failed"),
     title,
     message: scrubText(reason) ?? fallback,
     path: SCHEDULED_PATH,
@@ -370,8 +368,7 @@ export function routineTrouble(
 
 export function runFailed(bot: BotRef, replyAt: number, error?: string): Notification {
   return {
-    event: "run.failed",
-    category: "notify",
+    ...eventOf("run.failed"),
     title: `⚠️ ${bot.name}: reply failed`,
     message: scrubText(error) ?? "The model returned an error.",
     path: pathOf(bot),
@@ -389,8 +386,7 @@ export function runLongDone(
   text?: string,
 ): Notification {
   return {
-    event: "run.long_done",
-    category: "notify",
+    ...eventOf("run.long_done"),
     title: `✅ ${bot.name} finished`,
     message: scrubText(text) ?? `Done after ${minutes} min.`,
     path: pathOf(bot),
@@ -403,8 +399,7 @@ export function runLongDone(
 
 export function botMessage(bot: BotRef, replyAt: number, sent: readonly string[]): Notification {
   return {
-    event: "bot.message",
-    category: "notify",
+    ...eventOf("bot.message"),
     title: `💬 ${bot.name}`,
     message: scrubText(sent.join("\n\n")) ?? `${bot.name} sent you a message.`,
     path: pathOf(bot),
@@ -430,8 +425,7 @@ export function codeUpdate(
     needs_user: `✋ ${from} needs you on ${handoff.title}`,
   }[kind];
   return {
-    event: kind === "needs_user" ? "code.needs_you" : "code.update",
-    category: kind === "needs_user" ? "needs_input" : "notify",
+    ...eventOf(kind === "needs_user" ? "code.needs_you" : "code.update"),
     title,
     message: scrubText(text) ?? "Open it to see more.",
     path: handoff.path,
@@ -443,8 +437,7 @@ export function codeUpdate(
 
 export function t3codeSignIn(detail: string, at: number): Notification {
   return {
-    event: "code.needs_you",
-    category: "needs_input",
+    ...eventOf("code.needs_you"),
     title: "✋ Sign in to T3 Code again",
     message: detail,
     path: "/settings/t3code",
@@ -467,8 +460,7 @@ export function selfHealNeedsYou(needs: readonly SelfHealNeed[]): Notification {
   const [first] = needs;
   const one = needs.length === 1 && first;
   return {
-    event: "self_heal.needs_you",
-    category: "needs_input",
+    ...eventOf("self_heal.needs_you"),
     title: one ? `🩹 ${scrubText(first.title, 80)}` : `🩹 ${needs.length} errors need you`,
     message: one
       ? (scrubText(first.text) ?? "Open it to decide.")
@@ -482,8 +474,7 @@ export function selfHealNeedsYou(needs: readonly SelfHealNeed[]): Notification {
 
 export function selfHealFixed(id: string, title: string, proven: boolean): Notification {
   return {
-    event: "self_heal.fixed",
-    category: "notify",
+    ...eventOf("self_heal.fixed"),
     title: `✅ Fixed: ${scrubText(title, 80)}`,
     message: proven
       ? "It has not come back in a day. Open it to see the chats it broke."
@@ -497,8 +488,7 @@ export function selfHealFixed(id: string, title: string, proven: boolean): Notif
 
 export function selfHealBlocked(message: string, at: number): Notification {
   return {
-    event: "self_heal.needs_you",
-    category: "needs_input",
+    ...eventOf("self_heal.needs_you"),
     title: "🩹 Self-heal is stuck",
     message: scrubText(message) ?? message,
     path: SELF_HEAL_PATH,
@@ -512,8 +502,7 @@ export type VaultAlertKind = "revealed" | "deleted" | "refused";
 
 export function vaultAlert(kind: VaultAlertKind, title: string, message: string): Notification {
   return {
-    event: "vault.alert",
-    category: "security",
+    ...eventOf("vault.alert"),
     title: `🛡️ ${title}`,
     message,
     path: "/vault",
