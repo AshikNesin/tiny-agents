@@ -18,8 +18,6 @@ describe("the ⌘K Settings group", () => {
       "Sandbox",
       "Features",
       "Use from other apps",
-      "T3 Code",
-      "Observability",
       "Self-heal",
       "Server",
       "Check for updates",
@@ -38,13 +36,29 @@ describe("the ⌘K Settings group", () => {
     expect(opened).toEqual(["/settings/sandbox"]);
   });
 
-  it("opens T3 Code settings and finds it by its keywords", () => {
+  it("finds T3 Code under Use from other apps and Observability under Server by their keywords", () => {
     const opened: string[] = [];
     const group = settingsCommandGroup(false, (to) => opened.push(to));
-    const item = group.items.find((i) => i.label === "T3 Code")!;
-    expect(item.keywords).toEqual(["t3", "code", "orchestrator", "token", "sign in"]);
-    item.onSelect();
-    expect(opened).toEqual(["/settings/t3code"]);
+    const apps = group.items.find((i) => i.label === "Use from other apps")!;
+    expect(apps.keywords).toEqual(
+      expect.arrayContaining(["t3", "t3 code", "code", "orchestrator", "token", "sign in"]),
+    );
+    apps.onSelect();
+
+    const server = group.items.find((i) => i.label === "Server")!;
+    expect(server.keywords).toEqual(
+      expect.arrayContaining([
+        "observability",
+        "otel",
+        "otlp",
+        "opentelemetry",
+        "logs",
+        "collector",
+      ]),
+    );
+    server.onSelect();
+
+    expect(opened).toEqual(["/settings/mcp", "/settings/server"]);
   });
 
   it("gives a guest only Account, with no update check", () => {

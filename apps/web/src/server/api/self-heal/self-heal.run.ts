@@ -118,7 +118,7 @@ async function noteT3(deps: HealDeps, now: Date, down: boolean): Promise<void> {
   if (tell) {
     deps.notify(
       selfHealBlocked(
-        "T3 Code can't be reached, so bugs are waiting to be sent. Check it in Settings, T3 Code.",
+        "T3 Code can't be reached, so bugs are waiting to be sent. Check it in Settings → Use from other apps.",
         now.getTime(),
       ),
     );

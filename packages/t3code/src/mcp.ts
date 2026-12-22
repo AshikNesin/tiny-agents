@@ -4,7 +4,7 @@ const PROTOCOL = "2025-06-18";
 const MCP_REQUEST_TIMEOUT_MS = 30_000;
 const SESSION_HEADER = "mcp-session-id";
 const NEW_TOKEN =
-  "Sign in again from Settings, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.";
+  "Sign in again from Settings → Use from other apps. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.";
 
 const RpcReply = z.object({
   id: z.union([z.number(), z.string(), z.null()]).optional(),
@@ -22,7 +22,7 @@ const ToolReply = z.object({
 const ToolFailure = z.object({ message: z.string() });
 
 export const NOT_SET_UP =
-  "T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings, T3 Code.";
+  "T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings → Use from other apps.";
 
 export class T3Refused extends Error {}
 
@@ -123,7 +123,7 @@ export function createMcpClient(options: McpOptions): McpClient {
       );
     }
     return new T3Offline(
-      `Could not reach T3 Code at ${endpoint} (${String(error)}). Check that the server is running and the URL in Settings, T3 Code is right.`,
+      `Could not reach T3 Code at ${endpoint} (${String(error)}). Check that the server is running and the URL in Settings → Use from other apps is right.`,
       { cause: error },
     );
   }
@@ -160,7 +160,7 @@ export function createMcpClient(options: McpOptions): McpClient {
     }
     const detail = reply?.error ? `: ${oneLine(reply.error.message)}` : "";
     throw new T3Offline(
-      `T3 Code at ${endpoint} answered HTTP ${status}${detail}. Check the URL in Settings, T3 Code and that the server is up to date.`,
+      `T3 Code at ${endpoint} answered HTTP ${status}${detail}. Check the URL in Settings → Use from other apps and that the server is up to date.`,
     );
   }
 

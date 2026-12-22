@@ -156,7 +156,7 @@ export function createT3Code(options: T3CodeOptions): T3Code {
     const thread = options.orchestratorThread()?.trim();
     if (!thread) {
       throw new T3NotSetUp(
-        "T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings, T3 Code.",
+        "T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings → Use from other apps.",
       );
     }
     return thread;

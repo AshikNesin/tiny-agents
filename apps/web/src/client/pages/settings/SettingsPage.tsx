@@ -46,6 +46,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
       <AssistantsSettings />
       <CommandLineSettings />
       <McpSettings />
+      <T3CodeSettings />
     </div>
   ),
   models: <ModelsSettings />,
@@ -63,13 +64,12 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
     <div className="space-y-8">
       <BackupSettings />
       <UpdatesSettings />
+      <ObservabilitySettings />
       <MoreOptions label="Advanced: app-wide configuration">
         <AppSettings />
       </MoreOptions>
     </div>
   ),
-  t3code: <T3CodeSettings />,
-  observability: <ObservabilitySettings />,
   "self-heal": <SelfHealSettings />,
 };
 

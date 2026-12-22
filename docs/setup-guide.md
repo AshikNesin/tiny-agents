@@ -87,11 +87,11 @@ Models are not env: add provider accounts and their keys in **Settings →
 Models** after first sign-in, with no restart. Keys are kept in the vault.
 
 Log export (optional): send the server's logs to an OpenTelemetry collector
-from **Settings → Observability**, or with the standard `OTEL_EXPORTER_OTLP_*`
+from **Settings → Server** (Log export), or with the standard `OTEL_EXPORTER_OTLP_*`
 variables. See [Log export](./guides/log-export.md).
 
 Coding (optional): bots hand coding work to T3 Code once it is set up in
-**Settings → T3 Code**. See [Code](./features/code.md).
+**Settings → Use from other apps** (T3 Code). See [Code](./features/code.md).
 
 Generate secrets with `openssl rand -base64 48 | tr -d '/+=' | cut -c1-48`.
 

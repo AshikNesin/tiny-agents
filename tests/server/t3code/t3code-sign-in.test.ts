@@ -309,7 +309,7 @@ describe("keeping the T3 Code sign-in alive", () => {
       ready: false,
       problem: "sign_in",
       detail:
-        "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.",
+        "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings → Use from other apps. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.",
     });
   });
 
