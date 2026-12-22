@@ -1,4 +1,4 @@
-import { Type } from "typebox";
+import { Type, type Static } from "typebox";
 import type { ToolExecutionApi } from "@earendil-works/pi-durable";
 import { z } from "zod";
 import { isUnattendedConversation } from "../approvals";
@@ -30,20 +30,6 @@ function maskSecret(secret: SecretValue): string {
   return `•••• (${raw.length} chars)`;
 }
 
-function validateSaveOrigin(origin: string, allowedPrivateHosts?: string): URL | string {
-  let parsed: URL;
-  try {
-    parsed = new URL(origin);
-  } catch {
-    return "Open the page holding the secret in the browser first.";
-  }
-  const exempt = parseExemptHosts(allowedPrivateHosts);
-  if (parsed.protocol !== "https:" && !exempt.has(parsed.hostname.toLowerCase())) {
-    return "Secrets can only be saved from an https page.";
-  }
-  return parsed;
-}
-
 function normalizeSaveHosts(
   hosts: readonly string[] | undefined,
   fallbackHost: string,
@@ -56,6 +42,122 @@ function normalizeSaveHosts(
     if (!normalized.includes(host)) normalized.push(host);
   }
   return normalized;
+}
+
+const SaveParameters = Type.Object({
+  handle: Type.String({
+    minLength: 1,
+    maxLength: 48,
+    description: "New lowercase vault handle (letters, digits, dashes)",
+  }),
+  label: Type.String({ minLength: 1, maxLength: 120 }),
+  kind: Type.Optional(
+    Type.Union([Type.Literal("api_key"), Type.Literal("login")], {
+      description: "Default: api_key",
+    }),
+  ),
+  triggerRef: Type.Optional(
+    Type.String({
+      minLength: 2,
+      maxLength: 32,
+      description: "Optional Generate/Copy button ref clicked atomically before capturing",
+    }),
+  ),
+  ref: Type.Optional(
+    Type.String({
+      minLength: 2,
+      maxLength: 32,
+      description: "Ref of the element holding the secret",
+    }),
+  ),
+  selector: Type.Optional(
+    Type.String({
+      minLength: 1,
+      maxLength: 300,
+      description: "CSS selector of the element holding the secret (useful after triggerRef)",
+    }),
+  ),
+  clipboard: Type.Optional(
+    Type.Boolean({
+      description: "Read the secret from the browser clipboard (e.g. after clicking Copy)",
+    }),
+  ),
+  username: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+  allowedHosts: Type.Optional(
+    Type.Array(Type.String({ minLength: 1, maxLength: 253 }), { maxLength: 20 }),
+  ),
+  inject: Type.Optional(
+    Type.Object({
+      name: Type.String({ minLength: 1, maxLength: 100 }),
+      format: Type.Optional(Type.String({ maxLength: 200 })),
+    }),
+  ),
+});
+
+interface SaveRequest {
+  handle: string;
+  label: string;
+  kind: "api_key" | "login";
+  username?: string;
+  inject?: { as: "header"; name: string; format: string };
+  source: { triggerRef?: string; ref?: string; selector?: string; clipboard?: true };
+  allowedHosts?: string[];
+}
+
+function readSaveRequest(args: Static<typeof SaveParameters>): SaveRequest | { refuse: string } {
+  const handle = args.handle.trim().toLowerCase();
+  if (!HANDLE_PATTERN.test(handle)) {
+    return { refuse: "Handle must use lowercase letters, digits and dashes (max 48)." };
+  }
+  if (!args.ref && !args.selector && !args.clipboard) {
+    return { refuse: "Specify ref, selector, or clipboard: true to capture the secret." };
+  }
+  try {
+    if (args.triggerRef) assertRefShape(args.triggerRef);
+    if (args.ref) assertRefShape(args.ref);
+  } catch (error) {
+    return { refuse: (error as Error).message };
+  }
+  const header = args.inject?.name.trim();
+  if (header !== undefined && !HEADER_NAME_PATTERN.test(header)) {
+    return { refuse: "Header name may contain only letters, digits and dashes." };
+  }
+  return {
+    handle,
+    label: args.label.replace(/\s+/g, " ").trim(),
+    kind: args.kind ?? "api_key",
+    ...(args.username ? { username: args.username.trim() } : {}),
+    ...(header !== undefined
+      ? { inject: { as: "header", name: header, format: args.inject?.format ?? "{value}" } }
+      : {}),
+    source: {
+      ...(args.triggerRef ? { triggerRef: args.triggerRef } : {}),
+      ...(args.ref ? { ref: args.ref } : {}),
+      ...(args.selector ? { selector: args.selector } : {}),
+      ...(args.clipboard ? { clipboard: true } : {}),
+    },
+    ...(args.allowedHosts ? { allowedHosts: args.allowedHosts } : {}),
+  };
+}
+
+function saveTargetOf(
+  request: SaveRequest,
+  origin: string,
+  allowedPrivateHosts: string | undefined,
+): { origin: string; hosts: string[] } | { refuse: string } {
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return { refuse: "Open the page holding the secret in the browser first." };
+  }
+  const exempt = parseExemptHosts(allowedPrivateHosts);
+  if (parsed.protocol !== "https:" && !exempt.has(parsed.hostname.toLowerCase())) {
+    return { refuse: "Secrets can only be saved from an https page." };
+  }
+  if (request.kind !== "api_key") return { origin: parsed.origin, hosts: [] };
+  const hosts = normalizeSaveHosts(request.allowedHosts, parsed.hostname);
+  return typeof hosts === "string" ? { refuse: hosts } : { origin: parsed.origin, hosts };
 }
 
 export interface BrowserSaveSecretOptions {
@@ -84,70 +186,12 @@ export function createBrowserSaveSecretTool(
       "`ref`, `selector`, or `clipboard: true`. Always asks the owner to approve before capturing. " +
       "Returns only the saved handle and a masked preview. " +
       VAULT_RULE,
-    parameters: Type.Object({
-      handle: Type.String({
-        minLength: 1,
-        maxLength: 48,
-        description: "New lowercase vault handle (letters, digits, dashes)",
-      }),
-      label: Type.String({ minLength: 1, maxLength: 120 }),
-      kind: Type.Optional(
-        Type.Union([Type.Literal("api_key"), Type.Literal("login")], {
-          description: "Default: api_key",
-        }),
-      ),
-      triggerRef: Type.Optional(
-        Type.String({
-          minLength: 2,
-          maxLength: 32,
-          description: "Optional Generate/Copy button ref clicked atomically before capturing",
-        }),
-      ),
-      ref: Type.Optional(
-        Type.String({
-          minLength: 2,
-          maxLength: 32,
-          description: "Ref of the element holding the secret",
-        }),
-      ),
-      selector: Type.Optional(
-        Type.String({
-          minLength: 1,
-          maxLength: 300,
-          description: "CSS selector of the element holding the secret (useful after triggerRef)",
-        }),
-      ),
-      clipboard: Type.Optional(
-        Type.Boolean({
-          description: "Read the secret from the browser clipboard (e.g. after clicking Copy)",
-        }),
-      ),
-      username: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
-      allowedHosts: Type.Optional(
-        Type.Array(Type.String({ minLength: 1, maxLength: 253 }), { maxLength: 20 }),
-      ),
-      inject: Type.Optional(
-        Type.Object({
-          name: Type.String({ minLength: 1, maxLength: 100 }),
-          format: Type.Optional(Type.String({ maxLength: 200 })),
-        }),
-      ),
-    }),
+    parameters: SaveParameters,
     replay: "unsafe",
     execute: async (args, api, context) => {
       try {
-        const handle = args.handle.trim().toLowerCase();
-        if (!HANDLE_PATTERN.test(handle)) {
-          return fail("Handle must use lowercase letters, digits and dashes (max 48).");
-        }
-        if (!args.ref && !args.selector && !args.clipboard) {
-          return fail("Specify ref, selector, or clipboard: true to capture the secret.");
-        }
-        if (args.triggerRef) assertRefShape(args.triggerRef);
-        if (args.ref) assertRefShape(args.ref);
-        if (args.inject && !HEADER_NAME_PATTERN.test(args.inject.name.trim())) {
-          return fail("Header name may contain only letters, digits and dashes.");
-        }
+        const request = readSaveRequest(args);
+        if ("refuse" in request) return fail(request.refuse);
 
         const s = await page.actionTurn(api);
         if (!s.session.captureSecret || !s.session.origin) {
@@ -156,45 +200,27 @@ export function createBrowserSaveSecretTool(
         const origin = await s.session.origin();
         const planned = await saveOriginMemo.read(api, context);
         if (planned && planned !== origin) return fail(ORIGIN_MOVED(origin));
-        const parsed = validateSaveOrigin(origin, options.allowedPrivateHosts);
-        if (typeof parsed === "string") return fail(parsed);
-
-        const kind = args.kind ?? "api_key";
-        const hosts =
-          kind === "api_key" ? normalizeSaveHosts(args.allowedHosts, parsed.hostname) : [];
-        if (typeof hosts === "string") return fail(hosts);
+        const target = saveTargetOf(request, origin, options.allowedPrivateHosts);
+        if ("refuse" in target) return fail(target.refuse);
 
         let captured: { value: SecretValue; origin: string };
         try {
-          captured = await s.session.captureSecret({
-            origin: parsed.origin,
-            ...(args.triggerRef ? { triggerRef: args.triggerRef } : {}),
-            ...(args.ref ? { ref: args.ref } : {}),
-            ...(args.selector ? { selector: args.selector } : {}),
-            ...(args.clipboard ? { clipboard: true } : {}),
-          });
+          captured = await s.session.captureSecret({ origin: target.origin, ...request.source });
         } catch (error) {
           if (error instanceof VaultTargetMovedError) return fail(ORIGIN_MOVED(error.actual));
           throw error;
         }
         secretRedactor.register(captured.value);
 
+        const { handle, label, kind, username, inject } = request;
         const saved = await broker.save!({
           handle,
-          label: args.label.replace(/\s+/g, " ").trim(),
+          label,
           kind,
           origin: captured.origin,
-          allowedHosts: hosts,
-          ...(args.username ? { username: args.username.trim() } : {}),
-          ...(args.inject
-            ? {
-                inject: {
-                  as: "header",
-                  name: args.inject.name.trim(),
-                  format: args.inject.format ?? "{value}",
-                },
-              }
-            : {}),
+          allowedHosts: target.hosts,
+          ...(username !== undefined ? { username } : {}),
+          ...(inject ? { inject } : {}),
           value: captured.value,
           conversation: Number(api.conversationId),
         });
@@ -229,36 +255,16 @@ export function createBrowserSaveSecretTool(
             ask: false,
           };
         }
-        const handle = args.handle.trim().toLowerCase();
-        if (!HANDLE_PATTERN.test(handle)) {
-          return {
-            refuse: "Handle must use lowercase letters, digits and dashes (max 48).",
-            ask: false,
-          };
-        }
-        if (!args.ref && !args.selector && !args.clipboard) {
-          return {
-            refuse: "Specify ref, selector, or clipboard: true to capture the secret.",
-            ask: false,
-          };
-        }
-        try {
-          if (args.triggerRef) assertRefShape(args.triggerRef);
-          if (args.ref) assertRefShape(args.ref);
-        } catch (error) {
-          return { refuse: (error as Error).message, ask: false };
-        }
+        const request = readSaveRequest(args);
+        if ("refuse" in request) return { ...request, ask: false };
         const origin = await plannedOrigin(api);
         if (!origin) {
           return { refuse: "Open the page holding the secret in the browser first.", ask: false };
         }
-        const parsed = validateSaveOrigin(origin, options.allowedPrivateHosts);
-        if (typeof parsed === "string") return { refuse: parsed, ask: false };
-        const kind = args.kind ?? "api_key";
-        const hosts =
-          kind === "api_key" ? normalizeSaveHosts(args.allowedHosts, parsed.hostname) : [];
-        if (typeof hosts === "string") return { refuse: hosts, ask: false };
+        const target = saveTargetOf(request, origin, options.allowedPrivateHosts);
+        if ("refuse" in target) return { ...target, ask: false };
 
+        const { handle, label, kind, username } = request;
         const existing = await broker.list({ conversation: Number(api.conversationId) });
         if (existing.some((item) => item.handle === handle)) {
           return {
@@ -266,18 +272,18 @@ export function createBrowserSaveSecretTool(
             ask: false,
           };
         }
-        await saveOriginMemo.keep(api, parsed.origin, context);
+        await saveOriginMemo.keep(api, target.origin, context);
         return {
           ask: true,
           details: {
             vault: toJson({
               handle,
-              label: args.label.replace(/\s+/g, " ").trim(),
+              label,
               kind,
               tool: "browser_save_secret",
-              target: parsed.origin,
-              ...(hosts.length > 0 ? { hosts } : {}),
-              ...(args.username ? { username: args.username.trim() } : {}),
+              target: target.origin,
+              ...(target.hosts.length > 0 ? { hosts: target.hosts } : {}),
+              ...(username !== undefined ? { username } : {}),
               grantable: false,
             }),
           },
