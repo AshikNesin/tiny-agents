@@ -32,7 +32,6 @@ export const t3codePlugin: AppPlugin = definePlugin({
       deliver: (owed) => deliverHandoffReply(runtime, owed),
       notify: (notification) => notificationService.notify(notification),
       github,
-      sandbox,
     });
     return {
       on: {

@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
-import { handoffMachine, type HandoffStatus } from "../../../shared/machines/handoff";
+import type { HandoffStatus } from "../../../shared/machines/handoff";
 import type { WorkerReport } from "../../../shared/api/handoff-result";
 import {
   db,
@@ -12,8 +12,7 @@ import {
   type SandboxPhase,
   type SandboxRunRow,
 } from "../../db";
-
-const into = (to: HandoffStatus) => inArray(handoffs.status, handoffMachine.sourcesOf(to));
+import { closeForStop, markRunning, markStopped } from "./handoffs.store";
 
 export interface SandboxState {
   handoff: HandoffRow;
@@ -66,15 +65,7 @@ export function openSandboxRound(
         set: { phase: "preparing", prompt: round.prompt, workStartedAt: null, updatedAt: now },
       })
       .run();
-    tx.update(handoffs)
-      .set({
-        status: "running",
-        question: null,
-        ...(round.prompt === null ? { summary: null } : {}),
-        updatedAt: now,
-      })
-      .where(and(eq(handoffs.id, handoffId), into("running")))
-      .run();
+    markRunning(tx, handoffId, { first: round.prompt === null });
     return true;
   });
 }
@@ -162,24 +153,10 @@ export function reportRound(handoffId: string, runId: string, report: WorkerRepo
 
 export function stopSandbox(handoffId: string): boolean {
   return db.transaction((tx) => {
-    const now = new Date();
-    const stopping = tx
-      .update(handoffs)
-      .set({ status: "stopping", question: null, updatedAt: now })
-      .where(and(eq(handoffs.id, handoffId), into("stopping")))
-      .returning({ id: handoffs.id })
-      .all();
-    if (stopping.length === 0) return false;
-    tx.update(handoffs)
-      .set({ status: "stopped", updatedAt: now })
-      .where(and(eq(handoffs.id, handoffId), into("stopped")))
-      .run();
-    tx.update(handoffRuns)
-      .set({ settledAt: now })
-      .where(and(eq(handoffRuns.handoffId, handoffId), isNull(handoffRuns.settledAt)))
-      .run();
+    if (!closeForStop(tx, handoffId)) return false;
+    markStopped(tx, handoffId);
     tx.update(sandboxRuns)
-      .set({ phase: "stopped", updatedAt: now })
+      .set({ phase: "stopped", updatedAt: new Date() })
       .where(eq(sandboxRuns.handoffId, handoffId))
       .run();
     return true;
