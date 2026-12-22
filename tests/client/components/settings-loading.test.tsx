@@ -10,6 +10,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { GrootUIProvider } from "@groot/ui";
 import { AssistantsSettings } from "@/components/AssistantsSettings";
+import { BrowserSettings } from "@/components/BrowserSettings";
 import { FeatureSettings } from "@/components/FeatureSettings";
 import { OptionFields } from "@/components/OptionFields";
 import { PeopleSettings } from "@/components/PeopleSettings";
@@ -50,6 +51,7 @@ function mount(ui: React.ReactElement) {
 describe("settings sections while they load", () => {
   it.each([
     ["Assistants", () => <AssistantsSettings />, "Loading assistants"],
+    ["Browser", () => <BrowserSettings />, "Loading browser settings"],
     ["Features", () => <FeatureSettings />, "Loading features"],
     ["option fields", () => <OptionFields feature="clock" />, "Loading settings"],
     ["Updates", () => <UpdatesSettings />, "Loading updates"],

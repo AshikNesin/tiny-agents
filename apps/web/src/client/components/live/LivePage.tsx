@@ -5,7 +5,8 @@ import type { ResizeBody } from "../../../shared/api/live";
 import { errorMessage } from "../../lib/errors";
 import { connectionOf, useLiveView } from "../../lib/live-view";
 import { VncView } from "../browser/VncView";
-import { FeaturesSettingsLink } from "../FeaturesSettingsLink";
+import { SettingsLinkedText } from "../SettingsLinkedText";
+import { SettingsSectionLink } from "../SettingsSectionLink";
 import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import {
   ConnectingOverlay,
@@ -108,10 +109,10 @@ export function LivePage<S extends PanelStatus, L, I extends PageItem>({
           title={page.unavailable.title}
           description={
             <span data-testid={`${kind}-page-setup`}>
-              {page.setupHint(list) ?? page.unavailable.hint}
+              <SettingsLinkedText text={page.setupHint(list) ?? page.unavailable.hint} />
             </span>
           }
-          action={<FeaturesSettingsLink />}
+          action={<SettingsSectionLink section={page.settings} />}
           className={SURFACE_STATE}
         />
       );

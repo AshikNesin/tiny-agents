@@ -43,7 +43,23 @@ const log: NotificationLogRow[] = [];
 const devices: PushDeviceList = { devices: [] };
 
 function Where() {
-  return <p data-testid="at">{useLocation().pathname}</p>;
+  const { pathname, hash } = useLocation();
+  return <p data-testid="at">{pathname + hash}</p>;
+}
+
+function mountAt(path: string) {
+  render(
+    <AppQueryProvider>
+      <GrootUIProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Where />
+          <Routes>
+            <Route path="/settings/*" element={<SettingsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </GrootUIProvider>
+    </AppQueryProvider>,
+  );
 }
 
 describe("settings deep link", () => {
@@ -55,18 +71,7 @@ describe("settings deep link", () => {
     api.get("/notifications/devices", () => devices);
     let answer: (value: PeopleMe) => void = () => undefined;
     api.get("/people/me", () => new Promise<PeopleMe>((resolve) => (answer = resolve)));
-    render(
-      <AppQueryProvider>
-        <GrootUIProvider>
-          <MemoryRouter initialEntries={["/settings/notifications"]}>
-            <Where />
-            <Routes>
-              <Route path="/settings/*" element={<SettingsPage />} />
-            </Routes>
-          </MemoryRouter>
-        </GrootUIProvider>
-      </AppQueryProvider>,
-    );
+    mountAt("/settings/notifications");
     await waitFor(() =>
       expect(api.requests.map((request) => request.path)).toEqual(["/people/me"]),
     );
@@ -74,5 +79,16 @@ describe("settings deep link", () => {
     expect(await screen.findByText("Nothing sent yet.")).toBeTruthy();
     expect(screen.getByText("Recent notifications")).toBeTruthy();
     expect(screen.getByTestId("at").textContent).toBe("/settings/notifications");
+  });
+
+  it("sends an old My Chrome link to Browser and keeps its pairing code", async () => {
+    const api = fakeApi();
+    api.get("/people/me", () => ({ guest: false }));
+    api.get("/features", () => new Promise<never>(() => {}));
+    api.get("/options", () => new Promise<never>(() => {}));
+    mountAt("/settings/own-chrome#pair=abc123");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Browser" })).toBeTruthy();
+    expect(screen.getByTestId("at").textContent).toBe("/settings/browser#pair=abc123");
   });
 });

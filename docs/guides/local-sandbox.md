@@ -47,8 +47,8 @@ You need Docker (Docker Desktop, OrbStack, Colima or Docker Engine) and about
    SANDBOX_SSH_KEY_FILE=data/sandbox/id_ed25519
    ```
 
-3. Restart `pnpm dev`, then turn on **Sandbox** (and **Browser** and
-   **Computer** if you want them) in Settings → Features. The browser panel,
+3. Restart `pnpm dev`, then turn on **Sandbox** (and **Computer** if you
+   want it) in Settings → Features, and **Browser** in Settings → Browser. The browser panel,
    "Open computer" and the Terminal page now use the container.
 
 ## Everyday commands

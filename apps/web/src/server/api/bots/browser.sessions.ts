@@ -73,7 +73,7 @@ function browserRegion(env: AppEnv = appEnv()): { locale: string; timezone: stri
   };
 }
 
-export const BROWSER_OFF = "Turn on Browser in Settings → Features.";
+export const BROWSER_OFF = "Turn on Browser in Settings → Browser.";
 
 export function botPlaceView(profile: string): { label: string; hint: string | null } | undefined {
   const placed = readPlacedProfile(profile);

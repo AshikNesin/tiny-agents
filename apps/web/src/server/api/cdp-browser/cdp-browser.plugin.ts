@@ -39,7 +39,7 @@ const cdpBrowserPlace: AppBrowserPlace<CdpKey> = {
     const cdpUrl = setting("browserCdpUrl");
     if (!cdpUrl) {
       throw new Error(
-        "The browser runs at a CDP URL, but none is set. Set it in Settings → Features → Browser.",
+        "The browser runs at a CDP URL, but none is set. Set it in Settings → Browser.",
       );
     }
     const token = setting("browserCdpToken");

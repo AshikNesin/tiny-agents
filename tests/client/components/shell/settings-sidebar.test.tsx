@@ -78,7 +78,7 @@ describe("the settings sidebar", () => {
         links: [
           ["Models", "/settings/models"],
           ["People", "/settings/people"],
-          ["My Chrome", "/settings/own-chrome"],
+          ["Browser", "/settings/browser"],
           ["Skills", "/skills"],
           ["Memory", "/memory"],
           ["Connections", "/connections"],

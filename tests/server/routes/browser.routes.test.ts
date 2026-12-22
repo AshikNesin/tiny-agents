@@ -217,7 +217,7 @@ describe("browser routes", () => {
     try {
       const r = await post(`/api/v1/bots/${botId}/browser/start`);
       expect(r.status).toBe(409);
-      expect(JSON.stringify(r.body)).toContain("Turn on Browser in Settings → Features.");
+      expect(JSON.stringify(r.body)).toContain("Turn on Browser in Settings → Browser.");
       expect(launched).toBe(false);
     } finally {
       setFeature("browser", true);

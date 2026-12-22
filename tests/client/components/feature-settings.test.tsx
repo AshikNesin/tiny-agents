@@ -6,7 +6,7 @@
  * server environment sets is read-only.
  */
 import React from "react";
-import { render as renderBare, screen, waitFor, within } from "@testing-library/react";
+import { render as renderBare, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { FeatureSettings } from "@/components/FeatureSettings";
@@ -18,8 +18,6 @@ import {
   type OptionsData,
   type OptionView,
   type PlaceField,
-  type BrowserPlaceView,
-  type PlaceSocket,
   type SandboxPlaceView,
 } from "../../../apps/web/src/shared/api/options";
 import { AppQueryProvider } from "../query-provider";
@@ -28,8 +26,8 @@ const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: AppQueryPro
 
 let api: ReturnType<typeof fakeApi>;
 
-const field = (place: string, label: string, socket: PlaceSocket = "sandbox"): PlaceField => ({
-  socket,
+const field = (place: string, label: string): PlaceField => ({
+  socket: "sandbox",
   place,
   label,
   hint: `${label}, for ${place}.`,
@@ -40,7 +38,6 @@ const PLACE_OPTIONS: Record<string, PlaceField> = {
   sandboxHost: field("ssh", "Sandbox host"),
   sandboxUser: field("ssh", "Sandbox user"),
   cloudboxKey: field("cloudbox", "Cloud box key"),
-  browserCdpUrl: field("cdp", "CDP URL", "browser"),
 };
 
 const core = (feature: CoreField["feature"], label: string): CoreField => ({
@@ -59,12 +56,6 @@ const CORE_OPTIONS: Record<string, CoreField> = {
   timeZone: core("clock", "Time zone"),
 };
 
-const BROWSER_PLACES: BrowserPlaceView[] = [
-  { id: "local", label: "This server", note: null },
-  { id: "cdp", label: "A CDP URL", note: "Any browser that speaks the DevTools Protocol." },
-  { id: "sandbox", label: "The sandbox", note: null },
-];
-
 const PLACES: SandboxPlaceView[] = [
   { id: "ssh", label: "Your VM", note: null, inSettings: true },
   {
@@ -82,12 +73,7 @@ const PLACES: SandboxPlaceView[] = [
 ];
 
 function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): OptionsData {
-  const keys = [
-    ...Object.keys(CORE_OPTIONS),
-    "sandboxProvider",
-    "browserProvider",
-    ...Object.keys(PLACE_OPTIONS),
-  ];
+  const keys = [...Object.keys(CORE_OPTIONS), "sandboxProvider", ...Object.keys(PLACE_OPTIONS)];
   return {
     options: keys.map((key) => ({
       key,
@@ -115,7 +101,7 @@ const featuresData = (features: Features, sandboxPlaces = PLACES, switches = SWI
   switches,
   plugins: [],
   sandboxPlaces,
-  browserPlaces: BROWSER_PLACES,
+  browserPlaces: [],
 });
 
 const ALL_ON: Features = {
@@ -134,23 +120,32 @@ beforeEach(() => {
 
 describe("FeatureSettings", () => {
   it("turns a feature on and then shows its settings", async () => {
-    let features: Features = { ...ALL_ON, browser: false };
+    let features: Features = { ...ALL_ON, webSearch: false };
     api.get("/features", () => featuresData(features));
     api.get("/options", () => data());
     const sent: unknown[] = [];
     api.put("/features/:name", (request) => {
       sent.push([request.params.name, request.body]);
-      features = { ...features, browser: true };
+      features = { ...features, webSearch: true };
       return featuresData(features);
     });
     render(<FeatureSettings />);
 
     await screen.findByLabelText("Sandbox host");
-    expect(screen.queryByLabelText("Browser language")).toBeNull();
-    await userEvent.click(screen.getByRole("switch", { name: "Browser" }));
+    expect(screen.queryByLabelText("TinyFish API key")).toBeNull();
+    await userEvent.click(screen.getByRole("switch", { name: "Web search" }));
 
-    expect(sent).toEqual([["browser", { on: true }]]);
-    expect(await screen.findByLabelText("Browser language")).toBeTruthy();
+    expect(sent).toEqual([["webSearch", { on: true }]]);
+    expect(await screen.findByLabelText("TinyFish API key")).toBeTruthy();
+  });
+
+  it("leaves the browser to its own section", async () => {
+    api.get("/options", () => data());
+    render(<FeatureSettings />);
+
+    await screen.findByRole("switch", { name: "Sandbox" });
+    expect(screen.queryByRole("switch", { name: "Browser" })).toBeNull();
+    expect(screen.queryByLabelText("Browser language")).toBeNull();
   });
 
   it("keeps Computer off until the sandbox is on", async () => {
@@ -213,15 +208,17 @@ describe("FeatureSettings", () => {
   it("shows a value the server environment sets as read-only", async () => {
     api.get("/options", () =>
       data({
-        browserLocale: { value: "de-DE", set: true, env: "BROWSER_LOCALE" },
+        computerDesktopSize: { value: "1280x800", set: true, env: "COMPUTER_DESKTOP_SIZE" },
       }),
     );
     render(<FeatureSettings />);
 
-    const field = (await screen.findByLabelText("Browser language")) as HTMLInputElement;
-    expect(field.value).toBe("de-DE");
+    const field = (await screen.findByLabelText("Desktop size")) as HTMLInputElement;
+    expect(field.value).toBe("1280x800");
     expect(field.disabled).toBe(true);
-    expect(screen.getByText("Set in the server environment as BROWSER_LOCALE.")).toBeTruthy();
+    expect(
+      screen.getByText("Set in the server environment as COMPUTER_DESKTOP_SIZE."),
+    ).toBeTruthy();
   });
 
   it("draws a core setting with the label and hint the server sends, under the feature it names", async () => {
@@ -246,7 +243,7 @@ describe("FeatureSettings", () => {
     const computer = screen.getByRole("region", { name: "Computer" });
     expect(within(computer).getByRole("switch", { name: "Computer" })).toBeChecked();
     expect(computer.contains(field)).toBe(true);
-    expect(screen.getByRole("region", { name: "Browser" }).contains(field)).toBe(false);
+    expect(screen.getByRole("region", { name: "Sandbox" }).contains(field)).toBe(false);
   });
 
   it("shows the sandbox's SSH public key to put on the VM", async () => {
@@ -305,46 +302,6 @@ describe("FeatureSettings", () => {
       ["cloudboxKey", "cb_123"],
     ]);
     expect(await screen.findByPlaceholderText("Saved. Type to replace it.")).toBeTruthy();
-  });
-
-  it("moves the browser to a CDP URL, asks for the URL, and goes back to automatic", async () => {
-    let state = data();
-    api.get("/options", () => state);
-    const saved: unknown[] = [];
-    api.put("/options/:key", (request) => {
-      const { key } = request.params as { key: string };
-      const { value } = request.body as { value: string };
-      saved.push([key, value]);
-      state = data({
-        ...(key === "browserProvider" && value ? { browserProvider: { value, set: true } } : {}),
-        ...(key === "browserCdpUrl"
-          ? { browserProvider: { value: "cdp", set: true }, browserCdpUrl: { value, set: true } }
-          : {}),
-      });
-      return state;
-    });
-    render(<FeatureSettings />);
-
-    expect(
-      await screen.findByText(
-        "A CDP URL if one is set, else the sandbox when it is on, else this server.",
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByLabelText("CDP URL")).toBeNull();
-    await userEvent.click(screen.getByRole("radio", { name: "A CDP URL" }));
-
-    expect(await screen.findByLabelText("CDP URL")).toBeTruthy();
-    expect(screen.getByText("Any browser that speaks the DevTools Protocol.")).toBeTruthy();
-    await userEvent.type(screen.getByLabelText("CDP URL"), "wss://browser.example/devtools/x");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await userEvent.click(await screen.findByRole("radio", { name: "Automatic" }));
-
-    expect(saved).toEqual([
-      ["browserProvider", "cdp"],
-      ["browserCdpUrl", "wss://browser.example/devtools/x"],
-      ["browserProvider", ""],
-    ]);
-    await waitFor(() => expect(screen.queryByLabelText("CDP URL")).toBeNull());
   });
 
   it("offers every sandbox place marked for Settings, and none that is set in the environment", async () => {

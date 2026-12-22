@@ -1,19 +1,13 @@
-import { useState } from "react";
-import { toast } from "sonner";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
-import type { FeatureSwitchView } from "../../shared/api/options";
-import { errorMessage } from "../lib/errors";
-import {
-  useFeatures,
-  useOptions,
-  useSandboxKey,
-  useSaveFeature,
-  useSaveOption,
-} from "../queries/options";
+import type { FeatureName } from "../../shared/api/options";
+import { useFeatures, useOptions, useSandboxKey } from "../queries/options";
 import { CopyButton } from "./CopyButton";
+import { FeatureRow } from "./FeatureRow";
 import { OptionFields, PlaceOptionFields } from "./OptionFields";
-import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup, SwitchRow } from "./SettingsRows";
+import { PlacePicker } from "./PlacePicker";
+import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup } from "./SettingsRows";
+
+const OWN_SECTION: ReadonlySet<FeatureName> = new Set(["browser"]);
 
 export function FeatureSettings() {
   const features = useFeatures();
@@ -29,18 +23,22 @@ export function FeatureSettings() {
   return (
     <>
       <div className={SETTINGS_ROWS}>
-        {switches.map((feature) => (
-          <FeatureRow
-            key={feature.name}
-            feature={feature}
-            on={on[feature.name]}
-            blockedBy={
-              feature.needs && !on[feature.needs]
-                ? switches.find((other) => other.name === feature.needs)?.title
-                : undefined
-            }
-          />
-        ))}
+        {switches
+          .filter((feature) => !OWN_SECTION.has(feature.name))
+          .map((feature) => (
+            <FeatureRow
+              key={feature.name}
+              feature={feature}
+              on={on[feature.name]}
+              blockedBy={
+                feature.needs && !on[feature.needs]
+                  ? switches.find((other) => other.name === feature.needs)?.title
+                  : undefined
+              }
+            >
+              <FeatureFields name={feature.name} />
+            </FeatureRow>
+          ))}
       </div>
       <SettingsGroup title="Clock" description="What bots read as now.">
         <div className={SETTINGS_ROW}>
@@ -51,124 +49,16 @@ export function FeatureSettings() {
   );
 }
 
-function FeatureRow({
-  feature,
-  on,
-  blockedBy,
-}: {
-  feature: FeatureSwitchView;
-  on: boolean;
-  blockedBy: string | undefined;
-}) {
-  const save = useSaveFeature();
+function FeatureFields({ name }: { name: FeatureName }) {
   const options = useOptions();
-  const [saving, setSaving] = useState(false);
   const hasFields =
     options.status !== "ready" ||
-    options.data.options.some((option) => option.core?.feature === feature.name);
-  const toggle = async (next: boolean) => {
-    setSaving(true);
-    try {
-      await save(feature.name, next);
-      toast.success(`${feature.title} turned ${next ? "on" : "off"}`);
-    } catch (error) {
-      toast.error(errorMessage(error, `Failed to change ${feature.title.toLowerCase()}`));
-    } finally {
-      setSaving(false);
-    }
-  };
-  const place = feature.name === "sandbox" || feature.name === "browser";
+    options.data.options.some((option) => option.core?.feature === name);
+  if (name !== "sandbox" && !hasFields) return null;
   return (
-    <section aria-label={feature.title} data-feature={feature.name}>
-      <SwitchRow
-        label={feature.title}
-        description={
-          <>
-            {blockedBy ? `Turn on ${blockedBy} first. ` : ""}
-            {feature.description}
-          </>
-        }
-        checked={on}
-        disabled={saving || (blockedBy !== undefined && !on)}
-        onChange={(next) => void toggle(next)}
-      />
-      {on && (place || hasFields) && (
-        <div className="space-y-4 pb-4">
-          {feature.name === "sandbox" && <SandboxPlace />}
-          {feature.name === "browser" && <BrowserPlace />}
-          <OptionFields feature={feature.name} />
-        </div>
-      )}
-    </section>
-  );
-}
-
-const AUTOMATIC = "auto";
-
-function PlacePicker({
-  id,
-  setting,
-  what,
-  places,
-  automatic,
-  fallback,
-}: {
-  id: string;
-  setting: string;
-  what: string;
-  places: readonly { id: string; label: string }[];
-  automatic?: string;
-  fallback?: string;
-}) {
-  const options = useOptions();
-  const save = useSaveOption();
-  const [saving, setSaving] = useState(false);
-  if (options.status !== "ready") return null;
-  const provider = options.data.options.find((o) => o.key === setting);
-  const chosen = provider?.value || fallback || (automatic ? AUTOMATIC : "");
-  const choose = async (next: string) => {
-    if (!next || next === chosen) return;
-    setSaving(true);
-    try {
-      await save(setting, next === AUTOMATIC ? "" : next);
-      const label = places.find((candidate) => candidate.id === next)?.label ?? automatic ?? next;
-      toast.success(`The ${what} runs on ${label}`);
-    } catch (error) {
-      toast.error(errorMessage(error, `Failed to change where the ${what} runs`));
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <div className="space-y-1.5">
-      <p className="text-sm font-medium" id={id}>
-        Where it runs
-      </p>
-      <ToggleGroup
-        value={chosen}
-        onValueChange={(next: string) => void choose(next)}
-        disabled={saving || provider?.env !== null}
-        spacing={0}
-        size="sm"
-        aria-labelledby={id}
-      >
-        {automatic && <ToggleGroupItem value={AUTOMATIC}>{automatic}</ToggleGroupItem>}
-        {places.map((candidate) => (
-          <ToggleGroupItem key={candidate.id} value={candidate.id}>
-            {candidate.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      {provider?.env !== null && (
-        <p className="text-muted-foreground text-xs">
-          Set in the server environment as {provider?.env}.
-        </p>
-      )}
-      {chosen !== AUTOMATIC && !places.some((candidate) => candidate.id === chosen) && (
-        <p className="text-destructive text-sm">
-          No plugin here offers &quot;{chosen}&quot;. Choose another place.
-        </p>
-      )}
+    <div className="space-y-4 pb-4">
+      {name === "sandbox" && <SandboxPlace />}
+      <OptionFields feature={name} />
     </div>
   );
 }
@@ -196,34 +86,6 @@ function SandboxPlace() {
       <PlaceOptionFields socket="sandbox" place={chosen} />
       {place?.note && <p className="text-muted-foreground text-sm">{place.note}</p>}
       <SandboxKey place={chosen} />
-    </div>
-  );
-}
-
-function BrowserPlace() {
-  const options = useOptions();
-  const features = useFeatures();
-  if (options.status !== "ready" || features.status !== "ready") return null;
-  const places = features.data.browserPlaces;
-  const chosen = options.data.options.find((o) => o.key === "browserProvider")?.value;
-  const place = places.find((candidate) => candidate.id === chosen);
-  return (
-    <div className="space-y-4">
-      <PlacePicker
-        id="browser-place"
-        setting="browserProvider"
-        what="browser"
-        places={places}
-        automatic="Automatic"
-      />
-      {chosen ? (
-        <PlaceOptionFields socket="browser" place={chosen} />
-      ) : (
-        <p className="text-muted-foreground text-sm">
-          A CDP URL if one is set, else the sandbox when it is on, else this server.
-        </p>
-      )}
-      {place?.note && <p className="text-muted-foreground text-sm">{place.note}</p>}
     </div>
   );
 }

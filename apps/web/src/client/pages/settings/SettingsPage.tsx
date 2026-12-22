@@ -4,7 +4,7 @@ import { McpSettings } from "@groot/shell/components/McpSettings";
 import { NotificationSettings } from "@groot/shell/components/NotificationSettings";
 import { PasskeyManager } from "@groot/shell/components/PasskeyManager";
 import { ThemeSettings } from "@groot/shell/components/ThemeSettings";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 import { MoreOptions } from "../../components/MoreOptions";
@@ -12,7 +12,7 @@ import { rowClass, rowsClass, sectionLabelClass } from "../../components/library
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { AccountSection } from "../../components/AccountSection";
 import { AssistantsSettings } from "../../components/AssistantsSettings";
-import { OwnChromeSettings } from "../../components/OwnChromeSettings";
+import { BrowserSettings } from "../../components/BrowserSettings";
 import { CommandLineSettings } from "../../components/CommandLineSettings";
 import { PeopleSettings } from "../../components/PeopleSettings";
 import { PhoneNotificationSettings } from "../../components/PhoneNotificationSettings";
@@ -56,7 +56,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
     />
   ),
   people: <PeopleSettings />,
-  "own-chrome": <OwnChromeSettings />,
+  browser: <BrowserSettings />,
   server: (
     <div className="space-y-8">
       <BackupSettings />
@@ -100,6 +100,7 @@ export function SettingsPage() {
   const role = viewerRole(useViewer());
   const restricted = role !== "owner";
   const splat = (useParams()["*"] ?? "").split("/").filter(Boolean);
+  const { search, hash } = useLocation();
   const desktop = useMediaQuery(DESKTOP_QUERY);
   if (role === "loading" || role === "unknown") return null;
   const sections = settingsSectionsFor(restricted);
@@ -109,7 +110,9 @@ export function SettingsPage() {
   const merged = splat[0] ? mergedSectionFor(splat[0]) : undefined;
   const active = sections.find((section) => section.id === (merged ?? splat[0]));
   if (!active || splat.length > 1 || merged) {
-    return <Navigate to={`/settings/${(active ?? first).id}`} replace />;
+    return (
+      <Navigate to={{ pathname: `/settings/${(active ?? first).id}`, search, hash }} replace />
+    );
   }
   return (
     <PageLayout title={active.label} maxWidth="3xl">
