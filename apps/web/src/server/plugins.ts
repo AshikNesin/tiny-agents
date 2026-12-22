@@ -26,7 +26,7 @@ import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
 import { connectionsPlugin } from "./api/connections/connections.plugin";
 import { browserPlugin } from "./api/live/browser.plugin";
 import { computerPlugin } from "./api/live/computer.plugin";
-import { memoryPlugin } from "./api/memories/memories.plugin";
+import { memoryPlugin } from "../plugins/memory/plugin";
 import { pastChatsPlugin } from "./api/past-chats/past-chats.plugin";
 import { routinesPlugin } from "./api/routines/routines.plugin";
 import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";

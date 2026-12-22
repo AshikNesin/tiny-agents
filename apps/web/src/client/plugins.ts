@@ -5,7 +5,7 @@ import { artifactsWeb } from "./pages/artifacts/artifacts.web";
 import { browserWeb } from "./pages/browser/browser.web";
 import { computerWeb } from "./pages/computer/computer.web";
 import { connectionsWeb } from "./pages/connections/connections.web";
-import { memoryWeb } from "./pages/memory/memory.web";
+import { memoryWeb } from "../plugins/memory/web";
 import { skillsWeb } from "./pages/skills/skills.web";
 
 const webPlugins: readonly WebPlugin[] = checkWebPlugins([

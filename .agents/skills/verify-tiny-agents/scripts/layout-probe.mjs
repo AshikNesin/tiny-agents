@@ -2,7 +2,7 @@
  * The layout scan's page list and its in-page probe (journeys/layout.mjs).
  *
  * The page list comes from the client router (`apps/web/src/client/App.tsx`),
- * the pages plugins give (`*.web.tsx` under `apps/web/src/client`)
+ * the pages plugins give (`*.web.tsx` and `plugins/<id>/web.tsx` under `apps/web/src`)
  * and the settings sections (`apps/web/src/client/pages/settings/sections.ts`),
  * so a new page or section is scanned without editing this file.
  * tests/client/layout-pages.test.ts holds the derivation to `appRoutes`.
@@ -28,10 +28,11 @@ export function pluginPagePaths(webSource) {
 }
 
 function pluginPageSources(repo) {
-  const client = path.join(repo, "apps/web/src/client");
-  return readdirSync(client, { recursive: true })
-    .filter((file) => String(file).endsWith(".web.tsx"))
-    .map((file) => readFileSync(path.join(client, String(file)), "utf8"));
+  const src = path.join(repo, "apps/web/src");
+  return readdirSync(src, { recursive: true })
+    .map(String)
+    .filter((file) => file.endsWith(".web.tsx") || /^plugins\/[^/]+\/web\.tsx$/.test(file))
+    .map((file) => readFileSync(path.join(src, file), "utf8"));
 }
 
 export function sectionIds(sectionsSource) {

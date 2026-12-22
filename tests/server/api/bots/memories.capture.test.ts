@@ -4,16 +4,16 @@ import {
   buildCapturePrompt,
   parseCaptureOps,
   createMemoryCapture,
-} from "../../../../apps/web/src/server/api/memories/memories.capture";
+} from "../../../../apps/web/src/plugins/memory/server/memories.capture";
 import {
   captureWindow,
   captureConversation,
-} from "../../../../apps/web/src/server/api/memories/memories.runner";
-import { memoryStore } from "../../../../apps/web/src/server/api/memories/memories.store";
+} from "../../../../apps/web/src/plugins/memory/server/memories.runner";
+import { memoryStore } from "../../../../apps/web/src/plugins/memory/server/memories.store";
 import {
   readBotMemoryPage,
   upsertMemoryPage,
-} from "../../../../apps/web/src/server/api/memories/memories.pages";
+} from "../../../../apps/web/src/plugins/memory/server/memories.pages";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import type { ConversationOwner } from "../../../../apps/web/src/server/api/bots/bots.owner";
 import { bots, db, memoryPages, users } from "../../../../apps/web/src/server/db";

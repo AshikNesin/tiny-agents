@@ -4,10 +4,10 @@ import { logger } from "@groot/core/logger";
 import { registerJobHandler } from "@groot/jobs/server/worker";
 import { scheduleJob } from "@groot/jobs/server/queue";
 import { MEMORY_PAGE_LIMITS } from "@tiny-agents/agent";
-import { app } from "../../app-root";
-import { bots, db, type MemoryPageRow } from "../../db";
-import type { SideCaller } from "../bots/side-call";
-import { ownerDisplayName } from "../people/people.service";
+import { app } from "../../../server/app-root";
+import { bots, db, type MemoryPageRow } from "../../../server/db";
+import type { SideCaller } from "../../../server/api/bots/side-call";
+import { ownerDisplayName } from "../../../server/api/people/people.service";
 import {
   latestBotPageUpdate,
   listVisibleBotPages,
@@ -16,7 +16,7 @@ import {
   upsertMemoryPage,
   USER_MD_PATH,
 } from "./memories.pages";
-import type { MemoryDreamResult } from "../../../shared/api/memories";
+import type { MemoryDreamResult } from "../contract";
 
 const MEMORY_TIDY_JOB = "memory-tidy";
 const MEMORY_TIDY_CRON = "30 3 * * *";

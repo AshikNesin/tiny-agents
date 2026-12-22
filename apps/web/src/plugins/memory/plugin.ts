@@ -1,12 +1,12 @@
 import { logger } from "@groot/core/logger";
 import { createMemoryCapability } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
-import type { AppPlugin } from "../../plugins";
-import { conversationOwner } from "../bots/bots.owner";
-import memoriesRoutes from "./memories.routes";
-import { memoryCaptureStep } from "./memories.runner";
-import { memoryStore } from "./memories.store";
-import { registerMemoryTidyJob, scheduleMemoryTidy } from "./memories.tidy";
+import type { AppPlugin } from "../../server/plugins";
+import { conversationOwner } from "../../server/api/bots/bots.owner";
+import memoriesRoutes from "./server/memories.routes";
+import { memoryCaptureStep } from "./server/memories.runner";
+import { memoryStore } from "./server/memories.store";
+import { registerMemoryTidyJob, scheduleMemoryTidy } from "./server/memories.tidy";
 
 export const memoryPlugin: AppPlugin = definePlugin({
   id: "memory",

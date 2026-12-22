@@ -35,6 +35,11 @@
     "../../tests/client",
     "../../tests/test-clock.ts"
   ],
-  "exclude": ["src/server", "../../packages/live-view/src/server"],
+  "exclude": [
+    "src/server",
+    "src/plugins/*/plugin.ts",
+    "src/plugins/*/server",
+    "../../packages/live-view/src/server"
+  ],
   "references": []
 }

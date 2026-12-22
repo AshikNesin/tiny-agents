@@ -15,13 +15,13 @@ import {
   sqliteConnection,
   type MemoryPageRow,
   type MemoryRevisionRow,
-} from "../../db";
+} from "../../../server/db";
 import type {
   MemoryPageRecord,
   MemoryPageScope,
   MemoryRevisionRecord,
   MemoryRevisionSource,
-} from "../../../shared/api/memories";
+} from "../contract";
 import { redactMemorySecrets } from "./memories.redact";
 
 const OWNER_SCOPE_KEY = "owner";

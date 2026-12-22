@@ -15,15 +15,11 @@ import { Textarea } from "@groot/ui/textarea";
 import { Label } from "@groot/ui/label";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
-import type {
-  MemoryPageRecord,
-  MemoryPageScope,
-  MemoryRevisionSource,
-} from "../../../shared/api/memories";
-import { errorMessage } from "../../lib/errors";
-import { submitOnModEnter } from "../../lib/form-keys";
-import { codeBlockClass, rowsClass } from "../../components/library";
-import { useMemoryPageMutations, useMemoryPageRevisions } from "../../queries/memory";
+import type { MemoryPageRecord, MemoryPageScope, MemoryRevisionSource } from "../contract";
+import { errorMessage } from "../../../client/lib/errors";
+import { submitOnModEnter } from "../../../client/lib/form-keys";
+import { codeBlockClass, rowsClass } from "../../../client/components/library";
+import { useMemoryPageMutations, useMemoryPageRevisions } from "./queries";
 
 export const SOURCE_LABELS: Record<MemoryRevisionSource, string> = {
   user: "You",

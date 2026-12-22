@@ -1,8 +1,8 @@
-import { reply, routes } from "../routes";
+import { reply, routes } from "../../../server/api/routes";
 import { parseBody, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as memoriesService from "./memories.service";
 import { saveMemoryPageSchema } from "./memories.schema";
-import { memoryEndpoints as E } from "../../../shared/api/memories";
+import { memoryEndpoints as E } from "../contract";
 
 const router = routes();
 

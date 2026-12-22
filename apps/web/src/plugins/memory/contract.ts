@@ -1,5 +1,5 @@
-import type { Deleted } from "./common";
-import { endpoint } from "./endpoint";
+import type { Deleted } from "../../shared/api/common";
+import { endpoint } from "../../shared/api/endpoint";
 
 export type MemoryPageScope = "owner" | "bot";
 

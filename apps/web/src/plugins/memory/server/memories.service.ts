@@ -1,7 +1,7 @@
 import { Boom } from "@groot/core/errors";
 import { MEMORY_PAGE_LIMITS } from "@tiny-agents/agent";
-import { app } from "../../app-root";
-import { requireBot } from "../bots/bots.identity";
+import { app } from "../../../server/app-root";
+import { requireBot } from "../../../server/api/bots/bots.identity";
 import type { SaveMemoryPageDTO } from "./memories.schema";
 import type {
   MemoryDreamResult,
@@ -9,7 +9,7 @@ import type {
   MemoryPageRevisionsResponse,
   MemoryPageSaveResult,
   MemoryPagesResponse,
-} from "../../../shared/api/memories";
+} from "../contract";
 import {
   exportAllMemoryMarkdown,
   listAllMemoryPages,

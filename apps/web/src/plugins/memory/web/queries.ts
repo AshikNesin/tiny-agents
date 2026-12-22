@@ -1,10 +1,10 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BotListEntry } from "../../shared/api/bots";
-import type { MemoryPageSaveBody, MemoryPagesResponse } from "../../shared/api/memories";
-import { botsApi } from "../lib/bots-api";
-import { memoriesApi } from "../lib/memories-api";
-import { useBotsStore } from "../store/bots";
-import { RESOURCE_MUTATION, RESOURCE_QUERY, useResource } from "./resource";
+import type { BotListEntry } from "../../../shared/api/bots";
+import type { MemoryPageSaveBody, MemoryPagesResponse } from "../contract";
+import { botsApi } from "../../../client/lib/bots-api";
+import { memoriesApi } from "./memories-api";
+import { useBotsStore } from "../../../client/store/bots";
+import { RESOURCE_MUTATION, RESOURCE_QUERY, useResource } from "../../../client/queries/resource";
 
 const memoryEnabledKey = (botId: string) => ["memory", "enabled", botId] as const;
 

@@ -16,10 +16,10 @@ import {
   upsertMemoryPage,
   USER_MD_PATH,
 } from "./memories.pages";
-import { bots, db } from "../../db";
-import { chatOwner } from "../bots/bots.owner";
-import { ownerDisplayName } from "../people/people.service";
-import type { SideCaller } from "../bots/side-call";
+import { bots, db } from "../../../server/db";
+import { chatOwner } from "../../../server/api/bots/bots.owner";
+import { ownerDisplayName } from "../../../server/api/people/people.service";
+import type { SideCaller } from "../../../server/api/bots/side-call";
 
 const CAPTURE_TIMEOUT_MS = 60_000;
 const ASSISTANT_CONTEXT_CHARS = 500;

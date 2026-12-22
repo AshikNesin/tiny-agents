@@ -1,4 +1,4 @@
-import type { SettledStep } from "../bots/bots.settled";
+import type { SettledStep } from "../../../server/api/bots/bots.settled";
 import { logger } from "@groot/core/logger";
 import { MEMORY_PAGE_LIMITS } from "@tiny-agents/agent";
 import { z } from "zod";

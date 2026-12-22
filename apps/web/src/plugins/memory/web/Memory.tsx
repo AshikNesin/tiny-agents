@@ -12,18 +12,18 @@ import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import { Switch } from "@groot/ui/switch";
 import type { BotListEntry } from "../../../shared/api/bots";
-import type { MemoryPageRecord, MemoryPageScope } from "../../../shared/api/memories";
-import { memoriesApi } from "../../lib/memories-api";
-import { errorMessage } from "../../lib/errors";
-import { isModEnter } from "../../lib/form-keys";
-import { ResourceView } from "../../components/ResourceView";
-import { SearchField, rowsClass, sectionLabelClass } from "../../components/library";
+import type { MemoryPageRecord, MemoryPageScope } from "../contract";
+import { memoriesApi } from "./memories-api";
+import { errorMessage } from "../../../client/lib/errors";
+import { isModEnter } from "../../../client/lib/form-keys";
+import { ResourceView } from "../../../client/components/ResourceView";
+import { SearchField, rowsClass, sectionLabelClass } from "../../../client/components/library";
 import {
   useMemoryEnabled,
   useMemoryPageMutations,
   useMemoryPages,
   useSetMemoryEnabled,
-} from "../../queries/memory";
+} from "./queries";
 import { NewTopicDialog, RevisionHistoryDialog, SOURCE_LABELS } from "./MemoryDialogs";
 
 function matchesQuery(page: MemoryPageRecord | null, query: string): boolean {

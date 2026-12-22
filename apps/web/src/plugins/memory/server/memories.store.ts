@@ -1,4 +1,4 @@
-import { conversationOwner, ownerOrNone } from "../bots/bots.owner";
+import { conversationOwner, ownerOrNone } from "../../../server/api/bots/bots.owner";
 import type { MemoryStore } from "@tiny-agents/agent";
 import {
   charLimitForPath,

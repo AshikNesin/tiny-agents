@@ -1061,6 +1061,56 @@ const FIXTURES: Record<string, Fixture> = {
   },
 };
 
+const PLUGIN_TWINS: Record<string, string> = {
+  "apps/web/src/server/api/bots/r12-let-fail.ts": "apps/web/src/plugins/hello/server/r12-fail.ts",
+  "apps/web/src/server/api/r12-pass.ts": "apps/web/src/plugins/hello/server/r12-pass.ts",
+  "apps/web/src/server/api/r25-fail.ts": "apps/web/src/plugins/hello/server/r25-fail.ts",
+  "apps/web/src/client/pages/r23-fail.tsx": "apps/web/src/plugins/hello/web/r23-fail.tsx",
+  "apps/web/src/client/r15-effect-fail.tsx": "apps/web/src/plugins/hello/web/r15-fail.tsx",
+  "apps/web/src/client/r15-pass.tsx": "apps/web/src/plugins/hello/web/r15-pass.tsx",
+  "apps/web/src/client/r10-fail.tsx": "apps/web/src/plugins/hello/web/r10-fail.tsx",
+  "apps/web/src/client/pages/r31-own-tabs.tsx": "apps/web/src/plugins/hello/web/r31-fail.tsx",
+  "apps/web/src/client/lib/r13-declarations-api.ts": "apps/web/src/plugins/hello/web/r13-api.ts",
+  "apps/web/src/client/lib/r13-elsewhere-pass.ts": "apps/web/src/plugins/hello/web/r13-pass.ts",
+};
+
+for (const [core, plugin] of Object.entries(PLUGIN_TWINS)) {
+  const fixture = FIXTURES[core];
+  if (!fixture) throw new Error(`No lint fixture at ${core} to copy into a plugin folder.`);
+  FIXTURES[plugin] = fixture;
+}
+
+const HONO_ROUTER = 'import { Hono } from "hono";\nexport const r = new Hono();\n';
+const RAW_FETCH = "export async function get(url: string) {\n  return fetch(url);\n}\n";
+
+for (const folder of ["apps/web/src/server/api/bots", "apps/web/src/plugins/hello/server"]) {
+  FIXTURES[`${folder}/r20-hono-fail.ts`] = {
+    source: HONO_ROUTER,
+    rules: ["R20"],
+    mentions: "declare routes with routes()",
+  };
+  FIXTURES[`${folder}/r28-fetch-fail.ts`] = {
+    source: RAW_FETCH,
+    rules: ["R28"],
+    mentions: "outboundFetch",
+  };
+}
+
+FIXTURES["apps/web/src/server/api/bots/r27-folder-plugin-fail.ts"] = {
+  source: 'import plugin from "../../../plugins/hello/plugin";\nexport const p = plugin;\n',
+  rules: ["R27"],
+  mentions: "only apps/web/src/server/plugins.ts imports a plugin",
+};
+FIXTURES["apps/web/src/client/components/r27-folder-web-fail.ts"] = {
+  source: 'import web from "../../plugins/hello/web";\nexport const p = web;\n',
+  rules: ["R27"],
+  mentions: "only apps/web/src/client/plugins.ts imports a plugin's page half",
+};
+FIXTURES["apps/web/src/client/components/r27-contract-package-pass.ts"] = {
+  source: 'import { slot } from "@tiny-agents/plugin/web";\nexport const s = slot;\n',
+  rules: [],
+};
+
 type Diagnostic = { filename: string; message: string; help?: string };
 
 let dir: string;

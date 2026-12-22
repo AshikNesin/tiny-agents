@@ -6,7 +6,10 @@
       "apps/web/src/client/lib/artifacts-api.ts"
     ],
     "routines": ["apps/web/src/server/api/routines/**", "apps/web/src/client/lib/routines-api.ts"],
-    "memories": ["apps/web/src/server/api/memories/**", "apps/web/src/client/lib/memories-api.ts"],
+    "memories": [
+      "apps/web/src/plugins/memory/server/**",
+      "apps/web/src/plugins/memory/web/memories-api.ts"
+    ],
     "people": ["apps/web/src/server/api/people/**", "apps/web/src/client/lib/people-api.ts"],
     "push": [
       "apps/web/src/server/api/notifications/push.routes.ts",
