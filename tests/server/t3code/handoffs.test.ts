@@ -718,6 +718,22 @@ describe("the watch never hangs", () => {
     ]);
   });
 
+  it("asks the owner at the deadline even while T3 Code cannot be reached", async () => {
+    const bot = await seedBot();
+    const turn = watch();
+    const { task } = ok(await startFrom(bot, "k1"));
+    t3.state.unreachable = true;
+    await turn();
+    expect((await rowOf(task)).status).toBe("running");
+
+    await db.update(handoffRuns).set({ createdAt: new Date(Date.now() - 6 * 60 * 60_000 - 1) });
+    await turn();
+    expect(await rowOf(task)).toMatchObject({
+      status: "needs_user",
+      question: "No answer from T3 Code in 6h.",
+    });
+  });
+
   it("asks the owner when CI is still pending at the deadline, with the real state", async () => {
     const bot = await seedBot();
     const turn = watch();

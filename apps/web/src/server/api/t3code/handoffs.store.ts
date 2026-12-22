@@ -35,7 +35,7 @@ const Verification: z.ZodType<HandoffVerification> = z.discriminatedUnion("state
   z.object({ state: z.literal("checked"), checkedAt: z.number(), pulls: z.array(Facts) }),
   z.object({ state: z.literal("unchecked"), checkedAt: z.number(), reason: z.string() }),
 ]);
-const Report: z.ZodType<WorkerReport> = z.object({
+export const workerReportShape: z.ZodType<WorkerReport> = z.object({
   status: z.enum(["done", "failed", "needs_user"]),
   summary: z.string(),
   question: z.string().optional(),
@@ -62,7 +62,7 @@ export const checksOf = (row: HandoffRow): CheckClaim[] => jsonOf(row.checks, z.
 export const verificationOf = (row: HandoffRow): HandoffVerification | null =>
   jsonOf(row.verification, Verification) ?? null;
 export const reportOf = (run: HandoffRunRow): WorkerReport | undefined =>
-  jsonOf(run.report, Report);
+  jsonOf(run.report, workerReportShape);
 
 const into = (to: HandoffStatus) => inArray(handoffs.status, handoffMachine.sourcesOf(to));
 

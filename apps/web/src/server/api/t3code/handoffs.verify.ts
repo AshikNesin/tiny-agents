@@ -7,6 +7,9 @@ import type {
 export const RUN_DEADLINE_MS = 6 * 60 * 60_000;
 export const RUN_DEADLINE_TEXT = "6h";
 
+export const pastDeadline = (startedAt: Date, now: Date): boolean =>
+  now.getTime() - startedAt.getTime() >= RUN_DEADLINE_MS;
+
 export interface PullReader {
   read(url: string): Promise<PullFacts>;
 }

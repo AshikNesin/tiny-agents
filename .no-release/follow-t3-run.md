@@ -1,0 +1,1 @@
+Internal refactor: the coding hand-off watch and self-heal follow a T3 Code run through one module, `followRun` in `apps/web/src/server/api/t3code/handoffs.follow.ts`, and share the stored report's shape. No behaviour change.

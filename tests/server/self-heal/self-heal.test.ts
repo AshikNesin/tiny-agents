@@ -387,6 +387,34 @@ describe("sending bugs to T3 Code", () => {
     expect(await all()).toMatchObject([{ state: "verifying" }]);
   });
 
+  it("gives up when T3 Code answers nothing in 6 hours, and not before", async () => {
+    failTurn(REFUSED);
+    await heal(0);
+    t3.end(runOf(1), "completed");
+    await heal(359);
+    expect(await fixes()).toMatchObject([{ status: "running" }]);
+    await heal(1);
+    expect(await fixes()).toMatchObject([
+      { status: "failed", summary: "T3 Code gave no answer in 6 hours." },
+    ]);
+    expect(await all()).toMatchObject([
+      { state: "gave_up", reason: "T3 Code gave no answer in 6 hours." },
+    ]);
+  });
+
+  it("gives up at once on a result it cannot read", async () => {
+    failTurn(REFUSED);
+    await heal(0);
+    t3.finish(runOf(1), { status: "done" });
+    await heal(1);
+    expect(await fixes()).toMatchObject([
+      {
+        status: "failed",
+        summary: "T3 Code returned a result that does not fit the tiny-agents schema.",
+      },
+    ]);
+  });
+
   it("does not believe a merge GitHub does not show", async () => {
     github.set(PR, { state: "open", ci: "red" });
     failTurn(REFUSED);

@@ -11,7 +11,8 @@ import {
 } from "../notifications/notifications.events";
 import { ownerTimeZone } from "../routines/routines.schedule";
 import { isT3CodeDown, t3code } from "../t3code/t3code.client";
-import { RUN_DEADLINE_MS, verifyReport, type PullReader } from "../t3code/handoffs.verify";
+import { followRun } from "../t3code/handoffs.follow";
+import { pastDeadline, verifyReport, type PullReader } from "../t3code/handoffs.verify";
 import { fixBrief } from "./self-heal.brief";
 import type { Capture } from "./self-heal.capture";
 import { OWN_COMPONENT } from "./self-heal.catch";
@@ -176,8 +177,9 @@ async function settle(
   now: Date,
 ): Promise<void> {
   const { fix } = open;
-  const pastDeadline = now.getTime() - (fix.runStartedAt ?? now).getTime() >= RUN_DEADLINE_MS;
-  const verdict = await verifyReport(report, deps.github, { pastDeadline });
+  const verdict = await verifyReport(report, deps.github, {
+    pastDeadline: pastDeadline(fix.runStartedAt ?? now, now),
+  });
   if (verdict.kind === "pending") {
     await noteFix(fix.id, { report: JSON.stringify(report), checkedAt: now });
     return;
@@ -215,34 +217,19 @@ async function advance(deps: HealDeps, open: OpenFix, now: Date): Promise<void> 
   if (fix.status === "needs_user" || fix.status === "waiting_merge") {
     return checkPulls(deps, open, now);
   }
-  const started = fix.runStartedAt ?? fix.createdAt;
-  const late = now.getTime() - started.getTime() >= RUN_DEADLINE_MS;
+  const startedAt = fix.runStartedAt ?? fix.createdAt;
   if (fix.status === "sending") {
-    if (late) return fail(open, "T3 Code could not be reached to send this.", now);
+    if (pastDeadline(startedAt, now))
+      return fail(open, "T3 Code could not be reached to send this.", now);
     return deliver(fix, selfHealSettings().repo, now);
   }
   const held = reportOf(fix);
   if (held && fix.checkedAt) return settle(deps, open, held, now);
   if (!fix.threadId || !fix.runId) return fail(open, "The request to T3 Code was lost.", now);
-  const reading = await t3code().read(fix.threadId, fix.runId);
-  if (reading.state === "output") {
-    const { output } = reading;
-    return settle(
-      deps,
-      open,
-      {
-        status: output.status,
-        summary: output.summary,
-        ...(output.question?.trim() ? { question: output.question.trim() } : {}),
-        threads: output.threads,
-        pullRequests: output.pullRequests,
-        checks: output.checks ?? [],
-      },
-      now,
-    );
-  }
-  if (reading.state === "lost") return fail(open, reading.note, now);
-  if (late) return fail(open, "T3 Code gave no answer in 6 hours.", now);
+  const news = await followRun({ threadId: fix.threadId, runId: fix.runId, startedAt }, now);
+  if (news.state === "report") return settle(deps, open, news.report, now);
+  if (news.state === "lost") return fail(open, news.note, now);
+  if (news.state === "no_answer") return fail(open, "T3 Code gave no answer in 6 hours.", now);
 }
 
 async function advanceFixes(deps: HealDeps, now: Date): Promise<void> {
