@@ -749,7 +749,7 @@ const FIXTURES: Record<string, Fixture> = {
     mentions: "Move the pi-durable-free code it needs into packages/sandbox",
   },
 
-  "apps/web/src/server/api/instabox-sandbox/r11-place-pass.ts": {
+  "apps/web/src/plugins/instabox-sandbox/server/r11-place-pass.ts": {
     source: 'export { instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";\n',
     rules: [],
   },
@@ -763,7 +763,7 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "The core knows no sandbox provider",
   },
-  "apps/web/src/server/api/exedev-sandbox/r11-place-pass.ts": {
+  "apps/web/src/plugins/exedev-sandbox/server/r11-place-pass.ts": {
     source: 'export { exedevMachine } from "@tiny-agents/sandbox-sdk/exedev";\n',
     rules: [],
   },
@@ -772,7 +772,7 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "Only the exedev-sandbox plugin imports its library",
   },
-  "apps/web/src/server/api/microvm-sandbox/r11-place-pass.ts": {
+  "apps/web/src/plugins/microvm-sandbox/server/r11-place-pass.ts": {
     source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: [],
   },
@@ -860,7 +860,7 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "Only the microvm-sandbox plugin imports its library",
   },
-  "apps/web/src/server/api/vm-sandbox/r11-other-provider-fail.ts": {
+  "apps/web/src/plugins/vm-sandbox/server/r11-other-provider-fail.ts": {
     source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: ["R11"],
     mentions: "Only the microvm-sandbox plugin imports its library",

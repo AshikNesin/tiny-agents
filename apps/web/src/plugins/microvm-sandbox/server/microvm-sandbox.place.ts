@@ -8,10 +8,10 @@ import {
   type MicrovmRecord,
   type MicrovmRecordStore,
 } from "@tiny-agents/sandbox-sdk/microvm";
-import { appEnv, type AppEnv } from "../../env";
-import { OIDC_SANDBOX_SUBJECT, oidcIssuer, signOidcToken } from "../system/oidc";
+import { appEnv, type AppEnv } from "../../../server/env";
+import { OIDC_SANDBOX_SUBJECT, oidcIssuer, signOidcToken } from "../../../server/api/system/oidc";
 import { settingsPlace } from "@tiny-agents/sandbox";
-import type { AppSandboxPlace } from "../sandbox/sandbox-place";
+import type { AppSandboxPlace } from "../../../server/api/sandbox/sandbox-place";
 
 interface MicrovmSettings {
   region: string;

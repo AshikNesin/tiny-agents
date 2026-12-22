@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Boom } from "@groot/core/errors";
 import { definePlugin } from "@tiny-agents/plugin";
-import { cliDownload } from "../../../shared/api/cli";
-import type { AppPlugin } from "../../plugins";
-import { routes } from "../routes";
+import { cliDownload } from "../../shared/api/cli";
+import type { AppPlugin } from "../../server/plugins";
+import { routes } from "../../server/api/routes";
 
 const router = routes();
 

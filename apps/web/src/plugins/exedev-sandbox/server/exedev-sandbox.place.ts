@@ -1,6 +1,6 @@
 import { settingsPlace } from "@tiny-agents/sandbox";
 import { EXEDEV_NAME, exedevHttpApi, exedevMachine } from "@tiny-agents/sandbox-sdk/exedev";
-import type { AppSandboxPlace } from "../sandbox/sandbox-place";
+import type { AppSandboxPlace } from "../../../server/api/sandbox/sandbox-place";
 
 const OPTIONS = {
   exedevToken: {

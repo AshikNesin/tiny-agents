@@ -46,8 +46,9 @@ when a half is missing from its list, when a page half imports server code or
 a server half page code, and when code outside a folder imports anything but
 its `contract.ts`.
 
-Memory moved first. The other plugins move one at a time, each as its own
-change.
+Memory moved first, then the plugins nothing else imports: the sandbox and
+browser places, `cli` and `web`. A plugin whose files other code still
+imports moves once that import goes through its `contract.ts` or a slot.
 
 ## Alternatives that lost
 

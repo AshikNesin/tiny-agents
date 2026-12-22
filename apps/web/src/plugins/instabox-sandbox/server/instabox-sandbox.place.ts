@@ -1,6 +1,6 @@
 import { settingsPlace } from "@tiny-agents/sandbox";
 import { instaboxHttpApi, instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";
-import type { AppSandboxPlace } from "../sandbox/sandbox-place";
+import type { AppSandboxPlace } from "../../../server/api/sandbox/sandbox-place";
 
 const OPTIONS = {
   instaboxApiKey: {

@@ -3,9 +3,9 @@ import {
   createRemoteCdpTransport,
   SANDBOX_BROWSER_PROFILES_DIR,
 } from "@tiny-agents/sandbox/browser";
-import type { AppPlugin } from "../../plugins";
-import { BrowserPlaces, type AppBrowserPlace } from "../bots/browser-place";
-import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
+import type { AppPlugin } from "../../server/plugins";
+import { BrowserPlaces, type AppBrowserPlace } from "../../server/api/bots/browser-place";
+import { sandboxConnection, sandboxSetupHint } from "../../server/api/sandbox/sandbox-host";
 
 const sandboxBrowserPlace: AppBrowserPlace = {
   id: "sandbox",

@@ -8,11 +8,11 @@ import {
   type PlaceSettings,
   type SshEndpoint,
 } from "@tiny-agents/sandbox";
-import { appEnv, type AppEnv } from "../../env";
-import { app } from "../../app-root";
-import { oneWord } from "../options/option-checks";
-import { secretKeyProblem } from "../../crypto/secret-box";
-import type { AppSandboxPlace } from "../sandbox/sandbox-place";
+import { appEnv, type AppEnv } from "../../../server/env";
+import { app } from "../../../server/app-root";
+import { oneWord } from "../../../server/api/options/option-checks";
+import { secretKeyProblem } from "../../../server/crypto/secret-box";
+import type { AppSandboxPlace } from "../../../server/api/sandbox/sandbox-place";
 
 const OPTIONS = {
   sandboxHost: {

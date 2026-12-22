@@ -6,8 +6,8 @@ import {
   type PlaceSettings,
   type WorkspaceAccess,
 } from "@tiny-agents/sandbox";
-import type { AppEnv } from "../../env";
-import type { AppSandboxPlace } from "../sandbox/sandbox-place";
+import type { AppEnv } from "../../../server/env";
+import type { AppSandboxPlace } from "../../../server/api/sandbox/sandbox-place";
 
 const VALID_ACCESS: ReadonlySet<string> = new Set(["rw", "ro", "none"]);
 

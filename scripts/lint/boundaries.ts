@@ -279,7 +279,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/server/api/microvm-sandbox/**"],
+    except: ["apps/web/src/plugins/microvm-sandbox/**"],
     enabled: true,
     restrict: {
       patterns: [
@@ -295,7 +295,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/server/api/instabox-sandbox/**"],
+    except: ["apps/web/src/plugins/instabox-sandbox/**"],
     enabled: true,
     restrict: {
       patterns: [
@@ -311,7 +311,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/server/api/exedev-sandbox/**"],
+    except: ["apps/web/src/plugins/exedev-sandbox/**"],
     enabled: true,
     restrict: {
       patterns: [

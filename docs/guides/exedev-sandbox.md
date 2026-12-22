@@ -5,7 +5,7 @@ API token, and the app runs its sandbox on an [exe.dev](https://exe.dev) VM.
 Bots get the same shell, files, browser, live view, desktop and terminal tabs,
 because all of them go through the one `SandboxConnection` (ADR 0013), and
 exe.dev VMs take SSH. exe.dev is a plugin, the folder
-`apps/web/src/server/api/exedev-sandbox/`: it offers a place for the sandbox
+`apps/web/src/plugins/exedev-sandbox/`: it offers a place for the sandbox
 (`exedev-sandbox.place.ts`) through the socket in
 [ADR 0071](../adr/0071-where-the-sandbox-runs-is-a-plugin.md), and no core
 file knows it. The machine it connects to is `@tiny-agents/sandbox-sdk/exedev`
