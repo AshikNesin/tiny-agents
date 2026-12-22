@@ -117,6 +117,29 @@ describe("ApprovalCard for a cataloged tool run through call_tool", () => {
   });
 });
 
+describe("ApprovalCard for a tool a codemode script waits on", () => {
+  const script = {
+    code: 'return await tools.delete_task({ id: "t-1" });',
+  };
+  const waitsOn = { extra: { gated: "delete_task" } };
+
+  it("says which tool 'Always allow' would allow, not codemode", async () => {
+    const el = card("codemode", script, waitsOn);
+    expect(el?.querySelector('[data-slot="approval-target"]')).toHaveTextContent("delete_task");
+    await userEvent.hover(screen.getByRole("button", { name: "Always allow" }));
+    expect(screen.getByTestId("approval-hint")).toHaveTextContent(
+      "Approve, and let E2E Test delete a task without asking.",
+    );
+  });
+
+  it("'Always allow' allows the tool the script waits on", async () => {
+    decideApproval.mockClear();
+    card("codemode", script, waitsOn);
+    await userEvent.click(screen.getByRole("button", { name: "Always allow" }));
+    expect(decideApproval).toHaveBeenCalledWith(7, "approved", { alwaysAllow: "delete_task" });
+  });
+});
+
 describe("ApprovalCard's always-allow buttons", () => {
   it("say what they do on screen when pointed at, not only in a tooltip", async () => {
     card("call_tool", { name: "update_instructions", arguments: { append: "Be brief." } });

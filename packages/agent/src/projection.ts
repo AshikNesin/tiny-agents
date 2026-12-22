@@ -61,6 +61,7 @@ function liveTools(
       ...(taskId !== undefined ? { taskId: Number(taskId) } : {}),
       ...(slot.output ? { output: slot.output } : {}),
       ...(details !== undefined ? { details } : {}),
+      ...(waitingNested ? { gated: waitingNested.name } : {}),
     });
   }
   return tools;

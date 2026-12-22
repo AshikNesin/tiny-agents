@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.4
+
+### Patch Changes
+
+- "Always allow" on an approval card for a tool called from a script allows that tool, so the next script that uses it does not ask again.
+
 ## 0.36.3
 
 ### Patch Changes

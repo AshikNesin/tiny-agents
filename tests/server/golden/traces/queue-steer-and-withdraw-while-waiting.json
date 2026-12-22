@@ -116,7 +116,8 @@
                     }
                   },
                   "status": "awaiting_approval",
-                  "taskId": 16
+                  "taskId": 16,
+                  "gated": "create_task"
                 }
               ],
               "status": "done",

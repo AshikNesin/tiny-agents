@@ -64,7 +64,10 @@ That design had four structural costs:
    owner-only check, approval card, hooks, and secret redaction. The card for
    a `call_tool` call names the target tool, and its "Always allow" grants the
    target tool, which is the name the gate checks (`gatedCall` in
-   `packages/agent/src/wire.ts`).
+   `packages/agent/src/wire.ts`). The card for a `codemode` call that waits
+   on a nested call does the same: the chat row carries the nested tool's name
+   as `gated`, and "Always allow" grants that tool and nothing else in the
+   script.
 
 3. **Direct vs. cataloged (`callers: ["tools"]`) split with namespaces:**
    - `defineToolkit` always attaches `Extension.namespace` (`{ name: id,
