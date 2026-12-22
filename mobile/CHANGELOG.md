@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0
+
+### Minor Changes
+
+- Buttons answer the first tap. Approvals, answers, sign-ins, saves and deletes show a spinner, and a second tap no longer sends twice or shows an error. Always allow works for tools a bot reaches through the catalog. Messages no longer cover the send button, forms keep what you typed when a save fails, rotating the phone keeps your place, and deleting or signing out asks first.
+
 ## 0.33.20
 
 ### Patch Changes
