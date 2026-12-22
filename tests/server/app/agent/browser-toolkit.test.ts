@@ -42,6 +42,7 @@ async function resetBrowserSessionsForTests() {
 }
 
 const TARGET = conversationBrowserTarget(4242);
+let unattended = false;
 
 async function run(
   capability: Capability,
@@ -56,7 +57,7 @@ async function run(
     {
       conversationId,
       taskId: "1",
-      snapshot: async () => null,
+      snapshot: async () => (unattended ? { unattended: true, allow: [] } : null),
       memo: (_key: string, value: unknown) => value,
       details: async (d: unknown) => {
         details.push(d);
@@ -466,6 +467,40 @@ describe("browser toolkit", () => {
     expect(done.text).toContain("The owner handed the browser back");
     expect(done.text).toContain('heading "Dashboard"');
     expect(getLiveBrowserSession(TARGET)?.takeover).toBeUndefined();
+  });
+
+  it("says the owner has not handed the browser back when the wait runs out", async () => {
+    const { transport } = fakeTransport();
+    const tk = toolkit({ transport, takeoverWaitMs: 20 });
+    await exec(tk, 'await page.goto("https://example.com/login");');
+
+    const late = await run(tk, "browser_handoff", { reason: "Complete  2FA sign-in" });
+
+    expect(late.isError).toBe(true);
+    expect(late.text).toBe(
+      "The owner has not handed the browser back yet. Tell them what you need and stop here.",
+    );
+    expect(late.details).toEqual({
+      takeover: { status: "expired", reason: "Complete 2FA sign-in" },
+    });
+    expect(late.streamedDetails).toEqual([
+      { takeover: { status: "pending", reason: "Complete 2FA sign-in" } },
+    ]);
+  });
+
+  it("refuses a handoff in a scheduled run, where nobody can take over", async () => {
+    unattended = true;
+    try {
+      const refused = await run(toolkit(), "browser_handoff", { reason: "Sign in" });
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toBe(
+        "Nobody can take over the browser here: this is a scheduled routine run. Finish without it and say what was needed.",
+      );
+      expect(refused.details).toEqual({ approval: "refused" });
+      expect(refused.streamedDetails).toEqual([]);
+    } finally {
+      unattended = false;
+    }
   });
 
   it("invalid refs are rejected", async () => {

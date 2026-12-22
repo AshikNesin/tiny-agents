@@ -16,6 +16,7 @@ import { WaitTracker } from "../../../../packages/agent/src/waiting";
 import { FAKE_JPEG, FAKE_TREE, fakeComputer, type FakeComputer } from "./computer-fakes";
 
 const sessionsList: ComputerSessions[] = [];
+let unattended = false;
 afterEach(async () => {
   vi.useRealTimers();
   await Promise.allSettled(sessionsList.splice(0).map((s) => s.closeAll()));
@@ -52,7 +53,7 @@ async function run(
     conversationId,
     taskId: "1",
     memo: async (_key: string, value: unknown) => value,
-    snapshot: async () => null,
+    snapshot: async () => (unattended ? { unattended: true, allow: [] } : null),
     details: async (value: unknown) => void details.push(value),
   } as unknown as ToolExecutionApi;
   const result = (await tool.execute(
@@ -417,8 +418,35 @@ describe("computer toolkit", () => {
     });
     const result = await run(tool, "computer_request_takeover", { reason: "Pay the invoice" });
     expect(result.isError).toBe(true);
-    expect(takeoverOf(result.details)?.status).toBe("expired");
+    expect(result.text).toBe(
+      "The owner has not handed the computer back yet. Tell them what you need and stop here.",
+    );
+    expect(result.details).toEqual({ takeover: { status: "expired", reason: "Pay the invoice" } });
     void toolkit;
+  });
+
+  it("refuses a takeover in a scheduled run, where nobody can take over", async () => {
+    const { fake, toolkit } = setup();
+    const details: unknown[] = [];
+    unattended = true;
+    try {
+      const refused = await run(
+        toolkit,
+        "computer_request_takeover",
+        { reason: "Sign in" },
+        "4242",
+        details,
+      );
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toBe(
+        "Nobody can take over the computer here: this is a scheduled routine run. Finish without it and say what was needed.",
+      );
+      expect(refused.details).toEqual({ approval: "refused" });
+      expect(details).toEqual([]);
+      expect(fake.interrupts).toEqual([]);
+    } finally {
+      unattended = false;
+    }
   });
 
   it("relaunches a dead desktop for a read, but never repeats an action on a new one", async () => {
