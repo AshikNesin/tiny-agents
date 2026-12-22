@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -168,6 +169,10 @@ private fun WorkLineRow(line: WorkLine, steps: List<ToolCall>, thought: String?,
             AppIcon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = muted, size = Dims.iconSmall)
             if (lastShot != null) ToolShot(lastShot, actions)
         }
+        if (steps.isEmpty() && thought != null) {
+            ThoughtText(thought, open)
+            return@Column
+        }
         AnimatedVisibility(open) {
             Column(
                 Modifier
@@ -196,9 +201,19 @@ private fun ThoughtRow(text: String, live: Boolean) {
             Text(if (live) "Thinking…" else "Thought", style = MaterialTheme.typography.bodySmall, color = muted)
             AppIcon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = muted, size = Dims.iconSmall)
         }
-        AnimatedVisibility(open) {
-            Text(text.trim(), style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(bottom = S.xs))
-        }
+        ThoughtText(text, open)
+    }
+}
+
+@Composable
+private fun ColumnScope.ThoughtText(text: String, open: Boolean) {
+    AnimatedVisibility(open) {
+        Text(
+            text.trim(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = S.xs),
+        )
     }
 }
 

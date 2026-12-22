@@ -1,6 +1,6 @@
 {
   "name": "groot-mobile",
-  "version": "0.33.19",
+  "version": "0.33.20",
   "private": true,
   "description": "Minimal native Android + iOS boilerplate with groot-style sync.",
   "type": "module",
