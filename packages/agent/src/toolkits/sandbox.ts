@@ -21,7 +21,6 @@ import {
   applyTextEdit,
   DEFAULT_READ_LINES,
   execCapped,
-  fail,
   fenceOutput,
   OUTPUT_CHARS,
   sandboxHint,
@@ -38,6 +37,7 @@ import {
   type IntendedUse,
   type IntendedUses,
 } from "./vault";
+import { fail, ok } from "./result";
 
 export interface SandboxToolkitOptions {
   connection?: SandboxConnection;
@@ -265,10 +265,10 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
               details: { exitCode, logPath: snap.logPath },
             };
           }
-          return {
-            output: [{ type: "text", text: note.note ? `${note.note}\n${body}`.trim() : body }],
-            details: { exitCode, logPath: snap.logPath },
-          };
+          return ok(note.note ? `${note.note}\n${body}`.trim() : body, {
+            exitCode,
+            logPath: snap.logPath,
+          });
         }
 
         const run = (allow: EgressEntry[] | undefined, secretEnv?: string[], stdin?: string) => {
@@ -325,10 +325,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
           const note = annotateExit(result.exitCode, args.command);
           const body = fenceOutput(result.output);
           if (note.benign) {
-            return {
-              output: [{ type: "text", text: `${note.note}\n${body}`.trim() }],
-              details: { exitCode: result.exitCode },
-            };
+            return ok(`${note.note}\n${body}`.trim(), { exitCode: result.exitCode });
           }
           return {
             output: [
@@ -341,10 +338,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
             details: { exitCode: result.exitCode },
           };
         }
-        return {
-          output: [{ type: "text", text: fenceOutput(result.output) }],
-          details: { exitCode: result.exitCode },
-        };
+        return ok(fenceOutput(result.output), { exitCode: result.exitCode });
       } catch (error) {
         return fail(error instanceof VaultError ? safeMessage(error) : message(error));
       }
@@ -375,8 +369,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
         }
         if (args.action === "list") {
           const items = processes.list();
-          if (items.length === 0)
-            return { output: [{ type: "text", text: "No background tasks." }] };
+          if (items.length === 0) return ok("No background tasks.");
           const lines: string[] = [];
           for (const item of items) {
             const current = await processes.probe(conn, item.taskId);
@@ -384,7 +377,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
               `${current.taskId}  ${current.status}${current.exitCode !== undefined ? `(${current.exitCode})` : ""}  pid=${current.pid}  log=${current.logPath}  ${current.command.slice(0, 80)}`,
             );
           }
-          return { output: [{ type: "text", text: lines.join("\n") }] };
+          return ok(lines.join("\n"));
         }
         if (args.action === "kill") {
           const text = await processes.kill(conn, {
@@ -469,10 +462,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
                 maxOutputChars,
               )
             : text;
-        return {
-          output: [{ type: "text", text: sliced }],
-          details: { truncated: file.truncated },
-        };
+        return ok(sliced, { truncated: file.truncated });
       } catch (error) {
         return fail(message(error));
       }
@@ -522,7 +512,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
           await conn.exec(`mkdir -p -- ${shQuote(parent)}`, { timeoutMs: 15_000, maxBytes: 1024 });
         }
         await conn.writeFile(args.path, args.content);
-        return { output: [{ type: "text", text: `Wrote ${args.path}` }] };
+        return ok(`Wrote ${args.path}`);
       } catch (error) {
         return fail(message(error));
       }

@@ -16,13 +16,10 @@ import { z } from "zod";
 import { notifyEach } from "@tiny-agents/std";
 import { parseStored, toJson } from "./durable-json";
 import { isUnattendedConversation } from "./policy";
+import { fail } from "./toolkits/result";
 
 export function refuseUnattended(message: string): ToolExecutionResult {
-  return {
-    output: [{ type: "text", text: message }],
-    isError: true,
-    details: { approval: "refused" },
-  };
+  return fail(message, { approval: "refused" });
 }
 
 export async function unattendedOnce(

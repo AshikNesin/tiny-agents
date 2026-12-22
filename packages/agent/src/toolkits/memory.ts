@@ -2,6 +2,7 @@ import { Type } from "typebox";
 import { section } from "@earendil-works/pi-durable";
 import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
+import { ok, fail } from "./result";
 
 export const MEMORY_PAGE_LIMITS = {
   userMd: 1_800,
@@ -160,17 +161,17 @@ export function createMemoryCapability(store: MemoryStore): Capability {
       const result = await readPage?.(Number(api.conversationId), args.path);
       if (!result || result.status === "disabled") return disabled();
       if (result.status === "not_found") {
-        return { output: [{ type: "text", text: `No memory page at ${result.path}.` }] };
+        return ok(`No memory page at ${result.path}.`);
       }
       if (result.status === "list") {
         if (result.pages.length === 0) {
-          return { output: [{ type: "text", text: "No memory pages saved yet." }] };
+          return ok("No memory pages saved yet.");
         }
         const lines = result.pages.map(
           (p) =>
             `- ${p.path} ${gauge(p.content.length, p.charLimit)}${p.summary ? ` — ${p.summary}` : ""}`,
         );
-        return { output: [{ type: "text", text: lines.join("\n") }] };
+        return ok(lines.join("\n"));
       }
       const p = result.page;
       return {
@@ -204,7 +205,7 @@ export function createMemoryCapability(store: MemoryStore): Capability {
       const result = await writePage?.(Number(api.conversationId), args);
       if (!result || result.status === "disabled") return disabled();
       if (result.status === "invalid_path") {
-        return { output: [{ type: "text", text: result.message }], isError: true };
+        return fail(result.message);
       }
       if (result.status === "over_budget") {
         return {
@@ -246,18 +247,15 @@ export function createMemoryCapability(store: MemoryStore): Capability {
       const result = await searchPages?.(Number(api.conversationId), args);
       if (!result || result.status === "disabled") return disabled();
       if (result.status === "vague") {
-        return {
-          output: [{ type: "text", text: "Too vague: pass distinctive keywords." }],
-          isError: true,
-        };
+        return fail("Too vague: pass distinctive keywords.");
       }
       if (result.hits.length === 0) {
-        return { output: [{ type: "text", text: "No memory pages matched." }] };
+        return ok("No memory pages matched.");
       }
       const blocks = result.hits.map(
         (h) => `## ${h.path}${h.summary ? ` — ${h.summary}` : ""}\n${h.excerpt}`,
       );
-      return { output: [{ type: "text", text: blocks.join("\n\n") }] };
+      return ok(blocks.join("\n\n"));
     },
   });
 
@@ -278,9 +276,9 @@ export function createMemoryCapability(store: MemoryStore): Capability {
       const result = await deletePage?.(Number(api.conversationId), args);
       if (!result || result.status === "disabled") return disabled();
       if (result.status === "not_found") {
-        return { output: [{ type: "text", text: `No memory page at ${result.path}.` }] };
+        return ok(`No memory page at ${result.path}.`);
       }
-      return { output: [{ type: "text", text: `Removed ${result.path}.` }] };
+      return ok(`Removed ${result.path}.`);
     },
   });
 

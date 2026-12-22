@@ -32,6 +32,7 @@ import { secretRedactor } from "./redact";
 import { finishedToolRow, liveToolRow, type ToolCallRow } from "./tool-call-row";
 import type { ConversationRef } from "./types";
 import { errorText } from "./tool-text";
+import { fail } from "./toolkits/result";
 
 const ctx: Context = BACKGROUND_CONTEXT;
 
@@ -250,10 +251,7 @@ function toolApi(options: {
 }
 
 function unavailable(name: string): ToolExecutionResult {
-  return {
-    output: [{ type: "text", text: `${name} is not available on this harness.` }],
-    isError: true,
-  };
+  return fail(`${name} is not available on this harness.`);
 }
 
 function resultText(result: ToolExecutionResult): string {

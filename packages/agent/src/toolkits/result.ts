@@ -1,8 +1,16 @@
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 
-export const ok = (text: string): ToolExecutionResult => ({ output: [{ type: "text", text }] });
+type Details = NonNullable<ToolExecutionResult["details"]>;
 
-export const fail = (text: string): ToolExecutionResult => ({
+const withDetails = (details: Details | undefined) => (details === undefined ? {} : { details });
+
+export const ok = (text: string, details?: Details): ToolExecutionResult => ({
+  output: [{ type: "text", text }],
+  ...withDetails(details),
+});
+
+export const fail = (text: string, details?: Details): ToolExecutionResult => ({
   output: [{ type: "text", text }],
   isError: true,
+  ...withDetails(details),
 });

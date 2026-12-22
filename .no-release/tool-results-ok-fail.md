@@ -1,0 +1,1 @@
+Tool results that are one line of text are now built by `ok` and `fail` in `packages/agent/src/toolkits/result.ts`, which also take the result's details. The gate, the approvals and the computer toolkit lose their own copies of the same helper.

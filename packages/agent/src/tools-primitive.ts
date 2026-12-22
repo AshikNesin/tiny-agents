@@ -20,6 +20,7 @@ import type { Capability, CapabilityInfo } from "./capabilities";
 import { withIntent } from "./intent";
 import { errorText } from "./tool-text";
 import { CALL_TOOL_NAME } from "./wire";
+import { fail, ok } from "./toolkits/result";
 
 export { CALL_TOOL_NAME };
 
@@ -247,10 +248,7 @@ export function createToolsCapability(options: ToolsCapabilityOptions = {}): Cap
         ...(Array.isArray(args.queries) ? args.queries : []),
       ];
       if (queries.length === 0) {
-        return {
-          output: [{ type: "text", text: "Provide query or queries to search available tools." }],
-          isError: true,
-        };
+        return fail("Provide query or queries to search available tools.");
       }
       const agent = await api.agent(context);
       const namespaces = namespacesOf(agent.extensions);
@@ -263,10 +261,7 @@ export function createToolsCapability(options: ToolsCapabilityOptions = {}): Cap
       const limit = Math.min(Math.max(args.limit ?? DEFAULT_FIND_LIMIT, 1), MAX_FIND_LIMIT);
       const matches = rankTools(candidates, namespaces, queries, limit);
       if (matches.length === 0) {
-        return {
-          output: [{ type: "text", text: "No matching tools found." }],
-          details: { matches: [] },
-        };
+        return ok("No matching tools found.", { matches: [] });
       }
       let inlined = 0;
       const blocks: string[] = [];
@@ -368,10 +363,7 @@ export function createToolsCapability(options: ToolsCapabilityOptions = {}): Cap
       const callable = agent.callable.filter((t) => !PI_ONLY_TOOL_NAMES.has(t.name));
       const resolved = resolveTarget(requested, callable);
       if (!resolved.tool) {
-        return {
-          output: [{ type: "text", text: resolved.error ?? `Unknown tool "${requested}".` }],
-          isError: true,
-        };
+        return fail(resolved.error ?? `Unknown tool "${requested}".`);
       }
       const rawParams = envelope.arguments;
       if (
@@ -379,10 +371,7 @@ export function createToolsCapability(options: ToolsCapabilityOptions = {}): Cap
         rawParams !== null &&
         (typeof rawParams !== "object" || Array.isArray(rawParams))
       ) {
-        return {
-          output: [{ type: "text", text: "call_tool arguments must be a JSON object." }],
-          isError: true,
-        };
+        return fail("call_tool arguments must be a JSON object.");
       }
       try {
         const result = await api.executeTool(
@@ -393,10 +382,7 @@ export function createToolsCapability(options: ToolsCapabilityOptions = {}): Cap
         return nestedToResult(result);
       } catch (error) {
         if (context.abortSignal?.aborted) throw error;
-        return {
-          output: [{ type: "text", text: `${resolved.tool.name}: ${errorText(error)}` }],
-          isError: true,
-        };
+        return fail(`${resolved.tool.name}: ${errorText(error)}`);
       }
     },
   });

@@ -23,6 +23,7 @@ import {
   unattendedOnce,
   type WaitTracker,
 } from "../waiting";
+import { ok } from "./result";
 
 const ASK_OWNER = "ask_owner";
 
@@ -248,16 +249,14 @@ export function createQuestionsCapability(tracker: WaitTracker): Capability {
       if (isParked(doc)) return doc;
       const questions = storedQuestions(doc);
       if (doc.status === "dismissed") {
-        return {
-          output: [{ type: "text", text: DISMISSED }],
-          details: { question: "dismissed", questions: toJson(questions) },
-        };
+        return ok(DISMISSED, { question: "dismissed", questions: toJson(questions) });
       }
       const answers = parseStored("tiny.questions.answers", doc.answers, ownerAnswers);
-      return {
-        output: [{ type: "text", text: formatAnswers(questions, answers, doc.answeredBy) }],
-        details: { question: "answered", questions: toJson(questions), answers: toJson(answers) },
-      };
+      return ok(formatAnswers(questions, answers, doc.answeredBy), {
+        question: "answered",
+        questions: toJson(questions),
+        answers: toJson(answers),
+      });
     },
     cancel: async (_args, api) => {
       tracker.remove(Number(api.conversationId), Number(api.taskId));

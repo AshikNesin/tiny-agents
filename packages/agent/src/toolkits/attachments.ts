@@ -5,7 +5,7 @@ import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import { ambiguousAlternation } from "./attachments-regex";
 import { shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
-import { fail } from "./result";
+import { fail, ok } from "./result";
 import { errorText } from "../tool-text";
 
 export type AttachmentStatus = "none" | "pending" | "ready" | "failed" | "unsupported";
@@ -199,12 +199,8 @@ export function createAttachmentsToolkit(
     replay: "safe",
     execute: async (_args, api) => {
       const items = await store.list(Number(api.conversationId));
-      if (items.length === 0)
-        return { output: [{ type: "text", text: "No attachments in this chat." }] };
-      return {
-        output: [{ type: "text", text: items.map((item) => `- ${describe(item)}`).join("\n") }],
-        details: { count: items.length },
-      };
+      if (items.length === 0) return ok("No attachments in this chat.");
+      return ok(items.map((item) => `- ${describe(item)}`).join("\n"), { count: items.length });
     },
   });
 
@@ -375,10 +371,7 @@ export function createAttachmentsToolkit(
         for (const page of content.pages) scan(page.label, page.text.split("\n"));
       }
       if (total === 0) {
-        return {
-          output: [{ type: "text", text: `No matches for "${args.query}" in ${summary.name}.` }],
-          details: { hits: 0 },
-        };
+        return ok(`No matches for "${args.query}" in ${summary.name}.`, { hits: 0 });
       }
       return {
         output: [

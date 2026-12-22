@@ -12,7 +12,7 @@ import { computerDesktop, type ComputerToolkitOptions } from "./computer-desktop
 import { normalizeKeys } from "./computer-keys";
 import { fillSecretTool } from "./computer-secret";
 import { takeoverTool } from "./computer-takeover";
-import { fail } from "./result";
+import { fail, ok } from "./result";
 import { truncated } from "../tool-text";
 
 export { createComputerSessions, type ComputerSessions } from "@tiny-agents/sandbox/computer";
@@ -311,8 +311,6 @@ function describeOutcome(outcome: AxOutcome, total: number): string {
   return lines.join("\n");
 }
 
-const text = (value: string): ToolExecutionResult => ({ output: [{ type: "text", text: value }] });
-
 export function createComputerToolkit(options: ComputerToolkitOptions = {}): Capability {
   const desktop = computerDesktop(options);
   const { sessions, width, height, unavailable, describe, image, read, act, frameBlocks } = desktop;
@@ -367,16 +365,16 @@ export function createComputerToolkit(options: ComputerToolkitOptions = {}): Cap
               ...(args.max ? { max: args.max } : {}),
               ...(args.op === "windows" ? { windowsOnly: true } : {}),
             });
-            if (seen.nodes === 0) return text("No windows are open.");
+            if (seen.nodes === 0) return ok("No windows are open.");
             const more = seen.truncated
               ? "\n… more elements than fit. Observe one window (window: wN) to see the rest."
               : "";
-            return text(seen.text + more);
+            return ok(seen.text + more);
           });
         case "apps":
           return reading(conversation, async (live) => {
             const apps = await live.desktop.listApps();
-            return text(
+            return ok(
               apps.length
                 ? apps.map((a) => `${a.id} — ${a.name}`).join("\n")
                 : "No applications found. Install one with exec (sudo apt install …).",
@@ -387,11 +385,11 @@ export function createComputerToolkit(options: ComputerToolkitOptions = {}): Cap
             const value = args.text;
             return act(conversation, async (live) => {
               await live.desktop.clipboardSet(value);
-              return text(`Put ${[...value].length} characters on the clipboard.`);
+              return ok(`Put ${[...value].length} characters on the clipboard.`);
             });
           }
           return reading(conversation, async (live) =>
-            text(truncated(await live.desktop.clipboardGet(), 20_000) || "The clipboard is empty."),
+            ok(truncated(await live.desktop.clipboardGet(), 20_000) || "The clipboard is empty."),
           );
         case "act": {
           let checked: Checked<AxAction>;

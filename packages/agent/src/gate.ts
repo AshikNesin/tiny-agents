@@ -37,6 +37,7 @@ import {
   type WaitInfo,
   type WaitTracker,
 } from "./waiting";
+import { fail } from "./toolkits/result";
 
 export interface GateCall {
   readonly name: string;
@@ -105,8 +106,6 @@ function ownerOnlyRefusal(name: string): string {
     `Ask the owner to do it from one of their own chats.`
   );
 }
-
-const text = (value: string) => [{ type: "text" as const, text: value }];
 
 const noStore: GateStore = {
   decide: async (_conversation, taskId) => {
@@ -181,33 +180,27 @@ export class ToolGate {
     const resumed = resumedInner(api.checkpoint);
     const overBudget = await this.#overBudget(asked);
     if (overBudget) {
-      return {
-        output: text(budgetRefusal(name, overBudget.used, overBudget.budget)),
-        isError: true,
-        details: { budget: { used: overBudget.used, limit: overBudget.budget } },
-      };
+      return fail(budgetRefusal(name, overBudget.used, overBudget.budget), {
+        budget: { used: overBudget.used, limit: overBudget.budget },
+      });
     }
     if (await this.#overRunCap(asked)) {
-      return {
-        output: text(runCapRefusal(name)),
-        isError: true,
-        details: { runCap: { limit: RUN_TOOL_CALL_LIMIT } },
-      };
+      return fail(runCapRefusal(name), { runCap: { limit: RUN_TOOL_CALL_LIMIT } });
     }
     if (asked.ownerOnly && !(await this.#ownerTurn(asked))) {
-      return { output: text(ownerOnlyRefusal(name)), isError: true, details: { refused: true } };
+      return fail(ownerOnlyRefusal(name), { refused: true });
     }
     const toolHooks = this.#toolHooks();
     const view = { name, args: asked.args, conversationId: Number(api.conversationId) };
     const before = await toolHooksBefore(toolHooks, view, api, context, this.#report);
     if (before.deny) {
-      return { output: text(before.deny), isError: true, details: { refused: true } };
+      return fail(before.deny, { refused: true });
     }
     const call = "args" in before ? { ...asked, args: before.args } : asked;
     const { args } = call;
     const plan = hooks ? await planOnce(call, hooks) : undefined;
     if (plan?.refuse) {
-      return { output: text(plan.refuse), isError: true, details: { refused: true } };
+      return fail(plan.refuse, { refused: true });
     }
     const ask = await api.memo(
       "gate:ask",
@@ -249,15 +242,11 @@ export class ToolGate {
     const effect = resumed ? `gate:effect:${resumed.parks}` : "gate:effect";
     if (!replaySafe) {
       if (await api.memo<boolean>(effect, context)) {
-        return {
-          output: text(`Tool ${name} was interrupted by a restart and may have partially run.`),
-          isError: true,
-          details: {
-            interrupted: true,
-            ...(ask ? { approval: yoloed ? "yolo" : auto ? "auto" : "approved" } : {}),
-            ...(waitedMs !== undefined ? { waitedMs } : {}),
-          },
-        };
+        return fail(`Tool ${name} was interrupted by a restart and may have partially run.`, {
+          interrupted: true,
+          ...(ask ? { approval: yoloed ? "yolo" : auto ? "auto" : "approved" } : {}),
+          ...(waitedMs !== undefined ? { waitedMs } : {}),
+        });
       }
       await api.memo(effect, true, context);
     }
