@@ -7,6 +7,7 @@ import { createCodeToolkit } from "../../../packages/agent/src/toolkits/code";
 import { createSandboxToolkit } from "../../../packages/agent/src/toolkits/sandbox";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "../../../packages/agent/src/testing";
 import {
+  botReleases,
   bots,
   db,
   handoffRuns,
@@ -18,7 +19,9 @@ import {
 } from "../../../apps/web/src/server/db";
 import { app as appRoot } from "../../../apps/web/src/server/app-root";
 import { botChannel } from "../../../apps/web/src/server/api/bots/bots.channel";
+import { settleBotReleases } from "../../../apps/web/src/server/api/bots/bot-resources";
 import { submitToBot } from "../../../apps/web/src/server/api/bots/bots.conversation";
+import { deleteBot } from "../../../apps/web/src/server/api/bots/bots.service";
 import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import { coreOptionDef, saveSetting } from "../../../apps/web/src/server/api/options/options";
 import { codeStore, viewHandoff } from "../../../apps/web/src/server/api/t3code/handoffs.service";
@@ -525,6 +528,36 @@ describe("a sandbox run", () => {
     expect(sandbox.ran(CHECK)).toEqual([]);
     expect(sandbox.ran(COMMIT)).toEqual([]);
     expect(sandbox.ran(PULL_CREATE)).toEqual([]);
+  }, 30_000);
+
+  it("ends with its bot: deleting the bot aborts the run and removes its checkout", async () => {
+    worker();
+    let started = false;
+    runTurn = (_context, request) => {
+      started = true;
+      return new Promise((_resolve, reject) =>
+        request?.signal?.addEventListener("abort", () => reject(new Error("aborted"))),
+      );
+    };
+    chatTurn = codeOnce({ ...CODE_ARGS, where: "sandbox" });
+    const bot = await seedBot();
+    await ask(bot);
+    await approve(bot);
+    const handoff = await until(() => db.query.handoffs.findFirst(), "the hand-off");
+    const run = await runConversation(handoff.id);
+    await until(() => started, "the run to start");
+
+    await deleteBot(bot.id, runtime);
+    await settleBotReleases();
+
+    await until(async () => !(await runtime.readChat(run)).busy, "the run to stop");
+    for (const made of workers) await made.settled();
+    expect(sandbox.ran(/worktree remove/).map((ran) => ran.command.includes(handoff.id))).toEqual([
+      true,
+    ]);
+    expect(sandbox.ran(COMMIT)).toEqual([]);
+    expect(sandbox.ran(PULL_CREATE)).toEqual([]);
+    expect(await db.select().from(botReleases)).toEqual([]);
   }, 30_000);
 
   it("aborts a run past its wall-clock limit and finishes with what is there", async () => {

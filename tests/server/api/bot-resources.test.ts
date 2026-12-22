@@ -8,7 +8,9 @@ import * as schema from "../../../apps/web/src/server/db";
 import {
   db,
   botReleases,
+  handoffs,
   notificationLog,
+  sandboxRuns,
   skillRevisions,
   skills,
   uploads,
@@ -25,6 +27,11 @@ import { conversationRef } from "../../../apps/web/src/server/api/bots/bots.conv
 import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
 import { holdLiveAccess } from "../../../apps/web/src/server/api/people/live-access";
+import { app as appRoot } from "../../../apps/web/src/server/app-root";
+import { botChannel } from "../../../apps/web/src/server/api/bots/bots.channel";
+import { startSandboxWorker } from "../../../apps/web/src/server/api/t3code/handoffs.sandbox";
+import { fakeGitHub } from "../t3code/fake-github";
+import { fakeSandbox } from "../t3code/fake-sandbox";
 import {
   createBrowserSessions,
   type BrowserSession,
@@ -355,6 +362,49 @@ const seeds: Record<SeededKind, (world: World) => Promise<Check>> = {
       expect(await db.$count(uploads, eq(uploads.botId, bot.id))).toBe(1);
     };
   },
+  async codingRuns({ bot, other, rt, spied }) {
+    const sandbox = fakeSandbox();
+    appRoot().t3code.sandbox = startSandboxWorker({
+      runtime: rt,
+      channel: botChannel(rt),
+      connection: () => sandbox.connection,
+      github: fakeGitHub().reader,
+    });
+    const conversation = String(
+      await rt.createConversation({ modelId: bot.modelId ?? "test-model", systemPrompt: "" }),
+    );
+    const run = (id: string, botId: string, more: { removedAt?: Date } = {}) =>
+      db.transaction((tx) => {
+        tx.insert(handoffs)
+          .values({
+            id,
+            botId,
+            idempotencyKey: id,
+            title: "Fix the cart",
+            brief: "Goal: fix the cart",
+            status: "running",
+            repo: "acme/shop",
+            worker: "sandbox",
+          })
+          .run();
+        tx.insert(sandboxRuns)
+          .values({ handoffId: id, branch: `ta/${id}`, phase: "working", ...more })
+          .run();
+      });
+    run("code-mine", bot.id);
+    run("code-tidied", bot.id, { removedAt: new Date() });
+    run("code-theirs", other.id);
+    await db
+      .update(sandboxRuns)
+      .set({ conversationId: conversation })
+      .where(eq(sandboxRuns.handoffId, "code-mine"));
+    return async () => {
+      expect(spied.abort).toHaveBeenCalledWith(conversationRef(conversation));
+      const removed = sandbox.ran(/worktree remove/).map((ran) => ran.command);
+      expect(removed).toHaveLength(1);
+      expect(removed[0]).toContain("code-mine");
+    };
+  },
   async liveAccess({ bot, other }) {
     const closed = vi.fn();
     const otherClosed = vi.fn();
@@ -416,6 +466,7 @@ describe("deleting a bot", () => {
     await world.computer.closeAll();
     setBrowserSessionsForTests(undefined);
     setComputerSessionsForTests(undefined);
+    appRoot().t3code.sandbox = undefined;
     await closeAppRuntime();
     await resetAppTables();
   });

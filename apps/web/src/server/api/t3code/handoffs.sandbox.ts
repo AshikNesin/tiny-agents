@@ -82,6 +82,11 @@ export interface SandboxWorkerDeps {
   workLimitMs?: number;
 }
 
+interface SandboxCheckout {
+  handoffId: string;
+  repo: string;
+}
+
 export interface SandboxWorker {
   ready(): boolean;
   begin(handoffId: string): void;
@@ -89,6 +94,7 @@ export interface SandboxWorker {
   turnEnded(conversationId: number): Promise<void>;
   send(handoff: HandoffRow, message: string, key: string): Promise<{ error: string } | undefined>;
   stop(handoff: HandoffRow): Promise<boolean>;
+  discard(checkout: SandboxCheckout): Promise<void>;
   sweep(): Promise<void>;
   settled(): Promise<void>;
 }
@@ -542,6 +548,16 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
           );
       }
       return true;
+    },
+
+    async discard({ handoffId, repo }) {
+      await chains.get(handoffId);
+      const ref = repoRef(repo);
+      if (!ref) return;
+      const connection = deps.connection();
+      if (!connection) throw new Error(`Checkout ${handoffId} not removed: no sandbox connection.`);
+      const removed = await sh(connection, removeScript(ref, handoffId), GIT_TIMEOUT_MS);
+      if (removed.code !== 0) throw new Error(failure(`Removing checkout ${handoffId}`, removed));
     },
 
     async sweep() {

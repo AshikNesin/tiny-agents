@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
@@ -31,6 +31,7 @@ import {
   assistants,
   botCheckins,
   botSelfStarts,
+  sandboxRuns,
 } from "../../db";
 import { revokeLiveAccess } from "../people/live-access";
 import { forgetBotInVault } from "../vault/vault.admin.service";
@@ -45,6 +46,7 @@ import {
 import { retireConversation } from "./chats.history";
 import { computerProfileForBot, computerSetupHint, getComputerSessions } from "./computer.sessions";
 import { sandboxConfigured } from "../sandbox/sandbox-host";
+import { sandboxWorker } from "../t3code/handoffs.worker";
 import { app } from "../../app-root";
 import { pluginBotBrowserPlaces } from "../../plugins";
 
@@ -200,6 +202,43 @@ export const BOT_RESOURCES = {
     },
     release: async (_botId, conversations, { rt }) => {
       await Promise.all(conversations.map((conversation) => retireConversation(rt, conversation)));
+    },
+  }),
+  codingRuns: released({
+    background: true,
+    capture: {
+      shape: z.array(
+        z.object({
+          handoffId: z.string(),
+          repo: z.string().nullable(),
+          conversationId: z.string().nullable(),
+        }),
+      ),
+      read: (bot) =>
+        db
+          .select({
+            handoffId: handoffs.id,
+            repo: handoffs.repo,
+            conversationId: sandboxRuns.conversationId,
+          })
+          .from(sandboxRuns)
+          .innerJoin(handoffs, eq(handoffs.id, sandboxRuns.handoffId))
+          .where(and(eq(handoffs.botId, bot.id), isNull(sandboxRuns.removedAt))),
+    },
+    release: async (_botId, runs, { rt }) => {
+      await Promise.all(
+        runs.map(async ({ conversationId }) => {
+          if (conversationId) await retireConversation(rt, conversationId);
+        }),
+      );
+      const checkouts = runs.flatMap(({ handoffId, repo }) => (repo ? [{ handoffId, repo }] : []));
+      if (checkouts.length === 0) return;
+      const worker = sandboxWorker();
+      if (worker) {
+        for (const checkout of checkouts) await worker.discard(checkout);
+        return;
+      }
+      if (sandboxConfigured()) throw new Error("Checkouts not removed: the sandbox worker is off.");
     },
   }),
   notificationLog: retained("the record of notifications sent outlives the bot they were about", [
