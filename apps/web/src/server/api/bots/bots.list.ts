@@ -1,3 +1,4 @@
+import { oneLine } from "@tiny-agents/std";
 import { desc, eq } from "drizzle-orm";
 import { isSkipReply, type AgentRuntime, type AttachmentRef } from "@tiny-agents/agent";
 import { stripPeerEnvelope } from "@tiny-agents/agent/peer-envelope";
@@ -48,7 +49,7 @@ function toListEntry(
 }
 
 export function previewText(text: string, attachments?: AttachmentRef[]): string {
-  const trimmed = stripPeerEnvelope(text).replace(/\s+/g, " ").trim();
+  const trimmed = oneLine(stripPeerEnvelope(text));
   if (trimmed) return trimmed.slice(0, PREVIEW_CHARS);
   if (!attachments?.length) return "";
   const first = attachments[0];

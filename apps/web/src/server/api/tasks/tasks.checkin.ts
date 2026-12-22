@@ -1,3 +1,4 @@
+import { clip } from "@tiny-agents/std";
 import { eq, isNotNull } from "drizzle-orm";
 import { createNamespaceKv } from "@groot/core/kv";
 import { logger } from "@groot/core/logger";
@@ -74,9 +75,6 @@ interface CheckinBot {
   conversationId: string;
   autonomy: Exclude<Autonomy, "ask">;
 }
-
-const clip = (text: string, chars: number) =>
-  text.length > chars ? `${text.slice(0, chars - 1).trimEnd()}…` : text;
 
 function lineOf(message: ChatMessage): ExchangeLine | undefined {
   if (message.quiet || message.peer) return undefined;

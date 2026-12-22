@@ -1,3 +1,4 @@
+import { clip } from "@tiny-agents/std";
 import { eq, inArray } from "drizzle-orm";
 import type { CodeRoute, CodeStore, CodeTaskRecord } from "@tiny-agents/agent";
 import { T3Refused } from "@tiny-agents/t3code";
@@ -35,7 +36,7 @@ function titleOf(brief: string): string {
       .split("\n")
       .map((text) => text.replace(/^Goal:\s*/, "").trim())
       .find(Boolean) ?? "Coding task";
-  return line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1).trimEnd()}…` : line;
+  return clip(line, TITLE_MAX);
 }
 
 const NO_REPO =

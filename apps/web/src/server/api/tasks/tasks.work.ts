@@ -1,3 +1,4 @@
+import { clip } from "@tiny-agents/std";
 import { desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
@@ -534,8 +535,7 @@ async function postReport(
   messageId: string,
   text: string,
 ): Promise<void> {
-  const report =
-    text.length > REPORT_CHARS ? `${text.slice(0, REPORT_CHARS - 1).trimEnd()}…` : text;
+  const report = clip(text, REPORT_CHARS);
   try {
     await host.channel.post({
       botId: task.botId,

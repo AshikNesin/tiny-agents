@@ -1,3 +1,4 @@
+import { oneLine } from "@tiny-agents/std";
 import { Type } from "typebox";
 import type { JsonObject } from "@earendil-works/pi-durable";
 import { tool } from "../toolkit";
@@ -38,7 +39,7 @@ export function takeoverTool(desktop: ComputerDesktop, options: ComputerToolkitO
       const conversation = Number(api.conversationId);
       const task = Number(api.taskId);
       const profile = await profileOf(conversation);
-      const reason = args.reason.replace(/\s+/g, " ").trim();
+      const reason = oneLine(args.reason);
       await api.details({ takeover: { status: "pending", reason } } as JsonObject, context);
       tracker?.add(conversation, task, {
         tool: "computer_request_takeover",

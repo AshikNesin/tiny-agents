@@ -1,3 +1,4 @@
+import { oneLine } from "@tiny-agents/std";
 import { useEffect, useState, type ReactNode } from "react";
 import { Brain, ChevronRightIcon } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@groot/ui/collapsible";
@@ -32,10 +33,6 @@ function useNow(ticking: boolean): number {
   return now;
 }
 
-function thoughtPreview(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
-
 function ThoughtRow({
   text,
   running,
@@ -48,7 +45,7 @@ function ThoughtRow({
   testId?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const preview = thoughtPreview(text);
+  const preview = oneLine(text);
   const heading = running ? "Thinking…" : "Thought";
   return (
     <TraceCollapsible open={open} onOpenChange={setOpen} data-testid={testId}>

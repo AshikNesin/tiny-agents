@@ -1,0 +1,1 @@
+Internal refactor: `oneLine` and `clip` in `packages/std/src/index.ts` replace the copies of "collapse to one line" and "cut with an ellipsis" in the tasks, chats, artifacts, routines and hand-off code, the tool row and the agent package. Only copies with exactly this rule moved. No behaviour change.

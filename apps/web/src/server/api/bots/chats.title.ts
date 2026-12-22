@@ -1,3 +1,4 @@
+import { oneLine } from "@tiny-agents/std";
 import { eq } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
 import { stripAttachmentNotes } from "@tiny-agents/agent";
@@ -15,10 +16,6 @@ export interface TitleMessage {
   role: string;
   text: string;
   status?: string;
-}
-
-function oneLine(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
 }
 
 export function firstMessageTitle(messages: ReadonlyArray<TitleMessage>): string | null {

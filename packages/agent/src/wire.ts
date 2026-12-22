@@ -1,3 +1,4 @@
+import { oneLine } from "@tiny-agents/std";
 import type { ChatMessage } from "./types";
 
 export const SKIP_REPLY = "[skip]";
@@ -52,5 +53,5 @@ export function statedIntent(call: {
 }): string | null {
   const intent = gatedCall(call).args[INTENT_ARG];
   if (typeof intent !== "string") return null;
-  return intent.replace(/\s+/g, " ").trim().slice(0, MAX_INTENT_LENGTH) || null;
+  return oneLine(intent).slice(0, MAX_INTENT_LENGTH) || null;
 }

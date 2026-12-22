@@ -1,3 +1,4 @@
+import { oneLine as collapse } from "@tiny-agents/std";
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "./chat-types";
 import { formatDuration } from "./format";
@@ -53,7 +54,7 @@ const CODE_KEYS = new Set(["command", "cmd", "code", "script"]);
 
 function oneLine(value: string, cap = SUMMARY_CAP): string {
   const lines = value.trim().split(/\r?\n/);
-  let text = lines[0].replace(/\s+/g, " ").trim();
+  let text = collapse(lines[0]);
   let cut = lines.length > 1;
   if (text.length > cap) {
     text = text.slice(0, cap).trimEnd();

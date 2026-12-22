@@ -1,3 +1,4 @@
+import { oneLine } from "@tiny-agents/std";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MessageSquareText } from "lucide-react";
@@ -22,7 +23,7 @@ function useSettledQuery(query: string): string {
 }
 
 function excerpt(text: string, query: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = oneLine(text);
   const word = query.toLowerCase().split(/\s+/).find(Boolean) ?? "";
   const at = Math.max(0, flat.toLowerCase().indexOf(word));
   const start = Math.max(0, Math.min(at - 30, flat.length - EXCERPT_CHARS));
