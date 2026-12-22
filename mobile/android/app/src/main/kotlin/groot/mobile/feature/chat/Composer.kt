@@ -60,6 +60,7 @@ fun Composer(
     held: List<OutboxEntry>,
     onAttach: () -> Unit,
     onRemoveStaged: (String) -> Unit,
+    onRetryStaged: (String) -> Unit,
     onSend: (whenBusy: String) -> Unit,
     onStop: () -> Unit,
     onWithdraw: (String) -> Unit,
@@ -67,6 +68,8 @@ fun Composer(
     mentionCandidates: List<MentionCandidate> = emptyList(),
     onInsertMention: ((MentionToken, Int, MentionCandidate) -> MentionInsert)? = null,
     skills: List<Skill> = emptyList(),
+    stopping: Boolean = false,
+    withdrawing: Set<String> = emptySet(),
 ) {
     var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
     val value = if (field.text == draft) field else TextFieldValue(draft, TextRange(draft.length))
@@ -79,7 +82,7 @@ fun Composer(
     val canSend = enabled && !dictating && (draft.isNotBlank() || staged.any { it.ref != null }) && staged.none { it.uploading }
     val showStop = busy && draft.isBlank() && staged.isEmpty()
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-        for (entry in held) HeldRow(entry, onWithdraw)
+        for (entry in held) HeldRow(entry, withdrawing = entry.requestId in withdrawing, onWithdraw = onWithdraw)
         if (token != null && matches.isNotEmpty() && onInsertMention != null) {
             MentionList(matches, onPick = { chosen ->
                 val result = onInsertMention(token, value.selection.start, chosen)
@@ -105,7 +108,7 @@ fun Composer(
                     Modifier.horizontalScroll(rememberScrollState()).padding(start = S.md, end = S.md, top = S.md),
                     horizontalArrangement = Arrangement.spacedBy(S.sm),
                 ) {
-                    for (upload in staged) StagedChip(upload, onRemove = { onRemoveStaged(upload.id) })
+                    for (upload in staged) StagedChip(upload, onRemove = { onRemoveStaged(upload.id) }, onRetry = { onRetryStaged(upload.id) })
                 }
             }
             Row(
@@ -145,6 +148,7 @@ fun Composer(
                     label = if (showStop) "Stop the reply" else if (busy) "Steer the reply" else "Send",
                     onClick = { if (showStop) onStop() else onSend("steer") },
                     enabled = active,
+                    loading = showStop && stopping,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     background = MaterialTheme.colorScheme.primary.copy(alpha = if (active) 1f else DISABLED_ALPHA),
                     iconSize = Dims.iconSmall,
@@ -213,7 +217,7 @@ private fun SkillList(matches: List<Skill>, onPick: (Skill) -> Unit, onDismiss: 
 }
 
 @Composable
-private fun HeldRow(entry: OutboxEntry, onWithdraw: (String) -> Unit) {
+private fun HeldRow(entry: OutboxEntry, withdrawing: Boolean, onWithdraw: (String) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -237,7 +241,7 @@ private fun HeldRow(entry: OutboxEntry, onWithdraw: (String) -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconBtn(AppIcons.Close, "Cancel this message", onClick = { onWithdraw(entry.requestId) }, iconSize = Dims.iconSmall)
+        IconBtn(AppIcons.Close, "Cancel this message", onClick = { onWithdraw(entry.requestId) }, loading = withdrawing, iconSize = Dims.iconSmall)
     }
 }
 

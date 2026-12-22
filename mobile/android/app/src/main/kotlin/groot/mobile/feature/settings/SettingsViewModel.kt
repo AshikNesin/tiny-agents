@@ -32,7 +32,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val testNote: StateFlow<String?> = _testNote.asStateFlow()
 
     fun sendTestNotification() {
-        _testNote.value = "Sending…"
+        if (_testNote.value == SENDING) return
+        _testNote.value = SENDING
         viewModelScope.launch {
             val failure = runCatching { container.push.sendTest() }.getOrElse { it.message ?: "Couldn't send" }
             _testNote.value = failure ?: "Sent. It should arrive in a few seconds."
@@ -47,7 +48,11 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.themeModeStore.setThemeMode(mode) }
     }
 
+    private val _signingOut = MutableStateFlow(false)
+    val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
+
     fun signOut() {
+        if (!_signingOut.compareAndSet(false, true)) return
         container.scope.launch {
             runCatching { container.push.signOut() }
             runCatching { container.api.logout() }
@@ -68,6 +73,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     companion object {
+        private const val SENDING = "Sending…"
+
         fun factory(container: AppContainer): ViewModelProvider.Factory =
             viewModelFactory { initializer { SettingsViewModel(container) } }
     }

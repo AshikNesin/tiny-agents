@@ -107,6 +107,12 @@ class ShareViewModel(private val container: AppContainer) : ViewModel() {
         _draft.update { it.copy(sending = true) }
         viewModelScope.launch {
             val settled = _draft.first { draft -> draft.staged.none { it.uploading } }
+            val failed = settled.staged.firstOrNull { it.error != null }
+            if (failed != null) {
+                container.notices.show("${failed.file.name} did not upload. Remove it, then send.")
+                _draft.update { it.copy(sending = false) }
+                return@launch
+            }
             val attachments = settled.staged.mapNotNull { it.ref }
             val text = settled.message
             if (text.isEmpty() && attachments.isEmpty()) {

@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import groot.kit.theme.S
 
 @Composable
-internal fun EveryBotRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun EveryBotRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(S.md), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Every bot", style = MaterialTheme.typography.bodyMedium)
@@ -23,6 +23,6 @@ internal fun EveryBotRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }

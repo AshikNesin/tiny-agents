@@ -112,7 +112,7 @@ fun FileChip(name: String, detail: String, onClick: (() -> Unit)?, modifier: Mod
 }
 
 @Composable
-fun StagedChip(upload: StagedUpload, onRemove: () -> Unit) {
+fun StagedChip(upload: StagedUpload, onRemove: () -> Unit, onRetry: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(Dims.fieldRadius))
@@ -137,6 +137,7 @@ fun StagedChip(upload: StagedUpload, onRemove: () -> Unit) {
                 Text(upload.error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (upload.error != null && onRetry != null) IconBtn(AppIcons.Refresh, "Try ${upload.file.name} again", onRetry, iconSize = Dims.iconSmall)
         IconBtn(AppIcons.Close, "Remove ${upload.file.name}", onRemove, iconSize = Dims.iconSmall)
     }
 }

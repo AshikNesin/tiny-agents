@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +79,12 @@ fun AppDrawer(
     now: () -> Long = System::currentTimeMillis,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    val pick: (String) -> Unit = { botId ->
+        query = ""
+        focus.clearFocus()
+        onSelectBot(botId)
+    }
     val searching = query.isNotBlank()
     val needsYou = bots.sorted.filter { it.needsYou }.sortedByDescending { it.lastActivityAt }
     val working = bots.sorted.filter { it.replying && !it.needsYou }.sortedByDescending { it.lastActivityAt }
@@ -116,7 +123,7 @@ fun AppDrawer(
             for ((label, rows) in groups) {
                 item(key = "label-$label") { SectionLabel(label, Modifier.padding(start = S.sm, top = S.xs)) }
                 items(rows, key = { it.id }) { bot ->
-                    BotRow(bot = bot, selected = bot.id == selectedBotId, now = now, onClick = { onSelectBot(bot.id) })
+                    BotRow(bot = bot, selected = bot.id == selectedBotId, now = now, onClick = { pick(bot.id) })
                 }
             }
             if (shown.isNotEmpty()) {
@@ -135,7 +142,7 @@ fun AppDrawer(
                 }
             }
             items(shown, key = { it.id }) { bot ->
-                BotRow(bot = bot, selected = bot.id == selectedBotId, now = now, onClick = { onSelectBot(bot.id) })
+                BotRow(bot = bot, selected = bot.id == selectedBotId, now = now, onClick = { pick(bot.id) })
             }
             if (shown.isEmpty() && groups.isEmpty() && bots.error == null && !bots.loading) {
                 item {

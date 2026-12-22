@@ -43,4 +43,52 @@ class AllowEveryBotTest {
         compose.onNodeWithText("Allow for every bot").performClick()
         assertEquals(7 to "run_command", allowed)
     }
+
+    @Test
+    fun `Always allow names the tool a wrapped call would run, which is the one the server checks`() {
+        val allowed = mutableListOf<String?>()
+        val actions = ChatActions(
+            botName = "Ops",
+            labels = sampleLabels,
+            askOnlyTools = setOf("send_money"),
+            readOnly = false,
+            now = { FIXED_NOW },
+            onDecide = { _, _, name, _ -> allowed.add(name) },
+            onAnswer = { _, _ -> },
+            onOpenCredentials = {},
+            onCancelCredentials = {},
+            onOpenComputer = {},
+            onOpenLink = {},
+        )
+        val wrapped = tool("call_tool", mapOf("name" to "run_command", "arguments" to mapOf("command" to "pnpm test")), ToolStatus.AwaitingApproval, taskId = 7)
+        compose.setContent {
+            GrootTheme { WorkSummary(listOf(wrapped), null, streaming = true, startedAt = FIXED_NOW, createdAt = FIXED_NOW, actions = actions) }
+        }
+        compose.onNodeWithText("Ops wants to run a command").assertExists()
+        compose.onNodeWithText("Always allow").performClick()
+        assertEquals(listOf<String?>("run_command"), allowed)
+    }
+
+    @Test
+    fun `a wrapped tool that must always ask offers no Always allow`() {
+        val actions = ChatActions(
+            botName = "Ops",
+            labels = sampleLabels,
+            askOnlyTools = setOf("send_money"),
+            readOnly = false,
+            now = { FIXED_NOW },
+            onDecide = { _, _, _, _ -> },
+            onAnswer = { _, _ -> },
+            onOpenCredentials = {},
+            onCancelCredentials = {},
+            onOpenComputer = {},
+            onOpenLink = {},
+        )
+        val wrapped = tool("call_tool", mapOf("name" to "send_money"), ToolStatus.AwaitingApproval, taskId = 7)
+        compose.setContent {
+            GrootTheme { WorkSummary(listOf(wrapped), null, streaming = true, startedAt = FIXED_NOW, createdAt = FIXED_NOW, actions = actions) }
+        }
+        compose.onNodeWithText("Approve").assertExists()
+        compose.onNodeWithText("Always allow").assertDoesNotExist()
+    }
 }

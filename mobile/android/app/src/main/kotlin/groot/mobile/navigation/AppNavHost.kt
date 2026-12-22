@@ -54,7 +54,7 @@ fun AppNavHost(
     navController: NavHostController = rememberNavController(),
 ) {
     val navigate: (String) -> Unit = { route -> navController.navigate(route) { launchSingleTop = true } }
-    val back: () -> Unit = { navController.navigateUp() }
+    val leave: (NavBackStackEntry) -> Unit = { entry -> if (navController.currentBackStackEntry?.id == entry.id) navController.navigateUp() }
     val pendingLink by container.links.pending.collectAsStateWithLifecycle()
     LaunchedEffect(pendingLink) {
         val link = container.links.take() ?: return@LaunchedEffect
@@ -71,13 +71,13 @@ fun AppNavHost(
         predictivePopExitTransition = { popExit() },
     ) {
         composable(Routes.HOME) { ScreenContainer { HomeRoute(container, navigate) } }
-        composable(Routes.SETTINGS) {
+        composable(Routes.SETTINGS) { entry ->
             ScreenContainer {
                 val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
                 SettingsRoute(
                     viewModel = viewModel,
                     buildInfo = container.buildInfo,
-                    onNavigateUp = back,
+                    onNavigateUp = { leave(entry) },
                     onOpenAbout = { navigate(Routes.ABOUT) },
                     onOpenPeople = { navigate(Routes.PEOPLE) },
                     onOpenNotifications = { navigate(Routes.NOTIFICATIONS) },
@@ -88,8 +88,8 @@ fun AppNavHost(
                 )
             }
         }
-        composable(Routes.ABOUT) { ScreenContainer { AboutScreen(buildInfo = container.buildInfo, onNavigateUp = back) } }
-        featureScreens(container, navigate, back)
+        composable(Routes.ABOUT) { entry -> ScreenContainer { AboutScreen(buildInfo = container.buildInfo, onNavigateUp = { leave(entry) }) } }
+        featureScreens(container, navigate, leave)
     }
 }
 

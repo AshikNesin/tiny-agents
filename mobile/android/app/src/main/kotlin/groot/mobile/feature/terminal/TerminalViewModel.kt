@@ -39,6 +39,7 @@ data class TerminalState(
     val version: Long = 0,
     val busyTab: String? = null,
     val busyProcess: String? = null,
+    val opening: Boolean = false,
 )
 
 class TerminalViewModel(private val container: AppContainer) : ViewModel() {
@@ -103,6 +104,8 @@ class TerminalViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun newTab() {
+        if (_state.value.opening) return
+        _state.update { it.copy(opening = true) }
         viewModelScope.launch {
             try {
                 val tab = api.createTerminalTab(cols, rows)
@@ -114,11 +117,16 @@ class TerminalViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: Exception) {
                 container.notices.showError(e, "Could not open a tab.")
                 refresh()
+            } finally {
+                _state.update { it.copy(opening = false) }
             }
         }
     }
 
+    private val closing = HashSet<String>()
+
     fun closeTab(name: String, force: Boolean = false) {
+        if (!closing.add(name)) return
         viewModelScope.launch {
             try {
                 api.closeTerminalTab(name, force)
@@ -136,6 +144,8 @@ class TerminalViewModel(private val container: AppContainer) : ViewModel() {
                 }
             } catch (e: Exception) {
                 container.notices.showError(e, "Could not close the tab.")
+            } finally {
+                closing.remove(name)
             }
         }
     }

@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
 import groot.mobile.data.api.BotListEntry
@@ -90,29 +91,34 @@ internal fun RoutineSheets(
     sheet: RoutineSheetState?,
     onSheet: (RoutineSheetState?) -> Unit,
 ) {
+    val pending by resource.pending.collectAsStateWithLifecycle()
     when (sheet) {
         null -> Unit
         is RoutineSheetState.Open -> {
             val routine = sheet.routine
-            val act: (String, suspend () -> Unit) -> Unit = { failure, block ->
-                onSheet(null)
-                resource.act(failure, block = block)
+            var chosen by remember(routine.id) { mutableStateOf<RoutineAct?>(null) }
+            val act: (RoutineAct, String, suspend () -> Unit) -> Unit = { which, failure, block ->
+                resource.act(routineKey(routine), failure, done = { onSheet(null) }) {
+                    chosen = which
+                    block()
+                }
             }
             RoutineSheet(
                 routine = routine,
                 loadRuns = { container.api.routineRuns(routine.id) },
+                busy = chosen.takeIf { routineKey(routine) in pending },
                 actions = RoutineSheetActions(
                     onDismiss = { onSheet(null) },
                     onEdit = { onSheet(RoutineSheetState.Form(routine)) },
                     onRun = {
-                        act("Could not run the schedule.") {
+                        act(RoutineAct.Run, "Could not run the schedule.") {
                             container.api.runRoutine(routine.id)
                             container.notices.show("Run started")
                         }
                     },
-                    onPause = { act("Could not pause the schedule.") { container.api.pauseRoutine(routine.id) } },
-                    onResume = { act("Could not resume the schedule.") { container.api.resumeRoutine(routine.id) } },
-                    onDelete = { act("Could not delete the schedule.") { container.api.deleteRoutine(routine.id) } },
+                    onPause = { act(RoutineAct.Pause, "Could not pause the schedule.") { container.api.pauseRoutine(routine.id) } },
+                    onResume = { act(RoutineAct.Resume, "Could not resume the schedule.") { container.api.resumeRoutine(routine.id) } },
+                    onDelete = { act(RoutineAct.Delete, "Could not delete the schedule.") { container.api.deleteRoutine(routine.id) } },
                 ),
             )
         }
@@ -121,11 +127,11 @@ internal fun RoutineSheets(
             RoutineForm(
                 routine = routine,
                 bots = bots,
+                saving = ROUTINE_FORM in pending,
                 onDismiss = { onSheet(null) },
                 onSave = { botId, name, prompt, form ->
                     val schedule = form.toSchedule() ?: return@RoutineForm
-                    onSheet(null)
-                    resource.act("Could not save the schedule.") {
+                    resource.act(ROUTINE_FORM, "Could not save the schedule.", done = { onSheet(null) }) {
                         if (routine == null) {
                             container.api.createRoutine(botId, name, prompt, schedule)
                         } else {
@@ -170,6 +176,12 @@ private fun RoutineCard(routine: Routine, onClick: () -> Unit) {
     }
 }
 
+internal enum class RoutineAct { Run, Pause, Resume, Delete }
+
+private const val ROUTINE_FORM = "routine-form"
+
+private fun routineKey(routine: Routine): String = "routine:${routine.id}"
+
 data class RoutineSheetActions(
     val onDismiss: () -> Unit,
     val onEdit: () -> Unit,
@@ -181,7 +193,7 @@ data class RoutineSheetActions(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RoutineSheet(routine: Routine, loadRuns: suspend () -> List<RoutineRun>, actions: RoutineSheetActions) {
+internal fun RoutineSheet(routine: Routine, loadRuns: suspend () -> List<RoutineRun>, actions: RoutineSheetActions, busy: RoutineAct? = null) {
     val list by produceState<List<RoutineRun>?>(null, routine.id) { value = runCatching { loadRuns() }.getOrDefault(emptyList()) }
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) {
@@ -202,14 +214,14 @@ internal fun RoutineSheet(routine: Routine, loadRuns: suspend () -> List<Routine
         Text(routine.prompt, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 6, overflow = TextOverflow.Ellipsis)
         Text("${routine.scheduleDescription} · ${routine.botName}", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton("Run now", icon = AppIcons.Play, onClick = actions.onRun)
+            PrimaryButton("Run now", icon = AppIcons.Play, onClick = actions.onRun, loading = busy == RoutineAct.Run, enabled = busy == null)
             if (routine.enabled) {
-                SecondaryButton("Pause", icon = AppIcons.Pause, onClick = actions.onPause)
+                SecondaryButton("Pause", icon = AppIcons.Pause, onClick = actions.onPause, loading = busy == RoutineAct.Pause, enabled = busy == null)
             } else {
-                SecondaryButton("Resume", icon = AppIcons.Play, onClick = actions.onResume)
+                SecondaryButton("Resume", icon = AppIcons.Play, onClick = actions.onResume, loading = busy == RoutineAct.Resume, enabled = busy == null)
             }
-            SecondaryButton("Edit", icon = AppIcons.Pencil, onClick = actions.onEdit)
-            SecondaryButton("Delete", destructive = true, onClick = { confirmDelete = true })
+            SecondaryButton("Edit", icon = AppIcons.Pencil, onClick = actions.onEdit, enabled = busy == null)
+            SecondaryButton("Delete", destructive = true, onClick = { confirmDelete = true }, loading = busy == RoutineAct.Delete, enabled = busy == null)
         }
         SectionLabel("Recent runs")
         val runs = list
@@ -233,6 +245,7 @@ internal fun RoutineSheet(routine: Routine, loadRuns: suspend () -> List<Routine
 private fun RoutineForm(
     routine: Routine?,
     bots: List<BotListEntry>,
+    saving: Boolean,
     onDismiss: () -> Unit,
     onSave: (botId: String, name: String, prompt: String, form: ScheduleForm) -> Unit,
 ) {
@@ -272,6 +285,7 @@ private fun RoutineForm(
         PrimaryButton(
             "Save",
             enabled = name.isNotBlank() && prompt.isNotBlank() && botId.isNotEmpty() && form.error == null,
+            loading = saving,
             onClick = { onSave(botId, name.trim(), prompt.trim(), form) },
             modifier = Modifier.fillMaxWidth(),
         )

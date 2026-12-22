@@ -139,7 +139,7 @@ fun TerminalRoute(container: AppContainer, onBack: () -> Unit) {
         actions = {
             if (state.status == "ready") {
                 IconBtn(AppIcons.Keyboard, if (keyboard) "Hide the keyboard" else "Show the keyboard", onClick = { keyboard = !keyboard })
-                IconBtn(AppIcons.Plus, "New tab", onClick = viewModel::newTab)
+                IconBtn(AppIcons.Plus, "New tab", onClick = viewModel::newTab, loading = state.opening)
                 IconBtn(AppIcons.More, "More", onClick = { menu = true })
             }
         },

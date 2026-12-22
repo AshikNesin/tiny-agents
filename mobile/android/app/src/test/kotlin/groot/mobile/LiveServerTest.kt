@@ -3,6 +3,8 @@ package groot.mobile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.mobile.data.BotsStore
 import groot.mobile.data.Notices
+import groot.mobile.data.OwnerChoice
+import groot.mobile.data.OwnerDecisions
 import groot.mobile.data.api.ApiClient
 import groot.mobile.data.api.jsonOf
 import groot.mobile.data.api.string
@@ -20,6 +22,7 @@ import groot.mobile.data.chat.ChatSession
 import groot.mobile.data.chat.ChatStore
 import groot.mobile.data.chat.OwnerSubmission
 import groot.mobile.data.chat.chatView
+import groot.mobile.data.chat.gatedCall
 import groot.mobile.data.vault.VaultPolicyDraft
 import groot.mobile.data.vault.vaultCreateBody
 import groot.mobile.data.vault.vaultPolicyBody
@@ -35,6 +38,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -146,11 +150,17 @@ class LiveServerTest {
 
         val waiting = chats.await(botId) { s -> s.messages.any { m -> m.toolCalls.any { it.status == ToolStatus.AwaitingApproval && it.taskId != null } } }
         val call = waiting.messages.flatMap { it.toolCalls }.first { it.status == ToolStatus.AwaitingApproval }
-        assertEquals("update_instructions", call.name)
+        assertEquals("update_instructions", gatedCall(call).name)
 
-        chats.decideApproval(botId, call.taskId!!, approved = true).join()
+        val decisions = OwnerDecisions(scope, notices)
+        val taskId = call.taskId!!
+        val sending = decisions.settle(taskId, OwnerChoice.Approve, "Could not send your decision.") { api.decideApproval(botId, taskId, approved = true, alwaysAllow = gatedCall(call).name) }
+        val again = decisions.settle(taskId, OwnerChoice.Approve, "Could not send your decision.") { api.decideApproval(botId, taskId, approved = true) }
+        assertNull(again)
+        sending!!.join()
+        assertEquals(OwnerChoice.Approve, decisions.settling.value[taskId])
         val after = chats.await(botId) { s -> !s.busy && s.messages.flatMap { it.toolCalls }.none { it.status == ToolStatus.AwaitingApproval } }
-        val decided = after.messages.flatMap { it.toolCalls }.first { it.name == "update_instructions" }
+        val decided = after.messages.flatMap { it.toolCalls }.first { gatedCall(it).name == "update_instructions" }
         assertEquals(ToolStatus.Done, decided.status)
         assertEquals("approved", decided.approval)
         assertTrue(api.bot(botId).systemPrompt.contains("Self-improvement e2e"))

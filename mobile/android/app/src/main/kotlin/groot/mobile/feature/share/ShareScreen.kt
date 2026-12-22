@@ -75,6 +75,7 @@ import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.LoadingBox
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -93,10 +94,7 @@ fun ShareRoute(
     LaunchedEffect(outcome) { outcome?.let(onDone) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(container) {
-        container.notices.messages.collect { message ->
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(message)
-        }
+        container.notices.messages.collectLatest { snackbar.showSnackbar(it) }
     }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { viewModel.attach(it) }
     ShareSheet(

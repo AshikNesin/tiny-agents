@@ -186,7 +186,7 @@ class TaskFrictionsTest {
                             ),
                         ),
                     ),
-                    TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
+                    TaskPageActions(onReply = { _, _ -> }, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
                 )
             }
         }
@@ -218,7 +218,7 @@ class TaskFrictionsTest {
                 TaskScreen(
                     Loadable.Ready(TaskPage(handed.copy(code = listOf(handoff)), TaskThread(emptyList(), emptyList(), busy = false))),
                     TaskPageActions(
-                        onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {},
+                        onReply = { _, _ -> }, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {},
                         onOpenLink = { opened.add(it) }, onRetry = {}, onBack = {},
                     ),
                 )

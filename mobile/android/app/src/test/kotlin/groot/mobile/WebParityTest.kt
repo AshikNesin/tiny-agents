@@ -160,7 +160,7 @@ class WebParityTest {
             GrootTheme {
                 TaskScreen(
                     Loadable.Ready(TaskPage(task, TaskThread(listOf(look, hook), emptyList(), busy = false))),
-                    TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
+                    TaskPageActions(onReply = { _, _ -> }, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
                 )
             }
         }
@@ -182,7 +182,7 @@ class WebParityTest {
                 GrootTheme {
                     TaskScreen(
                         Loadable.Ready(TaskPage(task, TaskThread(emptyList(), emptyList(), busy = false))),
-                        TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
+                        TaskPageActions(onReply = { _, _ -> }, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenLink = {}, onRetry = {}, onBack = {}),
                     )
                 }
             }

@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -41,7 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import groot.kit.theme.S
 import groot.mobile.data.ImageStore
+import groot.mobile.data.OwnerChoice
 import groot.mobile.data.artifactLink
+import groot.mobile.data.chat.gatedCall
 import groot.mobile.feature.artifacts.artifactIcon
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerQuestion
@@ -84,6 +85,7 @@ class ChatActions(
     val onOpenLink: (String) -> Unit,
     val onAllowEveryBot: ((taskId: Int, tool: String) -> Unit)? = null,
     val toolImages: ToolImageSource? = null,
+    val settling: Map<Int, OwnerChoice> = emptyMap(),
 )
 
 data class ToolImageSource(val botId: String)
@@ -305,6 +307,8 @@ private fun CardBody(text: String) {
 @Composable
 private fun ApprovalCard(call: ToolCall, actions: ChatActions) {
     val taskId = call.taskId ?: return
+    val chosen = actions.settling[taskId]
+    val gated = gatedCall(call).name
     val text = remember(call, actions.botName, actions.labels) { approvalText(call, actions.botName, actions.labels) }
     var expanded by rememberSaveable(taskId) { mutableStateOf(false) }
     CardFrame {
@@ -330,12 +334,22 @@ private fun ApprovalCard(call: ToolCall, actions: ChatActions) {
             )
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton("Approve", onClick = { actions.onDecide(taskId, true, null, false) })
-            SecondaryButton("Deny", onClick = { actions.onDecide(taskId, false, null, false) })
-            if (call.name !in actions.askOnlyTools) {
-                SecondaryButton("Always allow", onClick = { actions.onDecide(taskId, true, call.name, false) })
+            PrimaryButton("Approve", onClick = { actions.onDecide(taskId, true, null, false) }, loading = chosen == OwnerChoice.Approve, enabled = chosen == null)
+            SecondaryButton("Deny", onClick = { actions.onDecide(taskId, false, null, false) }, loading = chosen == OwnerChoice.Deny, enabled = chosen == null)
+            if (gated !in actions.askOnlyTools) {
+                SecondaryButton(
+                    "Always allow",
+                    onClick = { actions.onDecide(taskId, true, gated, false) },
+                    loading = chosen == OwnerChoice.AlwaysAllow,
+                    enabled = chosen == null,
+                )
                 actions.onAllowEveryBot?.let { allow ->
-                    SecondaryButton("Allow for every bot", onClick = { allow(taskId, call.name) })
+                    SecondaryButton(
+                        "Allow for every bot",
+                        onClick = { allow(taskId, gated) },
+                        loading = chosen == OwnerChoice.EveryBot,
+                        enabled = chosen == null,
+                    )
                 }
             }
         }
@@ -347,6 +361,7 @@ private fun ApprovalCard(call: ToolCall, actions: ChatActions) {
 private fun VaultApprovalCard(call: ToolCall, actions: ChatActions) {
     val taskId = call.taskId ?: return
     val vault = call.vault ?: return
+    val chosen = actions.settling[taskId]
     val text = remember(call, actions.botName) { vaultApprovalText(call, actions.botName, actions.now()) }
     CardFrame {
         Row(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -368,10 +383,15 @@ private fun VaultApprovalCard(call: ToolCall, actions: ChatActions) {
         }
         CardBody(text.description)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton("Approve", onClick = { actions.onDecide(taskId, true, null, false) })
-            SecondaryButton("Deny", onClick = { actions.onDecide(taskId, false, null, false) })
+            PrimaryButton("Approve", onClick = { actions.onDecide(taskId, true, null, false) }, loading = chosen == OwnerChoice.Approve, enabled = chosen == null)
+            SecondaryButton("Deny", onClick = { actions.onDecide(taskId, false, null, false) }, loading = chosen == OwnerChoice.Deny, enabled = chosen == null)
             if (vault.grantable) {
-                SecondaryButton("For this chat", onClick = { actions.onDecide(taskId, true, null, true) })
+                SecondaryButton(
+                    "For this chat",
+                    onClick = { actions.onDecide(taskId, true, null, true) },
+                    loading = chosen == OwnerChoice.ThisChat,
+                    enabled = chosen == null,
+                )
             }
         }
     }
@@ -381,13 +401,14 @@ private fun VaultApprovalCard(call: ToolCall, actions: ChatActions) {
 @Composable
 private fun CredentialsCard(call: ToolCall, actions: ChatActions) {
     val taskId = call.taskId ?: return
+    val chosen = actions.settling[taskId]
     val (title, description) = remember(call, actions.botName) { credentialRequestText(call, actions.botName, actions.now()) }
     CardFrame {
         CardTitle(title)
         CardBody(description)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton("Sign in", onClick = { actions.onOpenCredentials(call) }, icon = AppIcons.Lock)
-            SecondaryButton("Not now", onClick = { actions.onCancelCredentials(taskId) })
+            PrimaryButton("Sign in", onClick = { actions.onOpenCredentials(call) }, icon = AppIcons.Lock, loading = chosen == OwnerChoice.SignIn, enabled = chosen == null)
+            SecondaryButton("Not now", onClick = { actions.onCancelCredentials(taskId) }, loading = chosen == OwnerChoice.NotNow, enabled = chosen == null)
         }
     }
 }
@@ -439,14 +460,20 @@ private fun ArtifactToolCard(call: ToolCall, actions: ChatActions) {
 private fun QuestionCard(call: ToolCall, actions: ChatActions) {
     val taskId = call.taskId ?: return
     val questions = call.questions ?: return
-    OwnerQuestionsCard(actions.botName, taskId, questions) { actions.onAnswer(taskId, it) }
+    OwnerQuestionsCard(actions.botName, taskId, questions, actions.settling[taskId]) { actions.onAnswer(taskId, it) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun OwnerQuestionsCard(botName: String, taskId: Int, questions: List<OwnerQuestion>, onAnswer: (List<OwnerAnswer>?) -> Unit) {
-    val selected = remember(taskId) { questions.map { mutableStateListOf<String>() } }
-    val texts = remember(taskId) { mutableStateListOf<String>().apply { repeat(questions.size) { add("") } } }
+internal fun OwnerQuestionsCard(
+    botName: String,
+    taskId: Int,
+    questions: List<OwnerQuestion>,
+    settling: OwnerChoice?,
+    onAnswer: (List<OwnerAnswer>?) -> Unit,
+) {
+    var selected by rememberSaveable(taskId) { mutableStateOf(questions.map { emptyList<String>() }) }
+    var texts by rememberSaveable(taskId) { mutableStateOf(questions.map { "" }) }
     CardFrame {
         Text("$botName asks", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         questions.forEachIndexed { index, question ->
@@ -455,57 +482,64 @@ internal fun OwnerQuestionsCard(botName: String, taskId: Int, questions: List<Ow
                 selected = selected[index],
                 onToggle = { label ->
                     val picks = selected[index]
-                    when {
-                        label in picks -> picks.remove(label)
-                        question.multiple -> picks.add(label)
-                        else -> {
-                            picks.clear()
-                            picks.add(label)
-                        }
+                    val next = when {
+                        label in picks -> picks - label
+                        question.multiple -> picks + label
+                        else -> listOf(label)
                     }
+                    selected = selected.mapIndexed { at, old -> if (at == index) next else old }
                 },
                 text = texts[index],
-                onText = { texts[index] = it },
+                onText = { typed -> texts = texts.mapIndexed { at, old -> if (at == index) typed else old } },
+                enabled = settling == null,
             )
         }
         val answered = selected.any { it.isNotEmpty() } || texts.any { it.isNotBlank() }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
             PrimaryButton(
                 "Send answers",
-                enabled = answered,
+                enabled = answered && settling == null,
+                loading = settling == OwnerChoice.Answer,
                 onClick = {
-                    onAnswer(questions.indices.map { OwnerAnswer(selected[it].toList(), texts[it].trim().ifEmpty { null }) })
+                    onAnswer(questions.indices.map { OwnerAnswer(selected[it], texts[it].trim().ifEmpty { null }) })
                 },
             )
-            SecondaryButton("Dismiss", onClick = { onAnswer(null) })
+            SecondaryButton("Dismiss", onClick = { onAnswer(null) }, loading = settling == OwnerChoice.Dismiss, enabled = settling == null)
         }
     }
 }
 
 @Composable
-internal fun OwnerApprovalCard(botName: String, tool: String, preview: String, onDecide: (Boolean) -> Unit) {
+internal fun OwnerApprovalCard(botName: String, tool: String, preview: String, settling: OwnerChoice?, onDecide: (Boolean) -> Unit) {
     CardFrame {
         CardTitle("$botName asks to use $tool")
         if (preview.isNotBlank()) {
             Text(preview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 8, overflow = TextOverflow.Ellipsis)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton("Approve", onClick = { onDecide(true) })
-            SecondaryButton("Deny", onClick = { onDecide(false) })
+            PrimaryButton("Approve", onClick = { onDecide(true) }, loading = settling == OwnerChoice.Approve, enabled = settling == null)
+            SecondaryButton("Deny", onClick = { onDecide(false) }, loading = settling == OwnerChoice.Deny, enabled = settling == null)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuestionBlock(question: OwnerQuestion, selected: List<String>, onToggle: (String) -> Unit, text: String, onText: (String) -> Unit) {
+private fun QuestionBlock(
+    question: OwnerQuestion,
+    selected: List<String>,
+    onToggle: (String) -> Unit,
+    text: String,
+    onText: (String) -> Unit,
+    enabled: Boolean,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
         CardTitle(question.question)
         if (question.description != null) CardBody(question.description)
         if (question.options.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
                 for (option in question.options) {
-                    Chip(option.label, onClick = { onToggle(option.label) }, selected = option.label in selected)
+                    Chip(option.label, onClick = { onToggle(option.label) }, selected = option.label in selected, enabled = enabled)
                 }
             }
             if (question.multiple) CardBody("Pick any that apply.")
@@ -516,6 +550,7 @@ private fun QuestionBlock(question: OwnerQuestion, selected: List<String>, onTog
             placeholder = if (question.options.isEmpty()) "Your answer" else "Or in your own words",
             singleLine = false,
             maxLines = 4,
+            enabled = enabled,
         )
     }
 }

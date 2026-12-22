@@ -47,6 +47,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -95,17 +97,22 @@ fun IconBtn(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     background: Color = Color.Transparent,
     iconSize: Dp = Dims.icon,
+    loading: Boolean = false,
 ) {
     Box(
         modifier = modifier
             .size(Dims.iconButton)
             .clip(CircleShape)
             .background(background)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .clickable(enabled = enabled && !loading, role = Role.Button, onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        AppIcon(icon, contentDescription = null, tint = if (enabled) tint else tint.copy(alpha = DISABLED_ALPHA), size = iconSize)
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(iconSize), color = tint, strokeWidth = Dims.stroke)
+        } else {
+            AppIcon(icon, contentDescription = null, tint = if (enabled) tint else tint.copy(alpha = DISABLED_ALPHA), size = iconSize)
+        }
     }
 }
 
@@ -163,6 +170,7 @@ private fun PillButton(
     container: Color,
     content: Color,
 ) {
+    val label = if (enabled || loading) content else content.copy(alpha = DISABLED_ALPHA)
     Row(
         modifier = modifier
             .defaultMinSize(minHeight = Dims.iconButton)
@@ -176,9 +184,9 @@ private fun PillButton(
         if (loading) {
             CircularProgressIndicator(modifier = Modifier.size(Dims.iconSmall), color = content, strokeWidth = Dims.stroke)
         } else if (icon != null) {
-            AppIcon(icon, contentDescription = null, tint = content, size = Dims.iconSmall)
+            AppIcon(icon, contentDescription = null, tint = label, size = Dims.iconSmall)
         }
-        Text(text, color = content, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(text, color = label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -459,6 +467,7 @@ fun Field(
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    fill: ContentType? = null,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.xs)) {
         if (label != null) {
@@ -478,7 +487,7 @@ fun Field(
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(if (fill != null) Modifier.semantics { contentType = fill } else Modifier),
             decorationBox = { inner ->
                 Box(
                     modifier = Modifier
@@ -526,6 +535,7 @@ fun Sheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
+        LocalNotices.current?.let { NoticeHost(it) }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -570,6 +580,7 @@ fun MenuRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     destructive: Boolean = false,
+    enabled: Boolean = true,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
@@ -577,7 +588,8 @@ fun MenuRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dims.fieldRadius))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .defaultMinSize(minHeight = S.touchTarget)
             .padding(horizontal = S.sm, vertical = S.sm),
         horizontalArrangement = Arrangement.spacedBy(S.lg),

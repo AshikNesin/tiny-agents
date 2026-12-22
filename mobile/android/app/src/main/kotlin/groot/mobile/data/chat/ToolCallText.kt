@@ -39,6 +39,16 @@ fun toolLabel(labels: ToolLabels, name: String): String {
 
 fun toolAskLabel(labels: ToolLabels, name: String): String = labels.ask[name] ?: "use ${toolLabel(labels, name)}"
 
+private const val CALL_TOOL_NAME = "call_tool"
+
+fun gatedCall(call: ToolCall): ToolCall {
+    if (call.name != CALL_TOOL_NAME) return call
+    val inner = (call.args["name"] as? String) ?: (call.args["tool"] as? String)
+    if (inner.isNullOrBlank()) return call
+    val args = (call.args["arguments"] as? Map<*, *>).orEmpty().entries.associate { (key, value) -> key.toString() to value }
+    return call.copy(name = inner, args = args)
+}
+
 private const val SUMMARY_LENGTH = 60
 private val TELLING_ARGS = listOf("title", "query", "url", "name", "id", "to", "text")
 
@@ -70,7 +80,8 @@ private fun midSentence(text: String): String =
 fun stepLabel(call: ToolCall, labels: ToolLabels): String =
     if (call.name == "load_skill") "Loaded a skill" else toolLabel(labels, call.name)
 
-fun stepTitle(call: ToolCall, labels: ToolLabels): String {
+fun stepTitle(made: ToolCall, labels: ToolLabels): String {
+    val call = gatedCall(made)
     statedIntent(call)?.let { return it }
     val summary = argSummary(call)
     return stepLabel(call, labels) + if (summary.isNotEmpty()) " “$summary”" else ""
@@ -104,7 +115,8 @@ private fun newBotFacts(args: Map<String, Any?>): List<ApprovalFact> {
     }
 }
 
-fun approvalText(call: ToolCall, botName: String, labels: ToolLabels): ApprovalText {
+fun approvalText(made: ToolCall, botName: String, labels: ToolLabels): ApprovalText {
+    val call = gatedCall(made)
     val ask = toolAskLabel(labels, call.name)
     val intent = statedIntent(call)
     val code = codeArg(call)

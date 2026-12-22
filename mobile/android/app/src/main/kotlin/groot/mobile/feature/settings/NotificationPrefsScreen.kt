@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
 import groot.mobile.data.api.NotificationPrefs
@@ -31,8 +32,6 @@ import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.SecondaryButton
 import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.rememberResource
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
 
 private val DESTINATIONS = listOf("webpush" to "Phone app", "pushover" to "Pushover", "off" to "Off")
 
@@ -49,11 +48,13 @@ fun NotificationPrefsRoute(container: AppContainer, onBack: () -> Unit) {
     ScreenScaffold(title = "Notifications", onBack = onBack) {
         LoadableContent(resource) { view ->
             var draft by remember(view) { mutableStateOf(view.settings) }
+            val pending by resource.pending.collectAsStateWithLifecycle()
             ScreenColumn {
                 DeliveryCard(
                     selected = view.settings.deliverTo,
+                    enabled = pending.isEmpty(),
                     onChoose = { to ->
-                        resource.act("Could not change where notifications go.") {
+                        resource.act("deliver-to", "Could not change where notifications go.") {
                             container.api.saveNotificationSettings(view.settings.copy(deliverTo = to))
                         }
                     },
@@ -63,10 +64,11 @@ fun NotificationPrefsRoute(container: AppContainer, onBack: () -> Unit) {
                     Preferences(view, draft, onChange = { draft = it })
                     PrimaryButton(
                         "Save",
-                        enabled = draft != view.settings,
+                        enabled = draft != view.settings && "deliver-to" !in pending,
+                        loading = "save" in pending,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
-                            resource.act("Could not save notification settings.") {
+                            resource.act("save", "Could not save notification settings.") {
                                 container.api.saveNotificationSettings(draft.copy(deliverTo = view.settings.deliverTo))
                             }
                         },
@@ -78,14 +80,14 @@ fun NotificationPrefsRoute(container: AppContainer, onBack: () -> Unit) {
 }
 
 @Composable
-private fun DeliveryCard(selected: String, onChoose: (String) -> Unit, pushover: @Composable () -> Unit) {
+private fun DeliveryCard(selected: String, enabled: Boolean, onChoose: (String) -> Unit, pushover: @Composable () -> Unit) {
     AppCard {
         Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
             Text("Send notifications to", style = MaterialTheme.typography.titleSmall)
             Hint("One place at a time, for when a bot needs you or work finishes.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
                 for ((id, label) in DESTINATIONS) {
-                    Chip(label, selected = id == selected, onClick = { if (id != selected) onChoose(id) })
+                    Chip(label, selected = id == selected, enabled = enabled, onClick = { if (id != selected) onChoose(id) })
                 }
             }
             when (selected) {
@@ -101,7 +103,7 @@ private fun DeliveryCard(selected: String, onChoose: (String) -> Unit, pushover:
 @Composable
 private fun PushoverDetails(container: AppContainer) {
     val status = rememberResource("pushover-status") { container.api.pushoverStatus() }
-    val scope = rememberCoroutineScope()
+    val pending by status.pending.collectAsStateWithLifecycle()
     var note by remember { mutableStateOf<String?>(null) }
     LoadableContent(status) { pushover ->
         Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
@@ -110,15 +112,12 @@ private fun PushoverDetails(container: AppContainer) {
                 Hint("Set ${pushover.requiredEnv.joinToString(" and ")} in the server environment (a Pushover application token and your user key), then restart.")
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-                    SecondaryButton("Send test", onClick = {
-                        note = "Sending…"
-                        scope.launch {
-                            note = runCatching { container.api.testPushover() ?: "Sent." }.getOrElse { it.message ?: "Couldn't send." }
-                            status.refresh()
-                        }
+                    SecondaryButton("Send test", loading = "test" in pending, onClick = {
+                        note = null
+                        status.act("test", "Couldn't send.") { note = container.api.testPushover() ?: "Sent." }
                     })
-                    SecondaryButton("Check again", onClick = {
-                        status.act("Could not check the credentials.") { container.api.checkPushover() }
+                    SecondaryButton("Check again", loading = "check" in pending, onClick = {
+                        status.act("check", "Could not check the credentials.") { container.api.checkPushover() }
                     })
                 }
             }

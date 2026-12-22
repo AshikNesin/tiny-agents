@@ -32,6 +32,7 @@ import groot.mobile.data.api.MemoryPage
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.Chip
+import groot.mobile.ui.components.ConfirmDialog
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.LoadableContent
@@ -43,6 +44,11 @@ import groot.mobile.ui.components.Sheet
 import groot.mobile.ui.components.rememberResource
 
 private const val SHARED_SCOPE = "__shared__"
+private const val SAVE_PAGE = "save"
+private const val UNDO_PAGE = "undo"
+private const val DELETE_PAGE = "delete"
+private const val NEW_TOPIC = "new-topic"
+private val PAGE_ACTS = setOf(SAVE_PAGE, UNDO_PAGE, DELETE_PAGE)
 
 private val SOURCE_LABELS = mapOf(
     "user" to "You",
@@ -79,6 +85,7 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
     var editing by remember { mutableStateOf<EditingTarget?>(null) }
 
     val resource = rememberResource("memory-pages") { container.api.memoryPages() }
+    val pending by resource.pending.collectAsStateWithLifecycle()
 
     ScreenScaffold(
         title = "Memory",
@@ -164,8 +171,9 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
                             item(key = "dream:${currentBot.id}") {
                                 SecondaryButton(
                                     "Consolidate (Dream)",
+                                    loading = "dream:${currentBot.id}" in pending,
                                     onClick = {
-                                        resource.act("Could not consolidate memory.") {
+                                        resource.act("dream:${currentBot.id}", "Could not consolidate memory.") {
                                             container.api.dreamBotMemory(currentBot.id)
                                         }
                                     },
@@ -180,10 +188,10 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
         editing?.let { target ->
             MemoryPageSheet(
                 target = target,
+                pending = pending,
                 onDismiss = { editing = null },
                 onSave = { content ->
-                    editing = null
-                    resource.act("Could not save ${target.path}.") {
+                    resource.act(SAVE_PAGE, "Could not save ${target.path}.", done = { editing = null }) {
                         container.api.saveMemoryPage(
                             scope = target.scope,
                             botId = target.botId,
@@ -195,15 +203,13 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
                 },
                 onUndo = {
                     val id = target.page?.id ?: return@MemoryPageSheet
-                    editing = null
-                    resource.act("Could not undo ${target.path}.") {
+                    resource.act(UNDO_PAGE, "Could not undo ${target.path}.", done = { editing = null }) {
                         container.api.undoMemoryPage(id)
                     }
                 },
                 onDelete = {
                     val id = target.page?.id ?: return@MemoryPageSheet
-                    editing = null
-                    resource.act("Could not delete ${target.path}.") {
+                    resource.act(DELETE_PAGE, "Could not delete ${target.path}.", done = { editing = null }) {
                         container.api.deleteMemoryPage(id)
                     }
                 },
@@ -215,10 +221,10 @@ fun MemoryRoute(container: AppContainer, initialBotId: String?, onBack: () -> Un
             NewTopicSheet(
                 scope = if (isShared) "owner" else "bot",
                 scopeLabel = if (isShared) "shared across all bots" else (currentBot?.name ?: "this bot"),
+                creating = NEW_TOPIC in pending,
                 onDismiss = { addingTopic = false },
                 onCreate = { path, content ->
-                    addingTopic = false
-                    resource.act("Could not create $path.") {
+                    resource.act(NEW_TOPIC, "Could not create $path.", done = { addingTopic = false }) {
                         container.api.saveMemoryPage(
                             scope = if (isShared) "owner" else "bot",
                             botId = if (isShared) null else effectiveKey,
@@ -277,6 +283,7 @@ private fun MemoryPageCard(
 @Composable
 private fun MemoryPageSheet(
     target: EditingTarget,
+    pending: Set<String>,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
     onUndo: () -> Unit,
@@ -286,6 +293,9 @@ private fun MemoryPageSheet(
     val trimmedLength = content.trim().length
     val overLimit = trimmedLength > target.charLimit
     val isCore = target.path == "USER.md" || target.path == "MEMORY.md"
+    val busy = pending.any { it in PAGE_ACTS }
+    val removeLabel = if (isCore) "Clear" else "Delete"
+    var confirmRemove by remember(target) { mutableStateOf(false) }
 
     Sheet(onDismiss = onDismiss, title = target.path) {
         Text(
@@ -301,14 +311,27 @@ private fun MemoryPageSheet(
             minLines = 5,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton("Save", enabled = !overLimit && content != (target.page?.content.orEmpty()), onClick = { onSave(content) })
+            PrimaryButton("Save", enabled = !busy && !overLimit && content != (target.page?.content.orEmpty()), loading = SAVE_PAGE in pending, onClick = { onSave(content) })
             if (target.page != null && target.page.revision > 1) {
-                SecondaryButton("Undo", onClick = onUndo)
+                SecondaryButton("Undo", enabled = !busy, loading = UNDO_PAGE in pending, onClick = onUndo)
             }
             if (target.page != null && (!isCore || target.page.content.isNotBlank())) {
-                SecondaryButton(if (isCore) "Clear" else "Delete", destructive = true, onClick = onDelete)
+                SecondaryButton(removeLabel, destructive = true, enabled = !busy, loading = DELETE_PAGE in pending, onClick = { confirmRemove = true })
             }
         }
+    }
+    if (confirmRemove) {
+        ConfirmDialog(
+            title = "$removeLabel ${target.path}?",
+            text = "Bots stop remembering what it says.",
+            confirmLabel = removeLabel,
+            destructive = true,
+            onConfirm = {
+                confirmRemove = false
+                onDelete()
+            },
+            onDismiss = { confirmRemove = false },
+        )
     }
 }
 
@@ -317,6 +340,7 @@ private fun MemoryPageSheet(
 private fun NewTopicSheet(
     scope: String,
     scopeLabel: String,
+    creating: Boolean,
     onDismiss: () -> Unit,
     onCreate: (path: String, content: String) -> Unit,
 ) {
@@ -352,6 +376,7 @@ private fun NewTopicSheet(
             PrimaryButton(
                 "Create",
                 enabled = fullPath.isNotEmpty() && content.isNotBlank(),
+                loading = creating,
                 onClick = { onCreate(fullPath, content.trim()) },
             )
         }

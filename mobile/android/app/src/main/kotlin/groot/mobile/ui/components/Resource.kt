@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface Loadable<out T> {
@@ -32,33 +34,56 @@ class ResourceViewModel<T>(private val notices: Notices, private val load: suspe
     private val _state = MutableStateFlow<Loadable<T>>(Loadable.Loading)
     val state: StateFlow<Loadable<T>> = _state.asStateFlow()
 
+    private val _pending = MutableStateFlow<Set<String>>(emptySet())
+    val pending: StateFlow<Set<String>> = _pending.asStateFlow()
+
+    private var asked = 0
+    private var shown = 0
+
     init {
         refresh()
     }
 
     fun refresh() {
-        viewModelScope.launch {
-            try {
-                _state.value = Loadable.Ready(load())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (_state.value !is Loadable.Ready) _state.value = Loadable.Failed(e.message ?: "Could not load.")
-            }
-        }
+        viewModelScope.launch { reload() }
     }
 
-    fun act(failure: String, done: () -> Unit = {}, block: suspend () -> Unit) {
+    fun retry() {
+        if (_state.value !is Loadable.Ready) _state.value = Loadable.Loading
+        refresh()
+    }
+
+    private suspend fun reload() {
+        val turn = ++asked
+        val next = try {
+            Loadable.Ready(load())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (_state.value is Loadable.Ready) return
+            Loadable.Failed(e.message ?: "Could not load.")
+        }
+        if (turn < shown) return
+        shown = turn
+        _state.value = next
+    }
+
+    fun act(key: String, failure: String, done: () -> Unit = {}, block: suspend () -> Unit) {
+        if (key in _pending.getAndUpdate { it + key }) return
         viewModelScope.launch {
             try {
-                block()
-                done()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                notices.showError(e, failure)
+                try {
+                    block()
+                    done()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    notices.showError(e, failure)
+                }
+                reload()
+            } finally {
+                _pending.update { it - key }
             }
-            refresh()
         }
     }
 }
@@ -72,7 +97,7 @@ fun <T> rememberResource(key: String, load: suspend () -> T): ResourceViewModel<
 @Composable
 fun <T> LoadableContent(resource: ResourceViewModel<T>, content: @Composable (T) -> Unit) {
     val state by resource.state.collectAsStateWithLifecycle()
-    LoadableContent(state, onRetry = resource::refresh, content = content)
+    LoadableContent(state, onRetry = resource::retry, content = content)
 }
 
 @Composable

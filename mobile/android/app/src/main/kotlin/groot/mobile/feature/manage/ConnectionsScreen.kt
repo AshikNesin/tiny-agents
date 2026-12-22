@@ -36,6 +36,7 @@ import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.Chip
+import groot.mobile.ui.components.ConfirmDialog
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.IconBtn
@@ -68,6 +69,7 @@ fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
     val bots by container.bots.state.collectAsStateWithLifecycle()
     var openId by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
+    val pending by resource.pending.collectAsStateWithLifecycle()
     ScreenScaffold(title = "Connections", onBack = onBack, actions = { IconBtn(AppIcons.Plus, "Add a connection", onClick = { creating = true }) }) {
         LoadableContent(resource) { connections ->
             if (connections.isEmpty()) {
@@ -104,10 +106,10 @@ fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
                     connection = connection,
                     bots = bots.sorted,
                     onDismiss = { openId = null },
-                    onAct = { failure, block -> resource.act(failure, block = block) },
+                    pending = pending,
+                    onAct = { key, failure, block -> resource.act(key, failure, block = block) },
                     onDelete = {
-                        openId = null
-                        resource.act("Could not remove the connection.") { container.api.deleteConnection(connection.id) }
+                        resource.act(REMOVE, "Could not remove the connection.", done = { openId = null }) { container.api.deleteConnection(connection.id) }
                     },
                 )
             }
@@ -131,10 +133,10 @@ fun ConnectionsRoute(container: AppContainer, onBack: () -> Unit) {
             PrimaryButton(
                 "Add",
                 enabled = name.isNotBlank() && url.isNotBlank() && (headerName.isBlank() || secret.isNotEmpty()),
+                loading = ADD in pending,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    creating = false
-                    resource.act("Could not add the connection.") {
+                    resource.act(ADD, "Could not add the connection.", done = { creating = false }) {
                         container.api.createConnection(name.trim(), url.trim(), headerName.trim().ifEmpty { null }, secret.ifEmpty { null })
                     }
                 },
@@ -149,35 +151,39 @@ private fun ConnectionSheet(
     container: AppContainer,
     connection: Connection,
     bots: List<BotListEntry>,
+    pending: Set<String>,
     onDismiss: () -> Unit,
-    onAct: (failure: String, block: suspend () -> Unit) -> Unit,
+    onAct: (key: String, failure: String, block: suspend () -> Unit) -> Unit,
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
+    val changing = CHANGE in pending
+    var confirmRemove by remember { mutableStateOf(false) }
     Sheet(onDismiss = onDismiss, title = connection.name) {
         Text(connection.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
             if (connection.status == "needs_auth") {
-                PrimaryButton("Sign in", icon = AppIcons.External, onClick = {
-                    onAct("Could not start the sign-in.") {
+                PrimaryButton("Sign in", icon = AppIcons.External, loading = SIGN_IN in pending, onClick = {
+                    onAct(SIGN_IN, "Could not start the sign-in.") {
                         container.api.authorizeConnection(connection.id)?.let { openLink(context, container.session.serverUrl, it) }
                     }
                 })
             }
-            SecondaryButton("Reconnect", icon = AppIcons.Refresh, onClick = { onAct("Could not reconnect.") { container.api.reconnectConnection(connection.id) } })
-            SecondaryButton("Remove", destructive = true, onClick = onDelete)
+            SecondaryButton("Reconnect", icon = AppIcons.Refresh, loading = RECONNECT in pending, onClick = { onAct(RECONNECT, "Could not reconnect.") { container.api.reconnectConnection(connection.id) } })
+            SecondaryButton("Remove", destructive = true, loading = REMOVE in pending, onClick = { confirmRemove = true })
         }
         EveryBotRow(
             checked = connection.allBots,
-            onCheckedChange = { on -> onAct("Could not update the connection.") { container.api.setConnectionAllBots(connection.id, on) } },
+            enabled = !changing,
+            onCheckedChange = { on -> onAct(CHANGE, "Could not update the connection.") { container.api.setConnectionAllBots(connection.id, on) } },
         )
         if (bots.isNotEmpty()) {
             SectionLabel("Bots that can use it")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
                 for (bot in bots) {
                     val on = bot.id in connection.botIds
-                    Chip(bot.name, selected = on, onClick = {
-                        onAct("Could not update the connection.") {
+                    Chip(bot.name, selected = on, enabled = !changing, onClick = {
+                        onAct(CHANGE, "Could not update the connection.") {
                             container.api.setConnectionBots(connection.id, if (on) connection.botIds - bot.id else connection.botIds + bot.id)
                         }
                     })
@@ -194,10 +200,30 @@ private fun ConnectionSheet(
                     }
                     Switch(
                         checked = tool.enabled,
-                        onCheckedChange = { enabled -> onAct("Could not switch the tool.") { container.api.setConnectionTool(connection.id, tool.serverName, enabled) } },
+                        enabled = !changing,
+                        onCheckedChange = { enabled -> onAct(CHANGE, "Could not switch the tool.") { container.api.setConnectionTool(connection.id, tool.serverName, enabled) } },
                     )
                 }
             }
         }
     }
+    if (confirmRemove) {
+        ConfirmDialog(
+            title = "Remove ${connection.name}?",
+            text = "Every bot loses its tools at once. To use it again you set it up from the start.",
+            confirmLabel = "Remove",
+            destructive = true,
+            onConfirm = {
+                confirmRemove = false
+                onDelete()
+            },
+            onDismiss = { confirmRemove = false },
+        )
+    }
 }
+
+private const val ADD = "add"
+private const val REMOVE = "remove"
+private const val SIGN_IN = "sign-in"
+private const val RECONNECT = "reconnect"
+private const val CHANGE = "change"

@@ -1,5 +1,6 @@
 package groot.mobile.feature.chat
 
+import groot.mobile.data.chat.ChatStore
 import groot.mobile.data.chat.MentionCandidate
 import groot.mobile.data.chat.MentionInsert
 import groot.mobile.data.chat.MentionToken
@@ -59,6 +60,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import groot.kit.theme.S
 import groot.mobile.AppContainer
 import groot.mobile.data.BotsState
+import groot.mobile.data.OwnerChoice
 import groot.mobile.data.ViewerRole
 import groot.mobile.data.api.AttachmentRef
 import groot.mobile.data.api.BotListEntry
@@ -148,7 +150,9 @@ fun ChatPane(
     val pipChosen by container.appPreferences.livePip.collectAsStateWithLifecycle(false)
     val watch: (String) -> Unit = { surface -> if (pipChosen) container.livePip.open(surface, bot.id) else onOpenLive(surface) }
 
-    val actions = remember(bot.id, bot.name, bots.labels, bots.capabilities) {
+    val pending by viewModel.pending.collectAsStateWithLifecycle()
+    val settling by viewModel.settling.collectAsStateWithLifecycle()
+    val actions = remember(bot.id, bot.name, bots.labels, bots.capabilities, settling) {
         ChatActions(
             botName = bot.name,
             labels = bots.labels,
@@ -163,6 +167,7 @@ fun ChatPane(
             onOpenLink = { openCardLink(container, context, it) },
             onAllowEveryBot = { taskId, tool -> viewModel.decide(taskId, true, tool, everyBot = true) },
             toolImages = ToolImageSource(bot.id),
+            settling = settling,
         )
     }
 
@@ -190,6 +195,9 @@ fun ChatPane(
         skills = skills,
         onAttach = { attachMenu = true },
         onRemoveStaged = viewModel::removeStaged,
+        onRetryStaged = viewModel::retryStaged,
+        stopping = ChatStore.stopKey(bot.id) in pending,
+        withdrawing = pending,
         onSend = { whenBusy ->
             viewModel.send(whenBusy)
             scope.launch { listState.scrollToItem(0) }
@@ -235,11 +243,10 @@ fun ChatPane(
         ImageViewer(ref, onSave = { viewModel.save(ref) {} }, onDismiss = { viewer = null })
     }
     credentials?.let { call ->
-        val filling by viewModel.fillingCredentials.collectAsStateWithLifecycle()
         CredentialSheet(
             call = call,
             botName = bot.name,
-            filling = filling,
+            filling = settling[call.taskId] == OwnerChoice.SignIn,
             onSubmit = { values, save ->
                 call.taskId?.let { taskId ->
                     viewModel.submitCredentials(taskId, values, save) { credentials = null }
@@ -276,11 +283,14 @@ fun ChatContent(
     mentionCandidates: List<MentionCandidate> = emptyList(),
     onInsertMention: ((MentionToken, Int, MentionCandidate) -> MentionInsert)? = null,
     skills: List<Skill> = emptyList(),
+    onRetryStaged: (String) -> Unit = {},
+    stopping: Boolean = false,
+    withdrawing: Set<String> = emptySet(),
 ) {
     Column(modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                view.health == ChatHealth.Loading -> CircularProgressIndicator(
+                view.health == ChatHealth.Loading && view.timeline.isEmpty() -> CircularProgressIndicator(
                     Modifier.align(Alignment.Center).size(Dims.iconLarge),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     strokeWidth = Dims.stroke,
@@ -317,6 +327,9 @@ fun ChatContent(
                 held = view.held,
                 onAttach = onAttach,
                 onRemoveStaged = onRemoveStaged,
+                onRetryStaged = onRetryStaged,
+                stopping = stopping,
+                withdrawing = withdrawing,
                 onSend = onSend,
                 onStop = onStop,
                 onWithdraw = onWithdraw,
@@ -331,7 +344,15 @@ fun ChatContent(
 
 @Composable
 private fun ChatNotices(view: ChatView, canAnswer: Boolean, guest: Boolean, onOpenLive: (String) -> Unit, onYoloOff: () -> Unit) {
-    if (view.health == ChatHealth.Reconnecting) NoticePill(text = "Reconnecting", dot = Accents.warning)
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(view.health) {
+        slow = false
+        if (view.health == ChatHealth.Loading) {
+            delay(SLOW_LOAD_MS)
+            slow = true
+        }
+    }
+    if (view.health == ChatHealth.Reconnecting || slow) NoticePill(text = "Reconnecting", dot = Accents.warning)
     if (!canAnswer) {
         NoticePill(text = "No model can run right now. Set one up in the web app under Settings, Models.")
     }
@@ -487,5 +508,6 @@ fun transcriptIndexOfTask(view: ChatView, taskId: Int): Int? {
 }
 
 private const val MAX_PICK = 10
+private const val SLOW_LOAD_MS = 4_000L
 private const val FOCUS_SETTLE_MS = 300L
 private const val FOCUS_WAIT_MS = 10_000L

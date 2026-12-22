@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
+import groot.mobile.data.OwnerChoice
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerTask
@@ -81,11 +84,17 @@ import groot.mobile.ui.components.rememberResource
 import kotlinx.coroutines.delay
 
 private const val BUSY_POLL_MS = 3_000L
+private const val REPLY = "reply"
+private const val MARK = "mark"
+private const val READ_HOOK = "read-hook"
+private const val MAKE_HOOK = "make-hook"
+private const val MOVE = "move"
+private const val DELETE = "delete"
 
 data class TaskPage(val task: OwnerTask?, val thread: TaskThread)
 
 data class TaskPageActions(
-    val onReply: (String) -> Unit,
+    val onReply: (text: String, sent: () -> Unit) -> Unit,
     val onDecide: (Int, Boolean) -> Unit,
     val onAnswer: (Int, List<OwnerAnswer>?) -> Unit,
     val onDone: (Boolean) -> Unit,
@@ -93,23 +102,26 @@ data class TaskPageActions(
     val onOpenLink: (String) -> Unit,
     val onRetry: () -> Unit,
     val onBack: () -> Unit,
+    val settling: Map<Int, OwnerChoice> = emptyMap(),
+    val pending: Set<String> = emptySet(),
 )
 
 @Composable
 fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
     val resource = rememberResource("task-$taskId") {
         val task = container.api.tasks().firstOrNull { it.id == taskId }
-        val thread = if (task?.botId == null) null else runCatching { container.api.taskThread(taskId) }.getOrNull()
+        val thread = if (task?.botId == null) null else container.api.taskThread(taskId)
         TaskPage(task, thread ?: TaskThread(emptyList(), emptyList(), busy = false))
     }
     val bots by container.bots.state.collectAsStateWithLifecycle()
     val state by resource.state.collectAsStateWithLifecycle()
+    val settling by container.decisions.settling.collectAsStateWithLifecycle()
+    val pending by resource.pending.collectAsStateWithLifecycle()
     LaunchedEffect(bots.tasksVersion) { resource.refresh() }
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     var hook by remember { mutableStateOf<WatchHookStatus?>(null) }
     var hookUrl by remember { mutableStateOf<String?>(null) }
-    var makingHook by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val page = (state as? Loadable.Ready)?.value
     val busy = page?.thread?.busy == true || page?.task?.state == "working"
@@ -122,22 +134,28 @@ fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
     TaskScreen(
         state = state,
         actions = TaskPageActions(
-            onReply = { text -> resource.act("Could not send your reply.") { container.api.replyToTask(taskId, text) } },
+            onReply = { text, sent -> resource.act(REPLY, "Could not send your reply.", done = sent) { container.api.replyToTask(taskId, text) } },
             onDecide = { waitId, approved ->
-                resource.act("Could not send your decision.") { container.api.decideTaskApproval(taskId, waitId, approved) }
+                container.decisions.settle(waitId, if (approved) OwnerChoice.Approve else OwnerChoice.Deny, "Could not send your decision.", settled = resource::refresh) {
+                    container.api.decideTaskApproval(taskId, waitId, approved)
+                }
             },
             onAnswer = { waitId, answers ->
-                resource.act("Could not send your answer.") { container.api.answerTaskQuestions(taskId, waitId, answers) }
+                container.decisions.settle(waitId, if (answers == null) OwnerChoice.Dismiss else OwnerChoice.Answer, "Could not send your answer.", settled = resource::refresh) {
+                    container.api.answerTaskQuestions(taskId, waitId, answers)
+                }
             },
             onDone = { done ->
-                resource.act("Could not update the task.", done = { if (done) onBack() }) {
+                resource.act(MARK, "Could not update the task.", done = { if (done) onBack() }) {
                     container.api.updateTask(taskId, status = if (done) "done" else "in_progress")
                 }
             },
             onMenu = { menu = true },
             onOpenLink = { openLink(context, container.session.serverUrl, it) },
-            onRetry = resource::refresh,
+            onRetry = resource::retry,
             onBack = onBack,
+            settling = settling,
+            pending = pending,
         ),
     )
     val task = page?.task
@@ -147,9 +165,8 @@ fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
             canMove = bots.bots.any { it.id != task.botId },
             isWatch = task.origin == "watch",
             onHook = {
-                menu = false
                 hookUrl = null
-                resource.act("Could not read the webhook URL.") { hook = container.api.watchHook(taskId) }
+                resource.act(READ_HOOK, "Could not read the webhook URL.", done = { menu = false }) { hook = container.api.watchHook(taskId) }
             },
             onMove = {
                 menu = false
@@ -157,26 +174,22 @@ fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
             },
             onDelete = {
                 menu = false
-                resource.act("Could not delete the task.", done = onBack) { container.api.deleteTask(taskId) }
+                resource.act(DELETE, "Could not delete the task.", done = onBack) { container.api.deleteTask(taskId) }
             },
             onDismiss = { menu = false },
+            busy = READ_HOOK in pending || DELETE in pending,
         )
     }
     hook?.let { status ->
         WatchHookSheet(
             status = status,
             url = hookUrl,
-            making = makingHook,
+            making = MAKE_HOOK in pending,
             onMake = {
-                makingHook = true
-                resource.act("Could not make a webhook URL.") {
-                    try {
-                        val made = container.api.makeWatchHook(taskId)
-                        hookUrl = made.url
-                        hook = WatchHookStatus(exists = true, madeAt = made.madeAt)
-                    } finally {
-                        makingHook = false
-                    }
+                resource.act(MAKE_HOOK, "Could not make a webhook URL.") {
+                    val made = container.api.makeWatchHook(taskId)
+                    hookUrl = made.url
+                    hook = WatchHookStatus(exists = true, madeAt = made.madeAt)
                 }
             },
             onCopy = { url ->
@@ -194,7 +207,7 @@ fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
             bots = bots.bots.filter { it.id != task.botId },
             onPick = { botId ->
                 moving = false
-                resource.act("Could not move the task.") {
+                resource.act(MOVE, "Could not move the task.") {
                     container.api.moveTask(taskId, botId)
                     container.notices.show("Moved to ${bots.bot(botId)?.name ?: "the other bot"}")
                 }
@@ -213,6 +226,7 @@ internal fun TaskMenuSheet(
     onHook: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    busy: Boolean = false,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) {
@@ -220,9 +234,9 @@ internal fun TaskMenuSheet(
         return
     }
     Sheet(onDismiss = onDismiss, title = "Task") {
-        if (canMove) MenuRow(AppIcons.Share, "Move to another bot", onClick = onMove, summary = "It starts over, knowing what was done")
-        if (isWatch) MenuRow(AppIcons.Share, "Webhook URL", onClick = onHook, summary = "Make it look at once when something happens")
-        MenuRow(AppIcons.Trash, "Delete task", onClick = { confirmDelete = true }, destructive = true)
+        if (canMove) MenuRow(AppIcons.Share, "Move to another bot", onClick = onMove, enabled = !busy, summary = "It starts over, knowing what was done")
+        if (isWatch) MenuRow(AppIcons.Share, "Webhook URL", onClick = onHook, enabled = !busy, summary = "Make it look at once when something happens")
+        MenuRow(AppIcons.Trash, "Delete task", onClick = { confirmDelete = true }, enabled = !busy, destructive = true)
     }
 }
 
@@ -299,7 +313,7 @@ fun TaskScreen(state: Loadable<TaskPage>, actions: TaskPageActions) {
         actions = {
             if (task != null) {
                 val done = task.status == "done"
-                IconBtn(if (done) AppIcons.Refresh else AppIcons.Check, if (done) "Reopen" else "Mark done", { actions.onDone(!done) })
+                IconBtn(if (done) AppIcons.Refresh else AppIcons.Check, if (done) "Reopen" else "Mark done", { actions.onDone(!done) }, loading = MARK in actions.pending)
                 IconBtn(AppIcons.More, "More", actions.onMenu)
             }
         },
@@ -318,8 +332,17 @@ fun TaskScreen(state: Loadable<TaskPage>, actions: TaskPageActions) {
 private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActions) {
     var reply by rememberSaveable(task.id) { mutableStateOf("") }
     val bot = task.botName ?: "The bot"
+    val list = rememberLazyListState()
+    val count = 1 + (if (task.code.isEmpty()) 0 else 1 + task.code.size) + thread.messages.size + thread.waits.size
+    var shown by rememberSaveable(task.id) { mutableIntStateOf(0) }
+    LaunchedEffect(count) {
+        val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+        if (shown == 0) list.scrollToItem(count - 1) else if (count > shown && last >= shown - 1) list.animateScrollToItem(count - 1)
+        shown = count
+    }
     Column(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(
+            state = list,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = S.lg, vertical = S.sm),
             verticalArrangement = Arrangement.spacedBy(S.md),
@@ -332,8 +355,8 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
             items(thread.messages, key = { "message-${it.id}" }) { message -> MessageRow(message) }
             items(thread.waits, key = { "wait-${it.taskId}" }) { wait ->
                 when (wait) {
-                    is TaskWait.Approval -> OwnerApprovalCard(bot, wait.tool, wait.preview) { actions.onDecide(wait.taskId, it) }
-                    is TaskWait.Question -> OwnerQuestionsCard(bot, wait.taskId, wait.questions) { actions.onAnswer(wait.taskId, it) }
+                    is TaskWait.Approval -> OwnerApprovalCard(bot, wait.tool, wait.preview, actions.settling[wait.taskId]) { actions.onDecide(wait.taskId, it) }
+                    is TaskWait.Question -> OwnerQuestionsCard(bot, wait.taskId, wait.questions, actions.settling[wait.taskId]) { actions.onAnswer(wait.taskId, it) }
                 }
             }
         }
@@ -341,9 +364,10 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
             value = reply,
             onValueChange = { reply = it },
             placeholder = replyHint(task),
+            sending = REPLY in actions.pending,
             onSend = {
-                actions.onReply(reply.trim())
-                reply = ""
+                val typed = reply
+                actions.onReply(typed.trim()) { if (reply == typed) reply = "" }
             },
         )
     }
@@ -376,7 +400,7 @@ private fun HandoffRow(handoff: CodeHandoff, onOpenLink: (String) -> Unit) {
 }
 
 @Composable
-private fun TaskReplyComposer(value: String, onValueChange: (String) -> Unit, placeholder: String, onSend: () -> Unit) {
+private fun TaskReplyComposer(value: String, onValueChange: (String) -> Unit, placeholder: String, sending: Boolean, onSend: () -> Unit) {
     val shape = RoundedCornerShape(Dims.composerRadius)
     val canSend = value.isNotBlank()
     val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
@@ -415,6 +439,7 @@ private fun TaskReplyComposer(value: String, onValueChange: (String) -> Unit, pl
             label = "Send",
             onClick = onSend,
             enabled = canSend,
+            loading = sending,
             tint = MaterialTheme.colorScheme.onPrimary,
             background = MaterialTheme.colorScheme.primary.copy(alpha = if (canSend) 1f else DISABLED_ALPHA),
             iconSize = Dims.iconSmall,

@@ -21,6 +21,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,12 +107,14 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
                 onTitle = { if (bot != null) menu = true },
             )
             when {
-                bot != null -> ChatPane(
-                    container = container,
-                    bot = bot,
-                    bots = bots,
-                    onOpenLive = { surface -> onNavigate(Routes.liveBot(surface, bot.id)) },
-                )
+                bot != null -> key(bot.id) {
+                    ChatPane(
+                        container = container,
+                        bot = bot,
+                        bots = bots,
+                        onOpenLive = { surface -> onNavigate(Routes.liveBot(surface, bot.id)) },
+                    )
+                }
                 bots.loading -> LoadingBox()
                 bots.error != null -> EmptyState(
                     title = "Could not reach your server",
@@ -182,8 +185,8 @@ internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit,
                     )
                     val status = when {
                         bot == null -> null
-                        bot.replying -> "Replying\u2026"
                         bot.needsYou -> "Waiting for you"
+                        bot.replying -> "Replying\u2026"
                         else -> null
                     }
                     if (status != null) {

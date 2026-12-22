@@ -19,7 +19,7 @@
         android:theme="@style/Theme.GrootMobile">
         <activity
             android:name=".MainActivity"
-            android:configChanges="uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|keyboard|keyboardHidden|navigation|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTask"
             android:exported="true">
@@ -49,6 +49,7 @@
              the sharing app's task, so closing it goes straight back there. -->
         <activity
             android:name=".ShareActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|keyboard|keyboardHidden|navigation|uiMode"
             android:label="@string/app_name"
             android:theme="@style/Theme.GrootMobile.Share"
             android:windowSoftInputMode="adjustResize"

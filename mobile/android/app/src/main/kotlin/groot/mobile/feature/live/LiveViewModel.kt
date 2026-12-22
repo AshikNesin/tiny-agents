@@ -51,6 +51,8 @@ data class LiveState(
     val loadError: String? = null,
     val guest: Boolean = true,
     val apps: List<DesktopApp>? = null,
+    val appsError: String? = null,
+    val switching: Boolean = false,
 ) {
     val driving: Boolean get() = status?.driver == "human"
 }
@@ -255,7 +257,19 @@ class LiveViewModel(private val container: AppContainer, val target: LiveTarget)
         if (target.botId != null) api.botLiveStart(target.botId, target.surface) else api.profileStart(target.surface, target.profile.orEmpty())
     }
 
-    fun setDriver(human: Boolean) = act(if (human) "Could not take control." else "Could not hand it back.") {
+    fun setDriver(human: Boolean) {
+        if (_state.value.switching) return
+        _state.update { it.copy(switching = true) }
+        act(if (human) "Could not take control." else "Could not hand it back.") {
+            try {
+                switchDriver(human)
+            } finally {
+                _state.update { it.copy(switching = false) }
+            }
+        }
+    }
+
+    private suspend fun switchDriver(human: Boolean) {
         if (target.botId != null) api.botLiveDriver(target.botId, target.surface, human) else api.profileDriver(target.surface, target.profile.orEmpty(), human)
         _state.update { it.copy(status = it.status?.copy(driver = if (human) "human" else "agent", takeover = if (human) it.status.takeover else null)) }
         vnc.client?.viewOnly = !human
@@ -270,9 +284,18 @@ class LiveViewModel(private val container: AppContainer, val target: LiveTarget)
     private suspend fun desktopProfile(): String =
         target.profile ?: if (api.bot(target.botId.orEmpty()).browserProfile == "own") "bot-${target.botId}" else "shared"
 
-    fun loadApps() = act("Could not list the apps.") {
-        val apps = api.desktopApps(desktopProfile())
-        _state.update { it.copy(apps = apps) }
+    fun loadApps() {
+        _state.update { it.copy(appsError = null) }
+        viewModelScope.launch {
+            try {
+                val apps = api.desktopApps(desktopProfile())
+                _state.update { it.copy(apps = apps) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appsError = e.message ?: "Could not list the apps.") }
+            }
+        }
     }
 
     fun openApp(app: DesktopApp) = act("Could not open ${app.name}.") { api.openDesktopApp(desktopProfile(), app.id) }

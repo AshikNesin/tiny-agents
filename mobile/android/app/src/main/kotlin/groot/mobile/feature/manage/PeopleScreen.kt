@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
 import groot.mobile.data.api.Guest
@@ -40,6 +41,7 @@ fun PeopleRoute(container: AppContainer, onBack: () -> Unit) {
     val resource = rememberResource("people") { container.api.guests() }
     var adding by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Guest?>(null) }
+    val pending by resource.pending.collectAsStateWithLifecycle()
     ScreenScaffold(title = "People", onBack = onBack, actions = { IconBtn(AppIcons.Plus, "Add a guest", onClick = { adding = true }) }) {
         LoadableContent(resource) { guests ->
             if (guests.isEmpty()) {
@@ -64,7 +66,7 @@ fun PeopleRoute(container: AppContainer, onBack: () -> Unit) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                IconBtn(AppIcons.Trash, "Remove ${guest.name ?: guest.email}", onClick = { removing = guest })
+                                IconBtn(AppIcons.Trash, "Remove ${guest.name ?: guest.email}", onClick = { removing = guest }, loading = guestKey(guest) in pending)
                             }
                         }
                     }
@@ -83,10 +85,10 @@ fun PeopleRoute(container: AppContainer, onBack: () -> Unit) {
             PrimaryButton(
                 "Add",
                 enabled = email.contains('@') && password.length >= MIN_PASSWORD,
+                loading = ADD_GUEST in pending,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    adding = false
-                    resource.act("Could not add the guest.") { container.api.addGuest(email.trim(), password, name.trim().ifEmpty { null }) }
+                    resource.act(ADD_GUEST, "Could not add the guest.", done = { adding = false }) { container.api.addGuest(email.trim(), password, name.trim().ifEmpty { null }) }
                 },
             )
         }
@@ -99,7 +101,7 @@ fun PeopleRoute(container: AppContainer, onBack: () -> Unit) {
             destructive = true,
             onConfirm = {
                 removing = null
-                resource.act("Could not remove the guest.") { container.api.removeGuest(guest.id) }
+                resource.act(guestKey(guest), "Could not remove the guest.") { container.api.removeGuest(guest.id) }
             },
             onDismiss = { removing = null },
         )
@@ -107,3 +109,6 @@ fun PeopleRoute(container: AppContainer, onBack: () -> Unit) {
 }
 
 private const val MIN_PASSWORD = 6
+private const val ADD_GUEST = "add"
+
+private fun guestKey(guest: Guest): String = "remove:${guest.id}"

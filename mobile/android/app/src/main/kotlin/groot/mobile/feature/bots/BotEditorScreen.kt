@@ -65,18 +65,21 @@ fun BotEditorRoute(container: AppContainer, botId: String?, onBack: () -> Unit) 
     }
     ScreenScaffold(title = if (botId == null) "New bot" else "Edit bot", onBack = onBack) {
         LoadableContent(resource) { data ->
+            val pending by resource.pending.collectAsStateWithLifecycle()
             BotEditor(
                 data = data,
                 bots = bots,
+                saving = SAVE in pending,
+                deleting = DELETE in pending,
                 onSave = { draft ->
-                    resource.act("Could not save the bot.", done = onBack) {
+                    resource.act(SAVE, "Could not save the bot.", done = onBack) {
                         val saved = if (data.bot == null) container.api.createBot(draft) else container.api.updateBot(data.bot.id, draft)
                         container.bots.refresh()
                         if (data.bot == null) container.session.selectBot(saved.id)
                     }
                 },
                 onDelete = {
-                    resource.act("Could not delete the bot.", done = onBack) {
+                    resource.act(DELETE, "Could not delete the bot.", done = onBack) {
                         data.bot?.let { container.api.deleteBot(it.id) }
                         container.bots.refresh()
                     }
@@ -88,7 +91,14 @@ fun BotEditorRoute(container: AppContainer, botId: String?, onBack: () -> Unit) 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BotEditor(data: BotEditorData, bots: BotsState, onSave: (BotDraft) -> Unit, onDelete: () -> Unit) {
+fun BotEditor(
+    data: BotEditorData,
+    bots: BotsState,
+    onSave: (BotDraft) -> Unit,
+    onDelete: () -> Unit,
+    saving: Boolean = false,
+    deleting: Boolean = false,
+) {
     val bot = data.bot
     var name by remember { mutableStateOf(bot?.name.orEmpty()) }
     var description by remember { mutableStateOf(bot?.description.orEmpty()) }
@@ -160,7 +170,8 @@ fun BotEditor(data: BotEditorData, bots: BotsState, onSave: (BotDraft) -> Unit, 
 
         PrimaryButton(
             text = if (bot == null) "Create bot" else "Save",
-            enabled = canSave,
+            enabled = canSave && !deleting,
+            loading = saving,
             modifier = Modifier.fillMaxWidth().padding(top = S.md),
             onClick = {
                 onSave(
@@ -187,7 +198,7 @@ fun BotEditor(data: BotEditorData, bots: BotsState, onSave: (BotDraft) -> Unit, 
             )
         }
         if (bot != null) {
-            SecondaryButton("Delete bot", onClick = { confirmDelete = true }, destructive = true, modifier = Modifier.fillMaxWidth())
+            SecondaryButton("Delete bot", onClick = { confirmDelete = true }, destructive = true, enabled = !saving, loading = deleting, modifier = Modifier.fillMaxWidth())
         }
     }
 
@@ -240,3 +251,5 @@ private fun ToggleRow(title: String, summary: String, checked: Boolean, onChange
 }
 
 private const val AVATAR_PREVIEW_DELAY_MS = 400L
+private const val SAVE = "save"
+private const val DELETE = "delete"

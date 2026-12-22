@@ -77,6 +77,7 @@ private fun VaultItemContent(
 ) {
     val item = data.item
     val gate = rememberStepUpGate()
+    val pending by resource.pending.collectAsStateWithLifecycle()
     val bots by container.bots.state.collectAsStateWithLifecycle()
     var policy by remember { mutableStateOf(VaultPolicyDraft.of(item)) }
     var editing by remember { mutableStateOf<String?>(null) }
@@ -87,7 +88,7 @@ private fun VaultItemContent(
 
     fun savePolicy(next: VaultPolicyDraft) {
         gate.run { token ->
-            resource.act("Couldn't save.") {
+            resource.act(SAVE_POLICY, "Couldn't save.") {
                 val saved = container.api.updateVaultItem(item.handle, vaultPolicyBody(item.kind, next), token)
                 container.notices.show("Saved")
                 if (saved.handle != item.handle) onRenamed(saved.handle)
@@ -165,6 +166,7 @@ private fun VaultItemContent(
                         title = "Let bots use this item",
                         summary = if (item.disabled) "Off" else "On",
                         checked = !item.disabled,
+                        enabled = SAVE_POLICY !in pending,
                         onChange = { on -> savePolicy(VaultPolicyDraft.of(item).copy(disabled = !on)) },
                     )
                     VaultPolicyForm(
@@ -174,7 +176,7 @@ private fun VaultItemContent(
                         defaultTools = item.effectiveTools,
                         bots = bots.bots,
                     )
-                    PrimaryButton("Save", onClick = { savePolicy(policy) }, enabled = isValidHandle(policy.handle))
+                    PrimaryButton("Save", onClick = { savePolicy(policy) }, enabled = isValidHandle(policy.handle), loading = SAVE_POLICY in pending)
                 }
             }
         }
@@ -206,7 +208,7 @@ private fun VaultItemContent(
         }
 
         if (!forApp) {
-            SecondaryButton("Delete", icon = AppIcons.Trash, destructive = true, onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth())
+            SecondaryButton("Delete", icon = AppIcons.Trash, destructive = true, onClick = { confirmDelete = true }, loading = DELETE_ITEM in pending, modifier = Modifier.fillMaxWidth())
         }
     }
 
@@ -215,8 +217,8 @@ private fun VaultItemContent(
         Sheet(onDismiss = { editing = null }, title = VaultKinds.fieldLabel(field)) {
             Text("Saved straight to the backend; tiny-agents keeps no copy.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             VaultValueInput(field, draft, { draft = it }, label = "New value")
-            PrimaryButton("Save", modifier = Modifier.fillMaxWidth(), enabled = draft.isNotEmpty(), onClick = {
-                resource.act("Couldn't save.", done = {
+            PrimaryButton("Save", modifier = Modifier.fillMaxWidth(), enabled = draft.isNotEmpty(), loading = SAVE_VALUE in pending, onClick = {
+                resource.act(SAVE_VALUE, "Couldn't save.", done = {
                     editing = null
                     container.notices.show("${VaultKinds.fieldLabel(field)} saved")
                 }) {
@@ -265,7 +267,7 @@ private fun delete(
     onGone: () -> Unit,
 ) {
     gate.run { token ->
-        resource.act("Couldn't delete.", done = {
+        resource.act(DELETE_ITEM, "Couldn't delete.", done = {
             container.notices.show(if (purge) "Deleted" else "Unlinked")
             onGone()
         }) {
@@ -286,6 +288,7 @@ private fun ValueRow(
 ) {
     val gate = rememberStepUpGate()
     val context = LocalContext.current
+    val pending by resource.pending.collectAsStateWithLifecycle()
     val revealed = remember { mutableStateMapOf<String, String>() }
     val shown = revealed[field]
     LaunchedEffect(shown) {
@@ -305,18 +308,18 @@ private fun ValueRow(
             )
         }
         if (canReveal) {
-            IconBtn(AppIcons.Eye, if (shown != null) "Hide ${VaultKinds.fieldLabel(field)}" else "Reveal ${VaultKinds.fieldLabel(field)}", onClick = {
+            IconBtn(AppIcons.Eye, if (shown != null) "Hide ${VaultKinds.fieldLabel(field)}" else "Reveal ${VaultKinds.fieldLabel(field)}", loading = "reveal:$field" in pending, onClick = {
                 if (shown != null) {
                     revealed.remove(field)
                 } else {
                     gate.run { token ->
-                        resource.act("Couldn't reveal it.") { revealed[field] = container.api.revealVaultValue(handle, field, token) }
+                        resource.act("reveal:$field", "Couldn't reveal it.") { revealed[field] = container.api.revealVaultValue(handle, field, token) }
                     }
                 }
             })
-            IconBtn(AppIcons.Copy, "Copy ${VaultKinds.fieldLabel(field)}", onClick = {
+            IconBtn(AppIcons.Copy, "Copy ${VaultKinds.fieldLabel(field)}", loading = "copy:$field" in pending, onClick = {
                 gate.run { token ->
-                    resource.act("Couldn't copy it.") {
+                    resource.act("copy:$field", "Couldn't copy it.") {
                         val value = container.api.revealVaultValue(handle, field, token, purpose = "copy")
                         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
                             ClipData.newPlainText(VaultKinds.fieldLabel(field), value).apply {
@@ -349,3 +352,6 @@ private fun outcomeLabel(outcome: String): String = when (outcome) {
 }
 
 private const val SHOW_MS = 30_000L
+private const val SAVE_POLICY = "policy"
+private const val SAVE_VALUE = "value"
+private const val DELETE_ITEM = "delete"

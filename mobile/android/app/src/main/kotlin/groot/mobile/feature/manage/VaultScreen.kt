@@ -70,6 +70,7 @@ fun VaultRoute(container: AppContainer, onOpen: (String) -> Unit, onNew: (String
     val resource = rememberResource("vault") { container.api.vaultOverview() }
     val state by resource.state.collectAsStateWithLifecycle()
     var picker by remember { mutableStateOf(false) }
+    val pending by resource.pending.collectAsStateWithLifecycle()
     var linking by remember { mutableStateOf<UnlinkedVaultItem?>(null) }
     val overview = (state as? Loadable.Ready<VaultOverview>)?.value
 
@@ -79,8 +80,8 @@ fun VaultRoute(container: AppContainer, onOpen: (String) -> Unit, onNew: (String
         title = "Vault",
         onBack = onBack,
         actions = {
-            IconBtn(AppIcons.Refresh, "Refresh", onClick = {
-                resource.act("Couldn't refresh the vault.") { container.api.vaultOverview(refresh = true) }
+            IconBtn(AppIcons.Refresh, "Refresh", loading = REFRESH in pending, onClick = {
+                resource.act(REFRESH, "Couldn't refresh the vault.") { container.api.vaultOverview(refresh = true) }
             })
             IconBtn(AppIcons.Plus, "New item", enabled = overview?.canCreate == true, onClick = { picker = true })
         },
@@ -216,6 +217,7 @@ private fun UnlinkedRow(item: UnlinkedVaultItem, onLink: (UnlinkedVaultItem) -> 
 @Composable
 private fun BackendCard(container: AppContainer, resource: ResourceViewModel<VaultOverview>, backend: VaultBackend, movable: Int) {
     val problem = backend.problem
+    val pending by resource.pending.collectAsStateWithLifecycle()
     AppCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(VaultKinds.backendLabel(backend.name), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -238,8 +240,9 @@ private fun BackendCard(container: AppContainer, resource: ResourceViewModel<Vau
             SecondaryButton(
                 "Move $movable local item${if (movable == 1) "" else "s"} here",
                 modifier = Modifier.fillMaxWidth(),
+                loading = MOVE in pending,
                 onClick = {
-                    resource.act("Couldn't move the items.") {
+                    resource.act(MOVE, "Couldn't move the items.") {
                         val result = container.api.moveVaultToOnePassword()
                         val moved = "Moved ${result.moved.size} item${if (result.moved.size == 1) "" else "s"} to 1Password"
                         container.notices.show(
@@ -298,3 +301,6 @@ private fun LinkSheet(
         })
     }
 }
+
+private const val REFRESH = "refresh"
+private const val MOVE = "move"
