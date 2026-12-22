@@ -1,0 +1,1 @@
+Internal refactor: `apps/web/src/shared/machines/self-heal.ts` names which fix states are active, open and waiting for the owner. The self-heal run, service, store and settings page ask it and no longer list the states themselves. No behaviour change.

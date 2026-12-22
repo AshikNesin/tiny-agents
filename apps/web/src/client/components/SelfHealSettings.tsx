@@ -16,7 +16,11 @@ import {
   type SelfHeal,
   type SelfHealSettings as Settings,
 } from "../../shared/api/self-heal";
-import { problemLabels, type ProblemState } from "../../shared/machines/self-heal";
+import {
+  fixWaitsForOwner,
+  problemLabels,
+  type ProblemState,
+} from "../../shared/machines/self-heal";
 import { errorMessage } from "../lib/errors";
 import { handoffLink } from "../lib/handoff-link";
 import { useSelfHeal, useSelfHealActions } from "../queries/self-heal";
@@ -53,8 +57,7 @@ const SHELF: Record<ProblemState, Shelf> = {
 
 function shelfOf(problem: Problem): Shelf {
   const { fix, state } = problem;
-  const asks = fix?.status === "needs_user" || fix?.status === "waiting_merge";
-  return state === "fixing" && asks ? "needs" : SHELF[state];
+  return state === "fixing" && fix && fixWaitsForOwner(fix.status) ? "needs" : SHELF[state];
 }
 
 const intervalLabel = (minutes: number) =>
@@ -318,7 +321,7 @@ function FixView({ fix, title }: { fix: NonNullable<Problem["fix"]>; title: stri
   const { reply } = useSelfHealActions();
   const baseUrl = useT3CodeStatus(fix.threads.length > 0).latest?.baseUrl ?? null;
   const [text, setText] = useState("");
-  const waits = fix.status === "needs_user" || fix.status === "waiting_merge";
+  const waits = fixWaitsForOwner(fix.status);
   const send = async (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim()) return;

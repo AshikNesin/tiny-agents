@@ -63,3 +63,12 @@ export const fixMachine = defineMachine({
 });
 
 export type FixStatus = (typeof fixMachine.states)[number];
+
+const ACTIVE_FIX_STATES: readonly FixStatus[] = ["sending", "running"];
+const OWNER_FIX_STATES: readonly FixStatus[] = ["needs_user", "waiting_merge"];
+
+export const OPEN_FIX_STATES: readonly FixStatus[] = [...ACTIVE_FIX_STATES, ...OWNER_FIX_STATES];
+
+export const fixIsActive = (status: FixStatus): boolean => ACTIVE_FIX_STATES.includes(status);
+
+export const fixWaitsForOwner = (status: FixStatus): boolean => OWNER_FIX_STATES.includes(status);

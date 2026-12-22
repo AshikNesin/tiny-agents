@@ -2,6 +2,7 @@ import { logger } from "@groot/core/logger";
 import type { Notification } from "@groot/core/notification/notifier";
 import type { WorkerReport } from "../../../shared/api/handoff-result";
 import { startOfLocalDay } from "../../../shared/checkin";
+import { fixIsActive, fixWaitsForOwner } from "../../../shared/machines/self-heal";
 import type { ProblemFixRow, ProblemRow } from "../../db";
 import type { SideCaller } from "../bots/side-call";
 import {
@@ -23,7 +24,6 @@ import {
   corrections,
   fixesOf,
   fixesSince,
-  isActive,
   markTold,
   moveFix,
   moveProblem,
@@ -135,7 +135,7 @@ async function deliver(fix: ProblemFixRow, repo: string, now: Date): Promise<voi
 
 async function sendNext(deps: HealDeps, now: Date): Promise<void> {
   const settings = selfHealSettings();
-  if (!settings.sendFixes || (await openFixes()).some(({ fix }) => isActive(fix))) return;
+  if (!settings.sendFixes || (await openFixes()).some(({ fix }) => fixIsActive(fix.status))) return;
   const today = startOfLocalDay(now, ownerTimeZone());
   if ((await fixesSince(today)) >= settings.fixesPerDay) return;
   const problem = await nextToSend();
@@ -214,7 +214,7 @@ async function checkPulls(deps: HealDeps, open: OpenFix, now: Date): Promise<voi
 
 async function advance(deps: HealDeps, open: OpenFix, now: Date): Promise<void> {
   const { fix } = open;
-  if (fix.status === "needs_user" || fix.status === "waiting_merge") {
+  if (fixWaitsForOwner(fix.status)) {
     return checkPulls(deps, open, now);
   }
   const startedAt = fix.runStartedAt ?? fix.createdAt;
@@ -236,7 +236,7 @@ async function advanceFixes(deps: HealDeps, now: Date): Promise<void> {
   for (const open of await openFixes()) {
     try {
       await advance(deps, open, now);
-      if (isActive(open.fix)) await noteT3(deps, now, false);
+      if (fixIsActive(open.fix.status)) await noteT3(deps, now, false);
     } catch (error) {
       if (isT3CodeDown(error)) await noteT3(deps, now, true);
       log().warn({ error, fixId: open.fix.id }, "Self-heal could not follow a fix");
@@ -283,7 +283,7 @@ async function tellOwner(deps: HealDeps): Promise<void> {
   }
   await markTold(rows);
   for (const { fix, problem } of await openFixes()) {
-    if (isActive(fix) || fix.toldStatus === fix.status) continue;
+    if (fixIsActive(fix.status) || fix.toldStatus === fix.status) continue;
     const text =
       fix.status === "needs_user"
         ? (fix.question ?? "It needs your answer.")

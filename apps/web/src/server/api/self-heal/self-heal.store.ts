@@ -1,7 +1,12 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
-import { fixMachine, problemMachine, type FixStatus } from "../../../shared/machines/self-heal";
+import {
+  fixMachine,
+  OPEN_FIX_STATES,
+  problemMachine,
+  type FixStatus,
+} from "../../../shared/machines/self-heal";
 import type { ProblemState } from "../../../shared/machines/self-heal";
 import type { WorkerReport } from "../../../shared/api/handoff-result";
 import type { OwnerVerdict } from "../../../shared/api/self-heal";
@@ -225,9 +230,6 @@ export function claimFix(row: ProblemRow, brief: string, build: string | null): 
   });
 }
 
-const ACTIVE: readonly FixStatus[] = ["sending", "running"];
-const OPEN: readonly FixStatus[] = [...ACTIVE, "needs_user", "waiting_merge"];
-
 export interface OpenFix {
   fix: ProblemFixRow;
   problem: ProblemRow;
@@ -238,11 +240,9 @@ export async function openFixes(): Promise<OpenFix[]> {
     .select({ fix: problemFixes, problem: problems })
     .from(problemFixes)
     .innerJoin(problems, eq(problems.id, problemFixes.problemId))
-    .where(inArray(problemFixes.status, [...OPEN]))
+    .where(inArray(problemFixes.status, [...OPEN_FIX_STATES]))
     .orderBy(asc(problemFixes.createdAt), asc(problemFixes.id));
 }
-
-export const isActive = (fix: ProblemFixRow): boolean => ACTIVE.includes(fix.status);
 
 export async function moveFix(
   id: string,
