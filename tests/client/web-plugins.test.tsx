@@ -2,8 +2,9 @@ import { Star } from "lucide-react";
 import { describe, expect, it } from "vite-plus/test";
 import { checkWebPlugins, defineWebPlugin } from "@tiny-agents/plugin/web";
 import { pluginRoutes } from "@/App";
-import { LIBRARY_NAV, libraryNav } from "@/components/shell/nav";
-import { LibraryNav, Pages } from "@/lib/web-slots";
+import { APP_NAV, libraryNav, primaryNav, toolNav } from "@/components/shell/nav";
+import { Nav, Pages, SettingsSections } from "@/lib/web-slots";
+import { ownerSections, settingsSectionsFor } from "@/pages/settings/sections";
 
 function ReadingList() {
   return <p>Reading list</p>;
@@ -12,7 +13,7 @@ function ReadingList() {
 const readingList = defineWebPlugin({
   id: "reading-list",
   give: [
-    LibraryNav.give({ label: "Reading list", icon: Star, to: "/reading" }),
+    Nav.give({ group: "library", label: "Reading list", icon: Star, to: "/reading" }),
     Pages.give({ paths: ["/reading", "/reading/:id"], page: ReadingList }),
   ],
 });
@@ -37,13 +38,84 @@ describe("a plugin's page half", () => {
     expect(pluginRoutes([quiet])).toEqual([]);
   });
 
-  it("keeps the library in the order the app ships", () => {
-    expect(LIBRARY_NAV.map((item) => item.label)).toEqual([
+  it("puts a link in the group it names, after the core's own there", () => {
+    const sketch = defineWebPlugin({
+      id: "sketch",
+      give: [
+        Nav.give({
+          group: "tools",
+          label: "Sketch",
+          icon: Star,
+          to: "/sketch",
+          feature: "computer",
+        }),
+        Nav.give({ group: "primary", label: "Board", icon: Star, to: "/board" }),
+      ],
+    });
+    expect(toolNav([sketch])).toEqual([
+      expect.objectContaining({ label: "Terminal", to: "/terminal" }),
+      { label: "Sketch", icon: Star, to: "/sketch", feature: "computer" },
+    ]);
+    expect(primaryNav([sketch]).map((item) => item.label)).toEqual(["Home", "Board"]);
+    expect(libraryNav([sketch]).map((item) => item.label)).toEqual(["Vault"]);
+  });
+
+  it("keeps the links in the order the app ships", () => {
+    expect(APP_NAV.map((item) => item.label)).toEqual([
+      "Home",
+      "Artifacts",
+      "Terminal",
+      "Computer",
+      "Browser",
       "Skills",
       "Memory",
       "Connections",
       "Vault",
     ]);
+  });
+
+  it("adds a settings section last, or before the core section it names", () => {
+    const section = (id: string, before?: "server") =>
+      SettingsSections.give({
+        id,
+        label: id,
+        group: "System",
+        icon: Star,
+        description: "What to read next.",
+        card: ReadingList,
+        ...(before ? { before } : {}),
+      });
+    const added = defineWebPlugin({
+      id: "reading-list",
+      give: [section("reading"), section("shelves", "server")],
+    });
+    const sections = ownerSections([added]);
+    expect(sections.slice(-3).map((placed) => placed.id)).toEqual(["shelves", "server", "reading"]);
+    expect(sections.at(-1)).toEqual({
+      id: "reading",
+      label: "reading",
+      group: "System",
+      icon: Star,
+      description: "What to read next.",
+      card: ReadingList,
+    });
+  });
+
+  it("shows the owner every section in the order the app ships, and a guest only the account", () => {
+    expect(settingsSectionsFor(false).map((section) => section.id)).toEqual([
+      "account",
+      "notifications",
+      "models",
+      "people",
+      "browser",
+      "features",
+      "mcp",
+      "t3code",
+      "observability",
+      "self-heal",
+      "server",
+    ]);
+    expect(settingsSectionsFor(true).map((section) => section.id)).toEqual(["account"]);
   });
 
   it("refuses two page halves with one id", () => {

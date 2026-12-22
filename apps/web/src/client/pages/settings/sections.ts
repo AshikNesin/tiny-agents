@@ -1,15 +1,17 @@
+import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
+import type { WebPlugin } from "@tiny-agents/plugin/web";
+import { SettingsSections } from "../../lib/web-slots";
+import { webGifts } from "../../plugins";
 import type { SettingsSection } from "@groot/shell/pages/settings/Settings";
 import { LIBRARY_NAV } from "../../components/shell/nav";
 import {
   Activity,
   AppWindow,
-  Bandage,
   Bell,
   Cpu,
   Globe,
   Server,
-  SquareCode,
   ToggleRight,
   UserRound,
   Users,
@@ -23,7 +25,7 @@ function defineSections<const Id extends string>(
   return sections;
 }
 
-const OWNER_SECTIONS = defineSections([
+const CORE_SECTIONS = defineSections([
   {
     id: "account",
     label: "Account",
@@ -137,14 +139,6 @@ const OWNER_SECTIONS = defineSections([
     ],
   },
   {
-    id: "t3code",
-    label: "T3 Code",
-    group: "System",
-    icon: SquareCode,
-    description: "Where coding work is handed: your T3 Code server and its orchestrator thread.",
-    keywords: ["t3", "code", "orchestrator", "token", "sign in"],
-  },
-  {
     id: "observability",
     label: "Observability",
     group: "System",
@@ -163,14 +157,6 @@ const OWNER_SECTIONS = defineSections([
       "datadog",
       "telemetry",
     ],
-  },
-  {
-    id: "self-heal",
-    label: "Self-heal",
-    group: "System",
-    icon: Bandage,
-    description: "Errors the app found in its own logs, and the fixes it asked for.",
-    keywords: ["errors", "bugs", "failures", "fix", "repair", "incidents", "crash", "logs"],
   },
   {
     id: "server",
@@ -212,14 +198,23 @@ export function mergedSectionFor(id: string): SettingsSectionId | undefined {
   return MERGED_SECTIONS[id];
 }
 
-export type SettingsSectionId = (typeof OWNER_SECTIONS)[number]["id"];
+export type SettingsSectionId = (typeof CORE_SECTIONS)[number]["id"];
+
+export type SettingsSectionEntry = SettingsSectionInfo & { card?: ComponentType };
+
+export function ownerSections(list?: readonly WebPlugin[]): SettingsSectionEntry[] {
+  const sections: SettingsSectionEntry[] = [...CORE_SECTIONS];
+  for (const { before, ...section } of webGifts(SettingsSections, list)) {
+    const at = before ? sections.findIndex((placed) => placed.id === before) : -1;
+    sections.splice(at === -1 ? sections.length : at, 0, section);
+  }
+  return sections;
+}
 
 const GUEST_SECTION_IDS = new Set<SettingsSectionId>(["account"]);
 
-export function settingsSectionsFor(
-  guest: boolean,
-): Array<SettingsSectionInfo & { id: SettingsSectionId }> {
-  return guest ? OWNER_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id)) : OWNER_SECTIONS;
+export function settingsSectionsFor(guest: boolean): SettingsSectionEntry[] {
+  return guest ? CORE_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id)) : ownerSections();
 }
 
 export interface SettingsNavGroup {

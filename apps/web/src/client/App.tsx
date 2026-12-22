@@ -37,15 +37,12 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 
 const Tasks = page(() => import("./pages/tasks/Tasks"), "Tasks");
 const TaskPage = page(() => import("./pages/tasks/TaskPage"), "TaskPage");
-const ArtifactsPage = page(() => import("./pages/artifacts/Artifacts"), "ArtifactsPage");
 const Storage = page(() => import("@groot/shell/pages/storage/Storage"), "Storage");
 const Jobs = page(() => import("@groot/jobs/client"), "Jobs");
 const JobDetail = page(() => import("@groot/jobs/client"), "JobDetail");
 const SettingsPage = page(() => import("./pages/settings/SettingsPage"), "SettingsPage");
 const VaultPage = page(() => import("./pages/vault/Vault"), "VaultPage");
 const TerminalPage = page(() => import("./pages/terminal"), "TerminalPage");
-const ComputerPage = page(() => import("./pages/computer"), "ComputerPage");
-const BrowserPage = page(() => import("./pages/browser"), "BrowserPage");
 const SHELL_CONFIG: ShellConfig = {
   brand: { label: "tiny-agents", icon: BrandMark, to: "/" },
   openNav: openSidebar,
@@ -150,9 +147,6 @@ export const appRoutes: RouteObject[] = [
                   { path: "/tasks", element: <Tasks /> },
                   { path: "/tasks/:id", element: <TaskPage /> },
                   { path: "/terminal", element: <TerminalPage /> },
-                  { path: "/computer", element: <ComputerPage /> },
-                  { path: "/browser", element: <BrowserPage /> },
-                  { path: "/artifacts", element: <ArtifactsPage /> },
                   {
                     path: "/routines",
                     element: <Navigate to={SCHEDULED_PATH} replace />,

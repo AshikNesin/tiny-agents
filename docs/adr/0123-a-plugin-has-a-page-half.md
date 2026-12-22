@@ -18,13 +18,20 @@ a feature with a page was a plugin on the server and core code in the browser.
   ADR 0122. `checkWebPlugins` refuses a malformed or repeated id.
 - **One list.** `webPlugins` in `apps/web/src/client/plugins.ts`. Lint R27
   lets only that file import a `*.web.tsx` module.
-- **The shell owns two slots** (`apps/web/src/client/lib/web-slots.ts`):
-  `LibraryNav`, a link in the library group, and `Pages`, a component with the
-  paths it answers. `libraryNav()` in `nav.ts` and `pluginRoutes()` in
-  `App.tsx` read them.
-- **Skills, memory and connections are the first three**
-  (`pages/<feature>/<feature>.web.tsx`). The vault is core, so its link stays
-  in `nav.ts`, after the plugins' links.
+- **The shell owns three slots** (`apps/web/src/client/lib/web-slots.ts`):
+  `Nav`, a link with the group it belongs to (`primary`, `tools` or
+  `library`); `Pages`, a component with the paths it answers; and
+  `SettingsSections`, a section of Settings with the card that draws it.
+  `nav.ts`, `pluginRoutes()` in `App.tsx` and `ownerSections()` in
+  `pages/settings/sections.ts` read them.
+- **Eight features use them**: skills, memory, connections, artifacts,
+  computer and browser give a link and a page
+  (`pages/<feature>/<feature>.web.tsx`); T3 Code and self-heal give a settings
+  section (`components/<feature>.web.tsx`). Home, the terminal, the vault and
+  the other settings sections are core and stay where they were.
+- **A settings section may name the core section it sits before** (`before`).
+  Without it a plugin's section is last. T3 Code and self-heal use it, so
+  Settings reads in the order it did.
 - **`@tiny-agents/plugin/web` imports nothing from `@tiny-agents/agent`.** The
   slot code moved to `packages/plugin/src/slot.ts`, which both entries
   re-export, so the page bundle and its typecheck pull in no server types.
@@ -37,15 +44,21 @@ a feature with a page was a plugin on the server and core code in the browser.
   its own chunk, as the `page()` helper in `App.tsx` does for core pages, and
   the list file loads only the small `*.web.tsx` modules.
 - **A slot per place, added with its first user.** ADR 0102 removed the
-  sockets nothing used. The tool links, settings sections and chat cards get
-  slots when a plugin moves onto them.
+  sockets nothing used. Tool cards, chat cards and composer parts get slots
+  when a plugin moves onto them.
+- **`before`, not a number.** An order number means reading every plugin to
+  place one. Naming the neighbour says what the author means, and the type
+  allows only a core section's id.
 - **Slots in their own file.** `nav.ts` reads the list, and the list imports
   the plugins that give to the slots, as in ADR 0122.
 
 ## Consequences
 
-- Adding a page to a plugin is a `*.web.tsx` file and one line in
-  `client/plugins.ts`; `App.tsx` and `nav.ts` do not change.
+- Adding a page or a settings section to a plugin is a `*.web.tsx` file and
+  one line in `client/plugins.ts`; `App.tsx`, `nav.ts`, `sections.ts` and
+  `SettingsPage.tsx` do not change.
+- `SettingsSectionId` is the core's sections only, so a typed link to a
+  plugin's section is not possible. None exists.
 - The layout scan (`.agents/skills/verify-tiny-agents/scripts/layout-probe.mjs`)
   finds its pages by reading source, so it also reads `paths:` in each
   `*.web.tsx`.
