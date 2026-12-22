@@ -30,7 +30,7 @@ const OWNER_SECTIONS = defineSections([
     label: "Account",
     group: "You",
     icon: UserRound,
-    description: "Your name, how the app looks, passkeys and sign out.",
+    description: "Your name, how the app looks, time zone, passkeys and sign out.",
     keywords: [
       "profile",
       "user",
@@ -41,6 +41,8 @@ const OWNER_SECTIONS = defineSections([
       "appearance",
       "color",
       "mode",
+      "time zone",
+      "clock",
       "passkey",
       "security",
       "webauthn",
@@ -127,7 +129,7 @@ const OWNER_SECTIONS = defineSections([
     group: "System",
     icon: ToggleRight,
     description: "Turn on web search and voice input.",
-    keywords: ["web search", "tinyfish", "voice", "microphone", "dictation", "time zone", "opt in"],
+    keywords: ["web search", "tinyfish", "voice", "microphone", "dictation", "opt in"],
   },
   {
     id: "mcp",
@@ -228,11 +230,15 @@ export function mergedSectionFor(id: string): SettingsSectionId | undefined {
 export type SettingsSectionId = (typeof OWNER_SECTIONS)[number]["id"];
 
 const GUEST_SECTION_IDS = new Set<SettingsSectionId>(["account"]);
+const OWNER_ACCOUNT_KEYWORDS = new Set(["time zone", "clock"]);
 
 export function settingsSectionsFor(
   guest: boolean,
 ): Array<SettingsSectionInfo & { id: SettingsSectionId }> {
-  return guest ? OWNER_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id)) : OWNER_SECTIONS;
+  if (!guest) return OWNER_SECTIONS;
+  return OWNER_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id)).map((s) =>
+    s.keywords ? { ...s, keywords: s.keywords.filter((k) => !OWNER_ACCOUNT_KEYWORDS.has(k)) } : s,
+  );
 }
 
 export interface SettingsNavGroup {

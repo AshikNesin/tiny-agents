@@ -120,6 +120,15 @@ describe("FeatureSettings", () => {
     expect(screen.queryByLabelText("Desktop size")).toBeNull();
   });
 
+  it("leaves the clock to Account", async () => {
+    api.get("/options", () => data());
+    render(<FeatureSettings />);
+
+    await screen.findByRole("switch", { name: "Web search" });
+    expect(screen.queryByRole("region", { name: "Clock" })).toBeNull();
+    expect(screen.queryByLabelText("Time zone")).toBeNull();
+  });
+
   it("draws each card's title, description and dependency from the switches the server sends", async () => {
     const switches: FeatureSwitchView[] = [
       { name: "sandbox", title: "Sandbox", description: "Commands on a machine.", needs: null },
@@ -169,15 +178,14 @@ describe("FeatureSettings", () => {
   it("shows a value the server environment sets as read-only", async () => {
     api.get("/options", () =>
       data({
-        timeZone: { value: "Asia/Kolkata", set: true, env: "TZ" },
+        tinyfishApiKey: { set: true, env: "TINYFISH_API_KEY" },
       }),
     );
     render(<FeatureSettings />);
 
-    const field = (await screen.findByLabelText("Time zone")) as HTMLInputElement;
-    expect(field.value).toBe("Asia/Kolkata");
+    const field = (await screen.findByLabelText("TinyFish API key")) as HTMLInputElement;
     expect(field.disabled).toBe(true);
-    expect(screen.getByText("Set in the server environment as TZ.")).toBeTruthy();
+    expect(screen.getByText("Set in the server environment as TINYFISH_API_KEY.")).toBeTruthy();
   });
 
   it("draws a core setting with the label and hint the server sends, under the feature it names", async () => {

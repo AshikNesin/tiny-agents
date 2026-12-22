@@ -47,9 +47,24 @@ describe("the ⌘K Settings group", () => {
     expect(opened).toEqual(["/settings/t3code"]);
   });
 
-  it("gives a guest only Account, with no update check", () => {
+  it("finds time zone and clock under Account for the owner, not Features", () => {
+    const opened: string[] = [];
+    const group = settingsCommandGroup(false, (to) => opened.push(to));
+    const account = group.items.find((i) => i.label === "Account")!;
+    const features = group.items.find((i) => i.label === "Features")!;
+    expect(account.keywords).toContain("time zone");
+    expect(account.keywords).toContain("clock");
+    expect(features.keywords).not.toContain("time zone");
+    expect(features.keywords).not.toContain("clock");
+    account.onSelect();
+    expect(opened).toEqual(["/settings/account"]);
+  });
+
+  it("gives a guest only Account, with no update check or owner clock keywords", () => {
     const group = settingsCommandGroup(true, () => undefined);
     expect(group.items.map((i) => i.label)).toEqual(["Account"]);
+    expect(group.items[0]!.keywords).not.toContain("time zone");
+    expect(group.items[0]!.keywords).not.toContain("clock");
   });
 
   it("checks for updates, then opens Server even when the server refuses", async () => {

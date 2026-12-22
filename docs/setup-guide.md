@@ -69,7 +69,7 @@ to the VM) and Computer (needs Sandbox); **Settings → Browser** holds Browser;
 and **Settings → Features** holds Web search and Voice input. Each
 switch shows its own keys and limits: the TinyFish key, the browser's private
 hosts, language and time zone, the sandbox outbound allowlist, the desktop
-size and packages. The bots' time zone is in **Settings → Features** too, and the Pushover keys
+size and packages. The bots' time zone is in **Settings → Account**, and the Pushover keys
 are in **Settings → Notifications**. On the first boot of a server that ran
 before this change, the app turns on Browser and Voice input, Sandbox and
 Computer when a sandbox host is set (or was the production default), and Web

@@ -3,7 +3,7 @@ import type { FeatureName } from "../../shared/api/options";
 import { useFeatures, useOptions } from "../queries/options";
 import { FeatureRow } from "./FeatureRow";
 import { OptionFields } from "./OptionFields";
-import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup } from "./SettingsRows";
+import { SETTINGS_ROWS } from "./SettingsRows";
 
 const OWN_SECTION: ReadonlySet<FeatureName> = new Set(["browser", "sandbox", "computer"]);
 
@@ -19,31 +19,24 @@ export function FeatureSettings() {
   const on = features.data.features;
   const switches = features.data.switches;
   return (
-    <>
-      <div className={SETTINGS_ROWS}>
-        {switches
-          .filter((feature) => !OWN_SECTION.has(feature.name))
-          .map((feature) => (
-            <FeatureRow
-              key={feature.name}
-              feature={feature}
-              on={on[feature.name]}
-              blockedBy={
-                feature.needs && !on[feature.needs]
-                  ? switches.find((other) => other.name === feature.needs)?.title
-                  : undefined
-              }
-            >
-              <FeatureFields name={feature.name} />
-            </FeatureRow>
-          ))}
-      </div>
-      <SettingsGroup title="Clock" description="What bots read as now.">
-        <div className={SETTINGS_ROW}>
-          <OptionFields feature="clock" />
-        </div>
-      </SettingsGroup>
-    </>
+    <div className={SETTINGS_ROWS}>
+      {switches
+        .filter((feature) => !OWN_SECTION.has(feature.name))
+        .map((feature) => (
+          <FeatureRow
+            key={feature.name}
+            feature={feature}
+            on={on[feature.name]}
+            blockedBy={
+              feature.needs && !on[feature.needs]
+                ? switches.find((other) => other.name === feature.needs)?.title
+                : undefined
+            }
+          >
+            <FeatureFields name={feature.name} />
+          </FeatureRow>
+        ))}
+    </div>
   );
 }
 
