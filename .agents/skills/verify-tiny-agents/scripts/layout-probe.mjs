@@ -1,12 +1,13 @@
 /**
  * The layout scan's page list and its in-page probe (journeys/layout.mjs).
  *
- * The page list comes from the client router (`apps/web/src/client/App.tsx`)
+ * The page list comes from the client router (`apps/web/src/client/App.tsx`),
+ * the pages plugins give (`*.web.tsx` under `apps/web/src/client`)
  * and the settings sections (`apps/web/src/client/pages/settings/sections.ts`),
  * so a new page or section is scanned without editing this file.
  * tests/client/layout-pages.test.ts holds the derivation to `appRoutes`.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 export const VIEWPORTS = {
@@ -18,6 +19,19 @@ const SIGNED_OUT = new Set(["/", "/login", "/setup"]);
 
 export function routePaths(appSource) {
   return [...new Set([...appSource.matchAll(/\bpath:\s*"([^"]+)"/g)].map((m) => m[1]))];
+}
+
+export function pluginPagePaths(webSource) {
+  return [...webSource.matchAll(/\bpaths:\s*\[([^\]]*)\]/g)].flatMap((m) =>
+    [...m[1].matchAll(/"([^"]+)"/g)].map((quoted) => quoted[1]),
+  );
+}
+
+function pluginPageSources(repo) {
+  const client = path.join(repo, "apps/web/src/client");
+  return readdirSync(client, { recursive: true })
+    .filter((file) => String(file).endsWith(".web.tsx"))
+    .map((file) => readFileSync(path.join(client, String(file)), "utf8"));
 }
 
 export function sectionIds(sectionsSource) {
@@ -35,7 +49,10 @@ export function layoutPages(repo, filled = {}) {
     "utf8",
   );
   const pages = [];
-  for (const route of routePaths(app)) {
+  const routes = [
+    ...new Set([...routePaths(app), ...pluginPageSources(repo).flatMap(pluginPagePaths)]),
+  ];
+  for (const route of routes) {
     if (SIGNED_OUT.has(route) || route.includes("*")) continue;
     if (!route.includes(":")) pages.push(route);
     else if (filled[route]) pages.push(filled[route]);

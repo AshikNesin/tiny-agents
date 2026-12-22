@@ -699,6 +699,12 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R27"],
     mentions: "only apps/web/src/server/plugins.ts imports a plugin",
   },
+  "apps/web/src/client/components/r27-web-fail.ts": {
+    source:
+      'import { memoryWeb } from "../pages/memory/memory.web";\nexport const p = memoryWeb;\n',
+    rules: ["R27"],
+    mentions: "only apps/web/src/client/plugins.ts imports a plugin's page half",
+  },
   "apps/web/src/server/api/memories/r27-own-files-pass.ts": {
     source: 'import { memoryStore } from "./memories.store";\nexport const s = memoryStore;\n',
     rules: [],

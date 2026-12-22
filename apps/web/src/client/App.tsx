@@ -25,6 +25,9 @@ import { SCHEDULED_PATH } from "../shared/routines-schedule";
 import { ShellSkeleton } from "./components/shell/PageSkeleton";
 import { openSidebar } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
+import type { WebPlugin } from "@tiny-agents/plugin/web";
+import { Pages } from "./lib/web-slots";
+import { webGifts } from "./plugins";
 import { onNotificationNavigate } from "./lib/pwa";
 import { DESKTOP_QUERY, useMediaQuery } from "./lib/media-query";
 
@@ -39,9 +42,6 @@ const Storage = page(() => import("@groot/shell/pages/storage/Storage"), "Storag
 const Jobs = page(() => import("@groot/jobs/client"), "Jobs");
 const JobDetail = page(() => import("@groot/jobs/client"), "JobDetail");
 const SettingsPage = page(() => import("./pages/settings/SettingsPage"), "SettingsPage");
-const SkillsPage = page(() => import("./pages/skills/Skills"), "SkillsPage");
-const MemoryPage = page(() => import("./pages/memory"), "MemoryPage");
-const ConnectionsPage = page(() => import("./pages/connections/Connections"), "ConnectionsPage");
 const VaultPage = page(() => import("./pages/vault/Vault"), "VaultPage");
 const TerminalPage = page(() => import("./pages/terminal"), "TerminalPage");
 const ComputerPage = page(() => import("./pages/computer"), "ComputerPage");
@@ -116,6 +116,12 @@ function HomeRedirect() {
   return <Navigate to={{ pathname: "/tasks", search, hash }} replace />;
 }
 
+export function pluginRoutes(list?: readonly WebPlugin[]): RouteObject[] {
+  return webGifts(Pages, list).flatMap(({ paths, page: Page }) =>
+    paths.map((path) => ({ path, element: <Page /> })),
+  );
+}
+
 export const appRoutes: RouteObject[] = [
   {
     element: <Root />,
@@ -151,14 +157,9 @@ export const appRoutes: RouteObject[] = [
                     path: "/routines",
                     element: <Navigate to={SCHEDULED_PATH} replace />,
                   },
-                  { path: "/skills", element: <SkillsPage /> },
-                  { path: "/skills/:id", element: <SkillsPage /> },
-                  { path: "/memory", element: <MemoryPage /> },
                   { path: "/traces", element: <Navigate to="/tasks" replace /> },
                   { path: "/traces/:id", element: <Navigate to="/tasks" replace /> },
-                  { path: "/connections", element: <ConnectionsPage /> },
-                  { path: "/connections/:id", element: <ConnectionsPage /> },
-                  { path: "/connections/:id/tools/:tool", element: <ConnectionsPage /> },
+                  ...pluginRoutes(),
                   { path: "/vault", element: <VaultPage /> },
                   { path: "/vault/new/:kind", element: <VaultPage /> },
                   { path: "/vault/items/:handle", element: <VaultPage /> },

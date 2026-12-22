@@ -5,7 +5,8 @@
   "description": "The plugin contract: what a plugin may add to tiny-agents (toolsets, tool hooks, listeners, app surface) and the check the core runs on its plugin list at boot.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./web": "./src/web.ts"
   },
   "dependencies": {
     "@tiny-agents/agent": "workspace:*"

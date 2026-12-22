@@ -46,6 +46,10 @@ const aliases = [
     replacement: path.resolve(packagesDir, "agent/src/toolkits/peer-envelope.ts"),
   },
   {
+    find: "@tiny-agents/plugin/web",
+    replacement: path.resolve(packagesDir, "plugin/src/web.ts"),
+  },
+  {
     find: "@tiny-agents/agent/wire",
     replacement: path.resolve(packagesDir, "agent/src/wire.ts"),
   },

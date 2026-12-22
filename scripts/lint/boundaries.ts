@@ -579,10 +579,15 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R27",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/server/plugins.ts"],
+    except: ["apps/web/src/server/plugins.ts", "apps/web/src/client/plugins.ts"],
     enabled: true,
     restrict: {
       patterns: [
+        {
+          regex: "\\.web$",
+          message:
+            "R27: only apps/web/src/client/plugins.ts imports a plugin's page half (ADR 0123), so removing it is removing its line there. Reach what it offers through a slot in apps/web/src/client/lib/web-slots.ts.",
+        },
         {
           regex: "\\.plugin$",
           message:

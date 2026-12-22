@@ -1,17 +1,10 @@
 import type { LucideIcon } from "lucide-react";
-import {
-  Brain,
-  Globe,
-  KeyRound,
-  Layers,
-  House,
-  Monitor,
-  Plug,
-  Sparkles,
-  SquareTerminal,
-} from "lucide-react";
+import { Globe, KeyRound, Layers, House, Monitor, SquareTerminal } from "lucide-react";
 import { isGuestPage } from "../../../shared/guest-access";
 import type { FeatureName, Features } from "../../../shared/api/options";
+import type { WebPlugin } from "@tiny-agents/plugin/web";
+import { LibraryNav } from "../../lib/web-slots";
+import { webGifts } from "../../plugins";
 
 export interface AppNavItem {
   label: string;
@@ -32,17 +25,18 @@ export const TOOL_NAV: AppNavItem[] = [
   { label: "Browser", icon: Globe, to: "/browser", feature: "browser" },
 ];
 
-export const LIBRARY_NAV: AppNavItem[] = [
-  { label: "Skills", icon: Sparkles, to: "/skills" },
-  { label: "Memory", icon: Brain, to: "/memory" },
-  { label: "Connections", icon: Plug, to: "/connections" },
-  {
-    label: "Vault",
-    icon: KeyRound,
-    to: "/vault",
-    keywords: ["api key", "secret", "password", "login", "credential", "token"],
-  },
-];
+const VAULT_NAV: AppNavItem = {
+  label: "Vault",
+  icon: KeyRound,
+  to: "/vault",
+  keywords: ["api key", "secret", "password", "login", "credential", "token"],
+};
+
+export function libraryNav(list?: readonly WebPlugin[]): AppNavItem[] {
+  return [...webGifts(LibraryNav, list), VAULT_NAV];
+}
+
+export const LIBRARY_NAV: AppNavItem[] = libraryNav();
 
 export const APP_NAV: AppNavItem[] = [...PRIMARY_NAV, ...TOOL_NAV, ...LIBRARY_NAV];
 
