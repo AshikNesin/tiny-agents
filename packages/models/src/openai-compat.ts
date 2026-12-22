@@ -9,6 +9,7 @@ import type {
   TranscriptContext,
 } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
+import { errorText } from "@tiny-agents/std";
 
 const ASSISTANT_REASONING_FIELDS = ["reasoning_content", "reasoning", "reasoning_text"] as const;
 const MAX_TOOL_VALIDATION_RETRIES = 2;
@@ -293,7 +294,7 @@ function emptyErrorMessage(model: Model<Api>, error: unknown, aborted: boolean):
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
     },
     stopReason: aborted ? "aborted" : "error",
-    errorMessage: error instanceof Error ? error.message : String(error),
+    errorMessage: errorText(error),
     timestamp: Date.now(),
   };
 }

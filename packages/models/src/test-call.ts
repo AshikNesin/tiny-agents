@@ -8,6 +8,7 @@ import type {
 import { createModels } from "@earendil-works/pi-ai/models";
 import type { CredentialResolver, ModelConfig } from "./config";
 import { buildProviders, gatewayModelRoute } from "./kinds";
+import { errorText } from "@tiny-agents/std";
 
 const PIXEL =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -58,7 +59,7 @@ export async function testModelCall(
     return {
       ok: false,
       latencyMs: Date.now() - started,
-      error: (error instanceof Error ? error.message : String(error)).slice(0, 500),
+      error: errorText(error).slice(0, 500),
     };
   }
 }
@@ -101,7 +102,7 @@ export async function testClassifierCall(
     return {
       ok: false,
       latencyMs: Date.now() - started,
-      error: (error instanceof Error ? error.message : String(error)).slice(0, 500),
+      error: errorText(error).slice(0, 500),
     };
   }
 }

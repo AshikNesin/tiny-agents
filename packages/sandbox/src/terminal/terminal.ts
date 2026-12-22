@@ -16,6 +16,7 @@ import {
   parseSessionList,
   type SessionName,
 } from "./tmux";
+import { errorText } from "@tiny-agents/std";
 
 interface TerminalExecResult {
   stdout: string;
@@ -84,7 +85,7 @@ export interface TerminalServiceOptions {
   setupHint?: string | (() => string | undefined);
 }
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const messageOf = (error: unknown) => errorText(error);
 
 export function createTerminalService(
   options: TerminalServiceOptions = {},

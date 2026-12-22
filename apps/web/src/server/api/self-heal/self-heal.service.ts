@@ -23,6 +23,7 @@ import {
   samplesOf,
   titleOf,
 } from "./self-heal.store";
+import { errorText } from "@tiny-agents/std";
 
 function seenIn(row: ProblemRow): ProblemPlace[] {
   const places = new Map<string, ProblemPlace>();
@@ -110,7 +111,7 @@ export async function replyToFix(id: string, text: string): Promise<void> {
   } catch (error) {
     if (!isT3CodeDown(error)) throw error;
     throw Boom.upstreamFailed(
-      `T3 Code could not be reached, so the reply was not sent. ${error instanceof Error ? error.message : String(error)}`,
+      `T3 Code could not be reached, so the reply was not sent. ${errorText(error)}`,
     );
   }
 }

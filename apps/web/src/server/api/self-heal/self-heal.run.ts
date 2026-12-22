@@ -40,6 +40,7 @@ import {
   verifying,
   type OpenFix,
 } from "./self-heal.store";
+import { errorText } from "@tiny-agents/std";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -352,7 +353,7 @@ export function startSelfHeal(deps: HealDeps, everyMs = MINUTE_MS): SelfHealLoop
       failures += 1;
       log().error({ error }, "Self-heal failed");
       if (failures !== MISSED_BEFORE_TELLING) return;
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = errorText(error);
       deps.notify(selfHealBlocked(`Self-heal itself is failing: ${reason}`, Date.now()));
     }
   }

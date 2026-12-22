@@ -3,6 +3,7 @@ import { shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
 import type { HandoffPullState, PullCi, PullFacts } from "../../../shared/api/handoff-result";
 import { sandboxConnection } from "../sandbox/sandbox-host";
 import { GitHubUnreadable, type PullReader } from "./handoffs.verify";
+import { errorText } from "@tiny-agents/std";
 
 const GH_TIMEOUT_MS = 30_000;
 const GH_MAX_BYTES = 1_000_000;
@@ -72,10 +73,9 @@ export function sandboxPullReader(
           maxBytes: GH_MAX_BYTES,
         });
       } catch (error) {
-        throw new GitHubUnreadable(
-          `the sandbox could not run gh (${error instanceof Error ? error.message : String(error)})`,
-          { cause: error },
-        );
+        throw new GitHubUnreadable(`the sandbox could not run gh (${errorText(error)})`, {
+          cause: error,
+        });
       }
       if (ran.exitCode !== 0) {
         throw new GitHubUnreadable(`gh failed on ${url}: ${firstLine(ran.stderr)}`);

@@ -3,7 +3,7 @@ import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import type { Transcriber } from "./vision-transcribe";
 import { fail, ok } from "./result";
-import { errorText } from "../tool-text";
+import { errorText } from "@tiny-agents/std";
 
 export interface VisionStore {
   image(

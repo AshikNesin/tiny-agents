@@ -8,6 +8,7 @@ import {
   type OutboundPolicy,
 } from "@tiny-agents/agent/node";
 import type { RoutineCheck } from "../../../shared/api/routines";
+import { errorText } from "@tiny-agents/std";
 
 const CHECK_TIMEOUT_MS = 20_000;
 const CHECK_BODY_BYTES = 512 * 1024;
@@ -100,7 +101,7 @@ export async function runCheck(
   try {
     response = await get(check.url, headers);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorText(error);
     return { kind: "failed", reason: `The check URL could not be fetched: ${message}` };
   }
   const checkedAt = now.getTime();

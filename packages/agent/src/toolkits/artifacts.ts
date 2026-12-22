@@ -5,9 +5,9 @@ import { defineToolkit, tool } from "../toolkit";
 import { applyEdits } from "./artifacts-edit";
 import { toolIdempotencyKey } from "./tasks";
 import { fail, ok } from "./result";
-import { errorText } from "../tool-text";
 import type { SandboxConnection } from "@tiny-agents/sandbox";
 import { OUTPUT_CHARS, utf8TextOf, windowOf } from "./sandbox-io";
+import { errorText } from "@tiny-agents/std";
 
 export const ARTIFACT_KINDS = [
   "markdown",

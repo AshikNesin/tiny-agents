@@ -6,7 +6,7 @@ import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import { toolIdempotencyKey } from "./tasks";
 import { fail, ok } from "./result";
-import { errorText } from "../tool-text";
+import { errorText } from "@tiny-agents/std";
 
 export const REPORT_ROUTINE_BLOCKED = "report_routine_blocked";
 export const SAVE_ROUTINE_PROGRESS = "save_routine_progress";

@@ -1,0 +1,1 @@
+`errorText` in `packages/std` now turns a caught value into its message for the server, the agent, the CLI, the models package and the sandbox package, in place of the same expression written out at about thirty sites.

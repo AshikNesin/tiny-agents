@@ -15,7 +15,8 @@ import { VAULT_RULE, type VaultBroker } from "../vault";
 import { checkPublicUrl } from "@tiny-agents/sandbox";
 import { safeMessage, vaultUseFromSink, vaultGatePlan } from "./vault";
 import { fail, ok } from "./result";
-import { errorText, truncated } from "../tool-text";
+import { truncated } from "../tool-text";
+import { errorText } from "@tiny-agents/std";
 
 export interface WebToolkitOptions {
   apiKey?: string;

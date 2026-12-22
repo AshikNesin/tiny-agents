@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import { notifyEach } from "@tiny-agents/std";
+import { errorText, notifyEach } from "@tiny-agents/std";
 import {
   connectMcp,
   createMcpCapability,
@@ -191,7 +191,7 @@ export class ConnectionManager {
         this.#set(id, { status: "needs_auth", error: "Sign in to use this connection" });
         return;
       }
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorText(error);
       logger.warn({ connection: row.slug, error: message }, "MCP connection failed");
       this.#set(id, { status: "error", error: message });
       this.#scheduleRetry(id, live);

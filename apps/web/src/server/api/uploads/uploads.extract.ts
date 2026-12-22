@@ -1,4 +1,4 @@
-import { parseJson } from "@tiny-agents/std";
+import { errorText, parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 import { load as loadYaml } from "js-yaml";
 import type { AttachmentContent } from "@tiny-agents/agent";
@@ -483,11 +483,7 @@ export async function extract(input: ExtractInput, mime = ""): Promise<ExtractRe
   } catch (error) {
     return {
       status: "failed",
-      error:
-        `Could not read the file: ${error instanceof Error ? error.message : String(error)}`.slice(
-          0,
-          300,
-        ),
+      error: `Could not read the file: ${errorText(error)}`.slice(0, 300),
     };
   }
 }

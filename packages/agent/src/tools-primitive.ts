@@ -18,9 +18,9 @@ import {
 } from "@earendil-works/pi-durable/codemode";
 import type { Capability, CapabilityInfo } from "./capabilities";
 import { withIntent } from "./intent";
-import { errorText } from "./tool-text";
 import { CALL_TOOL_NAME } from "./wire";
 import { fail, ok } from "./toolkits/result";
+import { errorText } from "@tiny-agents/std";
 
 export { CALL_TOOL_NAME };
 

@@ -38,6 +38,7 @@ import {
   type RepoRef,
 } from "./handoffs.sandbox-shell";
 import type { PullReader } from "./handoffs.verify";
+import { errorText } from "@tiny-agents/std";
 
 const WORK_LIMIT_MS = 30 * 60_000;
 const WORK_LIMIT_TEXT = "30 minutes";
@@ -120,10 +121,6 @@ async function sh(
 function failure(step: string, ran: Ran): string {
   const tail = lastLines(ran.output, FAIL_LINES);
   return `${step} failed (exit ${ran.code})${tail ? `:\n${tail}` : "."}`;
-}
-
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function goalLine(brief: string): string {
@@ -262,7 +259,7 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
       return finishWith(
         handoffId,
         round,
-        failedReport(`The sandbox failed while preparing the checkout: ${reasonOf(error)}`),
+        failedReport(`The sandbox failed while preparing the checkout: ${errorText(error)}`),
       );
     }
     if (!(await movePhase(handoffId, ["preparing"], "working", { workStartedAt: new Date() }))) {
@@ -302,7 +299,7 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
       await finishWith(
         handoffId,
         round,
-        failedReport(`The sandbox run could not start: ${reasonOf(error)}`),
+        failedReport(`The sandbox run could not start: ${errorText(error)}`),
       );
     }
   }
@@ -431,7 +428,7 @@ export function startSandboxWorker(deps: SandboxWorkerDeps): SandboxWorker {
       await finishWith(
         handoffId,
         round,
-        failedReport(`The sandbox failed while finishing the run: ${reasonOf(error)}`),
+        failedReport(`The sandbox failed while finishing the run: ${errorText(error)}`),
       );
     }
   }

@@ -2,7 +2,7 @@ import type { JsonObject } from "@earendil-works/pi-durable";
 import type { Classifier, ClassifierAnswer, ClassifierQuestion } from "./classifier";
 import { fromOwner, type GateUserMessage } from "./policy";
 import { secretRedactor } from "./redact";
-import { errorText } from "./tool-text";
+import { errorText } from "@tiny-agents/std";
 
 export interface ReviewInput {
   tool: string;

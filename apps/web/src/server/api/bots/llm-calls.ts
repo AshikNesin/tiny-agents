@@ -2,6 +2,7 @@ import { lt } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
 import type { StopReason, Usage } from "@earendil-works/pi-ai";
 import { db, llmCalls, type LlmCall } from "../../db";
+import { errorText } from "@tiny-agents/std";
 
 const LLM_CALL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -65,8 +66,7 @@ export function startLlmCall(
               : "ok",
         error: reply.errorMessage,
       }),
-    threw: (error: unknown) =>
-      record({ outcome: "error", error: error instanceof Error ? error.message : String(error) }),
+    threw: (error: unknown) => record({ outcome: "error", error: errorText(error) }),
     timedOut: () => record({ outcome: "timeout" }),
   };
 }

@@ -4,6 +4,7 @@ import { runInBrowser } from "./call";
 import { connect, login, serverOrigin } from "./connect";
 import { clickScript, openScript, SHOT_SCRIPT, snapshotScript, typeScript } from "./scripts";
 import type { LoginStore } from "./store";
+import { errorText } from "@tiny-agents/std";
 
 const USAGE = `tiny-agents: drive your bot's browser from a terminal
 
@@ -118,7 +119,7 @@ export async function runCli(args: string[], io: CliIo): Promise<number> {
   try {
     return await run(args, io);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorText(error);
     const misused = error instanceof UsageError || (error instanceof TypeError && "code" in error);
     io.err(misused ? `${message} Run tiny-agents --help.` : message);
     return misused ? 2 : 1;

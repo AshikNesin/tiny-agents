@@ -11,6 +11,7 @@ import type { T3CodeProblem } from "../../../shared/api/t3code";
 import { app } from "../../app-root";
 import { option } from "../options/options";
 import { renewSignIn } from "./t3code.sign-in";
+import { errorText } from "@tiny-agents/std";
 
 export interface T3CodeHealth {
   problem: T3CodeProblem | null;
@@ -43,7 +44,7 @@ function note(error: unknown | undefined): void {
       ? { problem: null, detail: null, checkedAt: new Date() }
       : {
           problem: problemOf(error),
-          detail: error instanceof Error ? error.message : String(error),
+          detail: errorText(error),
           checkedAt: new Date(),
         };
 }

@@ -9,7 +9,7 @@ import {
   type LiveComputer,
 } from "@tiny-agents/sandbox/computer";
 import { fail } from "./result";
-import { errorText } from "../tool-text";
+import { errorText } from "@tiny-agents/std";
 
 const SHARED_COMPUTER_PROFILE = "shared";
 

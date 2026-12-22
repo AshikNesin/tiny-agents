@@ -12,11 +12,12 @@ import {
 import { pastDeadline } from "./handoffs.verify";
 import type { CodingWorker } from "./handoffs.worker";
 import { isT3CodeDown, t3code } from "./t3code.client";
+import { errorText } from "@tiny-agents/std";
 
 const FROM = "T3 Code";
 
 function unsentMessage(error: unknown): string {
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = errorText(error);
   return `T3 Code is offline or not set up, and the sandbox could not take this coding task instead (it needs a sandbox and repo as owner/name), so it was not started. ${reason} Tell the owner. tiny-agents sends it once T3 Code answers again, so do not start it again.`;
 }
 
@@ -67,7 +68,7 @@ async function followUp(
   } catch (error) {
     if (!isT3CodeDown(error)) throw error;
     return {
-      error: `T3 Code could not be reached, so the message was not sent. ${error instanceof Error ? error.message : String(error)} Tell the owner, and try again later.`,
+      error: `T3 Code could not be reached, so the message was not sent. ${errorText(error)} Tell the owner, and try again later.`,
     };
   }
   return undefined;
@@ -86,7 +87,7 @@ async function stop(row: HandoffRow): Promise<{ stopping: boolean } | { error: s
   } catch (error) {
     if (!isT3CodeDown(error)) throw error;
     return {
-      error: `T3 Code could not be told to stop it. ${error instanceof Error ? error.message : String(error)}`,
+      error: `T3 Code could not be told to stop it. ${errorText(error)}`,
     };
   }
 }

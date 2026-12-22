@@ -28,6 +28,7 @@ import type {
   UpdateConnectionDTO,
   UpdateToolDTO,
 } from "./connections.schema";
+import { errorText } from "@tiny-agents/std";
 
 type Row = Connection & { botIds: string[] };
 
@@ -309,7 +310,7 @@ export async function callTool(
     const result = await getConnectionManager().call(id, serverName, data.arguments);
     return { result, durationMs: Date.now() - started };
   } catch (error) {
-    throw Boom.badRequest(`Call failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw Boom.badRequest(`Call failed: ${errorText(error)}`);
   }
 }
 
@@ -321,9 +322,7 @@ export async function authorize(id: string, initiator: number): Promise<Connecti
     const authorizationUrl = await getConnectionManager().authorize(id, initiator);
     return authorizationUrl ? { authorizationUrl } : {};
   } catch (error) {
-    throw Boom.badRequest(
-      `Sign-in failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    throw Boom.badRequest(`Sign-in failed: ${errorText(error)}`);
   }
 }
 
@@ -350,8 +349,6 @@ export async function test(data: TestConnectionDTO): Promise<ConnectionTestResul
       })),
     };
   } catch (error) {
-    throw Boom.badRequest(
-      `Couldn't connect: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    throw Boom.badRequest(`Couldn't connect: ${errorText(error)}`);
   }
 }

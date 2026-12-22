@@ -8,6 +8,7 @@ import {
   type LiveEntry,
   type LiveOpenState,
 } from "./live-sessions";
+import { errorText } from "@tiny-agents/std";
 
 type ComputerDriver = LiveDriver;
 
@@ -95,7 +96,7 @@ export function createComputerSessions(options: ComputerSessionsOptions): Comput
     wipeCancelledOpen: true,
     closeErrors: "swallow",
     closedWhileOpening: "The computer was closed while it was starting.",
-    describeOpenError: (error) => (error instanceof Error ? error.message : String(error)),
+    describeOpenError: (error) => errorText(error),
     ownerDriving: (kind) =>
       new OwnerDrivingError(
         kind === "read"

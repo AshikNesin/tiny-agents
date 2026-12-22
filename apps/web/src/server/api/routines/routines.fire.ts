@@ -41,6 +41,7 @@ import {
   saveCheckState,
   saveTools,
 } from "./routines.store";
+import { errorText } from "@tiny-agents/std";
 
 export interface RoutinesHost {
   channel: Channel;
@@ -191,10 +192,7 @@ export async function fireRoutine(
       created: (conversationId) => setRunConversation(run.id, conversationId),
     });
   } catch (error) {
-    const reason = preview(
-      `The run could not start: ${error instanceof Error ? error.message : String(error)}`,
-      500,
-    );
+    const reason = preview(`The run could not start: ${errorText(error)}`, 500);
     await settleRun(run.id, "failed", { error: reason });
     if (trigger === "test") await failTest(host, routine, run.requestId, reason);
     else await trouble(routine, run.id, "failed", reason);
@@ -224,10 +222,7 @@ async function say(
       context: postedContext(routine.name, text),
     });
   } catch (error) {
-    const reason = preview(
-      `The message could not be posted: ${error instanceof Error ? error.message : String(error)}`,
-      500,
-    );
+    const reason = preview(`The message could not be posted: ${errorText(error)}`, 500);
     await settleRun(run.id, "failed", { error: reason });
     await trouble(routine, run.id, "failed", reason);
     return;
