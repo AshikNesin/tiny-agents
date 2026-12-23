@@ -177,3 +177,10 @@ export function createBrowserPage(options: BrowserPageOptions) {
 }
 
 export type BrowserPage = ReturnType<typeof createBrowserPage>;
+
+export async function currentOrigin(session: BrowserSession): Promise<string> {
+  if (!session.origin || !session.fillSecret) {
+    throw new Error("This browser can't fill vault values.");
+  }
+  return session.origin();
+}
