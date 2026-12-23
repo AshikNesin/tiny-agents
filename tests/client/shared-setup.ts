@@ -1,5 +1,6 @@
 import { afterEach } from "vite-plus/test";
 import { dropHeldDeletes } from "@/lib/held-delete";
+import { dropOpenStreams } from "@/lib/sse";
 import { vaultApi } from "@/lib/vault-api";
 
 type Store = { getInitialState(): unknown; setState(state: unknown, replace: true): void };
@@ -14,7 +15,13 @@ const stores = Object.values(
   ),
 ).flatMap((exports) => Object.values(exports).filter(isStore));
 
-afterEach(() => {
+afterEach(({ task }) => {
+  const streams = dropOpenStreams();
+  if (streams.length > 0 && task.result?.state !== "fail") {
+    throw new Error(
+      `This test left ${streams.length === 1 ? "a stream" : "streams"} subscribed for the next test in its worker: ${streams.join(", ")}. Close what subscribeSse returns, or unmount what subscribed.`,
+    );
+  }
   vaultApi.forgetStepUp();
   dropHeldDeletes();
   for (const store of stores) store.setState(store.getInitialState(), true);

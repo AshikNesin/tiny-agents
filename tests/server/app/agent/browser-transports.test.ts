@@ -305,7 +305,7 @@ describe("remote CDP transport setup", () => {
 });
 
 describe("page session disconnects", () => {
-  const stubPage = { once: () => undefined } as unknown as Page;
+  const stubPage = { once: () => undefined, on: () => undefined } as unknown as Page;
   const open = { viewportWidth: 1280, viewportHeight: 800 };
 
   function sessionWithDeath() {
@@ -352,6 +352,7 @@ describe("page session waits", () => {
     pageSession(
       {
         once: () => undefined,
+        on: () => undefined,
         getByText: () => ({ first: () => ({ waitFor: outcome }) }),
       } as unknown as Page,
       open,
@@ -549,6 +550,7 @@ describe("page session tabs (shared profiles)", () => {
         name: `p${pages.length}`,
         closed: false,
         once: (_event: string, handler: () => void) => void handlers.push(handler),
+        on: () => undefined,
         context: () => context,
         url: () => page.name,
         bringToFront: vi.fn(async () => {}),
@@ -621,6 +623,7 @@ describe("page snapshot", () => {
     });
     const page = {
       once: () => undefined,
+      on: () => undefined,
       frames: () => [],
       locator: (selector: string) => root(selector),
       getByRef: (ref: string) => root(`ref:${ref}`),
@@ -668,9 +671,9 @@ describe("page interaction", () => {
         calls.push(`ref:${ref}`);
         return {
           count: async () => 1,
-          evaluate: async (fn: (el: unknown) => string) => {
+          evaluate: async (fn: (el: unknown) => unknown) => {
             calls.push("eval");
-            return fn(element);
+            return fn({ closest: () => null, ...element });
           },
           click: async () => {
             calls.push("click");
@@ -719,7 +722,7 @@ describe("page interaction", () => {
   it("clicks a ref through Playwright", async () => {
     const { calls, session } = harness(input());
     expect(await session.click("e2")).toEqual({ url: "https://example.com/form" });
-    expect(calls).toEqual(["ref:e2", "click"]);
+    expect(calls).toEqual(["ref:e2", "eval", "click"]);
   });
 
   it("clicks a text field, then fills the whole string in one call", async () => {

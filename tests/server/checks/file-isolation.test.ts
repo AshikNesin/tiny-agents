@@ -103,6 +103,9 @@ describe("the end-of-file timer check", () => {
     try {
       expect(await stallThenSettle(opened.open)).toEqual([
         "1 timer (setTimeout/setInterval) still due: close or clear it",
+        expect.stringMatching(
+          /^ {2}a timer set at .*tests\/server\/checks\/file-isolation\.test\.ts:\d+:\d+/,
+        ),
       ]);
     } finally {
       clearTimeout(timer);

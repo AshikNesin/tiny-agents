@@ -135,6 +135,17 @@ function shrink(lane: Lane): void {
   lane.shrinkTimer = setTimeout(() => regroup(lane), SHRINK_SETTLE_MS);
 }
 
+export function dropOpenStreams(): string[] {
+  const open = Object.values(lanes).flatMap((lane) =>
+    lane.subscribers.map((subscriber) => subscriber.path),
+  );
+  for (const lane of Object.values(lanes)) {
+    lane.subscribers.length = 0;
+    shrink(lane);
+  }
+  return open;
+}
+
 type AnyStream = Endpoint<"get", string, EventStream<unknown>>;
 
 export type Subscription<S> =

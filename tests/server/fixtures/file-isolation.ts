@@ -30,14 +30,24 @@ const READABLE: Record<string, string> = {
   TTYWRAP: "TTY still open",
 };
 
-type Opened = Map<number, { type: string; resource: WeakRef<object> }>;
+const CALLERS_NAMED = 3;
 
-export function setByTestRunner(stack: string): boolean {
-  const setter = stack
+type Opened = Map<number, { type: string; resource: WeakRef<object>; setAt: string | null }>;
+
+function setters(stack: string): string[] {
+  return stack
     .split("\n")
     .slice(1)
-    .find((frame) => !frame.includes("(node:") && !frame.includes(import.meta.filename));
-  return setter?.includes("/node_modules/vitest/") ?? false;
+    .filter(
+      (frame) =>
+        !frame.includes("(node:") &&
+        !frame.includes("<anonymous>") &&
+        !frame.includes(import.meta.filename),
+    );
+}
+
+export function setByTestRunner(stack: string): boolean {
+  return setters(stack)[0]?.includes("/node_modules/vitest/") ?? false;
 }
 
 export function trackOpenedResources(): { open: Opened; stop(): void } {
@@ -45,8 +55,16 @@ export function trackOpenedResources(): { open: Opened; stop(): void } {
   const hook = createHook({
     init(id, type, _trigger, resource) {
       if (!TRACKED.has(type)) return;
-      if (type === "Timeout" && setByTestRunner(new Error("set").stack ?? "")) return;
-      open.set(id, { type, resource: new WeakRef(resource) });
+      const stack = type === "Timeout" ? (new Error("set").stack ?? "") : null;
+      if (stack !== null && setByTestRunner(stack)) return;
+      const setAt =
+        stack === null
+          ? null
+          : setters(stack)
+              .slice(0, CALLERS_NAMED)
+              .map((frame) => frame.trim())
+              .join(", called ") || null;
+      open.set(id, { type, resource: new WeakRef(resource), setAt });
     },
     destroy(id) {
       open.delete(id);
@@ -63,10 +81,16 @@ function holdsOpen({ type, resource }: { type: string; resource: WeakRef<object>
 
 function stillOpen(open: Opened): string[] {
   const counts = new Map<string, number>();
+  const setAt = new Set<string>();
   for (const entry of open.values()) {
-    if (holdsOpen(entry)) counts.set(entry.type, (counts.get(entry.type) ?? 0) + 1);
+    if (!holdsOpen(entry)) continue;
+    counts.set(entry.type, (counts.get(entry.type) ?? 0) + 1);
+    if (entry.setAt !== null) setAt.add(entry.setAt);
   }
-  return [...counts].map(([type, n]) => `${n} ${READABLE[type] ?? type}: close or clear it`);
+  return [
+    ...[...counts].map(([type, n]) => `${n} ${READABLE[type] ?? type}: close or clear it`),
+    ...[...setAt].map((frame) => `  a timer set ${frame}`),
+  ];
 }
 
 const INSTALLED_ON_IMPORT =
