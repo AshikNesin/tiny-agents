@@ -31,9 +31,9 @@ import {
   waitKey,
   type BotRef,
   type RoutineRunRef,
-  type VaultAlertKind as EventVaultAlertKind,
   vaultAlert,
 } from "./notifications.events";
+import type { VaultAlertKind } from "../vault/vault.alerts";
 
 export type Notifier = Pick<
   typeof notificationService,
@@ -220,7 +220,7 @@ export function notifyTaskUpdate(
 }
 
 export function notifyVaultAlert(
-  kind: EventVaultAlertKind,
+  kind: VaultAlertKind,
   title: string,
   message: string,
   notifier: Pick<Notifier, "notify"> = notificationService,

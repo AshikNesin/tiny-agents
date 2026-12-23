@@ -3,7 +3,7 @@ import { z } from "zod";
 import { policyDigest } from "../../crypto/secret-box";
 import type { VaultItem } from "../../db";
 
-function list(raw: string | null | undefined): string[] {
+export function storedList(raw: string | null | undefined): string[] {
   if (!raw) return [];
   try {
     return parseJson("A vault item's list", raw, z.array(z.unknown())).filter(
@@ -31,8 +31,8 @@ export type PolicyColumns = Pick<
 export function vaultPolicyDigest(row: PolicyColumns): string {
   return policyDigest({
     audience: row.audience,
-    origins: [...list(row.originsJson)].sort(),
-    hosts: list(row.hostsJson)
+    origins: [...storedList(row.originsJson)].sort(),
+    hosts: storedList(row.hostsJson)
       .map((h) => h.toLowerCase())
       .sort(),
     inject: json(row.injectJson) ?? null,

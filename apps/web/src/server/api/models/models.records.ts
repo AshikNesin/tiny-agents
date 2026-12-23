@@ -1,5 +1,3 @@
-import { parseJson } from "@tiny-agents/std";
-import { z } from "zod";
 import { count, eq, isNotNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import {
@@ -11,17 +9,9 @@ import {
   type ModelRowRecord,
   type ProviderRow,
 } from "../../db";
-import { vaultCredentials } from "./models.config";
+import { parseObject, vaultCredentials } from "./models.config";
 import type { Overrides } from "./models.schema";
 import type { AccountData, AccountModel, ProviderKind } from "../../../shared/api/models";
-
-export const parseObject = (raw: string | null | undefined): Record<string, unknown> => {
-  try {
-    return parseJson("A provider's stored options", raw ?? "{}", z.record(z.string(), z.unknown()));
-  } catch {
-    return {};
-  }
-};
 
 export function modelView(row: ModelRowRecord, usedBy: number): AccountModel {
   return {

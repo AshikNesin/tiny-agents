@@ -6,6 +6,7 @@ import type {
   NotificationEventDef,
 } from "@groot/core/notification/notifier";
 import { scrubText } from "@groot/core/notification/scrub";
+import type { VaultAlertKind } from "../vault/vault.alerts";
 
 export const NOTIFICATION_EVENTS = [
   {
@@ -497,8 +498,6 @@ export function selfHealBlocked(message: string, at: number): Notification {
     dedupeKey: `self-heal:blocked:${at}`,
   };
 }
-
-export type VaultAlertKind = "revealed" | "deleted" | "refused";
 
 export function vaultAlert(kind: VaultAlertKind, title: string, message: string): Notification {
   return {

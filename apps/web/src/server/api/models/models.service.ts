@@ -7,7 +7,7 @@ import { PROVIDER_TEMPLATES, resolveCapabilities, type DiscoveredModel } from "@
 import { bots, db, modelRoles, models, providers, vaultItems, type ProviderRow } from "../../db";
 import { fauxMode } from "../../env";
 import { createAppCredential, deleteItemRow } from "../vault/vault.admin.service";
-import { providerHost, reloadModels } from "./models.config";
+import { parseObject, providerHost, reloadModels } from "./models.config";
 import type { CreateAccountDTO, Overrides, UpdateConnectionDTO } from "./models.schema";
 import type { Deleted } from "../../../shared/api/common";
 import type {
@@ -22,7 +22,6 @@ import {
   botUsage,
   modelOrThrow,
   modelView,
-  parseObject,
   storedKey,
 } from "./models.records";
 import {
