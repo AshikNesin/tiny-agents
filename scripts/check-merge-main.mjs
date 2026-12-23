@@ -9,6 +9,14 @@ const MIGRATIONS_DIR = "apps/web/drizzle/";
 const ANDROID_DIR = "mobile/android/";
 const VERSIONS = "mobile/android/version.properties";
 const MOBILE_PACKAGE = "mobile/package.json";
+const NOTES_DIR = "mobile/.changeset/";
+const NOTE = /^---\r?\n(?:(["']?)groot-mobile\1: *(?:major|minor|patch) *\r?\n)?---(?:\s|$)/;
+const NOTE_HELP = `A note is ${NOTES_DIR}<any-name>.md with these lines, minor for a feature and patch for a fix (the two --- lines alone when the app itself does not change):
+---
+"groot-mobile": patch
+---
+
+What changed, for the changelog.`;
 
 const { values } = parseArgs({
   options: { base: { type: "string", default: "origin/main" }, root: { type: "string" } },
@@ -40,7 +48,9 @@ function conflictProblems() {
     );
   }
   if (files.includes(VERSIONS)) {
-    lines.push(`For ${VERSIONS}, take ${ref}'s VERSION_CODE and set the next one.`);
+    lines.push(
+      `For ${VERSIONS}, ${MOBILE_PACKAGE} and mobile/CHANGELOG.md, keep ${ref}'s version lines: the release writes them.`,
+    );
   }
   return lines;
 }
@@ -58,20 +68,22 @@ function androidProblems() {
     const { version } = JSON.parse(readFileSync(packageFile, "utf8"));
     if (version !== name) {
       problems.push(
-        `${MOBILE_PACKAGE} version is ${version} but ${VERSIONS} VERSION_NAME is ${name}. Run pnpm mobile:bump <minor|patch> "what changed", which sets both, VERSION_CODE and the mobile/CHANGELOG.md entry.`,
+        `${MOBILE_PACKAGE} version is ${version} but ${VERSIONS} VERSION_NAME is ${name}. The release writes both (pnpm changeset:version): put back ${ref}'s two lines.`,
       );
     }
   }
-  const touched = git("diff", "--name-only", "--no-renames", base, "--", ANDROID_DIR).stdout.trim();
-  if (!touched) return problems;
-  const onMain = git("show", `${ref}:${VERSIONS}`);
-  if (onMain.status !== 0) return problems;
-  const mainCode = Number(property(onMain.stdout, "VERSION_CODE"));
-  const code = Number(property(versions, "VERSION_CODE"));
-  if (!(code > mainCode)) {
+  const changed = (...args) => git("diff", "--name-only", "--no-renames", ...args).stdout.trim();
+  const touched = changed(base, "--", ANDROID_DIR, `:(exclude)${VERSIONS}`);
+  const added = changed("--diff-filter=A", base, "--", `${NOTES_DIR}*.md`);
+  const notes = added ? added.split("\n") : [];
+  if (touched && notes.length === 0) {
     problems.push(
-      `This branch changes ${ANDROID_DIR}, and ${VERSIONS} VERSION_CODE is ${code}, ${code === mainCode ? "the same as" : "below"} ${ref}'s ${mainCode}. Set it to ${mainCode + 1}: run pnpm mobile:bump <minor|patch> "what changed", which sets it with VERSION_NAME, ${MOBILE_PACKAGE} and a mobile/CHANGELOG.md entry in one step.`,
+      `This branch changes ${ANDROID_DIR} without a release note in ${NOTES_DIR}, so no release would carry it. ${NOTE_HELP}`,
     );
+  }
+  for (const note of notes) {
+    if (NOTE.test(readFileSync(path.join(root, note), "utf8"))) continue;
+    problems.push(`${note} is not a note the release can read. ${NOTE_HELP}`);
   }
   return problems;
 }

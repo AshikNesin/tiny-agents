@@ -15,8 +15,8 @@
 #   3. Set repo variable vars.RELEASE_HUB_URL (e.g. https://release-hub.example.com).
 #      Optionally vars.RELEASE_HUB_SLUG if it differs from the repo name lowercased.
 #
-# Then bump VERSION_CODE in mobile/android/version.properties (it only goes up; the release hub
-# refuses a code it already has). Merging that to main publishes; the Actions tab can rerun it.
+# Then merge the "chore: version packages" pull request: scripts/version-packages.mjs raised
+# VERSION_CODE there from the notes in mobile/.changeset/ (ADR 0151). The Actions tab can rerun it.
 name: Mobile Release Hub Publish
 
 on:
