@@ -5,7 +5,7 @@ app runs its sandbox on an [Instabox](https://instabox.sh) machine instead of
 a VM you connect. Bots get the same shell, files, browser, live view, desktop
 and terminal tabs, because all of them go through the one `SandboxConnection`
 (ADR 0013), and Instabox takes SSH. Instabox is a plugin, the folder
-`apps/web/src/plugins/instabox-sandbox/`: it offers a place for the sandbox
+`apps/web/src/core-plugins/instabox-sandbox/`: it offers a place for the sandbox
 (`instabox-sandbox.place.ts`) through the socket in
 [ADR 0071](../adr/0071-where-the-sandbox-runs-is-a-plugin.md), and no core
 file knows it. The machine it connects to is

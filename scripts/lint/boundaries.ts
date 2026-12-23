@@ -279,7 +279,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/plugins/microvm-sandbox/**"],
+    except: ["apps/web/src/core-plugins/microvm-sandbox/**"],
     enabled: true,
     restrict: {
       patterns: [
@@ -295,7 +295,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/plugins/instabox-sandbox/**"],
+    except: ["apps/web/src/core-plugins/instabox-sandbox/**"],
     enabled: true,
     restrict: {
       patterns: [
@@ -311,7 +311,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/plugins/exedev-sandbox/**"],
+    except: ["apps/web/src/core-plugins/exedev-sandbox/**"],
     enabled: true,
     restrict: {
       patterns: [
@@ -623,7 +623,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       "packages/browser-sdk/src/sandbox/remote-cdp.ts",
       "packages/browser-sdk/src/egress-proxy.ts",
       "packages/agent/src/toolkits/web.ts",
-      "apps/web/src/plugins/skills/server/skills.parse.ts",
+      "apps/web/src/core-plugins/skills/server/skills.parse.ts",
     ],
     enabled: true,
   })),
@@ -689,18 +689,18 @@ const BOUNDARY_RULES: BoundaryRule[] = [
 export const enforcedRuleIds = new Set(BOUNDARY_RULES.filter((r) => r.enabled).map((r) => r.id));
 
 const APP = "apps/web/src";
-const PLUGIN_SERVER = `${APP}/plugins/*/{plugin.ts,server/**}`;
-const PLUGIN_WEB = `${APP}/plugins/*/{web.tsx,web/**}`;
+const PLUGIN_SERVER = `${APP}/core-plugins/*/{plugin.ts,server/**}`;
+const PLUGIN_WEB = `${APP}/core-plugins/*/{web.tsx,web/**}`;
 
 function pluginFolderTwin(rule: BoundaryRule): BoundaryRule | undefined {
   if (rule.id === "R26") return undefined;
   if (rule.kind === "import") {
     return rule.scope.startsWith(`${APP}/server/`)
-      ? { ...rule, scope: `${APP}/plugins/**` }
+      ? { ...rule, scope: `${APP}/core-plugins/**` }
       : undefined;
   }
   if (rule.scope === `${APP}/client/lib/*-api.ts`) {
-    return { ...rule, scope: `${APP}/plugins/*/web/*-api.ts` };
+    return { ...rule, scope: `${APP}/core-plugins/*/web/*-api.ts` };
   }
   if (rule.scope.startsWith(`${APP}/server/`)) return { ...rule, scope: PLUGIN_SERVER };
   if (rule.scope.startsWith(`${APP}/client/`)) return { ...rule, scope: PLUGIN_WEB };

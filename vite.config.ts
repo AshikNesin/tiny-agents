@@ -242,7 +242,7 @@ export default defineConfig({
           "packages/ui/vendor/fluid/ask-user-questions.tsx",
           "apps/web/src/client/components/ui/code-block.tsx",
           "apps/web/src/client/components/vault/PolicyForm.tsx",
-          "apps/web/src/plugins/skills/web/Skills.tsx",
+          "apps/web/src/core-plugins/skills/web/Skills.tsx",
           "apps/web/src/client/pages/terminal/TerminalView.tsx",
           "packages/shell/src/pages/settings/SettingsSearch.tsx",
           "packages/ui/src/card.tsx",

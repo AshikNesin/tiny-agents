@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { Capability } from "../../../packages/agent/src/capabilities";
 import { todayCapability } from "../../../apps/web/src/server/api/bots/bots.runtime";
 import { appEnv } from "../../../apps/web/src/server/env";
-import * as routinesService from "../../../apps/web/src/plugins/routines/server/routines.service";
-import { createRoutineStore } from "../../../apps/web/src/plugins/routines/server/routines.toolkit-store";
+import * as routinesService from "../../../apps/web/src/core-plugins/routines/server/routines.service";
+import { createRoutineStore } from "../../../apps/web/src/core-plugins/routines/server/routines.toolkit-store";
 import { FIXED_NOW } from "../../test-clock";
 import { createFakeRuntime, installFakeRuntime, resetAppTables, seedBot } from "../fixtures";
 

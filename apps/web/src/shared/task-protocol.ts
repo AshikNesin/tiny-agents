@@ -1,6 +1,6 @@
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatMessage } from "@tiny-agents/agent";
-import type { TaskThreadMessage, WatchPrompt } from "../plugins/tasks/contract";
+import type { TaskThreadMessage, WatchPrompt } from "../core-plugins/tasks/contract";
 import { NOTHING_NEW } from "./checkin";
 import { taskReportRequestId } from "./task-report";
 import type { TaskOrigin } from "./task-state";

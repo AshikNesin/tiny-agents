@@ -2,7 +2,7 @@ import type { PullFacts } from "../../../apps/web/src/shared/api/handoff-result"
 import {
   GitHubUnreadable,
   type PullReader,
-} from "../../../apps/web/src/plugins/t3code/server/handoffs.verify";
+} from "../../../apps/web/src/core-plugins/t3code/server/handoffs.verify";
 
 export function fakeGitHub() {
   const pulls = new Map<string, PullFacts | Error>();

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
-import { skillStore } from "../../../apps/web/src/plugins/skills/server/skills.store";
-import * as skillsService from "../../../apps/web/src/plugins/skills/server/skills.service";
-import { parseGitHubUrl } from "../../../apps/web/src/plugins/skills/server/skills.parse";
+import { skillStore } from "../../../apps/web/src/core-plugins/skills/server/skills.store";
+import * as skillsService from "../../../apps/web/src/core-plugins/skills/server/skills.service";
+import { parseGitHubUrl } from "../../../apps/web/src/core-plugins/skills/server/skills.parse";
 import {
   botGuests,
   botSkills,

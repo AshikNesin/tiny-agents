@@ -4,12 +4,12 @@ import { eq } from "drizzle-orm";
 import {
   dreamBotMemories,
   tidyAllMemories,
-} from "../../../../apps/web/src/plugins/memory/server/memories.tidy";
+} from "../../../../apps/web/src/core-plugins/memory/server/memories.tidy";
 import {
   listPageRevisions,
   readBotMemoryPage,
   upsertMemoryPage,
-} from "../../../../apps/web/src/plugins/memory/server/memories.pages";
+} from "../../../../apps/web/src/core-plugins/memory/server/memories.pages";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import { bots, db } from "../../../../apps/web/src/server/db";
 import { resetAppTables, seedBot } from "../../fixtures";

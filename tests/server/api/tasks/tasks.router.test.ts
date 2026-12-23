@@ -4,7 +4,7 @@ import {
   parseRoute,
   routeRequest,
   type RouteCandidate,
-} from "../../../../apps/web/src/plugins/tasks/server/tasks.router";
+} from "../../../../apps/web/src/core-plugins/tasks/server/tasks.router";
 
 const BOTS: RouteCandidate[] = [
   { id: "bot-travel", name: "Travel", description: "Books trips and hotels" },

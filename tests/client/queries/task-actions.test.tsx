@@ -6,8 +6,8 @@ import {
   usePaletteTasks,
   useTaskActions,
   useTaskThread,
-} from "../../../apps/web/src/plugins/tasks/web/queries";
-import type { Task, TaskThread } from "../../../apps/web/src/plugins/tasks/contract";
+} from "../../../apps/web/src/core-plugins/tasks/web/queries";
+import type { Task, TaskThread } from "../../../apps/web/src/core-plugins/tasks/contract";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { handoff } from "../fakes/handoff";

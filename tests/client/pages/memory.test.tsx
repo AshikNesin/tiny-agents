@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, beforeEach, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
-import { MemoryPage } from "../../../apps/web/src/plugins/memory/web/Memory";
+import { MemoryPage } from "../../../apps/web/src/core-plugins/memory/web/Memory";
 import { GrootUIProvider } from "@groot/ui";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
@@ -12,7 +12,7 @@ import type {
   MemoryPageRevisionsResponse,
   MemoryPageSaveResult,
   MemoryPagesResponse,
-} from "../../../apps/web/src/plugins/memory/contract";
+} from "../../../apps/web/src/core-plugins/memory/contract";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";

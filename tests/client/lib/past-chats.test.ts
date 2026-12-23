@@ -3,7 +3,7 @@ import {
   messageCountLabel,
   pastChatRange,
   pastChatTitle,
-} from "../../../apps/web/src/plugins/past-chats/web/past-chats";
+} from "../../../apps/web/src/core-plugins/past-chats/web/past-chats";
 
 const now = new Date(2026, 9, 30, 12).getTime();
 const at = (month: number, day: number, year = 2026) =>

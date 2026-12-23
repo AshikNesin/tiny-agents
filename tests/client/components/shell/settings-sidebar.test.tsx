@@ -92,6 +92,7 @@ describe("the settings sidebar", () => {
         links: [
           ["Features", "/settings/features"],
           ["Use from other apps", "/settings/mcp"],
+          ["Plugins", "/settings/plugins"],
           ["Self-heal", "/settings/self-heal"],
           ["Server", "/settings/server"],
         ],

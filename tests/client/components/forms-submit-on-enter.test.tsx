@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
-import { AddConnectionDialog } from "../../../apps/web/src/plugins/connections/web/AddConnectionDialog";
+import { AddConnectionDialog } from "../../../apps/web/src/core-plugins/connections/web/AddConnectionDialog";
 import { StepUpProvider } from "@/components/vault/StepUp";
 import { vaultApi } from "@/lib/vault-api";
 import { NewVaultItem } from "@/pages/vault/NewVaultItem";

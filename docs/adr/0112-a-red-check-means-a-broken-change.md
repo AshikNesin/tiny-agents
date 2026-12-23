@@ -24,7 +24,7 @@ failure looked like noise.
   entry point for every vitest run, runs the client in `TZ=UTC`, the
   runner's zone, and runs the server with no `TZ` at all: the server reads
   `TZ` as the owner's time zone (`ownerTimeZone` in
-  `apps/web/src/plugins/routines/server/routines.schedule.ts`) and CI sets none,
+  `apps/web/src/core-plugins/routines/server/routines.schedule.ts`) and CI sets none,
   so a `TZ` there would configure the app under test, not the clock.
 - **A test that needs a tool this machine lacks skips with the reason**,
   through `has()` in `tests/capabilities.ts`, which probes the capability

@@ -5,8 +5,8 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { api, createTestApp, type TestApp } from "../helpers";
 import { bots, connections, db, users } from "../../../apps/web/src/server/db";
-import { artifactStore } from "../../../apps/web/src/plugins/artifacts/server/artifacts.store";
-import { registerRoutineJobs } from "../../../apps/web/src/plugins/routines/server/routines.tick";
+import { artifactStore } from "../../../apps/web/src/core-plugins/artifacts/server/artifacts.store";
+import { registerRoutineJobs } from "../../../apps/web/src/core-plugins/routines/server/routines.tick";
 import { NOTIFICATION_EVENTS } from "../../../apps/web/src/server/api/notifications/notifications.events";
 import {
   authToken,
@@ -22,7 +22,7 @@ import { createRecorder, normalize, type Recorder, type TraceStep } from "../gol
 import { eq } from "drizzle-orm";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
-import { resetVncTicketsForTests } from "../../../apps/web/src/plugins/browser/server/browser.vnc";
+import { resetVncTicketsForTests } from "../../../apps/web/src/core-plugins/browser/server/browser.vnc";
 import { setTerminalServiceForTests } from "../../../apps/web/src/server/api/terminal/terminal.instance";
 import {
   createBrowserSessions,

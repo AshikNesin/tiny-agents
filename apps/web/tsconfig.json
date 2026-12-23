@@ -37,8 +37,8 @@
   ],
   "exclude": [
     "src/server",
-    "src/plugins/*/plugin.ts",
-    "src/plugins/*/server",
+    "src/core-plugins/*/plugin.ts",
+    "src/core-plugins/*/server",
     "../../packages/live-view/src/server"
   ],
   "references": []

@@ -6,7 +6,7 @@ import { reply, routes } from "../routes";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import { Boom } from "@groot/core/errors";
 import { getAgentRuntime } from "./bots.runtime";
-import { getConnectionManager } from "../../../plugins/connections/server/public";
+import { getConnectionManager } from "../../../core-plugins/connections/server/public";
 import * as botsService from "./bots.service";
 import * as toolPermissions from "./tool-permissions";
 import * as chatsService from "./chats.service";

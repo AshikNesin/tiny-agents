@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { WebSocket } from "ws";
 import { attachPlugins } from "../../../apps/web/src/server/plugins";
 import { bots, chromeLogins, db, ownChromes } from "../../../apps/web/src/server/db";
-import { resealLogins } from "../../../apps/web/src/plugins/own-chrome/server/logins";
+import { resealLogins } from "../../../apps/web/src/core-plugins/own-chrome/server/logins";
 import { getBrowserSessions } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import { authToken, fakeCatalog, fakeModel, useTestRuntime } from "../fixtures";
 import { api, createTestApp } from "../helpers";

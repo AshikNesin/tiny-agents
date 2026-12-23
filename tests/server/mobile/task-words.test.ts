@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { originLine, taskLine } from "../../../apps/web/src/plugins/tasks/web/task-inbox";
-import type { CodeHandoff } from "../../../apps/web/src/plugins/t3code/contract";
-import type { Task } from "../../../apps/web/src/plugins/tasks/contract";
+import { originLine, taskLine } from "../../../apps/web/src/core-plugins/tasks/web/task-inbox";
+import type { CodeHandoff } from "../../../apps/web/src/core-plugins/t3code/contract";
+import type { Task } from "../../../apps/web/src/core-plugins/tasks/contract";
 import { handoffStatusLabels } from "../../../apps/web/src/shared/machines/handoff";
 import { taskStateLabels } from "../../../apps/web/src/shared/task-state";
 

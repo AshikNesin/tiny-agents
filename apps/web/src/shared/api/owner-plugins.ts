@@ -1,0 +1,48 @@
+import { endpoint, page } from "./endpoint";
+
+export type OwnerPluginStatus = "running" | "changed" | "waiting" | "failed";
+
+export interface OwnerPluginFile {
+  path: string;
+  text: string;
+}
+
+export interface OwnerPlugin {
+  id: string;
+  status: OwnerPluginStatus;
+  hash: string;
+  runningHash: string | null;
+  error: string | null;
+  server: boolean;
+  page: boolean;
+  files: OwnerPluginFile[];
+}
+
+export interface OwnerPlugins {
+  folder: string;
+  plugins: OwnerPlugin[];
+}
+
+export interface OwnerPluginPage {
+  id: string;
+  hash: string;
+}
+
+export interface ApproveOwnerPluginBody {
+  hash: string;
+}
+
+export const PAGE_DOOR_GLOBAL = "__tinyAgents";
+export const PAGE_DOOR_MODULES = ["react", "react/jsx-runtime", "@tiny-agents/app"] as const;
+export type PageDoorModule = (typeof PAGE_DOOR_MODULES)[number];
+
+export const OWNER_PLUGIN_SERVER_FILE = "plugin.ts";
+export const OWNER_PLUGIN_PAGE_FILE = "web.tsx";
+
+export const ownerPluginEndpoints = {
+  list: endpoint<OwnerPlugins>()("get", "/owner-plugins"),
+  pages: endpoint<OwnerPluginPage[]>()("get", "/owner-plugins/pages"),
+  approve: endpoint<OwnerPlugins, ApproveOwnerPluginBody>()("post", "/owner-plugins/:id/approve"),
+  switchOff: endpoint<OwnerPlugins>()("delete", "/owner-plugins/:id/approval"),
+  pageScript: page("/owner-plugins/:id/page.js"),
+};

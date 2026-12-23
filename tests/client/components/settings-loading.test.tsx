@@ -9,7 +9,7 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { GrootUIProvider } from "@groot/ui";
-import { AssistantsSettings } from "../../../apps/web/src/plugins/assistants/web/AssistantsSettings";
+import { AssistantsSettings } from "../../../apps/web/src/core-plugins/assistants/web/AssistantsSettings";
 import { BrowserSettings } from "@/components/BrowserSettings";
 import { FeatureSettings } from "@/components/FeatureSettings";
 import { ObservabilitySettings } from "@/components/ObservabilitySettings";

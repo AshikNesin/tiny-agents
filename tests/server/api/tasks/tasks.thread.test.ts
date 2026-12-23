@@ -6,9 +6,9 @@ import type {
   Task,
   TaskHandOver,
   TaskThread,
-} from "../../../../apps/web/src/plugins/tasks/contract";
-import { tasksHost } from "../../../../apps/web/src/plugins/tasks/server/tasks.host";
-import { followTaskThread } from "../../../../apps/web/src/plugins/tasks/server/tasks.work";
+} from "../../../../apps/web/src/core-plugins/tasks/contract";
+import { tasksHost } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.host";
+import { followTaskThread } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.work";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,

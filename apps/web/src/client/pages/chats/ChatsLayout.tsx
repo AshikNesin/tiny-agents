@@ -12,7 +12,7 @@ import { landingBotId, rememberLastBot } from "../../lib/last-bot";
 import { useFocusParam } from "../../lib/focus-param";
 import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 import { ChatPane } from "../../components/ChatPane";
-import { PastChatPane } from "../../../plugins/past-chats/web/public";
+import { PastChatPane } from "../../../core-plugins/past-chats/web/public";
 import { BotsSection } from "../../components/shell/BotsSection";
 import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import { ChatSkeleton } from "../../components/shell/PageSkeleton";

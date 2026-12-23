@@ -4,7 +4,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it } from "vite-plus/test";
 import { useBotChoices } from "@/queries/bot-choices";
-import { useMemoryEnabled } from "../../../apps/web/src/plugins/memory/web/queries";
+import { useMemoryEnabled } from "../../../apps/web/src/core-plugins/memory/web/queries";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";

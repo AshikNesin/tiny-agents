@@ -4,7 +4,10 @@ import { eq, isNotNull, sql } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
 import { connections, db, kv, vaultItems, vaultValues, type Connection } from "../../db";
 import { hasSecretsKey } from "../../crypto/secret-box";
-import { openHeaderSecret, writeOwnHeaderSecret } from "../../../plugins/connections/server/public";
+import {
+  openHeaderSecret,
+  writeOwnHeaderSecret,
+} from "../../../core-plugins/connections/server/public";
 import { localItemValues } from "./backends/local";
 import { vaultItemsChanged } from "./vault.admin.views";
 

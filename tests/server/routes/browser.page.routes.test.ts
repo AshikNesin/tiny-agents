@@ -8,7 +8,7 @@ import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bot
 import {
   redeemBrowserPageVncTicket,
   resetVncTicketsForTests,
-} from "../../../apps/web/src/plugins/browser/server/browser.vnc";
+} from "../../../apps/web/src/core-plugins/browser/server/browser.vnc";
 import {
   createBrowserSessions,
   type BrowserSession,

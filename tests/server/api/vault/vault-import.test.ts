@@ -10,7 +10,7 @@ import {
   vaultValues,
 } from "../../../../apps/web/src/server/db";
 import { sealJson } from "../../../../apps/web/src/server/crypto/secret-box";
-import { sealHeaderSecret } from "../../../../apps/web/src/plugins/connections/server/connection-secrets";
+import { sealHeaderSecret } from "../../../../apps/web/src/core-plugins/connections/server/connection-secrets";
 import { setVaultBackendsForTests } from "../../../../apps/web/src/server/api/vault/backends";
 import { createLocalBackend } from "../../../../apps/web/src/server/api/vault/backends/local";
 import {

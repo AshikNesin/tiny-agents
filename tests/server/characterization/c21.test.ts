@@ -3,7 +3,7 @@ import { db, memories } from "../../../apps/web/src/server/db";
 import type {
   MemoryPageSaveResult,
   MemoryPagesResponse,
-} from "../../../apps/web/src/plugins/memory/contract";
+} from "../../../apps/web/src/core-plugins/memory/contract";
 import { api, createTestApp, type TestApp } from "../helpers";
 import { authToken, resetAppTables, seedBot } from "../fixtures";
 

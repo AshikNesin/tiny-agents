@@ -5,10 +5,10 @@ import {
   needsYouCount,
   originLine,
   taskLine,
-} from "../../../apps/web/src/plugins/tasks/web/task-inbox";
+} from "../../../apps/web/src/core-plugins/tasks/web/task-inbox";
 import { briefOf } from "../../../apps/web/src/shared/brief";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
-import type { Task } from "../../../apps/web/src/plugins/tasks/contract";
+import type { Task } from "../../../apps/web/src/core-plugins/tasks/contract";
 import { handoff } from "../fakes/handoff";
 
 function task(id: string, overrides: Partial<Task> = {}): Task {

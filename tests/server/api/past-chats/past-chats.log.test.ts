@@ -7,8 +7,8 @@ import {
   pruneChatLog,
   searchChatLog,
   syncConversation,
-} from "../../../../apps/web/src/plugins/past-chats/server/past-chats.log";
-import { createPastChatStore } from "../../../../apps/web/src/plugins/past-chats/server/past-chats.store";
+} from "../../../../apps/web/src/core-plugins/past-chats/server/past-chats.log";
+import { createPastChatStore } from "../../../../apps/web/src/core-plugins/past-chats/server/past-chats.store";
 import { botChats, bots, chatLog, db } from "../../../../apps/web/src/server/db";
 import { resetAppTables, seedBot } from "../../fixtures";
 

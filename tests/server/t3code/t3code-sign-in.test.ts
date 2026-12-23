@@ -11,9 +11,9 @@ import {
   saveHiddenSecret,
   saveSetting,
 } from "../../../apps/web/src/server/api/options/options";
-import { keepSignedIn } from "../../../apps/web/src/plugins/t3code/server/t3code.status";
-import { t3code } from "../../../apps/web/src/plugins/t3code/server/t3code.client";
-import type { T3CodeStatusData } from "../../../apps/web/src/plugins/t3code/contract";
+import { keepSignedIn } from "../../../apps/web/src/core-plugins/t3code/server/t3code.status";
+import { t3code } from "../../../apps/web/src/core-plugins/t3code/server/t3code.client";
+import type { T3CodeStatusData } from "../../../apps/web/src/core-plugins/t3code/contract";
 import { api, createTestApp, type TestApp } from "../helpers";
 import { authToken } from "../fixtures";
 import { FIXED_NOW } from "../../test-clock";

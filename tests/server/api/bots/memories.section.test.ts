@@ -14,7 +14,7 @@ import { createMemoryCapability, type MemoryStore } from "../../../../packages/a
 import {
   createMemoryStore,
   memoryStore,
-} from "../../../../apps/web/src/plugins/memory/server/memories.store";
+} from "../../../../apps/web/src/core-plugins/memory/server/memories.store";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import type { ChatMessage } from "../../../../packages/agent/src/types";
 import { bots, db, memories } from "../../../../apps/web/src/server/db";

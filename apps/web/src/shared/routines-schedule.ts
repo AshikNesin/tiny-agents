@@ -3,7 +3,7 @@ import cronstrue from "cronstrue";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
-import type { ClockSchedule, Schedule } from "../plugins/routines/contract";
+import type { ClockSchedule, Schedule } from "../core-plugins/routines/contract";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);

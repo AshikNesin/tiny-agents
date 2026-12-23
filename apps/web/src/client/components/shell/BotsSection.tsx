@@ -30,7 +30,7 @@ import {
 import { attentionOf, stateLabel, waitingLabel } from "../../lib/attention";
 import { useBotsStore } from "../../store/bots";
 import { useViewer, viewerRole } from "../../queries/viewer";
-import { useWorkingBotIds } from "../../../plugins/tasks/web/public";
+import { useWorkingBotIds } from "../../../core-plugins/tasks/web/public";
 import { useUiStore } from "../../store/ui";
 import { useDeleteBot } from "../../lib/use-delete-bot";
 import { NEW_BOT_KEYS, useShortcutText } from "../keys";

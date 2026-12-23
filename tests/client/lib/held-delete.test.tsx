@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Toaster } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { DELETE_HOLD_MS, dropHeldDeletes, isHeld, undoableDelete } from "@/lib/held-delete";
-import { tasksApi } from "../../../apps/web/src/plugins/tasks/web/tasks-api";
+import { tasksApi } from "../../../apps/web/src/core-plugins/tasks/web/tasks-api";
 import { ApiFailure, fakeApi } from "../fakes/api";
 
 let api: ReturnType<typeof fakeApi>;

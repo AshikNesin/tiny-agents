@@ -3,12 +3,12 @@ import { eq } from "drizzle-orm";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import type { McpCaller } from "../../../packages/core/src/mcp/mcp.routes";
 import type { AgentRuntime } from "../../../packages/agent/src/runtime";
-import { assistantsPlugin } from "../../../apps/web/src/plugins/assistants/plugin";
-import { assistantTools } from "../../../apps/web/src/plugins/assistants/server/assistants.service";
+import { assistantsPlugin } from "../../../apps/web/src/core-plugins/assistants/plugin";
+import { assistantTools } from "../../../apps/web/src/core-plugins/assistants/server/assistants.service";
 import { ownerTurnOf } from "../../../apps/web/src/server/api/bots/bots.owner";
 import { startPlugins, type StartedPlugins } from "../../../apps/web/src/server/plugins";
 import { assistants, bots, db } from "../../../apps/web/src/server/db";
-import type { Assistant } from "../../../apps/web/src/plugins/assistants/contract";
+import type { Assistant } from "../../../apps/web/src/core-plugins/assistants/contract";
 import { api, createTestApp, signIn } from "../helpers";
 import { closeAppRuntime, openAppRuntime, resetAppTables, seedBot, until } from "../fixtures";
 

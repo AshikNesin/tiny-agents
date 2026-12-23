@@ -1,22 +1,24 @@
+import type { RunningOwnerPlugin } from "./api/owner-plugins/owner-plugins.load";
+import type { OwnerPluginHost } from "./api/owner-plugins/owner-plugins.service";
 import type { JWK } from "jose";
 import { env } from "@groot/core/env";
 import { WaitTracker, type AgentRuntime, type BotMessagingStore } from "@tiny-agents/agent";
-import type { AssistantsState } from "../plugins/assistants/server/public";
+import type { AssistantsState } from "../core-plugins/assistants/server/public";
 import type { BrowserSessions } from "@tiny-agents/sandbox/browser";
 import type { HostKeyStore, SandboxConnection } from "@tiny-agents/sandbox";
 import type { TerminalService } from "@tiny-agents/sandbox/terminal";
 import type { ComputerSessions } from "@tiny-agents/sandbox/computer";
-import { emptyOwnChromeState, type OwnChromeState } from "../plugins/own-chrome/server/public";
+import { emptyOwnChromeState, type OwnChromeState } from "../core-plugins/own-chrome/server/public";
 import type { UpdateStatus } from "../shared/local-updates";
 import type { TurnBudget } from "./api/bots/bots.messaging";
 import type { BotChatEvent, PluginChange, RoutineHealth } from "./api/bots/bots.events";
 import type { SseStream } from "./api/bots/bots.sse";
 import type { SideCaller } from "./api/bots/side-call";
 import type { T3Code } from "@tiny-agents/t3code";
-import type { T3CodeHealth } from "../plugins/t3code/server/public";
-import type { SignInAttempt } from "../plugins/t3code/server/public";
-import type { SandboxWorker } from "../plugins/t3code/server/public";
-import type { ConnectionManager } from "../plugins/connections/server/public";
+import type { T3CodeHealth } from "../core-plugins/t3code/server/public";
+import type { SignInAttempt } from "../core-plugins/t3code/server/public";
+import type { SandboxWorker } from "../core-plugins/t3code/server/public";
+import type { ConnectionManager } from "../core-plugins/connections/server/public";
 import type { HeldLiveAccess } from "./api/people/live-access";
 import type { VaultAlertSink } from "./api/vault/vault.alerts";
 import type { SupervisorChannel } from "./api/system/updates.service";
@@ -27,15 +29,15 @@ import type { MasterKeyCustody } from "./crypto/master-key-store";
 import type { ExtractionState } from "./api/uploads/uploads.extraction";
 import type { Server } from "node:http";
 import type { DerivedKey } from "./crypto/secret-box";
-import type { RoutinesHost } from "../plugins/routines/server/public";
-import type { TasksHost } from "../plugins/tasks/server/public";
+import type { RoutinesHost } from "../core-plugins/routines/server/public";
+import type { TasksHost } from "../core-plugins/tasks/server/public";
 import type { ImageProcessor } from "@tiny-agents/agent";
 import type { PinnedFetch } from "@tiny-agents/agent/node";
 import type { ErrorReporter } from "@groot/core/errors";
 import type { BackendStatus, CredentialSubmitted } from "../shared/api/vault";
 import type { DictationEngine, DictationModelLoad } from "./api/dictation/dictation.engine";
 import type { LogExport } from "./api/observability/log-export";
-import type { SelfHealLoop } from "../plugins/self-heal/server/public";
+import type { SelfHealLoop } from "../core-plugins/self-heal/server/public";
 
 export interface App {
   runtime: AgentRuntime | undefined;
@@ -73,6 +75,8 @@ export interface App {
   botChatListeners: Map<string, Set<(event: BotChatEvent) => void>>;
   chatPostListeners: Set<(conversation: string) => void>;
   pluginChangeListeners: Set<(change: PluginChange) => void>;
+  ownerPlugins: Map<string, RunningOwnerPlugin>;
+  ownerPluginHost?: OwnerPluginHost;
   routineHealthListeners: Set<(health: RoutineHealth) => Promise<void>>;
   openSseStreams: Set<SseStream<never>>;
   backgroundBotReleases: Set<Promise<void>>;
@@ -127,6 +131,7 @@ function emptyApp(): App {
     botChatListeners: new Map(),
     chatPostListeners: new Set(),
     pluginChangeListeners: new Set(),
+    ownerPlugins: new Map(),
     routineHealthListeners: new Set(),
     openSseStreams: new Set(),
     backgroundBotReleases: new Set(),

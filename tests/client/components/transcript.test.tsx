@@ -20,7 +20,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { Transcript, type TranscriptPages } from "@/components/Transcript";
 import { ChatScrollerProvider, ChatSessionTranscript } from "@/components/ChatSessionTranscript";
-import { PastChatPane } from "../../../apps/web/src/plugins/past-chats/web/PastChatPane";
+import { PastChatPane } from "../../../apps/web/src/core-plugins/past-chats/web/PastChatPane";
 import { MessageScrollerProvider } from "@/components/ui/message-scroller";
 import { LIVE_CHAT, PAST_CHAT } from "@/lib/chat-mode";
 import type { ChatView } from "@/lib/chat-session";

@@ -9,7 +9,7 @@ import {
 } from "react";
 import { ArrowUp, AtSign, ListPlus, Paperclip, Plus, Square, Wrench } from "lucide-react";
 import { useViewer, viewerRole } from "../queries/viewer";
-import { useSkills } from "../../plugins/skills/web/public";
+import { useSkills } from "../../core-plugins/skills/web/public";
 import { useBotTools } from "../queries/bot-tools";
 import {
   addToolPick,

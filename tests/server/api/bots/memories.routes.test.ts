@@ -6,7 +6,7 @@ import type {
   MemoryPageRevisionsResponse,
   MemoryPageSaveResult,
   MemoryPagesResponse,
-} from "../../../../apps/web/src/plugins/memory/contract";
+} from "../../../../apps/web/src/core-plugins/memory/contract";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,

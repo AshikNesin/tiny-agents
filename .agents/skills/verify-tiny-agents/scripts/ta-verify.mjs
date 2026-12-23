@@ -284,7 +284,8 @@ function serverEnv(run) {
     ...baseEnv(),
     NODE_ENV: run.prod ? "production" : "development",
     // Production refuses the development fallbacks: per-run secrets instead.
-    ...(run.prod ? { JWT_SECRET_KEY: run.jwtKey, DATA_DIR: run.stateDir } : {}),
+    ...(run.prod ? { JWT_SECRET_KEY: run.jwtKey } : {}),
+    DATA_DIR: run.stateDir,
     PORT: String(run.port),
     ORIGIN: run.url,
     RP_ID: "localhost",

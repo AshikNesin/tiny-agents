@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { routinesApi } from "../../../apps/web/src/plugins/routines/web/routines-api";
+import { routinesApi } from "../../../apps/web/src/core-plugins/routines/web/routines-api";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
 import type {
   Routine,
@@ -7,7 +7,7 @@ import type {
   RoutineRuns,
   RoutineRunStarted,
   RoutineWithPreview,
-} from "../../../apps/web/src/plugins/routines/contract";
+} from "../../../apps/web/src/core-plugins/routines/contract";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";
 

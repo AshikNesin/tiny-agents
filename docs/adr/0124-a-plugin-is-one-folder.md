@@ -19,7 +19,7 @@ the rules on raw outbound requests (R28), module state (R12) and env reads
 
 ## Decision
 
-**A plugin lives in `apps/web/src/plugins/<id>/`.**
+**A plugin lives in `apps/web/src/core-plugins/<id>/`.**
 
 | Path               | Holds                                                     |
 | ------------------ | --------------------------------------------------------- |
@@ -92,7 +92,7 @@ each. `tasks` gained a page half, so `App.tsx` no longer names its pages.
   the core one import door is the next decision, not this one.
 - `scripts/old-modules.json` had two patterns that scanned only `client/`.
   They now scan plugin folders too. A check that names a source root by path
-  has to name `apps/web/src/plugins` as well.
+  has to name `apps/web/src/core-plugins` as well.
 - The core still imports plugins through their doors. Replacing those imports
   with slots, one door line at a time, is what remains before a plugin can be
   loaded at run time.
