@@ -1,7 +1,7 @@
 import { createNamespaceKv } from "@groot/core/kv";
 import type { ConversationRef, ToolPermission } from "@tiny-agents/agent";
 import { db, bots } from "../../db";
-import { reconcileBotConversation, type BotConversationRuntime } from "./bots.conversation";
+import { reconcileBotConversation, toBot, type BotConversationRuntime } from "./bots.conversation";
 import { updateBotRow } from "./bots.service";
 
 type Permissions = Record<string, ToolPermission>;
@@ -52,6 +52,22 @@ export async function allow(
   await updateBotRow(bot.id, { toolPermissions: JSON.stringify(own) });
   const ids = scope === "bot" ? [bot.id] : await everyBotId();
   await reconfigure(ids, rt, { botId: bot.id, ref: waiting });
+}
+
+export async function forgetAllowedTools(gone: (tool: string) => boolean): Promise<void> {
+  const forgotten = ([tool, chosen]: [string, ToolPermission]) => chosen === "allow" && gone(tool);
+  const without = (permissions: Permissions): Permissions | null => {
+    const all = Object.entries(permissions);
+    return all.some(forgotten)
+      ? Object.fromEntries(all.filter((entry) => !forgotten(entry)))
+      : null;
+  };
+  const everyBot = without(await ownerToolPermissions());
+  if (everyBot) await setOwnerToolPermissions(everyBot);
+  for (const row of await db.select().from(bots)) {
+    const own = without(toBot(row).toolPermissions);
+    if (own) await updateBotRow(row.id, { toolPermissions: JSON.stringify(own) });
+  }
 }
 
 export async function forget(tool: string, rt: ReconfigureRuntime): Promise<Permissions> {

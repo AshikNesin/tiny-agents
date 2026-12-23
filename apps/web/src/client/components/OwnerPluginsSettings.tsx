@@ -3,6 +3,7 @@ import { Badge } from "@groot/ui/badge";
 import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
+import { useConfirm } from "@groot/ui/primitives";
 import type {
   OwnerPlugin,
   OwnerPluginFile,
@@ -79,8 +80,9 @@ function PluginChanges({
 }
 
 export function OwnerPluginRow({ plugin }: { plugin: OwnerPlugin }) {
-  const { approve, switchOff } = useOwnerPluginActions();
-  const busy = approve.isPending || switchOff.isPending;
+  const { approve, switchOff, remove } = useOwnerPluginActions();
+  const confirm = useConfirm();
+  const busy = approve.isPending || switchOff.isPending || remove.isPending;
   const needsApproval = plugin.runningHash !== plugin.hash;
   const run = () =>
     approve.mutate(
@@ -94,6 +96,20 @@ export function OwnerPluginRow({ plugin }: { plugin: OwnerPlugin }) {
     switchOff.mutate(plugin.id, {
       onError: (error) => toast.error(errorMessage(error, "Could not switch the plugin off")),
     });
+  const deletePlugin = async () => {
+    const sure = await confirm({
+      title: `Delete ${plugin.id}?`,
+      description:
+        "It is stopped, and its folder and everything it saved are removed. This can't be undone.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!sure) return;
+    remove.mutate(plugin.id, {
+      onSuccess: () => toast.success("Plugin deleted"),
+      onError: (error) => toast.error(errorMessage(error, "Could not delete the plugin")),
+    });
+  };
   return (
     <div className={SETTINGS_ROW}>
       <div className="min-w-0 flex-1 space-y-2">
@@ -114,6 +130,17 @@ export function OwnerPluginRow({ plugin }: { plugin: OwnerPlugin }) {
             {plugin.runningHash && (
               <Button size="sm" variant="outline" disabled={busy} onClick={stop}>
                 Switch off
+              </Button>
+            )}
+            {!plugin.builtIn && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void deletePlugin()}
+                aria-label={`Delete ${plugin.id}`}
+              >
+                Delete
               </Button>
             )}
           </div>

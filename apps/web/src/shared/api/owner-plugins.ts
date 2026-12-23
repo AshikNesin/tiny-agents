@@ -57,5 +57,6 @@ export const ownerPluginEndpoints = {
   pages: endpoint<OwnerPluginPage[]>()("get", "/owner-plugins/pages"),
   approve: endpoint<OwnerPlugins, ApproveOwnerPluginBody>()("post", "/owner-plugins/:id/approve"),
   switchOff: endpoint<OwnerPlugins>()("delete", "/owner-plugins/:id/approval"),
+  remove: endpoint<OwnerPlugins>()("delete", "/owner-plugins/:id"),
   pageScript: page("/owner-plugins/:id/page.js"),
 };

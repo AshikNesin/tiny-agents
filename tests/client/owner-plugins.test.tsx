@@ -5,11 +5,13 @@
  * approved page half joins the shell's slots.
  */
 import React from "react";
-import { render as renderBare, screen, within } from "@testing-library/react";
+import { render as renderBare, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Star } from "lucide-react";
+import { Toaster } from "sonner";
 import { MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { ConfirmProvider } from "@groot/ui/primitives";
 import { defineWebPlugin } from "@tiny-agents/plugin/web";
 import { ToolRow } from "@/components/chat-message/ToolRow";
 import { OwnerPluginsSettings } from "@/components/OwnerPluginsSettings";
@@ -32,10 +34,15 @@ import {
 import { MessageMeta } from "@/components/chat-message/message-chrome";
 import { ownerWebPlugins, setOwnerWebPlugins, webGifts } from "@/plugins";
 import type { OwnerPlugin, OwnerPlugins } from "../../apps/web/src/shared/api/owner-plugins";
-import { fakeApi } from "./fakes/api";
+import { ApiFailure, fakeApi } from "./fakes/api";
 import { AppQueryProvider } from "./query-provider";
 
-const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: AppQueryProvider });
+const Providers = ({ children }: { children: React.ReactNode }) => (
+  <AppQueryProvider>
+    <ConfirmProvider>{children}</ConfirmProvider>
+  </AppQueryProvider>
+);
+const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: Providers });
 
 const HASH = "a".repeat(64);
 
@@ -213,6 +220,56 @@ describe("OwnerPluginsSettings", () => {
     );
     render(<OwnerPluginsSettings />);
     expect(await screen.findByText("hello_greet, hello_wave")).toBeTruthy();
+  });
+
+  it("deletes a plugin only after the owner confirms, and drops it from the list", async () => {
+    const other = { ...hello, id: "other" };
+    let left = [hello, other];
+    api.get("/owner-plugins", () => listOf(...left));
+    const deleted = vi.fn(() => {
+      left = [other];
+      return listOf(...left);
+    });
+    api.delete("/owner-plugins/hello", deleted);
+    render(<OwnerPluginsSettings />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Delete hello" }));
+    const asked = await screen.findByRole("alertdialog", { name: "Delete hello?" });
+    await userEvent.click(within(asked).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(deleted).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete hello" }));
+    const again = await screen.findByRole("alertdialog", { name: "Delete hello?" });
+    await userEvent.click(within(again).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByText("hello")).toBeNull());
+    expect(screen.getByText("other")).toBeTruthy();
+    expect(deleted).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why a plugin could not be deleted, and keeps it in the list", async () => {
+    api.get("/owner-plugins", () => listOf(hello));
+    api.delete("/owner-plugins/hello", () => {
+      throw new ApiFailure(409, "It could not be stopped.");
+    });
+    render(
+      <>
+        <OwnerPluginsSettings />
+        <Toaster />
+      </>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Delete hello" }));
+    const asked = await screen.findByRole("alertdialog", { name: "Delete hello?" });
+    await userEvent.click(within(asked).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("It could not be stopped.")).toBeTruthy();
+    expect(screen.getByText("hello")).toBeTruthy();
+  });
+
+  it("offers no Delete for changes to a built-in plugin", async () => {
+    api.get("/owner-plugins", () => listOf({ ...hello, id: "memory", builtIn: true }));
+    render(<OwnerPluginsSettings />);
+    expect(await screen.findByText("Your changes to a built-in plugin")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Delete memory" })).toBeNull();
   });
 
   it("shows why a plugin failed", async () => {

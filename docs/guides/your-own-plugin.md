@@ -256,6 +256,19 @@ A guest's chat and a routine cannot use these tools.
 A folder you copy in or edit by hand still waits for you in Settings, where a
 change shows as a diff against what you approved.
 
+## Deleting a plugin
+
+Delete beside a plugin of yours in Settings, Plugins removes it after you
+confirm. A bot does the same with `delete_plugin`, and asks you every
+time: that tool has no lasting "Always allow".
+
+The plugin is stopped, then its folder, its approval, its store and the
+"Always allow" choices for its tools are removed. This cannot be undone, so a
+new plugin with the same name starts from nothing. A built-in plugin cannot
+be deleted; switch your changes to it off instead. A plugin folder that is a
+symbolic link is refused: remove the link by hand.
+[ADR 0137](../adr/0137-an-owner-plugin-can-be-deleted.md) has the reasons.
+
 ## Tools that ask in the chat
 
 A tool your plugin gives a bot asks you before each call, in the chat, with

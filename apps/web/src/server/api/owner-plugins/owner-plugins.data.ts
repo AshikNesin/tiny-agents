@@ -14,8 +14,16 @@ export interface OwnerPluginStore {
   list(prefix?: string): Promise<string[]>;
 }
 
+const rowPrefixOf = (id: string) => `PLUGIN_DATA:${id}:`;
+
+export function clearOwnerPluginStore(id: string): void {
+  db.delete(kv)
+    .where(like(kv.key, `${rowPrefixOf(id)}%`))
+    .run();
+}
+
 export function ownerPluginStore(id: string): OwnerPluginStore {
-  const rowPrefix = `PLUGIN_DATA:${id}:`;
+  const rowPrefix = rowPrefixOf(id);
   const row = (key: string) => {
     if (typeof key !== "string" || key === "" || key.length > MAX_KEY_CHARS) {
       throw new Error(`A store key is 1 to ${MAX_KEY_CHARS} characters of text.`);

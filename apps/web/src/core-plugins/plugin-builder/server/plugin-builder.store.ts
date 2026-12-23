@@ -1,3 +1,4 @@
+import { errorText } from "@tiny-agents/std";
 import type { OwnedPlugin, PluginBuilderStore } from "@tiny-agents/agent";
 import type { OwnerPlugin, OwnerPluginFile } from "../../../shared/api/owner-plugins";
 import { PAGE_HOST_KEYS } from "../../../shared/plugin-host-keys.gen";
@@ -8,6 +9,7 @@ import {
   viewOwnerPlugins,
 } from "../../../server/api/owner-plugins/owner-plugins.service";
 import { laidOver } from "../../../server/api/owner-plugins/owner-plugins.load";
+import { deleteOwnerPlugin } from "../../../server/api/owner-plugins/owner-plugins.delete";
 import { writeOwnerPlugin } from "../../../server/api/owner-plugins/owner-plugins.write";
 
 const STATES: Readonly<Record<OwnerPlugin["status"], string>> = {
@@ -63,5 +65,13 @@ export const pluginBuilderStore: PluginBuilderStore = {
     if (saved.status === "refused") return saved;
     if (saved.problems.length > 0) return { ...saved, error: null };
     return { ...saved, error: await runIfItLoads(host, id) };
+  },
+  delete: async (id) => {
+    try {
+      await deleteOwnerPlugin(ownerPluginHost(), id);
+      return { status: "deleted" };
+    } catch (error) {
+      return { status: "refused", reason: errorText(error) };
+    }
   },
 };
