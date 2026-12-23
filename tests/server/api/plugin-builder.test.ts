@@ -72,7 +72,11 @@ describe("a bot writing a plugin", () => {
     await resetAppTables();
     db.delete(kv).where(like(kv.key, "OWNER_PLUGIN:%")).run();
     dir = mkdtempSync(path.join(tmpdir(), "plugin-builder-test-"));
-    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+    installAppForTests({
+      ownerPluginHost: { dir, ports: NODE_PORTS },
+      ownerPlugins: new Map(),
+      builtInReplacements: new Map(),
+    });
     app = createTestApp();
   });
 
@@ -164,7 +168,11 @@ describe("a bot writing a plugin", () => {
       approved: [{ path: "plugin.ts", text: GREETER }],
     });
 
-    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+    installAppForTests({
+      ownerPluginHost: { dir, ports: NODE_PORTS },
+      ownerPlugins: new Map(),
+      builtInReplacements: new Map(),
+    });
     await list();
     expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
   });
@@ -337,6 +345,19 @@ export default defineWebPlugin({
     expect(await listing()).toMatch(
       /^- memory: built in, with the owner's changes to web\.tsx; running as written; \d+ files$/m,
     );
+  });
+
+  it("tells the bot why a built-in's server half was not replaced, and leaves the shipped one running", async () => {
+    const shipped = readFileSync("apps/web/src/core-plugins/plugin-builder/plugin.ts", "utf8");
+    const result = await pluginBuilderStore.write("plugin-builder", {
+      files: [{ path: "plugin.ts", text: `${shipped}\nexport const marker = 1;\n` }],
+      remove: [],
+    });
+    expect(JSON.stringify(result)).toContain(
+      'The server half of \\"plugin-builder\\" loads the other plugins, so it cannot be replaced.',
+    );
+    expect(result.status).not.toBe("running");
+    expect((await botCalls("read_plugin", {})).status).toBe("done");
   });
 
   it("asks for file names before it reads a large plugin", async () => {

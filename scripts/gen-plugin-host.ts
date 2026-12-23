@@ -12,6 +12,8 @@ const src = path.resolve("apps/web/src");
 for (const host of PLUGIN_HOSTS) {
   const keys = await builtInHostImports(src, host);
   writeFileSync(path.join(src, host.file), pluginHostSource(host, keys));
-  writeFileSync(path.join(src, host.keysFile), pluginHostKeysSource(host, keys));
+  if (host.keysFile !== null) {
+    writeFileSync(path.join(src, host.keysFile), pluginHostKeysSource(host, keys));
+  }
   console.log(`${host.file}: ${keys.length} modules`);
 }

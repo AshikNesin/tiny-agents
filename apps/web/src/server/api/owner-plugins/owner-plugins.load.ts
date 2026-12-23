@@ -11,8 +11,12 @@ import {
   type OwnerPluginFile,
 } from "../../../shared/api/owner-plugins";
 import { ownerPluginStore, type OwnerPluginStore } from "./owner-plugins.data";
+import { SERVER_HOST } from "../../plugin-host.gen";
 import {
+  compileBuiltInServer,
   compileOwnerPluginPage,
+  SERVER_HOST_GLOBAL,
+  type CompiledServerHalf,
   ownerPluginPageProblems,
   ownerPluginSyntaxProblem,
   type PluginHome,
@@ -44,9 +48,11 @@ export interface RunningOwnerPlugin extends ServerHalf {
   hash: string;
   page: string | null;
   error: string | null;
+  replaces: unknown;
 }
 
 const NOTHING: ServerHalf = { handle: null, tools: [], on: {}, stop() {} };
+const NOT_BUILT_IN = { replaces: null };
 
 export interface OwnerPluginPorts {
   importModule(file: string): Promise<unknown>;
@@ -55,6 +61,7 @@ export interface OwnerPluginPorts {
   every(ms: number, run: () => void): () => void;
   pageProblems(home: PluginHome): Promise<string[]>;
   builtInFiles(id: string): OwnerPluginFile[] | null;
+  compileServer(home: PluginHome): Promise<CompiledServerHalf>;
 }
 
 export const NODE_PORTS: OwnerPluginPorts = {
@@ -68,7 +75,46 @@ export const NODE_PORTS: OwnerPluginPorts = {
   },
   pageProblems: ownerPluginPageProblems,
   builtInFiles: builtInPluginFiles,
+  compileServer: (home) => compileBuiltInServer(home, new Set(Object.keys(SERVER_HOST))),
 };
+
+const serverHost: Readonly<Record<string, (() => Promise<unknown>) | undefined>> = SERVER_HOST;
+
+async function serverHostModules(keys: readonly string[]): Promise<Record<string, unknown>> {
+  const loaded = await Promise.all(
+    keys.map(async (key) => {
+      const load = serverHost[key];
+      if (!load) throw new Error(`The app does not offer "${key}" to plugins.`);
+      const offered = Object.defineProperty({ ...((await load()) as object) }, "__esModule", {
+        value: true,
+      });
+      return [key, offered] as const;
+    }),
+  );
+  return Object.fromEntries(loaded);
+}
+
+const COMPILED_SERVER_FILE = ".server.mjs";
+
+async function builtInServerHalf(
+  scanned: ScannedPlugin,
+  home: PluginHome,
+  ports: OwnerPluginPorts,
+): Promise<unknown> {
+  const built = await ports.compileServer(home);
+  if (!scanned.files.some((file) => built.inputs.includes(file.path))) return null;
+  const file = path.join(home.root, COMPILED_SERVER_FILE);
+  writeFileSync(file, built.text);
+  Object.assign(globalThis, { [SERVER_HOST_GLOBAL]: serverHostModules });
+  const exported = Object.values((await ports.importModule(file)) as Record<string, unknown>);
+  const plugin = exported.find((value) => (value as { id?: unknown } | null)?.id === scanned.id);
+  if (!plugin) {
+    throw new Error(
+      `${scanned.id}/${OWNER_PLUGIN_SERVER_FILE} must still export the plugin "${scanned.id}".`,
+    );
+  }
+  return plugin;
+}
 
 const TOOL_NAME = /^[a-z][a-z0-9_]*$/;
 const MAX_TOOLS = 20;
@@ -268,7 +314,7 @@ export async function loadOwnerPlugin(
   ports: OwnerPluginPorts,
 ): Promise<RunningOwnerPlugin> {
   const base = { id: scanned.id, hash: scanned.hash };
-  const failed = (error: string) => ({ ...base, ...NOTHING, page: null, error });
+  const failed = (error: string) => ({ ...base, ...NOTHING, ...NOT_BUILT_IN, page: null, error });
   if (scanned.problem) return failed(scanned.problem);
   const source = pluginSource(scanned, builtIn, ports);
   if (!source) {
@@ -277,11 +323,6 @@ export async function loadOwnerPlugin(
     );
   }
   const has = (name: string) => hasFile(source, name);
-  if (builtIn && !has(OWNER_PLUGIN_PAGE_FILE)) {
-    return failed(
-      `The built-in plugin "${scanned.id}" has no page half, and its server half cannot be changed yet.`,
-    );
-  }
   if (!has(OWNER_PLUGIN_SERVER_FILE) && !has(OWNER_PLUGIN_PAGE_FILE)) {
     return failed(`It has neither ${OWNER_PLUGIN_SERVER_FILE} nor ${OWNER_PLUGIN_PAGE_FILE}.`);
   }
@@ -296,8 +337,12 @@ export async function loadOwnerPlugin(
           )
         : NOTHING;
     try {
+      const replaces =
+        builtIn && has(OWNER_PLUGIN_SERVER_FILE)
+          ? await builtInServerHalf(scanned, home, ports)
+          : null;
       const page = has(OWNER_PLUGIN_PAGE_FILE) ? await ports.compilePage(home) : null;
-      return { ...base, ...server, page, error: null };
+      return { ...base, ...server, page, error: null, replaces };
     } catch (error) {
       server.stop();
       throw error;

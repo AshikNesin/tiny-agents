@@ -1,20 +1,30 @@
-// Feature: owner-plugins (features/owner-plugins.md). A built-in plugin's page half
-// is rebuilt from its shipped source with the owner's file laid over it: the change
-// shows without a reload, the rest of the plugin still works, and switching it off
-// brings the shipped plugin back.
+// Feature: owner-plugins (features/owner-plugins.md). A built-in plugin is rebuilt
+// from its shipped source with the owner's files laid over it: a page change shows
+// without a reload, a server change answers without a restart, the rest of the
+// plugin still works, and switching it off brings the shipped plugin back.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { journey, expect } from "../scripts/lib.mjs";
 
-const SHIPPED = path.resolve(
+const MEMORY = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../../../apps/web/src/core-plugins/memory/web.tsx",
+  "../../../../apps/web/src/core-plugins/memory",
 );
+const SHIPPED = path.join(MEMORY, "web.tsx");
+const ROUTES = "server/memories.routes.ts";
+const GREETING = `router.hono.get("/memory/greeting", (c) => c.json({ said: "hello from a changed built-in" }));
+
+export default router.hono;`;
 
 await journey("plugin-builtin", async ({ page, step, proof, cleanup, api }) => {
   const link = (name) => page.getByRole("link", { name, exact: true });
   const settings = page.getByRole("region", { name: "Your plugins" });
+  const greeting = () =>
+    page.evaluate(async () => {
+      const response = await fetch("/api/v1/memory/greeting");
+      return { status: response.status, body: response.ok ? await response.json() : null };
+    });
 
   await step("setup: the owner's copy of memory/web.tsx renames its link", async () => {
     const { folder } = await api.get("/owner-plugins");
@@ -27,11 +37,20 @@ await journey("plugin-builtin", async ({ page, step, proof, cleanup, api }) => {
       path.join(folder, "memory", "web.tsx"),
       readFileSync(SHIPPED, "utf8").replace('label: "Memory"', 'label: "What I remember"'),
     );
+    mkdirSync(path.join(folder, "memory", "server"), { recursive: true });
+    writeFileSync(
+      path.join(folder, "memory", ROUTES),
+      readFileSync(path.join(MEMORY, ROUTES), "utf8").replace(
+        "export default router.hono;",
+        GREETING,
+      ),
+    );
   });
 
   await step("the shipped link shows until the change is approved", async () => {
     await page.goto("/settings/plugins");
     await expect(link("Memory")).toBeVisible();
+    expect((await greeting()).status).toBe(404);
   });
 
   await step(
@@ -45,6 +64,10 @@ await journey("plugin-builtin", async ({ page, step, proof, cleanup, api }) => {
       await link("What I remember").click();
       await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
       await proof("changed");
+      expect(await greeting()).toEqual({
+        status: 200,
+        body: { said: "hello from a changed built-in" },
+      });
     },
   );
 
@@ -60,6 +83,7 @@ await journey("plugin-builtin", async ({ page, step, proof, cleanup, api }) => {
         timeout: 20_000,
       });
       await expect(link("What I remember")).toHaveCount(0);
+      expect((await greeting()).status).toBe(404);
     },
   );
 });

@@ -219,10 +219,15 @@ back; switch the plugin off and all of it is back. A built-in's files may
 import the app's own modules by the relative paths the shipped files already
 use.
 
-So far this covers the page half: `web.tsx` and the files it imports. A bot
-does the same with `read_plugin` and `write_plugin`.
-[ADR 0135](../adr/0135-a-built-in-plugin-is-rebuilt-at-run-time.md) has the
-reasons.
+Server files work the same way. Change `plugin.ts` or a file it imports and
+the plugin's tools, routes and listeners are replaced while the app runs. If
+the change does not load, the shipped plugin keeps running and Settings says
+why. Two limits: a route your change drops keeps answering as shipped, and a
+background job keeps the shipped code until the app restarts. A bot does all
+of this with `read_plugin` and `write_plugin`.
+[ADR 0135](../adr/0135-a-built-in-plugin-is-rebuilt-at-run-time.md) and
+[ADR 0136](../adr/0136-a-built-ins-server-half-is-swapped-while-the-app-runs.md)
+have the reasons.
 
 ## Have a bot write it
 

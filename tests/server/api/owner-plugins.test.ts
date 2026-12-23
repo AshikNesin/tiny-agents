@@ -30,7 +30,7 @@ describe("owner plugins", () => {
   let dir: string;
 
   function write(id: string, file: string, text: string): void {
-    mkdirSync(path.join(dir, id), { recursive: true });
+    mkdirSync(path.dirname(path.join(dir, id, file)), { recursive: true });
     writeFileSync(path.join(dir, id, file), text);
   }
 
@@ -55,7 +55,11 @@ describe("owner plugins", () => {
     await resetAppTables();
     db.delete(kv).where(like(kv.key, "OWNER_PLUGIN:%")).run();
     dir = mkdtempSync(path.join(tmpdir(), "owner-plugins-test-"));
-    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+    installAppForTests({
+      ownerPluginHost: { dir, ports: NODE_PORTS },
+      ownerPlugins: new Map(),
+      builtInReplacements: new Map(),
+    });
     app = createTestApp();
   });
 
@@ -122,7 +126,11 @@ describe("owner plugins", () => {
     await approve("hello", (await list()).plugins[0]!.hash);
     write("hello", "plugin.ts", HELLO_V2);
 
-    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+    installAppForTests({
+      ownerPluginHost: { dir, ports: NODE_PORTS },
+      ownerPlugins: new Map(),
+      builtInReplacements: new Map(),
+    });
 
     expect((await list()).plugins[0]).toMatchObject({ status: "changed" });
     expect(await (await call("hello/")).json()).toMatchObject({ message: "hello" });
@@ -193,6 +201,53 @@ describe("owner plugins", () => {
     expect(wanted).toEqual(
       expect.arrayContaining(["lucide-react", "react", "~/client/lib/web-slots"]),
     );
+  });
+
+  const MEMORY_ROUTES = "apps/web/src/core-plugins/memory/server/memories.routes.ts";
+  const GREETING = `router.hono.get("/memory/greeting", (c) => c.json({ said: "hello from a changed built-in" }));\n\nexport default router.hono;`;
+
+  const greeting = () =>
+    app.request("/api/v1/memory/greeting", {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+
+  it("runs a built-in plugin's changed server file without a restart, and the shipped one again once switched off", async () => {
+    const shipped = readFileSync(MEMORY_ROUTES, "utf8");
+    write(
+      "memory",
+      "server/memories.routes.ts",
+      shipped.replace("export default router.hono;", GREETING),
+    );
+    expect((await greeting()).status).toBe(404);
+
+    await approve("memory", (await list()).plugins[0]!.hash);
+    expect((await list()).plugins[0]).toMatchObject({ status: "running", error: null });
+    const changed = await greeting();
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toEqual({ said: "hello from a changed built-in" });
+    expect((await api(app, "/api/v1/memory/pages", { token: ownerToken })).status).toBe(200);
+    expect((await app.request("/api/v1/memory/greeting")).status).toBe(401);
+
+    await api(app, "/api/v1/owner-plugins/memory/approval", {
+      method: "DELETE",
+      token: ownerToken,
+    });
+    expect((await greeting()).status).toBe(404);
+    expect((await api(app, "/api/v1/memory/pages", { token: ownerToken })).status).toBe(200);
+  });
+
+  it("keeps the shipped server half when a built-in's changed server file does not load", async () => {
+    write(
+      "memory",
+      "plugin.ts",
+      'import "left-pad";\nexport const memoryPlugin = { id: "memory" };\n',
+    );
+    await approve("memory", (await list()).plugins[0]!.hash);
+    expect((await list()).plugins[0]).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining('Cannot import "left-pad"'),
+    });
+    expect((await api(app, "/api/v1/memory/pages", { token: ownerToken })).status).toBe(200);
   });
 
   it("says why a built-in plugin's change does not load, and serves no page for it", async () => {

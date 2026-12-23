@@ -43,8 +43,9 @@ modules by path.
 **The rebuilt page half takes the shipped one's place** (`webPlugins`).
 Switching the plugin off brings the shipped one back.
 
-**So far only the page half.** The server half of a built-in follows in its
-own decision.
+**This decision covers the page half.**
+[ADR 0136](0136-a-built-ins-server-half-is-swapped-while-the-app-runs.md) does
+the same for the server half.
 
 ## Alternatives that lost
 

@@ -13,8 +13,8 @@ import {
   type OwnerPluginStatus,
 } from "../../../shared/api/owner-plugins";
 import { app } from "../../app-root";
-import { ownerPluginsDir } from "../../env";
-import { pluginIds } from "../../plugins";
+import { appEnv, ownerPluginsDir } from "../../env";
+import { pluginIds, replaceBuiltInPlugins } from "../../plugins";
 import {
   loadOwnerPlugin,
   NODE_PORTS,
@@ -58,8 +58,23 @@ export async function refreshOwnerPlugins(host: OwnerPluginHost): Promise<Scanne
     running: app().ownerPlugins,
     ports: host.ports,
   });
+  await replaceBuiltIns();
   giveToolsToBots();
   return scanned;
+}
+
+async function replaceBuiltIns(): Promise<void> {
+  const running = app().ownerPlugins;
+  const wanted = new Map(
+    [...running.values()]
+      .filter((plugin) => plugin.replaces !== null)
+      .map((plugin) => [plugin.id, plugin.replaces]),
+  );
+  const failed = await replaceBuiltInPlugins(wanted, appEnv);
+  for (const [id, error] of failed) {
+    const plugin = running.get(id);
+    if (plugin) running.set(id, { ...plugin, replaces: null, error });
+  }
 }
 
 export function ownerPluginTools(): PluginTool[] {
@@ -166,8 +181,17 @@ export async function runIfItLoads(host: OwnerPluginHost, id: string): Promise<s
   }
   const loaded = await loadOwnerPlugin(found, pluginIds().includes(id), host.ports);
   if (loaded.error !== null) return loaded.error;
-  running.get(id)?.stop();
+  const before = running.get(id);
+  before?.stop();
   running.set(id, loaded);
+  await replaceBuiltIns();
+  const error = running.get(id)?.error ?? null;
+  if (error !== null) {
+    if (before) running.set(id, before);
+    else running.delete(id);
+    await replaceBuiltIns();
+    return error;
+  }
   approveOwnerPlugin(id, found.hash, found.files);
   giveToolsToBots();
   return null;

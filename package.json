@@ -18,7 +18,7 @@
     "mobile:fixtures": "MOBILE_FIXTURES_UPDATE=1 NODE_ENV=test vp test run --config vitest.config.server.ts tests/server/mobile",
     "format": "vp fmt",
     "check": "vp check",
-    "gen:plugin-host": "tsx scripts/gen-plugin-host.ts && vp fmt apps/web/src/client/plugin-host.gen.ts apps/web/src/shared/plugin-host-keys.gen.ts",
+    "gen:plugin-host": "tsx scripts/gen-plugin-host.ts && vp fmt apps/web/src/client/plugin-host.gen.ts apps/web/src/shared/plugin-host-keys.gen.ts apps/web/src/server/plugin-host.gen.ts",
     "check:tokens": "tsx scripts/check-design-tokens.ts",
     "typecheck": "node scripts/gates.mjs --job typecheck",
     "typecheck:client": "tsc --noEmit -p apps/web",

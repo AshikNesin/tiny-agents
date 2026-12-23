@@ -4,6 +4,7 @@ import { errorText } from "@tiny-agents/std";
 import { app } from "../../app-root";
 import {
   OWNER_PLUGIN_PAGE_FILE,
+  OWNER_PLUGIN_SERVER_FILE,
   PAGE_DOOR_APP,
   PAGE_DOOR_APP_EXPORTS,
   PAGE_DOOR_GLOBAL,
@@ -36,6 +37,7 @@ export interface PluginHome {
 
 const HOST_NAMESPACE = "host";
 const HOST_LOCAL = "__tinyAgentsHost";
+export const SERVER_HOST_GLOBAL = "__tinyAgentsServerHost";
 const PAGE_OFFERED: ReadonlySet<string> = new Set(PAGE_HOST_KEYS);
 const RELATIVE = /^\.\.?(\/|$)/;
 const SOURCE_FILE = /(\/index)?\.(ts|tsx)$/;
@@ -165,6 +167,38 @@ export function compileOwnerPluginPage(home: PluginHome): Promise<string> {
     });
     const wanted = JSON.stringify([...used].toSorted());
     return `const ${HOST_LOCAL} = await globalThis.${PAGE_DOOR_GLOBAL}(${wanted});\n${result.outputFiles[0]!.text}`;
+  });
+}
+
+export interface CompiledServerHalf {
+  text: string;
+  inputs: string[];
+}
+
+export function compileBuiltInServer(
+  home: PluginHome,
+  offered: ReadonlySet<string>,
+): Promise<CompiledServerHalf> {
+  return withEsbuild(async ({ build }) => {
+    const used = new Set<string>();
+    const result = await build({
+      entryPoints: [path.join(home.root, OWNER_PLUGIN_SERVER_FILE)],
+      absWorkingDir: home.root,
+      bundle: true,
+      write: false,
+      metafile: true,
+      format: "esm",
+      platform: "node",
+      target: "node22",
+      tsconfigRaw: {},
+      logLevel: "silent",
+      plugins: [hostDoor(home, offered, used)],
+    });
+    const wanted = JSON.stringify([...used].toSorted());
+    return {
+      text: `const ${HOST_LOCAL} = await globalThis.${SERVER_HOST_GLOBAL}(${wanted});\n${result.outputFiles[0]!.text}`,
+      inputs: Object.keys(result.metafile.inputs).filter((file) => !file.includes(":")),
+    };
   });
 }
 
