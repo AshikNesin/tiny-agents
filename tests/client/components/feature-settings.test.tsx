@@ -1,9 +1,9 @@
 /**
  * @vitest-environment jsdom
  *
- * Settings → Features: switches for the opt-in features, and the keys and
- * limits each one uses. A saved key is never shown back, and a value the
- * server environment sets is read-only.
+ * Settings → Features: switches for the opt-in features without a section of
+ * their own, and the keys and limits each one uses. A saved key is never shown
+ * back, and a value the server environment sets is read-only.
  */
 import React from "react";
 import { render as renderBare, screen, within } from "@testing-library/react";
@@ -17,28 +17,12 @@ import {
   type FeatureSwitchView,
   type OptionsData,
   type OptionView,
-  type PlaceField,
-  type SandboxPlaceView,
 } from "../../../apps/web/src/shared/api/options";
 import { AppQueryProvider } from "../query-provider";
 
 const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: AppQueryProvider });
 
 let api: ReturnType<typeof fakeApi>;
-
-const field = (place: string, label: string): PlaceField => ({
-  socket: "sandbox",
-  place,
-  label,
-  hint: `${label}, for ${place}.`,
-  placeholder: null,
-});
-
-const PLACE_OPTIONS: Record<string, PlaceField> = {
-  sandboxHost: field("ssh", "Sandbox host"),
-  sandboxUser: field("ssh", "Sandbox user"),
-  cloudboxKey: field("cloudbox", "Cloud box key"),
-};
 
 const core = (feature: CoreField["feature"], label: string): CoreField => ({
   feature,
@@ -56,24 +40,8 @@ const CORE_OPTIONS: Record<string, CoreField> = {
   timeZone: core("clock", "Time zone"),
 };
 
-const PLACES: SandboxPlaceView[] = [
-  { id: "ssh", label: "Your VM", note: null, inSettings: true },
-  {
-    id: "microvm",
-    label: "AWS Lambda MicroVM",
-    note: "The sandbox runs on an AWS Lambda MicroVM, set in the server environment as SANDBOX_PROVIDER.",
-    inSettings: false,
-  },
-  {
-    id: "cloudbox",
-    label: "Cloud box",
-    note: "Cloud box runs the machine and can see what runs on it.",
-    inSettings: true,
-  },
-];
-
 function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): OptionsData {
-  const keys = [...Object.keys(CORE_OPTIONS), "sandboxProvider", ...Object.keys(PLACE_OPTIONS)];
+  const keys = Object.keys(CORE_OPTIONS);
   return {
     options: keys.map((key) => ({
       key,
@@ -81,7 +49,7 @@ function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): Opt
       value: null,
       set: false,
       env: null,
-      field: PLACE_OPTIONS[key] ?? null,
+      field: null,
       core: CORE_OPTIONS[key] ?? null,
       ...overrides[key],
     })),
@@ -96,12 +64,13 @@ const SWITCHES: FeatureSwitchView[] = [
   { name: "voice", title: "Voice input", description: "A mic button.", needs: null },
 ];
 
-const featuresData = (features: Features, sandboxPlaces = PLACES, switches = SWITCHES) => ({
+const featuresData = (features: Features, switches = SWITCHES) => ({
   features,
   switches,
   plugins: [],
-  sandboxPlaces,
+  sandboxPlaces: [],
   browserPlaces: [],
+  botBrowserPlaces: [],
 });
 
 const ALL_ON: Features = {
@@ -115,7 +84,6 @@ const ALL_ON: Features = {
 beforeEach(() => {
   api = fakeApi();
   api.get("/features", () => featuresData(ALL_ON));
-  api.get("/features/sandbox/key", () => ({ publicKey: "ssh-ed25519 AAAAC3Nza tiny-agents" }));
 });
 
 describe("FeatureSettings", () => {
@@ -131,7 +99,7 @@ describe("FeatureSettings", () => {
     });
     render(<FeatureSettings />);
 
-    await screen.findByLabelText("Sandbox host");
+    await screen.findByRole("switch", { name: "Voice input" });
     expect(screen.queryByLabelText("TinyFish API key")).toBeNull();
     await userEvent.click(screen.getByRole("switch", { name: "Web search" }));
 
@@ -139,50 +107,52 @@ describe("FeatureSettings", () => {
     expect(await screen.findByLabelText("TinyFish API key")).toBeTruthy();
   });
 
-  it("leaves the browser to its own section", async () => {
+  it("leaves browser, sandbox and computer to their own sections", async () => {
     api.get("/options", () => data());
     render(<FeatureSettings />);
 
-    await screen.findByRole("switch", { name: "Sandbox" });
+    await screen.findByRole("switch", { name: "Web search" });
     expect(screen.queryByRole("switch", { name: "Browser" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Sandbox" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Computer" })).toBeNull();
     expect(screen.queryByLabelText("Browser language")).toBeNull();
+    expect(screen.queryByLabelText("Sandbox outbound allowlist")).toBeNull();
+    expect(screen.queryByLabelText("Desktop size")).toBeNull();
   });
 
-  it("keeps Computer off until the sandbox is on", async () => {
-    api.get("/features", () => featuresData({ ...ALL_ON, sandbox: false, computer: false }));
+  it("leaves the clock to Account", async () => {
     api.get("/options", () => data());
     render(<FeatureSettings />);
 
-    const computer = await screen.findByRole("switch", { name: "Computer" });
-    expect(computer.hasAttribute("data-disabled")).toBe(true);
-    expect(screen.getByText(/Turn on Sandbox first/)).toBeTruthy();
+    await screen.findByRole("switch", { name: "Web search" });
+    expect(screen.queryByRole("region", { name: "Clock" })).toBeNull();
+    expect(screen.queryByLabelText("Time zone")).toBeNull();
   });
 
   it("draws each card's title, description and dependency from the switches the server sends", async () => {
     const switches: FeatureSwitchView[] = [
       { name: "sandbox", title: "Sandbox", description: "Commands on a machine.", needs: null },
-      { name: "computer", title: "Computer", description: "A desktop.", needs: null },
       {
         name: "webSearch",
         title: "Web lookups",
         description: "Searches run on the sandbox.",
         needs: "sandbox",
       },
+      { name: "voice", title: "Dictation", description: "Speak into the composer.", needs: null },
     ];
-    api.get("/features", () =>
-      featuresData({ ...ALL_ON, sandbox: false, computer: false }, PLACES, switches),
-    );
+    api.get("/features", () => featuresData({ ...ALL_ON, sandbox: false }, switches));
     api.get("/options", () => data());
     render(<FeatureSettings />);
 
     const lookups = await screen.findByRole("switch", { name: "Web lookups" });
     expect(lookups.hasAttribute("data-disabled")).toBe(false);
     expect(screen.getByText("Turn on Sandbox first. Searches run on the sandbox.")).toBeTruthy();
-    const computer = screen.getByRole("switch", { name: "Computer" });
-    expect(computer.hasAttribute("data-disabled")).toBe(false);
-    expect(screen.getByText("A desktop.")).toBeTruthy();
+    const dictation = screen.getByRole("switch", { name: "Dictation" });
+    expect(dictation.hasAttribute("data-disabled")).toBe(false);
+    expect(screen.getByText("Speak into the composer.")).toBeTruthy();
     expect(screen.queryByRole("switch", { name: "Browser" })).toBeNull();
-    expect(screen.queryByRole("switch", { name: "Voice input" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Sandbox" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Computer" })).toBeNull();
   });
 
   it("saves a key and then shows it only as saved", async () => {
@@ -208,125 +178,38 @@ describe("FeatureSettings", () => {
   it("shows a value the server environment sets as read-only", async () => {
     api.get("/options", () =>
       data({
-        computerDesktopSize: { value: "1280x800", set: true, env: "COMPUTER_DESKTOP_SIZE" },
+        tinyfishApiKey: { set: true, env: "TINYFISH_API_KEY" },
       }),
     );
     render(<FeatureSettings />);
 
-    const field = (await screen.findByLabelText("Desktop size")) as HTMLInputElement;
-    expect(field.value).toBe("1280x800");
+    const field = (await screen.findByLabelText("TinyFish API key")) as HTMLInputElement;
     expect(field.disabled).toBe(true);
-    expect(
-      screen.getByText("Set in the server environment as COMPUTER_DESKTOP_SIZE."),
-    ).toBeTruthy();
+    expect(screen.getByText("Set in the server environment as TINYFISH_API_KEY.")).toBeTruthy();
   });
 
   it("draws a core setting with the label and hint the server sends, under the feature it names", async () => {
     api.get("/options", () =>
       data({
-        browserLocale: {
+        tinyfishApiKey: {
           core: {
-            feature: "computer",
-            label: "Chrome language",
-            hint: "Sent to sites as Accept-Language.",
-            placeholder: "de-DE",
+            feature: "voice",
+            label: "Speech model",
+            hint: "Which model transcribes voice input.",
+            placeholder: "base.en",
           },
         },
       }),
     );
     render(<FeatureSettings />);
 
-    const field = await screen.findByLabelText("Chrome language");
-    expect(field.getAttribute("placeholder")).toBe("de-DE");
-    expect(screen.getByText("Sent to sites as Accept-Language.")).toBeTruthy();
-    expect(screen.queryByLabelText("Browser language")).toBeNull();
-    const computer = screen.getByRole("region", { name: "Computer" });
-    expect(within(computer).getByRole("switch", { name: "Computer" })).toBeChecked();
-    expect(computer.contains(field)).toBe(true);
-    expect(screen.getByRole("region", { name: "Sandbox" }).contains(field)).toBe(false);
-  });
-
-  it("shows the sandbox's SSH public key to put on the VM", async () => {
-    api.get("/options", () => data());
-    render(<FeatureSettings />);
-
-    expect(await screen.findByText("ssh-ed25519 AAAAC3Nza tiny-agents")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Copy SSH key" })).toBeTruthy();
-    expect(screen.getByText(/authorized_keys/)).toBeTruthy();
-  });
-
-  it("marks Your VM as where the sandbox runs before a place was ever saved", async () => {
-    api.get("/options", () => data());
-    render(<FeatureSettings />);
-
-    expect(await screen.findByRole("radio", { name: "Your VM" })).toBeChecked();
-    expect(screen.queryByText(/No plugin here offers/)).toBeNull();
-  });
-
-  it("moves the sandbox to a plugin's place and asks for its key instead of a host", async () => {
-    let state = data();
-    api.get("/options", () => state);
-    api.get("/features/sandbox/key", () => ({
-      publicKey:
-        state.options.find((o) => o.key === "sandboxProvider")?.value === "cloudbox"
-          ? null
-          : "ssh-ed25519 AAAAC3Nza tiny-agents",
-    }));
-    const saved: unknown[] = [];
-    api.put("/options/:key", (request) => {
-      const { key } = request.params as { key: string };
-      const { value } = request.body as { value: string };
-      saved.push([key, value]);
-      state = data({
-        sandboxProvider: { value: "cloudbox", set: true },
-        ...(key === "cloudboxKey" ? { cloudboxKey: { set: true } } : {}),
-      });
-      return state;
-    });
-    render(<FeatureSettings />);
-
-    await screen.findByLabelText("Sandbox host");
-    await userEvent.click(screen.getByRole("radio", { name: "Cloud box" }));
-
-    expect(await screen.findByLabelText("Cloud box key")).toBeTruthy();
-    expect(screen.queryByLabelText("Sandbox host")).toBeNull();
-    expect(
-      screen.getByText("Cloud box runs the machine and can see what runs on it."),
-    ).toBeTruthy();
-    expect(screen.queryByText("ssh-ed25519 AAAAC3Nza tiny-agents")).toBeNull();
-    await userEvent.type(screen.getByLabelText("Cloud box key"), "cb_123");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(saved).toEqual([
-      ["sandboxProvider", "cloudbox"],
-      ["cloudboxKey", "cb_123"],
-    ]);
-    expect(await screen.findByPlaceholderText("Saved. Type to replace it.")).toBeTruthy();
-  });
-
-  it("offers every sandbox place marked for Settings, and none that is set in the environment", async () => {
-    api.get("/features", () =>
-      featuresData(ALL_ON, [
-        ...PLACES,
-        { id: "boxes", label: "Boxes Inc.", note: null, inSettings: true },
-      ]),
-    );
-    api.get("/options", () => data());
-    render(<FeatureSettings />);
-
-    expect(await screen.findByRole("radio", { name: "Boxes Inc." })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Your VM" })).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: "AWS Lambda MicroVM" })).toBeNull();
-  });
-
-  it("says the server environment chose a MicroVM, and offers no choice", async () => {
-    api.get("/options", () =>
-      data({ sandboxProvider: { value: "microvm", set: true, env: "SANDBOX_PROVIDER" } }),
-    );
-    render(<FeatureSettings />);
-
-    expect(await screen.findByText(/runs on an AWS Lambda MicroVM/)).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: "Cloud box" })).toBeNull();
-    expect(screen.queryByLabelText("Sandbox host")).toBeNull();
+    const field = await screen.findByLabelText("Speech model");
+    expect(field.getAttribute("placeholder")).toBe("base.en");
+    expect(screen.getByText("Which model transcribes voice input.")).toBeTruthy();
+    expect(screen.queryByLabelText("TinyFish API key")).toBeNull();
+    const voice = screen.getByRole("region", { name: "Voice input" });
+    expect(within(voice).getByRole("switch", { name: "Voice input" })).toBeChecked();
+    expect(voice.contains(field)).toBe(true);
+    expect(screen.getByRole("region", { name: "Web search" }).contains(field)).toBe(false);
   });
 });

@@ -12,8 +12,10 @@ import { GrootUIProvider } from "@groot/ui";
 import { AssistantsSettings } from "../../../apps/web/src/plugins/assistants/web/AssistantsSettings";
 import { BrowserSettings } from "@/components/BrowserSettings";
 import { FeatureSettings } from "@/components/FeatureSettings";
+import { ObservabilitySettings } from "@/components/ObservabilitySettings";
 import { OptionFields } from "@/components/OptionFields";
 import { PeopleSettings } from "@/components/PeopleSettings";
+import { SandboxSettings } from "@/components/SandboxSettings";
 import { UpdatesSettings } from "@/components/UpdatesSettings";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
@@ -34,6 +36,7 @@ beforeEach(() => {
     "/sandbox-key",
     "/capabilities",
     "/system/update",
+    "/observability",
     "/people",
   ]) {
     api.get(path, never);
@@ -52,9 +55,11 @@ describe("settings sections while they load", () => {
   it.each([
     ["Assistants", () => <AssistantsSettings />, "Loading assistants"],
     ["Browser", () => <BrowserSettings />, "Loading browser settings"],
+    ["Sandbox", () => <SandboxSettings />, "Loading sandbox settings"],
     ["Features", () => <FeatureSettings />, "Loading features"],
     ["option fields", () => <OptionFields feature="clock" />, "Loading settings"],
     ["Updates", () => <UpdatesSettings />, "Loading updates"],
+    ["Log export", () => <ObservabilitySettings />, "Loading log export"],
     ["People", () => <PeopleSettings />, "Loading guests"],
   ] as const)("%s shows one skeleton and no Loading text", async (_name, ui, label) => {
     mount(ui());

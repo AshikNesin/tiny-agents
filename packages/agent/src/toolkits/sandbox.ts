@@ -526,7 +526,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
     tools: [execTool, processTool, readFile, editFile, writeFile],
     setupHint:
       egress.invalid.length > 0
-        ? `The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: ${egress.invalid.join(", ")}. Change it in Settings → Features (or SANDBOX_EGRESS_ALLOWLIST).`
+        ? `The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: ${egress.invalid.join(", ")}. Change it in Settings → Sandbox (or SANDBOX_EGRESS_ALLOWLIST).`
         : sandboxHint(connection, options.setupHint),
   });
 }

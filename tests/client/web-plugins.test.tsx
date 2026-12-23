@@ -108,10 +108,9 @@ describe("a plugin's page half", () => {
       "models",
       "people",
       "browser",
+      "sandbox",
       "features",
       "mcp",
-      "t3code",
-      "observability",
       "self-heal",
       "server",
     ]);

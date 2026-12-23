@@ -396,7 +396,7 @@ describe("the exe.dev place's settings", () => {
       expect(sandboxConfigured(appEnv())).toBe(false);
       const connection = sandboxConnection(appEnv());
       await expect(connection!.exec("true")).rejects.toThrow(
-        "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+        "The sandbox runs on exe.dev but has no API token. Add it in Settings → Sandbox.",
       );
       connection!.close();
     } finally {
@@ -419,8 +419,7 @@ describe("the exe.dev place's settings", () => {
           .map((c) => [c.id, c.setupHint ?? null]),
       );
       expect(hints).toEqual({
-        sandbox:
-          "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+        sandbox: "The sandbox runs on exe.dev but has no API token. Add it in Settings → Sandbox.",
         code: null,
       });
     } finally {
@@ -434,10 +433,10 @@ describe("the exe.dev place's settings", () => {
     const env = appEnv({ BROWSER_PROVIDER: "", BROWSER_EXECUTABLE_PATH: "", BROWSER_CDP_URL: "" });
     try {
       expect(computerSetupHint(env)).toBe(
-        "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+        "The sandbox runs on exe.dev but has no API token. Add it in Settings → Sandbox.",
       );
       expect(browserLiveViewHint(env)).toBe(
-        "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+        "The sandbox runs on exe.dev but has no API token. Add it in Settings → Sandbox.",
       );
     } finally {
       savePlaceSetting("sandboxProvider", "");

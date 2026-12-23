@@ -112,7 +112,7 @@ docker compose -f compose.yaml -f compose.sandbox.yaml --profile https up -d
 
 The app writes its SSH key where the sandbox reads it, so there is no host,
 key or Tailscale to set up. Then turn on **Sandbox** and **Computer** in
-**Settings → Features**, and **Browser** in **Settings → Browser**. Plan for 2 vCPU and 8 GB of RAM in all
+**Settings → Sandbox**, and **Browser** in **Settings → Browser**. Plan for 2 vCPU and 8 GB of RAM in all
 for two desktops, and about 3 GB more disk for the sandbox image. To keep the second
 file for later runs, set `COMPOSE_FILE` in the `.env` file to `compose.yaml` and
 `compose.sandbox.yaml`, joined by a colon.
@@ -121,7 +121,7 @@ file for later runs, set `COMPOSE_FILE` in the `.env` file to `compose.yaml` and
 
 Open **Settings → Features**. Each switch shows its own settings:
 
-- **Sandbox:** a Linux VM where bots run commands and the terminal opens.
+- **Sandbox** (in **Settings → Sandbox**): a Linux VM where bots run commands and the terminal opens.
   With [`compose.sandbox.yaml`](#sandbox-on-the-same-server) it is set
   already. For a VM of your own, set its host, and reach it over Tailscale
   SSH or add the SSH key the card shows to `~/.ssh/authorized_keys` on the
@@ -130,7 +130,7 @@ Open **Settings → Features**. Each switch shows its own settings:
   Chromium, and the published image has none. Build your own with
   `docker build --build-arg CHROMIUM=true -t tiny-agents .`, then set
   `image: tiny-agents` in `compose.yaml`.
-- **Computer:** a desktop on the sandbox VM.
+- **Computer** (in **Settings → Sandbox**): a desktop on the sandbox VM.
 - **Web search:** paste a TinyFish key.
 - **Voice input:** a mic in the composers.
 

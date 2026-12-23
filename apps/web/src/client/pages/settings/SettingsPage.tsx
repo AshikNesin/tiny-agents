@@ -12,12 +12,16 @@ import { rowClass, rowsClass, sectionLabelClass } from "../../components/library
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { AccountSection } from "../../components/AccountSection";
 import { AssistantsSettings } from "../../../plugins/assistants/web/public";
+import { T3CodeSettings } from "../../../plugins/t3code/web/public";
 import { BrowserSettings } from "../../components/BrowserSettings";
 import { CommandLineSettings } from "../../components/CommandLineSettings";
 import { PeopleSettings } from "../../components/PeopleSettings";
 import { PhoneNotificationSettings } from "../../components/PhoneNotificationSettings";
 import { FeatureSettings } from "../../components/FeatureSettings";
+import { OptionFields } from "../../components/OptionFields";
 import { PushoverKeys } from "../../components/PushoverKeys";
+import { SandboxSettings } from "../../components/SandboxSettings";
+import { SETTINGS_ROW, SettingsGroup } from "../../components/SettingsRows";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
 import { BackupSettings } from "../../components/BackupSettings";
 import { ObservabilitySettings } from "../../components/ObservabilitySettings";
@@ -30,11 +34,23 @@ import {
   type SettingsSectionId,
 } from "./sections";
 
+function AccountClock() {
+  if (viewerRole(useViewer()) !== "owner") return null;
+  return (
+    <SettingsGroup title="Clock" description="What bots read as now.">
+      <div className={SETTINGS_ROW}>
+        <OptionFields feature="clock" />
+      </div>
+    </SettingsGroup>
+  );
+}
+
 const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   account: (
     <div className="space-y-8">
       <AccountSection />
       <ThemeSettings />
+      <AccountClock />
       <PasskeyManager />
     </div>
   ),
@@ -43,6 +59,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
       <AssistantsSettings />
       <CommandLineSettings />
       <McpSettings />
+      <T3CodeSettings />
     </div>
   ),
   models: <ModelsSettings />,
@@ -55,16 +72,17 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   ),
   people: <PeopleSettings />,
   browser: <BrowserSettings />,
+  sandbox: <SandboxSettings />,
   server: (
     <div className="space-y-8">
       <BackupSettings />
       <UpdatesSettings />
+      <ObservabilitySettings />
       <MoreOptions label="Advanced: app-wide configuration">
         <AppSettings />
       </MoreOptions>
     </div>
   ),
-  observability: <ObservabilitySettings />,
 };
 
 function SectionList({ guest }: { guest: boolean }) {

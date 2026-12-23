@@ -1254,7 +1254,7 @@ describe("Tasks page", () => {
     const needs = await section("Needs you");
     expect(within(needs).getByRole("link", { name: /Sign in to T3 Code again/ })).toHaveAttribute(
       "href",
-      "/settings/t3code",
+      "/settings/mcp",
     );
   });
 

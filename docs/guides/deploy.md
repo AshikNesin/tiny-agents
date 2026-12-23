@@ -86,9 +86,9 @@ Set these on the host; defaults and the full list are in the
   tiny-agents keeps the database at `/data/app.db`, the pi-durable store at
   `/data/agent.db`). Do not set `PORT`; the platform injects it.
 - **In Settings, not env**: Pushover (Settings → Notifications), and the
-  opt-in features with their keys and limits: Sandbox (and its host),
-  Computer, Web search and Voice input (Settings → Features), and Browser
-  (Settings → Browser). All
+  opt-in features with their keys and limits: Sandbox (and its host) and
+  Computer (Settings → Sandbox), Browser (Settings → Browser), and Web search
+  and Voice input (Settings → Features). All
   of them are off on a new install.
 - **Optional**: `RP_ID` (only for a parent domain), `CORS_ALLOWED_ORIGINS` (only when another origin
   calls the API), `SENTRY_DSN` and `SENTRY_RELEASE` (see
@@ -169,7 +169,7 @@ to run here).
 A small server (for example a fly.io free machine with 256 MB) runs chat,
 bots, routines, tasks and memory. Keep these off:
 
-- **Every switch in Settings → Features, and the one in Settings → Browser.** They start off on a new install.
+- **Every switch in Settings → Features, Settings → Browser and Settings → Sandbox.** They start off on a new install.
   Browser starts Chromium on this server when no sandbox is set (hundreds of
   MB); Voice input loads a speech model of about 730 MB on first use; Sandbox
   and Computer need a separate VM.

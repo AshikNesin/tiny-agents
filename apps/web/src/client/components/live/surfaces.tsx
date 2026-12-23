@@ -106,7 +106,7 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
         <SettingsLinkedText
           text={
             status.place?.hint ??
-            `${bot} is using a headless browser on this server. Turn on Sandbox in Settings → Features to watch it and take control.`
+            `${bot} is using a headless browser on this server. Turn on Sandbox in Settings → Sandbox to watch it and take control.`
           }
         />
       ),
@@ -268,7 +268,7 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
     available: (list) => list.configured,
     setupHint: (list) => list.setupHint,
     unavailable: { title: "No computer on this server", hint: "The computer is not configured." },
-    settings: "features",
+    settings: "sandbox",
     loading: "Loading desktops…",
     loadFailed: { title: "Couldn't load the computer", message: "Failed to load the desktops" },
     startFailed: "Failed to start the desktop",

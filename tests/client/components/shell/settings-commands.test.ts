@@ -15,10 +15,9 @@ describe("the ⌘K Settings group", () => {
       "Models",
       "People",
       "Browser",
+      "Sandbox",
       "Features",
       "Use from other apps",
-      "T3 Code",
-      "Observability",
       "Self-heal",
       "Server",
       "Check for updates",
@@ -27,18 +26,59 @@ describe("the ⌘K Settings group", () => {
     expect(opened).toEqual(["/settings/notifications"]);
   });
 
-  it("opens T3 Code settings and finds it by its keywords", () => {
+  it("opens Sandbox settings and finds it by its keywords", () => {
     const opened: string[] = [];
     const group = settingsCommandGroup(false, (to) => opened.push(to));
-    const item = group.items.find((i) => i.label === "T3 Code")!;
-    expect(item.keywords).toEqual(["t3", "code", "orchestrator", "token", "sign in"]);
+    const item = group.items.find((i) => i.label === "Sandbox")!;
+    expect(item.keywords).toContain("computer");
+    expect(item.keywords).toContain("instabox");
     item.onSelect();
-    expect(opened).toEqual(["/settings/t3code"]);
+    expect(opened).toEqual(["/settings/sandbox"]);
   });
 
-  it("gives a guest only Account, with no update check", () => {
+  it("finds T3 Code under Use from other apps and Observability under Server by their keywords", () => {
+    const opened: string[] = [];
+    const group = settingsCommandGroup(false, (to) => opened.push(to));
+    const apps = group.items.find((i) => i.label === "Use from other apps")!;
+    expect(apps.keywords).toEqual(
+      expect.arrayContaining(["t3", "t3 code", "code", "orchestrator", "token", "sign in"]),
+    );
+    apps.onSelect();
+
+    const server = group.items.find((i) => i.label === "Server")!;
+    expect(server.keywords).toEqual(
+      expect.arrayContaining([
+        "observability",
+        "otel",
+        "otlp",
+        "opentelemetry",
+        "logs",
+        "collector",
+      ]),
+    );
+    server.onSelect();
+
+    expect(opened).toEqual(["/settings/mcp", "/settings/server"]);
+  });
+
+  it("finds time zone and clock under Account for the owner, not Features", () => {
+    const opened: string[] = [];
+    const group = settingsCommandGroup(false, (to) => opened.push(to));
+    const account = group.items.find((i) => i.label === "Account")!;
+    const features = group.items.find((i) => i.label === "Features")!;
+    expect(account.keywords).toContain("time zone");
+    expect(account.keywords).toContain("clock");
+    expect(features.keywords).not.toContain("time zone");
+    expect(features.keywords).not.toContain("clock");
+    account.onSelect();
+    expect(opened).toEqual(["/settings/account"]);
+  });
+
+  it("gives a guest only Account, with no update check or owner clock keywords", () => {
     const group = settingsCommandGroup(true, () => undefined);
     expect(group.items.map((i) => i.label)).toEqual(["Account"]);
+    expect(group.items[0]!.keywords).not.toContain("time zone");
+    expect(group.items[0]!.keywords).not.toContain("clock");
   });
 
   it("checks for updates, then opens Server even when the server refuses", async () => {

@@ -31,7 +31,7 @@ describe("vmHost", () => {
     expect(vmHost(vm(appEnv({ SANDBOX_HOST: '"my-vm"', NODE_ENV: "production" })))).toBe("my-vm");
   });
 
-  it("has no default host in production: the host is set in Settings → Features", () => {
+  it("has no default host in production: the host is set in Settings → Sandbox", () => {
     expect(vmHost(vm(appEnv({ NODE_ENV: "production" })))).toBeUndefined();
     expect(vmHost(vm(appEnv({ SANDBOX_HOST: "", NODE_ENV: "production" })))).toBeUndefined();
   });

@@ -56,6 +56,7 @@ beforeEach(() => {
   api = fakeApi();
   api.get("/bots", () => []);
   api.get("/models", () => ({ models: [], defaultModelId: null }));
+  api.get("/options", () => ({ options: [] }));
   useBotsStore.setState({ bots: [] });
 });
 
@@ -79,6 +80,7 @@ describe("the settings sidebar", () => {
           ["Models", "/settings/models"],
           ["People", "/settings/people"],
           ["Browser", "/settings/browser"],
+          ["Sandbox", "/settings/sandbox"],
           ["Skills", "/skills"],
           ["Memory", "/memory"],
           ["Connections", "/connections"],
@@ -90,8 +92,6 @@ describe("the settings sidebar", () => {
         links: [
           ["Features", "/settings/features"],
           ["Use from other apps", "/settings/mcp"],
-          ["T3 Code", "/settings/t3code"],
-          ["Observability", "/settings/observability"],
           ["Self-heal", "/settings/self-heal"],
           ["Server", "/settings/server"],
         ],
@@ -114,13 +114,15 @@ describe("the settings sidebar", () => {
     expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
-  it("lists T3 Code under System and no Projects or GitHub", async () => {
+  it("omits folded and retired sections from the sidebar", async () => {
     renderShell("owner", "/settings/appearance");
 
     const nav = await sections();
-    const link = await within(nav).findByRole("link", { name: "T3 Code" });
-    expect(link.getAttribute("href")).toBe("/settings/t3code");
+    const apps = await within(nav).findByRole("link", { name: "Use from other apps" });
+    expect(apps.getAttribute("href")).toBe("/settings/mcp");
     expect(groupLinks(nav).map((group) => group.label)).toEqual(["You", "Bots", "System"]);
+    expect(within(nav).queryByRole("link", { name: "T3 Code" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "Observability" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Projects" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "GitHub" })).toBeNull();
   });

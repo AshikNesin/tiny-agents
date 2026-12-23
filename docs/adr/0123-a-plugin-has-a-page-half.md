@@ -24,14 +24,14 @@ a feature with a page was a plugin on the server and core code in the browser.
   `SettingsSections`, a section of Settings with the card that draws it.
   `nav.ts`, `pluginRoutes()` in `App.tsx` and `ownerSections()` in
   `pages/settings/sections.ts` read them.
-- **Eight features use them**: skills, memory, connections, artifacts,
-  computer and browser give a link and a page
-  (`pages/<feature>/<feature>.web.tsx`); T3 Code and self-heal give a settings
-  section (`components/<feature>.web.tsx`). Home, the terminal, the vault and
-  the other settings sections are core and stay where they were.
+- **Seven features use them**: skills, memory, connections, artifacts,
+  computer and browser give a link and a page, and self-heal gives a settings
+  section. Home, the terminal, the vault and the other settings sections are
+  core and stay where they were. Each page half is `web.tsx` in its plugin's
+  folder ([0124](0124-a-plugin-is-one-folder.md)).
 - **A settings section may name the core section it sits before** (`before`).
-  Without it a plugin's section is last. T3 Code and self-heal use it, so
-  Settings reads in the order it did.
+  Without it a plugin's section is last. Self-heal uses it, so Settings reads
+  in the order it did.
 - **`@tiny-agents/plugin/web` imports nothing from `@tiny-agents/agent`.** The
   slot code moved to `packages/plugin/src/slot.ts`, which both entries
   re-export, so the page bundle and its typecheck pull in no server types.

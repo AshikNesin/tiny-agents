@@ -34,7 +34,7 @@ function exedevSettings(setting: (key: ExedevSetting) => string | undefined): Ex
   const token = setting("exedevToken");
   if (!token) {
     throw new Error(
-      "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+      "The sandbox runs on exe.dev but has no API token. Add it in Settings → Sandbox.",
     );
   }
   return { token, vm: setting("exedevVm") };

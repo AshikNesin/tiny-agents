@@ -99,7 +99,7 @@ open.on(t3codeSignInCallback, [authRateLimiter], async (c) => {
   return c.html(
     `<!doctype html><meta charset="utf-8"><title>Sign-in</title><script>` +
       `if (window.opener) { window.opener.postMessage(${payload}, location.origin); window.close(); }` +
-      ` else { location.replace("/settings/t3code"); }` +
+      ` else { location.replace("/settings/mcp"); }` +
       `</script>`,
     200,
   );

@@ -97,8 +97,7 @@ describe("terminal service (unit)", () => {
   });
 
   it("reports unconfigured, in its caller's words, while the sandbox has a setup hint", async () => {
-    const hint =
-      "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.";
+    const hint = "The sandbox runs on exe.dev but has no API token. Add it in Settings → Sandbox.";
     const connection = fakeSandboxConnection();
     const service = createTerminalService({ connection, setupHint: hint });
     expect(await service.status()).toEqual({ kind: "unconfigured" });

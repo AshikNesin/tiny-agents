@@ -1,6 +1,5 @@
 import { checkWebPlugins, readSlot, type Slot, type WebPlugin } from "@tiny-agents/plugin/web";
 import { selfHealWeb } from "../plugins/self-heal/web";
-import { t3codeWeb } from "../plugins/t3code/web";
 import { artifactsWeb } from "../plugins/artifacts/web";
 import { browserWeb } from "../plugins/browser/web";
 import { computerWeb } from "../plugins/computer/web";
@@ -17,7 +16,6 @@ const webPlugins: readonly WebPlugin[] = checkWebPlugins([
   computerWeb,
   browserWeb,
   connectionsWeb,
-  t3codeWeb,
   selfHealWeb,
 ]);
 

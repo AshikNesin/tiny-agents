@@ -68,51 +68,47 @@ export function T3CodeSettings() {
   const latest = status.latest;
   const token = latest ? tokenText(latest) : null;
   return (
-    <>
-      <SettingsGroup
-        title="Connection"
-        description="Bots hand coding work to the orchestrator thread on your T3 Code server. The work, its threads and its pull requests live there."
+    <SettingsGroup
+      title="T3 Code"
+      description="Bots hand coding work to the orchestrator thread on your T3 Code server. The work, its threads and its pull requests live there."
+    >
+      <SettingsRow
+        label="Status"
+        description={
+          <>
+            <span
+              role="status"
+              className={cn(
+                "block",
+                latest && !latest.ready && latest.problem !== "not_set_up" && "text-destructive",
+              )}
+            >
+              {latest
+                ? statusText(latest)
+                : status.status === "failed"
+                  ? status.loadError
+                  : "Checking…"}
+            </span>
+            {token && <span className="block">{token}</span>}
+          </>
+        }
       >
-        <SettingsRow
-          label="Status"
-          description={
-            <>
-              <span
-                role="status"
-                className={cn(
-                  "block",
-                  latest && !latest.ready && latest.problem !== "not_set_up" && "text-destructive",
-                )}
-              >
-                {latest
-                  ? statusText(latest)
-                  : status.status === "failed"
-                    ? status.loadError
-                    : "Checking…"}
-              </span>
-              {token && <span className="block">{token}</span>}
-            </>
-          }
+        <Button type="button" size="sm" variant="outline" onClick={() => void startSignIn()}>
+          {latest?.signedIn ? "Sign in again" : "Sign in"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={check.isPending}
+          onClick={() => void runCheck()}
         >
-          <Button type="button" size="sm" variant="outline" onClick={() => void startSignIn()}>
-            {latest?.signedIn ? "Sign in again" : "Sign in"}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={check.isPending}
-            onClick={() => void runCheck()}
-          >
-            {check.isPending ? "Checking…" : "Check connection"}
-          </Button>
-        </SettingsRow>
-      </SettingsGroup>
-      <SettingsGroup title="Server">
-        <div className={SETTINGS_ROW}>
-          <OptionFields feature="t3code" onSaved={() => void refresh()} />
-        </div>
-      </SettingsGroup>
-    </>
+          {check.isPending ? "Checking…" : "Check connection"}
+        </Button>
+      </SettingsRow>
+      <div className={SETTINGS_ROW}>
+        <OptionFields feature="t3code" onSaved={() => void refresh()} />
+      </div>
+    </SettingsGroup>
   );
 }

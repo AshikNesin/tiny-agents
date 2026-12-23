@@ -210,8 +210,8 @@ export function TerminalPage() {
         <EmptyState
           icon={MonitorOff}
           title="Sandbox not configured"
-          description="The terminal runs on the sandbox. Set it up in Features settings."
-          action={<SettingsSectionLink section="features" />}
+          description="The terminal runs on the sandbox. Set it up in Sandbox settings."
+          action={<SettingsSectionLink section="sandbox" />}
           className={SURFACE_STATE}
         />
       );

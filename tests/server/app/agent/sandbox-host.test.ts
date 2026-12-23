@@ -94,7 +94,7 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
     try {
       const connection = sandboxConnection(appEnv());
       await expect(connection!.exec("true")).rejects.toThrow(
-        'The sandbox runs on "gone", which no plugin here offers. Choose where it runs in Settings → Features → Sandbox.',
+        'The sandbox runs on "gone", which no plugin here offers. Choose where it runs in Settings → Sandbox.',
       );
       connection!.close();
     } finally {

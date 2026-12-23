@@ -6,12 +6,12 @@ import { webGifts } from "../../plugins";
 import type { SettingsSection } from "@groot/shell/pages/settings/Settings";
 import { LIBRARY_NAV } from "../../components/shell/nav";
 import {
-  Activity,
   AppWindow,
   Bell,
   Cpu,
   Globe,
   Server,
+  Terminal,
   ToggleRight,
   UserRound,
   Users,
@@ -31,7 +31,7 @@ const CORE_SECTIONS = defineSections([
     label: "Account",
     group: "You",
     icon: UserRound,
-    description: "Your name, how the app looks, passkeys and sign out.",
+    description: "Your name, how the app looks, time zone, passkeys and sign out.",
     keywords: [
       "profile",
       "user",
@@ -42,6 +42,8 @@ const CORE_SECTIONS = defineSections([
       "appearance",
       "color",
       "mode",
+      "time zone",
+      "clock",
       "passkey",
       "security",
       "webauthn",
@@ -98,32 +100,44 @@ const CORE_SECTIONS = defineSections([
     ],
   },
   {
-    id: "features",
-    label: "Features",
-    group: "System",
-    icon: ToggleRight,
-    description: "Turn on the sandbox, computer, web search and voice input.",
+    id: "sandbox",
+    label: "Sandbox",
+    group: "Bots",
+    icon: Terminal,
+    description: "Where bots run commands, use files and open a desktop.",
     keywords: [
       "sandbox",
       "computer",
       "desktop",
-      "web search",
-      "tinyfish",
-      "voice",
-      "microphone",
-      "dictation",
+      "terminal",
       "ssh",
       "host",
-      "time zone",
+      "vm",
+      "instabox",
+      "exedev",
+      "exe.dev",
+      "microvm",
+      "local",
+      "coding",
+      "egress",
+      "allowlist",
       "opt in",
     ],
+  },
+  {
+    id: "features",
+    label: "Features",
+    group: "System",
+    icon: ToggleRight,
+    description: "Turn on web search and voice input.",
+    keywords: ["web search", "tinyfish", "voice", "microphone", "dictation", "opt in"],
   },
   {
     id: "mcp",
     label: "Use from other apps",
     group: "System",
     icon: AppWindow,
-    description: "Let other assistants use this app's tools over the Model Context Protocol.",
+    description: "Other assistants over MCP, the command line, and your T3 Code server.",
     keywords: [
       "mcp",
       "model context protocol",
@@ -136,26 +150,12 @@ const CORE_SECTIONS = defineSections([
       "cli",
       "command line",
       "terminal",
-    ],
-  },
-  {
-    id: "observability",
-    label: "Observability",
-    group: "System",
-    icon: Activity,
-    description: "Send the server's logs to an OpenTelemetry collector.",
-    keywords: [
-      "otel",
-      "otlp",
-      "opentelemetry",
-      "logs",
-      "logging",
-      "export",
-      "collector",
-      "grafana",
-      "honeycomb",
-      "datadog",
-      "telemetry",
+      "t3",
+      "t3 code",
+      "code",
+      "orchestrator",
+      "token",
+      "sign in",
     ],
   },
   {
@@ -163,7 +163,8 @@ const CORE_SECTIONS = defineSections([
     label: "Server",
     group: "System",
     icon: Server,
-    description: "Back up everything, update a local install, and app-wide configuration.",
+    description:
+      "Back up everything, update a local install, export logs, and app-wide configuration.",
     keywords: [
       "backup",
       "export",
@@ -176,6 +177,17 @@ const CORE_SECTIONS = defineSections([
       "restart",
       "release",
       "git",
+      "observability",
+      "otel",
+      "otlp",
+      "opentelemetry",
+      "logs",
+      "logging",
+      "collector",
+      "grafana",
+      "honeycomb",
+      "datadog",
+      "telemetry",
       "configuration",
       "app settings",
       "json",
@@ -189,6 +201,8 @@ const MERGED_SECTIONS: Record<string, SettingsSectionId> = {
   "own-chrome": "browser",
   appearance: "account",
   security: "account",
+  t3code: "mcp",
+  observability: "server",
   backup: "server",
   updates: "server",
   configuration: "server",
@@ -212,9 +226,13 @@ export function ownerSections(list?: readonly WebPlugin[]): SettingsSectionEntry
 }
 
 const GUEST_SECTION_IDS = new Set<SettingsSectionId>(["account"]);
+const OWNER_ACCOUNT_KEYWORDS = new Set(["time zone", "clock"]);
 
 export function settingsSectionsFor(guest: boolean): SettingsSectionEntry[] {
-  return guest ? CORE_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id)) : ownerSections();
+  if (!guest) return ownerSections();
+  return CORE_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id)).map((s) =>
+    s.keywords ? { ...s, keywords: s.keywords.filter((k) => !OWNER_ACCOUNT_KEYWORDS.has(k)) } : s,
+  );
 }
 
 export interface SettingsNavGroup {

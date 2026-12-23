@@ -440,7 +440,7 @@ export function t3codeSignIn(detail: string, at: number): Notification {
     ...eventOf("code.needs_you"),
     title: "✋ Sign in to T3 Code again",
     message: detail,
-    path: "/settings/t3code",
+    path: "/settings/mcp",
     urlTitle: "Open Settings",
     priority: 0,
     dedupeKey: `t3code:sign-in:${at}`,

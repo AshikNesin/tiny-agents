@@ -158,7 +158,7 @@ export function Tasks() {
     const openRow = (row: InboxRow) => {
       if (row.kind === "task") show(row.task.id);
       else if (row.kind === "bot") navigate(`/chats/${row.bot.id}`);
-      else if (row.kind === "t3code_sign_in") navigate("/settings/t3code");
+      else if (row.kind === "t3code_sign_in") navigate("/settings/mcp");
     };
     return [
       { id: "next-row", group: "Go to", keys: "j", label: "Next item", run: () => step(1) },
@@ -382,7 +382,7 @@ function InboxItem({ row, state, highlighted, onToggle, suggestions }: InboxItem
     row.kind === "bot"
       ? { to: `/chats/${row.bot.id}`, title: row.bot.name, line: botLine(row.bot), where: "Chat" }
       : {
-          to: "/settings/t3code",
+          to: "/settings/mcp",
           title: "Sign in to T3 Code again",
           line: "Its sign-in ran out, so bots cannot hand coding work over.",
           where: "Settings",

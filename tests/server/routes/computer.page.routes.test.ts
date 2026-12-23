@@ -95,7 +95,7 @@ describe("computer page routes", () => {
     setComputerSessionsForTests(null);
     const res = await call("/api/v1/computer");
     expect(res.body.data.configured).toBe(false);
-    expect(res.body.data.setupHint).toMatch(/Settings → Features/);
+    expect(res.body.data.setupHint).toMatch(/Settings → Sandbox/);
     const start = await call("/api/v1/computer/shared/start", { method: "POST" });
     expect(start.status).toBe(409);
   });

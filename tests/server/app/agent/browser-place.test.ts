@@ -56,7 +56,7 @@ describe("where the browser runs", () => {
   it("keeps a headless browser on this server when BROWSER_EXECUTABLE_PATH is set", () => {
     onlyBrowserPlace({ BROWSER_EXECUTABLE_PATH: "/usr/bin/chromium", SANDBOX_HOST: "vm.example" });
     expect(browserLiveViewHint()).toBe(
-      "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and turn on Sandbox in Settings → Features for a live browser on the sandbox VM.",
+      "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and turn on Sandbox in Settings → Sandbox for a live browser on the sandbox VM.",
     );
   });
 
@@ -70,7 +70,7 @@ describe("where the browser runs", () => {
     onlyBrowserPlace({});
     setFeature("sandbox", false);
     expect(browserLiveViewHint()).toBe(
-      "Bots browse headless on this server, so there is nothing to show. For a live browser on the sandbox: Turn on Sandbox in Settings → Features.",
+      "Bots browse headless on this server, so there is nothing to show. For a live browser on the sandbox: Turn on Sandbox in Settings → Sandbox.",
     );
   });
 

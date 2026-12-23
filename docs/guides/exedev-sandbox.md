@@ -1,6 +1,6 @@
 # The sandbox on exe.dev
 
-Choose exe.dev under Settings → Features → Sandbox, "Where it runs", paste an
+Choose exe.dev under Settings → Sandbox, "Where it runs", paste an
 API token, and the app runs its sandbox on an [exe.dev](https://exe.dev) VM.
 Bots get the same shell, files, browser, live view, desktop and terminal tabs,
 because all of them go through the one `SandboxConnection` (ADR 0013), and
@@ -74,7 +74,7 @@ in your account until you remove it (`ssh exe.dev ssh-key remove`).
 
    It cannot delete VMs (`rm`), so the app never can.
 
-2. In Settings → Features, turn on Sandbox, choose exe.dev under "Where it
+2. In Settings → Sandbox, turn on Sandbox, choose exe.dev under "Where it
    runs", and paste the token. The app seals it with `SECRETS_KEY` and never
    shows it again. If the server sets `SANDBOX_PROVIDER`, unset it first.
 3. Optionally name a VM you already have. Empty uses the VM tagged

@@ -334,7 +334,7 @@ describe("routing code_start", () => {
       return !state.busy && last?.text.startsWith("TOOL:") && last.text;
     }, "the refusal");
     expect(said).toBe(
-      'TOOL:No sandbox is set up, so the sandbox cannot take this. Tell the owner; they set the sandbox host in Settings → Features. Or use where: "t3".',
+      'TOOL:No sandbox is set up, so the sandbox cannot take this. Tell the owner; they set the sandbox host in Settings → Sandbox. Or use where: "t3".',
     );
     expect(await db.$count(handoffs)).toBe(0);
   }, 30_000);

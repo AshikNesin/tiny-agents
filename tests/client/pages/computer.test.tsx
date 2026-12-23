@@ -200,9 +200,9 @@ describe("ComputerPage", () => {
     backend(listOf([desktop({ active: false, driver: null })], false));
     mount();
     expect(await screen.findByTestId("computer-page-setup")).toHaveTextContent("SANDBOX_HOST");
-    expect(screen.getByRole("link", { name: "Open Features settings" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open Sandbox settings" })).toHaveAttribute(
       "href",
-      "/settings/features",
+      "/settings/sandbox",
     );
     expect(screen.queryByRole("tablist", { name: "Desktops" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("computer-page-reset")).not.toBeInTheDocument();

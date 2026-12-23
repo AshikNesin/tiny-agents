@@ -29,7 +29,7 @@ request.
 
 ## Setup
 
-Settings → **T3 Code** (`/settings/t3code`) takes the server URL, an access
+Settings → **Use from other apps** (`/settings/mcp`, under **T3 Code**) takes the server URL, an access
 token or **Sign in**, and the id of the orchestrator thread. **Check
 connection** says whether T3 Code answers.
 

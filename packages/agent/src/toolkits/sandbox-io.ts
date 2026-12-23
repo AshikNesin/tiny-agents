@@ -14,7 +14,7 @@ export interface CommandResult {
   exitCode: number;
 }
 
-const NO_SANDBOX = "Set up the sandbox in Settings → Features.";
+const NO_SANDBOX = "Set up the sandbox in Settings → Sandbox.";
 
 export function sandboxHint(
   connection: SandboxConnection | undefined,

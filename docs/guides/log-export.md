@@ -7,7 +7,7 @@ the logger does no extra work.
 
 ## Turn it on in Settings
 
-**Settings → Observability**:
+**Settings → Server** (Log export):
 
 - **Export logs**: the switch.
 - **OTLP endpoint**: the collector's OTLP/HTTP address, such as
