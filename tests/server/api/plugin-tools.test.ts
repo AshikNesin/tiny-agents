@@ -12,6 +12,7 @@ import {
   openTestRuntime,
   TEST_MODEL,
 } from "../../../packages/agent/src/testing";
+import { ownerPluginStore } from "../../../apps/web/src/server/api/owner-plugins/owner-plugins.data";
 import { NODE_PORTS } from "../../../apps/web/src/server/api/owner-plugins/owner-plugins.load";
 import { ownerPluginTools } from "../../../apps/web/src/server/api/owner-plugins/owner-plugins.service";
 import { app as appRoot, installAppForTests } from "../../../apps/web/src/server/app-root";
@@ -179,5 +180,89 @@ describe("tools a run-time plugin gives to bots", () => {
       'd/plugin.ts: the parameters of the tool "ok" must be a JSON Schema object.',
     ]);
     expect(offered()).toEqual([]);
+  });
+
+  const COUNTER = `export default {
+  tools: [
+    {
+      name: "bump",
+      description: "Count one more.",
+      async run(_args: unknown, { store }: { store: { get(k: string): Promise<unknown>; set(k: string, v: unknown): Promise<void> } }) {
+        const next = (((await store.get("count")) as number | undefined) ?? 0) + 1;
+        await store.set("count", next);
+        return \`LABEL \${next}\`;
+      },
+    },
+  ],
+  async fetch(_request: Request, { store }: { store: { get(k: string): Promise<unknown>; list(p?: string): Promise<string[]> } }) {
+    return Response.json({ count: (await store.get("count")) ?? 0, keys: await store.list() });
+  },
+};
+`;
+
+  const bump = (id: string) =>
+    ownerPluginTools()
+      .find((tool) => tool.plugin === id)!
+      .run({});
+
+  const read = async (id: string) =>
+    (
+      await app.request(`/api/v1/p/${id}/`, { headers: { authorization: `Bearer ${ownerToken}` } })
+    ).json();
+
+  it("gives a plugin a store that its tools and its routes share, and that outlives a restart and an approved change", async () => {
+    db.delete(kv).where(like(kv.key, "PLUGIN_DATA:%")).run();
+    write("counter", COUNTER.replace("LABEL", "count"));
+    await approve("counter");
+    expect(await bump("counter")).toBe("count 1");
+    expect(await bump("counter")).toBe("count 2");
+    expect(await read("counter")).toEqual({ count: 2, keys: ["count"] });
+
+    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+    await list();
+    expect(await bump("counter")).toBe("count 3");
+
+    write("counter", COUNTER.replace("LABEL", "now"));
+    await approve("counter");
+    expect(await bump("counter")).toBe("now 4");
+  });
+
+  it("keeps each plugin's store to itself", async () => {
+    db.delete(kv).where(like(kv.key, "PLUGIN_DATA:%")).run();
+    write("counter", COUNTER.replace("LABEL", "count"));
+    write("other", COUNTER.replace("LABEL", "count"));
+    await approve("counter");
+    await approve("other");
+    await bump("counter");
+    await bump("counter");
+    expect(await bump("other")).toBe("count 1");
+    expect(await read("other")).toEqual({ count: 1, keys: ["count"] });
+  });
+
+  it("stores JSON, lists by prefix, deletes, and refuses what does not fit", async () => {
+    db.delete(kv).where(like(kv.key, "PLUGIN_DATA:%")).run();
+    const store = ownerPluginStore("limits");
+    await store.set("note:1", { text: "a", tags: ["x"] });
+    await store.set("note:2", "b");
+    await store.set("other", 3);
+    expect(await store.get("note:1")).toEqual({ text: "a", tags: ["x"] });
+    expect(await store.get("missing")).toBeUndefined();
+    expect(await store.list("note:")).toEqual(["note:1", "note:2"]);
+    await store.delete("note:1");
+    expect(await store.list()).toEqual(["note:2", "other"]);
+
+    await expect(store.set("", 1)).rejects.toThrow("A store key is 1 to 200 characters of text.");
+    await expect(store.set("big", "x".repeat(100_001))).rejects.toThrow(
+      "A stored value is at most 100000 bytes of JSON.",
+    );
+    await expect(store.set("fn", () => 1)).rejects.toThrow(
+      "A stored value must be JSON: text, numbers, lists and objects.",
+    );
+    for (let n = 0; n < 998; n += 1) await store.set(`k${n}`, n);
+    await expect(store.set("one-too-many", 1)).rejects.toThrow(
+      "A plugin stores at most 1000 keys.",
+    );
+    await store.set("other", 4);
+    expect(await store.get("other")).toBe(4);
   });
 });

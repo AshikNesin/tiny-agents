@@ -71,6 +71,27 @@ and a guest's chat or a routine cannot call them.
 [ADR 0127](../adr/0127-an-owner-plugin-can-give-bots-tools.md) has the
 reasons.
 
+## Remembering things
+
+A variable in `plugin.ts` is lost when the server restarts and when you
+approve a change. For anything that must last, use the store. It arrives as
+the second argument of `fetch` and of a tool's `run`:
+
+```ts
+async run({ url }: { url: string }, { store }) {
+  const saved = ((await store.get("bookmarks")) as string[] | undefined) ?? [];
+  await store.set("bookmarks", [...saved, url]);
+  return `Saved. You have ${saved.length + 1} bookmarks.`;
+}
+```
+
+It has `get(key)`, `set(key, value)`, `delete(key)` and `list(prefix)`. Values
+are JSON. Each plugin has its own store, kept in the app's database, so a
+plugin's tools and its routes see the same data and it is part of your backup.
+It is meant for small things; `owner-plugins.data.ts` in
+`apps/web/src/server/api/owner-plugins/` holds the limits.
+[ADR 0128](../adr/0128-an-owner-plugin-has-a-small-store.md) has the reasons.
+
 ## The page half: `web.tsx`
 
 ```tsx

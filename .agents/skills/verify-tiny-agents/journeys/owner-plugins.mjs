@@ -56,7 +56,9 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }
     await composer.press("Enter");
     await page.getByRole("button", { name: "Approve", exact: true }).click({ timeout: 30_000 });
     await expect(
-      page.locator("main").getByText("Echo: Hello, Ada, from your own plugin."),
+      page
+        .locator("main")
+        .getByText("Echo: Hello, Ada, from your own plugin. That is greeting number 1."),
     ).toBeVisible({ timeout: 45_000 });
     await proof("tool");
   });

@@ -34,6 +34,8 @@ const PLUGIN_GUIDE = [
   "",
   'tools gives bots new tools: tools: [{ name: "add_bookmark", description: "what it does and when to use it", parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] }, run(args) { return "text for the bot"; } }]. A name is lowercase letters, digits and underscores. parameters is a JSON Schema for an object. run may be async and returns a string or any JSON value; throw an Error to fail the call. A bot sees the tool as <plugin name>_<tool name>, and asks the owner before each call unless the owner allows it.',
   "",
+  "To remember things, use the store passed as the second argument: fetch(request, { store }) and run(args, { store }). It has await store.get(key), await store.set(key, value), await store.delete(key) and await store.list(prefix). Values are JSON. The store belongs to this plugin and survives restarts and approved changes; a variable in the file does not.",
+  "",
   'web.tsx is the page half. It default-exports defineWebPlugin({ id: "<plugin name>", give: [...] }) and may import only "react" and "@tiny-agents/app", which exports defineWebPlugin, Nav, Pages, SettingsSections and PageLayout. Nav.give({ group: "library", label, icon, to }) adds a sidebar link, where icon is a component that takes a className. Pages.give({ paths: ["/<path>"], page: Component }) adds a page; wrap its content in <PageLayout title="...">. Reach the server half with fetch("/api/v1/p/<plugin name>/...").',
   "",
   "A plugin needs at least one of the two files. Nothing you write runs until the owner has read the change and approved it in Settings, Plugins.",

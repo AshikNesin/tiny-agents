@@ -9,11 +9,16 @@ import {
   OWNER_PLUGIN_SERVER_FILE,
   type OwnerPluginFile,
 } from "../../../shared/api/owner-plugins";
+import { ownerPluginStore, type OwnerPluginStore } from "./owner-plugins.data";
 import { compileOwnerPluginPage, ownerPluginSyntaxProblem } from "./owner-plugins.compile";
 import type { OwnerPluginApproval } from "./owner-plugins.store";
 import type { ScannedPlugin } from "./owner-plugins.scan";
 
 type OwnerPluginFetch = (request: Request) => Response | Promise<Response>;
+
+interface OwnerPluginContext {
+  store: OwnerPluginStore;
+}
 
 export interface RunningOwnerPlugin {
   id: string;
@@ -39,7 +44,7 @@ export const NODE_PORTS: OwnerPluginPorts = {
 const TOOL_NAME = /^[a-z][a-z0-9_]*$/;
 const MAX_TOOLS = 20;
 
-function toolsOf(id: string, given: unknown): PluginTool[] {
+function toolsOf(id: string, given: unknown, context: OwnerPluginContext): PluginTool[] {
   if (given === undefined) return [];
   if (!Array.isArray(given) || given.length > MAX_TOOLS) {
     throw new Error(
@@ -71,7 +76,8 @@ function toolsOf(id: string, given: unknown): PluginTool[] {
       name,
       description,
       parameters: (parameters as Record<string, unknown> | undefined) ?? { type: "object" },
-      run: (args) => (run as PluginTool["run"]).call(entry, args),
+      run: (args) =>
+        (run as (args: unknown, context: OwnerPluginContext) => unknown).call(entry, args, context),
     };
   });
 }
@@ -85,7 +91,8 @@ function serverHalf(
     fetch?: unknown;
     tools?: unknown;
   };
-  const tools = toolsOf(id, parts.tools);
+  const context: OwnerPluginContext = { store: ownerPluginStore(id) };
+  const tools = toolsOf(id, parts.tools, context);
   if (typeof parts.fetch !== "function" && tools.length === 0) {
     throw new Error(
       `${id}/${OWNER_PLUGIN_SERVER_FILE} must default-export an object with a fetch(request) function, a tools list, or both.`,
@@ -95,7 +102,13 @@ function serverHalf(
   return {
     handle:
       typeof handler === "function"
-        ? (request) => (handler as OwnerPluginFetch).call(plugin, request)
+        ? (request) =>
+            (
+              handler as (
+                request: Request,
+                context: OwnerPluginContext,
+              ) => ReturnType<OwnerPluginFetch>
+            ).call(plugin, request, context)
         : null,
     tools,
   };

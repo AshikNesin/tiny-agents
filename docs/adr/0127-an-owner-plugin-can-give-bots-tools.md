@@ -54,8 +54,9 @@ unless the owner has allowed that tool for that bot, as for any other tool.
 
 ## Consequences
 
-- A tool's state lives in the plugin's module, so it is lost on a restart and
-  when a change is approved. A small store for plugins is the next step.
+- A tool's state in the plugin's module is lost on a restart and when a
+  change is approved. [ADR 0128](0128-an-owner-plugin-has-a-small-store.md)
+  gives a plugin a store for what must last.
 - A tool returns text. It cannot return an image or ask the owner a question.
 - `docs/examples/plugins/hello/` gives a `greet` tool, and the
   `owner-plugins` journey has a bot call it in a browser, through the scripted

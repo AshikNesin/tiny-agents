@@ -1,3 +1,8 @@
+interface Store {
+  get(key: string): Promise<unknown>;
+  set(key: string, value: unknown): Promise<void>;
+}
+
 export default {
   tools: [
     {
@@ -9,8 +14,10 @@ export default {
         properties: { name: { type: "string", description: "Who to greet" } },
         required: ["name"],
       },
-      run({ name }: { name: string }): string {
-        return `Hello, ${name}, from your own plugin.`;
+      async run({ name }: { name: string }, { store }: { store: Store }): Promise<string> {
+        const greeted = ((await store.get("greeted")) as number | undefined) ?? 0;
+        await store.set("greeted", greeted + 1);
+        return `Hello, ${name}, from your own plugin. That is greeting number ${greeted + 1}.`;
       },
     },
   ],
