@@ -36,7 +36,7 @@ const PLUGIN_GUIDE = [
   "",
   "To remember things, use the store passed as the second argument: fetch(request, { store }) and run(args, { store }). It has await store.get(key), await store.set(key, value), await store.delete(key) and await store.list(prefix). Values are JSON. The store belongs to this plugin and survives restarts and approved changes; a variable in the file does not.",
   "",
-  'web.tsx is the page half. It default-exports defineWebPlugin({ id: "<plugin name>", give: [...] }) and may import only "react" and "@tiny-agents/app", which exports defineWebPlugin, Nav, Pages, SettingsSections and PageLayout. Nav.give({ group: "library", label, icon, to }) adds a sidebar link, where icon is a component that takes a className. Pages.give({ paths: ["/<path>"], page: Component }) adds a page; wrap its content in <PageLayout title="...">. Reach the server half with fetch("/api/v1/p/<plugin name>/...").',
+  'web.tsx is the page half. It default-exports defineWebPlugin({ id: "<plugin name>", give: [...] }) and may import only "react" and "@tiny-agents/app", which exports defineWebPlugin, Nav, Pages, SettingsSections and PageLayout. Nav.give({ group: "library", label, icon, to }) adds a sidebar link, where to is the page\'s path and icon is a component you write yourself, because no icon library can be imported: const Icon = ({ className }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}><path d="M5 4h14v16l-7-4-7 4z" /></svg>. Pass the component, icon: Icon, not <Icon />; without one the link gets a default icon. Pages.give({ paths: ["/<path>"], page: Component }) adds a page; wrap its content in <PageLayout title="...">. SettingsSections.give({ id, label, group: "System", icon, description, card: Component }) adds a section to Settings. The app refuses the page half if a label, path, page or card is missing. Reach the server half with fetch("/api/v1/p/<plugin name>/...").',
   "",
   "A plugin needs at least one of the two files. Nothing you write runs until the owner has read the change and approved it in Settings, Plugins.",
 ].join("\n");
@@ -96,7 +96,7 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
     askLabel: "write a plugin's files",
     summary: "Write or change files of one of the owner's plugins",
     description:
-      "Create or change a plugin of the owner's by writing whole files into its folder. Call read_plugin first for the rules, and to read a plugin before you change it. Each file you pass replaces that file; files you do not name stay as they are. This only saves files: nothing runs until the owner approves the change in Settings, Plugins, where they see it as a diff. The result names any syntax error so you can fix it before the owner looks.",
+      "Create or change a plugin of the owner's by writing whole files into its folder. Call read_plugin first for the rules, and to read a plugin before you change it. Each file you pass replaces that file; files you do not name stay as they are. This only saves files: nothing runs until the owner approves the change in Settings, Plugins, where they see it as a diff. The result names any syntax error or bad import so you can fix it before the owner looks.",
     policy: { allowByDefault: true },
     parameters: Type.Object({
       name: Type.String({

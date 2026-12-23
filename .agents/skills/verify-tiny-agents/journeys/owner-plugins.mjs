@@ -1,7 +1,7 @@
 // Feature: owner-plugins (features/owner-plugins.md). A plugin the owner adds as a
 // folder on the server: nothing runs until its files are approved in Settings, then
 // its server half answers and its page half brings a link and a page.
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { journey, expect } from "../scripts/lib.mjs";
@@ -10,6 +10,19 @@ const EXAMPLE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../../docs/examples/plugins/hello",
 );
+
+const BROKEN = `import { Card, defineWebPlugin, Nav, Pages, SettingsSections } from "@tiny-agents/app";
+const Page = () => <Card>Never drawn</Card>;
+export default defineWebPlugin({
+  id: "broken",
+  give: [
+    Nav.give({ group: "primary", label: "Broken", to: "/broken" }),
+    Nav.give({ group: "library", label: "Broken", to: "/broken" }),
+    Pages.give({ paths: ["/broken"], page: Page }),
+    SettingsSections.give({ id: "broken", label: "Broken card", group: "System", card: Page }),
+  ],
+});
+`;
 
 await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }) => {
   const settings = page.getByRole("region", { name: "Your plugins" });
@@ -78,5 +91,31 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }
     await settings.getByRole("button", { name: "Switch off" }).click();
     await expect(settings.getByText("Waiting for you")).toBeVisible();
     expect((await page.request.get("/api/v1/p/hello/greet")).status()).toBe(404);
+  });
+
+  await step("a broken plugin leaves the app up, and the owner can switch it off", async () => {
+    mkdirSync(path.join(folder, "broken"), { recursive: true });
+    writeFileSync(path.join(folder, "broken", "web.tsx"), BROKEN);
+    cleanup(async () => {
+      await api.delete("/owner-plugins/broken/approval");
+      rmSync(path.join(folder, "broken"), { recursive: true, force: true });
+    });
+    const { hash } = (await api.get("/owner-plugins")).plugins.find(({ id }) => id === "broken");
+    await api.post("/owner-plugins/broken/approve", { hash });
+
+    await page.goto("/tasks");
+    await page.getByRole("link", { name: "Broken", exact: true }).click();
+    await expect(page.getByText('The plugin "broken" stopped working')).toBeVisible();
+    await proof("broken-page");
+    await page.getByRole("link", { name: "Broken card" }).click();
+    await expect(page.getByRole("heading", { name: "Broken card", level: 1 })).toBeVisible();
+    await expect(page.getByText('The plugin "broken" stopped working')).toBeVisible();
+    await proof("broken-card");
+    await page.getByRole("link", { name: "Open plugin settings" }).click();
+    await settings.getByRole("button", { name: "Switch off" }).click();
+    await expect(settings.getByRole("button", { name: "Switch off" })).toHaveCount(0);
+    await page.reload();
+    await expect(settings.getByText("broken", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Broken", exact: true })).toHaveCount(0);
   });
 });

@@ -8,6 +8,7 @@ import {
   MAX_OWNER_PLUGIN_FILES,
   scanOwnerPlugins,
 } from "./owner-plugins.scan";
+import { pageHalfProblems } from "./owner-plugins.load";
 import type { OwnerPluginHost } from "./owner-plugins.service";
 
 const FILE_PATH = /^[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/;
@@ -80,5 +81,8 @@ export async function writeOwnerPlugin(
     writeFileSync(target, file.text);
   }
   const checked = await Promise.all(change.files.map((file) => host.ports.syntaxProblem(file)));
-  return { status: "saved", problems: checked.filter((problem) => problem !== null) };
+  const syntax = checked.filter((problem) => problem !== null);
+  if (syntax.length > 0) return { status: "saved", problems: syntax };
+  const saved = scanOwnerPlugins(host.dir).find((plugin) => plugin.id === id);
+  return { status: "saved", problems: await pageHalfProblems(saved, host.ports) };
 }
