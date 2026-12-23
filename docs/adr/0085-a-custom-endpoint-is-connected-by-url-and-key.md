@@ -19,7 +19,7 @@ reasoning.
 ## Decision
 
 - **The kind can be `auto`** on discover and create.
-  `detectEndpoint` (`packages/models/src/discovery.ts`) tries an
+  `detectEndpoint` (`packages/ai/src/discovery.ts`) tries an
   OpenAI-compatible `/models` at the URL, then under `/v1`, then Anthropic's
   `/v1/models`. The first list that answers sets the kind and the base URL
   that are stored. `auto` is never stored. When no list answers, the most

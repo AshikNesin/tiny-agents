@@ -6,6 +6,7 @@ export const KIND_LABEL: Record<ProviderKind, string> = {
   "openai-responses": "OpenAI Responses",
   gemini: "Gemini",
   "cloudflare-ai-gateway": "Cloudflare AI Gateway",
+  "tiny-ai-gateway": "tiny-ai-gateway",
   plugin: "Plugin",
   faux: "Faux",
 };
@@ -16,6 +17,7 @@ export const KINDS: Exclude<ProviderKind, "faux" | "plugin">[] = [
   "openai-responses",
   "gemini",
   "cloudflare-ai-gateway",
+  "tiny-ai-gateway",
 ];
 
 type StatusTone = "success" | "warning" | "destructive" | "muted";

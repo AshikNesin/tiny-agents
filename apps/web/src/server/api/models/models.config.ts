@@ -2,20 +2,18 @@ import { notifyEach, parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 import { asc, eq } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
-import { VaultError, type AgentRuntime } from "@tiny-agents/agent";
-import {
-  PROVIDER_KINDS,
-  type CredentialResolver,
-  type ModelConfig,
-  type ModelProvider,
-  type ModelRole,
-  type ProviderAccount,
-  type ProviderKind,
-  type ProviderStatus,
-} from "@tiny-agents/models";
+import { VaultError, type AgentRuntime, type ModelRole } from "@tiny-agents/agent";
+import type {
+  CredentialResolver,
+  ModelConfig,
+  ModelProvider,
+  ProviderAccount,
+  ProviderStatus,
+} from "@groot/ai";
 import { db, modelRoles, models, providers, vaultItems, type ProviderRow } from "../../db";
 import { resolveProviderSecret } from "../vault/vault.service";
 import { app } from "../../app-root";
+import { PROVIDER_SPECS } from "./models.kinds";
 
 const parseObject = (raw: string | null | undefined): Record<string, unknown> => {
   if (!raw) return {};
@@ -30,7 +28,7 @@ function toAccount(row: ProviderRow): ProviderAccount {
   return {
     id: row.id,
     name: row.name,
-    kind: row.kind as ProviderKind,
+    kind: row.kind,
     baseUrl: row.baseUrl,
     hasCredential: row.credentialItemId !== null,
     viaProviderId: row.viaProviderId,
@@ -41,7 +39,7 @@ function toAccount(row: ProviderRow): ProviderAccount {
   };
 }
 
-export async function loadModelConfig(): Promise<ModelConfig> {
+export async function loadModelConfig(): Promise<ModelConfig<ModelRole>> {
   const [providerRows, modelRows, roleRows] = await Promise.all([
     db.select().from(providers).orderBy(asc(providers.name)),
     db.select().from(models).orderBy(asc(models.name)),
@@ -73,7 +71,7 @@ export async function loadModelConfig(): Promise<ModelConfig> {
 }
 
 export function providerHost(row: Pick<ProviderRow, "kind" | "baseUrl">): string | undefined {
-  const base = row.baseUrl ?? PROVIDER_KINDS[row.kind as ProviderKind]?.defaultBaseUrl;
+  const base = row.baseUrl ?? PROVIDER_SPECS[row.kind]?.defaultBaseUrl;
   if (!base) return undefined;
   try {
     return new URL(base).host;

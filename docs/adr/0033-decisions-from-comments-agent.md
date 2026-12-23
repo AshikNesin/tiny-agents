@@ -8,7 +8,7 @@
 
 These decisions came out of the comment sweep under
 [ADR 0028](0028-code-carries-no-comments.md) over `packages/agent`,
-`packages/claude-worker` and `packages/models`. Each one used to sit as a
+`packages/claude-worker` and the models package (now `packages/ai`, ADR 0137). Each one used to sit as a
 comment beside the code it governs. Only choices a reader could not recover
 from the code, its tests or an earlier ADR are kept here. The engine seam and
 the Tool gate's order are in [ADR 0014](0014-tool-gate-and-engine-seam.md),
@@ -39,7 +39,7 @@ Several choices exist only so the provider's prompt cache keeps hitting:
   (`toolkits/memory.ts`) renders in a fixed order and is left as shown when
   the only new memories were learned in that same conversation (Hermes
   Agent's frozen snapshot, refreshed for edits the chat did not make).
-- The gateway catalog in `packages/models/src/kinds.ts` copies each Claude
+- The gateway catalog in `packages/ai/src/kinds.ts` copies each Claude
   model's Anthropic compat flags onto the gateway entry. pi-ai's gateway
   entries leave out `supportsMidConvoToolChanges` and
   `supportsMidConvoSystemMessages`, so without them every tool load resent
@@ -162,7 +162,7 @@ containers that share the volume.
 
 The package root and the `./sandbox`, `./terminal`, `./browser`,
 `./computer` and `./testing` subpaths of `@tiny-agents/agent` re-export
-symbols that moved to `@tiny-agents/sandbox` and `@tiny-agents/models`
+symbols that moved to `@tiny-agents/sandbox` and the models package
 (rewrite steps 3.3 and 3.4). They are deprecated: nothing in this repo
 imports them from here, and they stay only so outside importers keep
 compiling until a major removes them. Import from the new package. The
@@ -298,7 +298,7 @@ because `getSessionMessages` leaves the structured result out.
 ## Models and the gateway
 
 - Discovery goes through the `get` the app hands in, its guarded fetch, so
-  `packages/models` never opens a connection itself.
+  `packages/ai` never opens a connection itself.
 - Gateway catalog models are named so they are not mistaken for the owner's
   own providers: Workers AI models run on Cloudflare's plan.
 - A gateway custom provider's model goes to that provider's own gateway URL
@@ -307,7 +307,7 @@ because `getSessionMessages` leaves the structured result out.
   Workers AI reads `Authorization`, an authenticated gateway reads
   `cf-aig-authorization`, and `cf-aig-gateway-id` routes the call.
 - Classifiers call Workers AI's `/ai/run` with the gateway header
-  (`packages/models/src/workers-ai.ts`); the gateway's provider-native
+  (`packages/ai/src/workers-ai.ts`); the gateway's provider-native
   `/workers-ai/{model}` route answered 402 for `typesafe/jev`.
 - Models that always think adaptively refuse `thinking: {type: "disabled"}`,
   which pi-ai sends for a call with no thinking level, so `kinds.ts` marks

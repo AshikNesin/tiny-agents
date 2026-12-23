@@ -7,7 +7,7 @@ import {
   sanitizeOpenAICompletionsPayload,
   supportsAssistantReasoningFields,
   type ModelConfig,
-} from "../../../../packages/models/src/index";
+} from "@groot/ai";
 import { until } from "../../fixtures/until";
 
 function sseResponse(chunks: unknown[]): Response {

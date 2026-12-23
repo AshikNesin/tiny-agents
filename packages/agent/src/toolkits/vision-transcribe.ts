@@ -1,5 +1,5 @@
 import type { Api, AssistantMessage, Context, Model, UserMessage } from "@earendil-works/pi-ai";
-import type { ModelCatalog } from "@tiny-agents/models";
+import type { BotModelCatalog } from "../model-roles";
 
 const VISION_SYSTEM =
   "You are a vision transcription service for an agent that cannot see images. " +
@@ -29,7 +29,7 @@ export interface Transcriber {
 }
 
 export interface TranscriberSource {
-  catalog(): Pick<ModelCatalog, "forRole" | "piModel">;
+  catalog(): Pick<BotModelCatalog, "forRole" | "piModel">;
   models: {
     completeSimple(
       model: Model<Api>,

@@ -2,7 +2,6 @@ import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 import { count, eq, isNotNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import type { ProviderKind } from "@tiny-agents/models";
 import {
   bots,
   db,
@@ -14,7 +13,7 @@ import {
 } from "../../db";
 import { vaultCredentials } from "./models.config";
 import type { Overrides } from "./models.schema";
-import type { AccountData, AccountModel } from "../../../shared/api/models";
+import type { AccountData, AccountModel, ProviderKind } from "../../../shared/api/models";
 
 export const parseObject = (raw: string | null | undefined): Record<string, unknown> => {
   try {

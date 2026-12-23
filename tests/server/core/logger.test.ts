@@ -42,6 +42,24 @@ describe("logger", () => {
     expect((records[1]!.err as { message: string }).message).toBe("boom");
   });
 
+  it("forwarders get scrubbed records and a throwing forwarder cannot break a log line", () => {
+    const records = capture();
+    configureLogger({ level: "info" });
+    setScrubber((text) => text.replaceAll("hunter2", "[secret]"));
+    const forwarded: LogRecord[] = [];
+    const removeBroken = addLogForwarder(() => {
+      throw new Error("collector exploded");
+    });
+    const remove = addLogForwarder((record) => forwarded.push(record));
+    logger.info({ user: "u1" }, "password hunter2");
+    remove();
+    removeBroken();
+    logger.info("after removal");
+    expect(forwarded).toHaveLength(1);
+    expect(forwarded[0]).toMatchObject({ level: "info", user: "u1", msg: "password [secret]" });
+    expect(records.map((r) => r.msg)).toEqual(["password [secret]", "after removal"]);
+  });
+
   it("child loggers carry bindings", () => {
     const records = capture();
     createLogger({ service: "x" }).child({ reqId: "r1" }).info("hi");

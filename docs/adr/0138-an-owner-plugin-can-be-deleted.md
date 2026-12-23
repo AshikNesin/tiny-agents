@@ -1,4 +1,4 @@
-# ADR 0137: An owner plugin can be deleted, with everything it left
+# ADR 0138: An owner plugin can be deleted, with everything it left
 
 - Status: **accepted** (changes [0128](0128-an-owner-plugin-has-a-small-store.md); builds on [0131](0131-a-plugin-a-bot-writes-runs-at-once.md))
 - Date: 2026-12-23

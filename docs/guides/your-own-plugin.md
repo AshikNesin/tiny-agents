@@ -267,7 +267,7 @@ The plugin is stopped, then its folder, its approval, its store and the
 new plugin with the same name starts from nothing. A built-in plugin cannot
 be deleted; switch your changes to it off instead. A plugin folder that is a
 symbolic link is refused: remove the link by hand.
-[ADR 0137](../adr/0137-an-owner-plugin-can-be-deleted.md) has the reasons.
+[ADR 0138](../adr/0138-an-owner-plugin-can-be-deleted.md) has the reasons.
 
 ## Tools that ask in the chat
 

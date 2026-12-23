@@ -7,12 +7,11 @@ import { fauxAssistantMessage, fauxText } from "../../../../packages/agent/src/t
 import {
   createModelCatalog,
   type CatalogModels,
-} from "../../../../packages/models/src/model-catalog";
-import type {
-  ModelConfig,
-  ModelRow,
-  ProviderAccount,
-} from "../../../../packages/models/src/config";
+  type ModelConfig,
+  type ModelRow,
+  type ProviderAccount,
+} from "@groot/ai";
+import { MODEL_ROLES } from "../../../../packages/agent/src/model-roles";
 import {
   createSideCaller,
   type SideCallRequest,
@@ -74,6 +73,7 @@ function fakeRuntime(
         roles,
       },
       registry,
+      MODEL_ROLES,
     ),
     models: { completeSimple },
   };

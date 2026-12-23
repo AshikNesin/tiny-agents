@@ -1,12 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { Boom, HttpError } from "@groot/core/errors";
-import {
-  PROVIDER_KINDS,
-  PROVIDER_TEMPLATES,
-  resolveCapabilities,
-  type DiscoveredModel,
-} from "@tiny-agents/models";
+import { logger } from "@groot/core/logger";
+import { PROVIDER_KINDS } from "@groot/ai";
+import { PROVIDER_TEMPLATES, resolveCapabilities, type DiscoveredModel } from "@groot/ai/discovery";
 import { bots, db, modelRoles, models, providers, vaultItems, type ProviderRow } from "../../db";
 import { fauxMode } from "../../env";
 import { createAppCredential, deleteItemRow } from "../vault/vault.admin.service";
@@ -30,12 +27,11 @@ import {
 } from "./models.records";
 import {
   canonicalEndpoint,
-  kindLabel,
   refuseClaudeToken,
   settingsFor,
   type Endpoint,
-  type Kind,
 } from "./models.endpoint";
+import { kindLabel, type Kind } from "./models.kinds";
 import { detectKind, discoverAt, discoverNew } from "./models.discovery";
 
 const listsModels = (discovery: string) => discovery === "auto" || discovery === "follow";
@@ -51,6 +47,7 @@ const INJECT: Partial<Record<Kind, { name: string; format: string }>> = {
     name: "cf-aig-authorization",
     format: "Bearer {value}",
   },
+  "tiny-ai-gateway": { name: "Authorization", format: "Bearer {value}" },
 };
 
 function keyHint(key: string): string {
@@ -448,6 +445,28 @@ export async function deleteAccount(id: string, moveTo: string | undefined): Pro
   return { deleted: true };
 }
 
+async function listedAtGateway(
+  row: ProviderRow,
+  upstreamId: string,
+): Promise<DiscoveredModel | undefined> {
+  if (row.viaProviderId) return undefined;
+  if (row.kind === "cloudflare-ai-gateway") {
+    const catalog = await discoverAt({
+      kind: row.kind,
+      baseUrl: row.baseUrl,
+      allowPrivateNetwork: false,
+    });
+    return catalog.find((m) => m.upstreamId === upstreamId);
+  }
+  if (row.kind !== "tiny-ai-gateway") return undefined;
+  try {
+    return (await discoverSaved(row)).find((m) => m.upstreamId === upstreamId);
+  } catch (error) {
+    logger.warn({ provider: row.name, error }, "Models: a gateway did not list its models");
+    return undefined;
+  }
+}
+
 export async function addModel(
   providerId: string,
   input: {
@@ -464,18 +483,9 @@ export async function addModel(
     }),
   ]);
   if (existing) throw Boom.conflict("The account already has that model.");
-  const kind = row.kind as Kind;
   const found =
-    kind === "cloudflare-ai-gateway" && !row.viaProviderId
-      ? ((
-          await discoverAt({
-            kind,
-            baseUrl: row.baseUrl,
-            allowPrivateNetwork: false,
-          })
-        ).find((m) => m.upstreamId === input.upstreamId) ??
-        resolveCapabilities(kind, row.baseUrl, input.upstreamId))
-      : resolveCapabilities(kind, row.baseUrl, input.upstreamId, input.name);
+    (await listedAtGateway(row, input.upstreamId)) ??
+    resolveCapabilities(row.kind, row.baseUrl, input.upstreamId, input.name);
   const [created] = await db
     .insert(models)
     .values(

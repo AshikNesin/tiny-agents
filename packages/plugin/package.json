@@ -9,6 +9,7 @@
     "./web": "./src/web.ts"
   },
   "dependencies": {
+    "@groot/ai": "workspace:*",
     "@tiny-agents/agent": "workspace:*"
   }
 }

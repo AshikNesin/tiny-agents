@@ -1,6 +1,6 @@
 import type { ImageContent, Message, TextContent } from "@earendil-works/pi-ai";
 import { defineExtension, GenerationTask, hook, type Extension } from "@earendil-works/pi-durable";
-import { sanitizeOpenAICompletionsPayload } from "@tiny-agents/models";
+import { sanitizeOpenAICompletionsPayload } from "@groot/ai";
 
 const KEEP_IMAGES = 3;
 const DROP_STEP = 10;

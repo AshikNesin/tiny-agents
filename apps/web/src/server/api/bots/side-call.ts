@@ -1,11 +1,10 @@
 import type { MutableModels } from "@earendil-works/pi-ai/models";
 import { logger } from "@groot/core/logger";
-import { secretRedactor } from "@tiny-agents/agent";
-import type { ModelCatalog } from "@tiny-agents/models";
+import { secretRedactor, type BotModelCatalog } from "@tiny-agents/agent";
 import { startLlmCall } from "./llm-calls";
 
 export interface SideCallRuntime {
-  catalog: Pick<ModelCatalog, "forRole" | "piModel">;
+  catalog: Pick<BotModelCatalog, "forRole" | "piModel">;
   models: Pick<MutableModels, "completeSimple">;
 }
 

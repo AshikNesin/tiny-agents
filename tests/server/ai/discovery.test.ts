@@ -5,7 +5,7 @@ import {
   DiscoveryError,
   resolveCapabilities,
   type DiscoveryGet,
-} from "../../../../packages/models/src/discovery";
+} from "@groot/ai/discovery";
 
 const KEY = "sk-gateway-test";
 
@@ -141,5 +141,90 @@ describe("detecting a gateway's kind", () => {
     const refused = detectEndpoint({ baseUrl: "https://llm.example.com/v1", apiKey: "wrong", get });
     await expect(refused).rejects.toBeInstanceOf(DiscoveryError);
     await expect(refused).rejects.toMatchObject({ code: "key_rejected" });
+  });
+});
+
+describe("tiny-ai-gateway", () => {
+  const ROOT = "https://aigw.example.com";
+  const LIST = {
+    object: "list",
+    data: [
+      {
+        id: "smart",
+        object: "model",
+        created: 0,
+        owned_by: "tiny-ai-gateway",
+        format: "anthropic",
+        upstream: "anthropic/claude-haiku-4-5",
+      },
+      {
+        id: "openai/gpt-5",
+        object: "model",
+        created: 0,
+        owned_by: "openai",
+        format: "openai",
+        upstream: "openai/gpt-5",
+        context_length: 300_000,
+        max_output_tokens: 20_000,
+        reasoning: true,
+        input_modalities: ["text", "image"],
+      },
+    ],
+  };
+
+  it("lists its models, an alias described by the model behind it", async () => {
+    const seen: Record<string, string>[] = [];
+    const { get } = network({
+      [`${ROOT}/v1/models`]: (headers) => {
+        seen.push(headers);
+        return LIST;
+      },
+    });
+    const models = await discoverModels({
+      kind: "tiny-ai-gateway",
+      baseUrl: `${ROOT}/v1`,
+      appName: "my-app",
+      get,
+    });
+    // No key: a header the gateway would check and refuse must not go out.
+    expect(seen).toEqual([{ "X-App-Name": "my-app" }]);
+    expect(models).toEqual([
+      expect.objectContaining({
+        upstreamId: "smart",
+        name: "smart",
+        contextWindow: 200_000,
+        imageInput: true,
+        reasoning: true,
+        compat: expect.objectContaining({ api: "anthropic-messages" }),
+      }),
+      expect.objectContaining({
+        upstreamId: "openai/gpt-5",
+        contextWindow: 300_000,
+        maxOutputTokens: 20_000,
+        imageInput: true,
+        reasoning: true,
+        compat: null,
+      }),
+    ]);
+  });
+
+  it.each([ROOT, `${ROOT}/`, `${ROOT}/v1`])("is recognised at %s", async (baseUrl) => {
+    const { get } = network({ [`${ROOT}/v1/models`]: bearer(LIST) });
+    const found = await detectEndpoint({ baseUrl, apiKey: KEY, get });
+    expect(found).toMatchObject({ kind: "tiny-ai-gateway", baseUrl: ROOT });
+    expect(found.models.map((m) => m.upstreamId)).toEqual(["smart", "openai/gpt-5"]);
+  });
+
+  it("is not mistaken for a gateway that only shares its model names", async () => {
+    const { get } = network({
+      [`${ROOT}/v1/models`]: bearer({
+        data: [
+          { id: "openai/gpt-5", owned_by: "openai" },
+          { id: "llama3", owned_by: "library" },
+        ],
+      }),
+    });
+    const found = await detectEndpoint({ baseUrl: ROOT, apiKey: KEY, get });
+    expect(found.kind).toBe("openai-chat");
   });
 });

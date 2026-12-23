@@ -1,13 +1,13 @@
 import { Boom } from "@groot/core/errors";
-import { secretRedactor, SecretValue } from "@tiny-agents/agent";
+import { MODEL_PROVIDERS, secretRedactor, SecretValue } from "@tiny-agents/agent";
 import {
   testClassifierCall,
   testModelCall,
   testUnsavedModel,
   type ProviderAccount,
   type TestResult,
-  resolveCapabilities,
-} from "@tiny-agents/models";
+} from "@groot/ai";
+import { resolveCapabilities } from "@groot/ai/discovery";
 import { eq } from "drizzle-orm";
 import { db, providers } from "../../db";
 import { getAgentRuntime } from "../bots/bots.runtime";
@@ -160,6 +160,7 @@ export async function testModel(input: TestDTO): Promise<TestResult> {
     "test",
     input.upstreamId,
     {
+      ...MODEL_PROVIDERS,
       image: input.image,
       fetch: (input2, init) =>
         guardedFetch(input2, init ?? {}, {
