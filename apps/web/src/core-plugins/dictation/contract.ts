@@ -1,4 +1,4 @@
-import { endpoint } from "./endpoint";
+import { endpoint } from "../../shared/api/endpoint";
 
 export interface DictationTicket {
   path: string;

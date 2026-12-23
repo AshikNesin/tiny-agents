@@ -11,7 +11,7 @@
     "apps/web/src/client/components/chat-pane/QueuedMessages.tsx": 2,
     "apps/web/src/client/components/ChatComposer.tsx": 4,
     "apps/web/src/core-plugins/t3code/web/CodeHandoffCard.tsx": 1,
-    "apps/web/src/client/components/DictationButton.tsx": 1,
+    "apps/web/src/core-plugins/dictation/web/DictationButton.tsx": 1,
     "apps/web/src/client/components/FilePreview.tsx": 1,
     "apps/web/src/client/components/library.tsx": 1,
     "apps/web/src/core-plugins/past-chats/web/PastChatPane.tsx": 1,

@@ -1,9 +1,9 @@
-import { reply, routes } from "../routes";
+import { reply, routes } from "../../../server/api/routes";
 import { requireUser } from "@groot/core/utils/controller.utils";
-import { dictationEndpoints as E } from "../../../shared/api/dictation";
+import { dictationEndpoints as E } from "../contract";
 import { Boom } from "@groot/core/errors";
 import { issueDictationTicket } from "./dictation.ws";
-import { featureOn } from "../options/features";
+import { featureOn } from "../../../server/api/options/features";
 
 const router = routes();
 

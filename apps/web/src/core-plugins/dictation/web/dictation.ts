@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
-import type { DictationServerEvent } from "../../shared/api/dictation";
+import type { DictationServerEvent } from "../contract";
 
 const serverEvent: z.ZodType<DictationServerEvent> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("loading"), message: z.string(), progress: z.number() }),

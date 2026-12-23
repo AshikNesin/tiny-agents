@@ -167,13 +167,14 @@ usable icon gets a default one.
 Besides `Nav`, `Pages` and `SettingsSections`, the page half can give to four
 slots in the chat and in a bot's settings:
 
-| Slot              | What it adds                                                                                       |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| `ComposerActions` | An item in the plus menu of the composer. `run` gets the bot, the text typed so far and `setText`. |
-| `MessageActions`  | A button beside Copy on every message. `run` gets the message's text.                              |
-| `BotSections`     | A section in a bot's settings. The component gets the bot's id.                                    |
-| `SettingsCards`   | A card inside a Settings section the app already has, above that section's own cards.              |
-| `ToolCards`       | A card in the chat under a finished call of one tool. The component gets the call.                 |
+| Slot               | What it adds                                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `ComposerActions`  | An item in the plus menu of the composer. `run` gets the bot, the text typed so far and `setText`.                                 |
+| `MessageActions`   | A button beside Copy on every message. `run` gets the message's text.                                                              |
+| `BotSections`      | A section in a bot's settings. The component gets the bot's id.                                                                    |
+| `SettingsCards`    | A card inside a Settings section the app already has, above that section's own cards.                                              |
+| `ComposerControls` | A control beside the Send button. The component gets the text box, `setText`, and `hold` to keep the box read-only while it works. |
+| `ToolCards`        | A card in the chat under a finished call of one tool. The component gets the call.                                                 |
 
 ```tsx
 ComposerActions.give({

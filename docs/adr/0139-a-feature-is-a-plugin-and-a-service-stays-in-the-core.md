@@ -49,5 +49,5 @@ Moved in this decision: `terminal`, `vault` (pages and routes), `backup`,
   after Vault, because Vault's link is a plugin's link like any other.
 - In the Server section, Backup and Log export now come first and Updates
   after them.
-- Dictation is still core code. It needs a place in the chat composer that no
-  slot offers yet.
+- Dictation was still core code when this was decided.
+  [ADR 0140](0140-a-plugin-can-put-a-control-in-the-chat-composer.md) moved it.

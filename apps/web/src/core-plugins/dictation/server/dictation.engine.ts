@@ -6,8 +6,8 @@ import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { pipeline } from "node:stream/promises";
 import type { TranscribeModel } from "transcribe-cpp";
-import { agentDbPath } from "../../env";
-import { app } from "../../app-root";
+import { agentDbPath } from "../../../server/env";
+import { app } from "../../../server/app-root";
 
 export const DICTATION_SAMPLE_RATE = 16_000;
 

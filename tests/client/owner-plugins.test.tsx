@@ -25,6 +25,7 @@ import { OwnerPages } from "@/App";
 import { libraryNav, primaryNav } from "@/components/shell/nav";
 import {
   BotSections,
+  ComposerControls,
   SettingsCards,
   ComposerActions,
   MessageActions,
@@ -453,6 +454,7 @@ describe("an owner plugin's page half", () => {
     expect(Object.keys(door["@tiny-agents/app"] as object).toSorted()).toEqual([
       "BotSections",
       "ComposerActions",
+      "ComposerControls",
       "MessageActions",
       "Nav",
       "PageLayout",
@@ -529,6 +531,15 @@ describe("a page half that gives something broken to the chat or a bot's setting
     expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
   });
 
+  it("shows a message in place of a composer control that throws", async () => {
+    const loaded = await load([ComposerControls.give({ card: Broken })]);
+    const [{ card: Control }] = webGifts(ComposerControls, loaded);
+    renderBare(
+      <Control textarea={{ current: null }} setText={() => {}} disabled={false} hold={() => {}} />,
+    );
+    expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
+  });
+
   it("shows a message in place of a tool card that throws", async () => {
     const loaded = await load([ToolCards.give({ tool: "reading_add", card: Broken })]);
     const [{ card: Card }] = webGifts(ToolCards, loaded);
@@ -549,6 +560,7 @@ describe("a page half that gives something broken to the chat or a bot's setting
     ["a bot section with no card", BotSections.give({ title: "Reading" } as never)],
     ["a tool card with no tool", ToolCards.give({ card: Broken } as never)],
     ["a settings card with no section", SettingsCards.give({ card: Broken } as never)],
+    ["a composer control with no card", ComposerControls.give({} as never)],
   ])("leaves out a plugin that gives %s", async (_name, gift) => {
     expect(
       await load([Nav.give({ group: "library", label: "R", icon: Star, to: "/r" }), gift]),

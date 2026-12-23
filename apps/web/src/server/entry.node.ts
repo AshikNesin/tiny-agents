@@ -46,7 +46,6 @@ import { importStoredSecrets } from "./api/vault/vault.import";
 import { createSideCaller, type SideCaller } from "./api/bots/side-call";
 import { attachPlugins, pluginHooks, startPlugins, type StartedPlugins } from "./plugins";
 import { closeSandboxConnections, prepareSandboxPlaces } from "./api/sandbox/sandbox-host";
-import { attachDictationWs } from "./api/dictation/dictation.ws";
 import { seedFeatures } from "./api/options/features";
 import { isAssetRequest } from "./static-assets";
 import { processChannel, startUpdates, SUPERVISED_ENV } from "./api/system/updates.service";
@@ -239,14 +238,12 @@ async function main(): Promise<void> {
 
   let server!: http.Server;
   let pluginSockets!: ReturnType<typeof attachPlugins>;
-  let dictationWs!: ReturnType<typeof attachDictationWs>;
   add({
     name: "http server",
     needs: ["agent runtime", "plugins"],
     start: async () => {
       server = isProduction ? await createProductionServer() : await createDevServer();
       pluginSockets = attachPlugins(server);
-      dictationWs = attachDictationWs(server);
       await new Promise<void>((resolve, reject) => {
         server.once("error", reject);
         server.listen(port, "0.0.0.0", resolve);
@@ -261,7 +258,6 @@ async function main(): Promise<void> {
       server.closeIdleConnections();
       endAllSse();
       pluginSockets.close();
-      dictationWs.close();
       await closed;
     },
   });
