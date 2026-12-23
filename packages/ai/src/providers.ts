@@ -9,72 +9,31 @@ import { ANTHROPIC_MODELS } from "@earendil-works/pi-ai/providers/anthropic.mode
 import { CLOUDFLARE_AI_GATEWAY_MODELS } from "@earendil-works/pi-ai/providers/cloudflare-ai-gateway.models";
 import { cloudflareStreams } from "@earendil-works/pi-ai/providers/cloudflare-stream";
 import { CLOUDFLARE_WORKERS_AI_CLASSIFIER_MODELS } from "@earendil-works/pi-ai/providers/cloudflare-workers-ai.models";
-import type { ProviderKind } from "./types";
+import { wrapAnthropicDocumentApi } from "./anthropic-documents";
 import type { CredentialResolver, ModelConfig, ModelRow, ProviderAccount } from "./config";
-import { workersAiTransport } from "./workers-ai";
+import { CLOUDFLARE_GATEWAY_HOST, kindSpec, type ChatApi, type ExtraKinds } from "./kinds";
 import { wrapOpenAICompletionsApi } from "./openai-compat";
+import { appNameHeaders, tinyAiGatewayApi, tinyAiGatewayRoot } from "./tiny-ai-gateway";
+import { lastSegment, trimSlash } from "./util";
+import { workersAiTransport } from "./workers-ai";
 
-const GATEWAY_HOST = "https://gateway.ai.cloudflare.com";
+/** An empty pi-ai registry: `setProvider` each of `buildProviders`' results on it. */
+export { createModels } from "@earendil-works/pi-ai/models";
 
-type ChatApi =
-  | "anthropic-messages"
-  | "openai-completions"
-  | "openai-responses"
-  | "google-generative-ai";
-
-export interface KindSpec {
-  label: string;
-  api?: ChatApi;
-  defaultBaseUrl?: string;
-  defaults: { contextWindow: number; maxOutputTokens: number };
+export interface BuildProvidersOptions {
+  /** Names the app to tiny-ai-gateway, as `X-App-Name` on every call. */
+  appName?: string;
+  /** Kinds the app adds. One with an `api` is built like a built-in kind; one without is left to the app. */
+  kinds?: ExtraKinds;
 }
-
-export const PROVIDER_KINDS: Readonly<Record<ProviderKind, KindSpec>> = {
-  anthropic: {
-    label: "Anthropic",
-    api: "anthropic-messages",
-    defaultBaseUrl: "https://api.anthropic.com",
-    defaults: { contextWindow: 200_000, maxOutputTokens: 32_000 },
-  },
-  "openai-chat": {
-    label: "OpenAI Chat",
-    api: "openai-completions",
-    defaultBaseUrl: "https://api.openai.com/v1",
-    defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
-  },
-  "openai-responses": {
-    label: "OpenAI Responses",
-    api: "openai-responses",
-    defaultBaseUrl: "https://api.openai.com/v1",
-    defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
-  },
-  gemini: {
-    label: "Gemini",
-    api: "google-generative-ai",
-    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    defaults: { contextWindow: 1_000_000, maxOutputTokens: 65_536 },
-  },
-  "cloudflare-ai-gateway": {
-    label: "Cloudflare AI Gateway",
-    defaultBaseUrl: GATEWAY_HOST,
-    defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
-  },
-  plugin: {
-    label: "Plugin",
-    defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
-  },
-  faux: {
-    label: "Faux (tests)",
-    defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
-  },
-};
 
 export const classifierProviderId = (accountId: string) => `${accountId}:classifier`;
 
 const safeOpenAICompletionsApi = () => wrapOpenAICompletionsApi(openAICompletionsApi());
+const documentAnthropicApi = () => wrapAnthropicDocumentApi(anthropicMessagesApi());
 
 const API_FACTORIES: Record<ChatApi, () => ReturnType<typeof openAICompletionsApi>> = {
-  "anthropic-messages": anthropicMessagesApi,
+  "anthropic-messages": documentAnthropicApi,
   "openai-completions": safeOpenAICompletionsApi,
   "openai-responses": openAIResponsesApi,
   "google-generative-ai": googleGenerativeAIApi,
@@ -104,8 +63,6 @@ const WORKERS_AI_CLASSIFIERS = new Map(
     (model) => [model.id, model],
   ),
 );
-
-const trimSlash = (url: string) => url.replace(/\/+$/, "");
 
 function chatModel(
   row: ModelRow,
@@ -138,12 +95,13 @@ function thinkingMap(base: Model<Api> | undefined, compat: Record<string, unknow
   return adaptive ? { thinkingLevelMap: { ...base?.thinkingLevelMap, off: null } } : {};
 }
 
+/** A Cloudflare gateway, as the account's `settings` name it. */
 interface GatewaySettings {
   accountId: string;
   gatewayId: string;
 }
 
-function gatewaySettings(account: ProviderAccount): GatewaySettings | undefined {
+export function gatewaySettings(account: ProviderAccount): GatewaySettings | undefined {
   const { accountId, gatewayId } = account.settings as Partial<GatewaySettings>;
   return typeof accountId === "string" && accountId && typeof gatewayId === "string" && gatewayId
     ? { accountId, gatewayId }
@@ -208,6 +166,16 @@ export function gatewayModelRoute(
   };
 }
 
+/** The pi provider and model id that serve one of an account's chat models. */
+export function chatModelRoute(
+  account: Pick<ProviderAccount, "id" | "kind">,
+  upstreamId: string,
+): { providerId: string; upstreamId: string } {
+  return account.kind === "cloudflare-ai-gateway"
+    ? gatewayModelRoute(account, upstreamId)
+    : { providerId: account.id, upstreamId };
+}
+
 export function gatewayCustomBaseUrl(
   frontDoor: string,
   settings: GatewaySettings,
@@ -219,7 +187,8 @@ export function gatewayCustomBaseUrl(
     .join("/");
 }
 
-const gatewayFrontDoor = (account: ProviderAccount) => trimSlash(account.baseUrl || GATEWAY_HOST);
+export const gatewayFrontDoor = (account: ProviderAccount) =>
+  trimSlash(account.baseUrl || CLOUDFLARE_GATEWAY_HOST);
 
 function keyAuth(name: string, account: ProviderAccount, credentials: CredentialResolver) {
   return {
@@ -274,7 +243,8 @@ function gatewayProviders(
   const settings = gatewaySettings(account);
   if (!settings) return [];
   const frontDoor = gatewayFrontDoor(account);
-  const placeholderBase = (url: string) => url.replace(GATEWAY_HOST, frontDoor).replace(/\/+$/, "");
+  const placeholderBase = (url: string) =>
+    url.replace(CLOUDFLARE_GATEWAY_HOST, frontDoor).replace(/\/+$/, "");
   const custom = customProvidersFor(account.settings, rows);
   const customOf = (row: ModelRow) => gatewayModelRoute(account, row.upstreamId);
   const chat = rows
@@ -298,7 +268,7 @@ function gatewayProviders(
       auth: gatewayAuth(account, settings, credentials),
       models: chat,
       api: {
-        "anthropic-messages": cloudflareStreams(anthropicMessagesApi()),
+        "anthropic-messages": cloudflareStreams(documentAnthropicApi()),
         "openai-completions": cloudflareStreams(safeOpenAICompletionsApi()),
         "openai-responses": cloudflareStreams(openAIResponsesApi()),
       },
@@ -415,6 +385,88 @@ function gatewayRouteProvider(
   }) as Provider;
 }
 
+/**
+ * What the gateway's chat completions accept: it speaks the plain OpenAI shape
+ * to every provider behind it, so pi-ai must not guess from its hostname.
+ */
+function tinyAiGatewayCompat(modelId: string, reasoning: boolean) {
+  // A gateway may list a GPT model under any provider's name. The open-weight
+  // gpt-oss models run on servers that take the older field.
+  const openai = /^(?:gpt-(?!oss)|o\d)/.test(lastSegment(modelId));
+  return {
+    supportsStore: false,
+    supportsDeveloperRole: false,
+    supportsReasoningEffort: reasoning,
+    supportsUsageInStreaming: true,
+    supportsStrictMode: false,
+    thinkingFormat: "openai",
+    maxTokensField: openai ? "max_completion_tokens" : "max_tokens",
+  };
+}
+
+function tinyAiGatewayModel(row: ModelRow, providerId: string, root: string): Model<Api> {
+  const { api: _api, ...compat } = row.compat ?? {};
+  return tinyAiGatewayApi(row.upstreamId, row.compat) === "anthropic-messages"
+    ? chatModel(
+        { ...row, compat },
+        providerId,
+        "anthropic-messages",
+        root,
+        ANTHROPIC_CATALOG.get(lastSegment(row.upstreamId)),
+      )
+    : chatModel(
+        { ...row, compat: { ...tinyAiGatewayCompat(row.upstreamId, row.reasoning), ...compat } },
+        providerId,
+        "openai-completions",
+        `${root}/v1`,
+      );
+}
+
+/**
+ * The gateway checks any key it is sent and never falls back to the caller's
+ * network identity, so an account without one sends no auth header at all.
+ */
+function tinyAiGatewayProvider(
+  account: ProviderAccount,
+  rows: readonly ModelRow[],
+  credentials: CredentialResolver,
+  appName: string | undefined,
+): Provider | undefined {
+  const root = tinyAiGatewayRoot(account.baseUrl ?? "");
+  if (!root) return undefined;
+  const headers = appNameHeaders(appName);
+  return createProvider({
+    id: account.id,
+    name: account.name,
+    baseUrl: root,
+    auth: {
+      apiKey: {
+        name: "tiny-ai-gateway key",
+        resolve: async ({ signal }: { signal: AbortSignal }) => {
+          if (!account.hasCredential) {
+            return {
+              auth: {
+                apiKey: "unused",
+                headers: { ...headers, Authorization: null, "x-api-key": null },
+              },
+              source: "none",
+            };
+          }
+          const key = await credentials.resolve(account.id, signal);
+          return key ? { auth: { apiKey: key, headers }, source: "vault" } : undefined;
+        },
+      },
+    },
+    models: rows
+      .filter((row) => row.type === "chat")
+      .map((row) => tinyAiGatewayModel(row, account.id, root)),
+    api: {
+      "anthropic-messages": documentAnthropicApi(),
+      "openai-completions": safeOpenAICompletionsApi(),
+    },
+  }) as Provider;
+}
+
 function withOpenRouterCaching(row: ModelRow, baseUrl: string): ModelRow {
   const claudeOnOpenRouter =
     URL.canParse(baseUrl) &&
@@ -425,7 +477,12 @@ function withOpenRouterCaching(row: ModelRow, baseUrl: string): ModelRow {
     : row;
 }
 
-export function buildProviders(config: ModelConfig, credentials: CredentialResolver): Provider[] {
+/** The pi providers that serve every enabled account's models. */
+export function buildProviders(
+  config: ModelConfig,
+  credentials: CredentialResolver,
+  options: BuildProvidersOptions = {},
+): Provider[] {
   const byId = new Map(config.providers.map((account) => [account.id, account]));
   const providers: Provider[] = [];
   for (const account of config.providers) {
@@ -435,6 +492,11 @@ export function buildProviders(config: ModelConfig, credentials: CredentialResol
       providers.push(...gatewayProviders(account, rows, credentials));
       continue;
     }
+    if (account.kind === "tiny-ai-gateway") {
+      const provider = tinyAiGatewayProvider(account, rows, credentials, options.appName);
+      if (provider) providers.push(provider);
+      continue;
+    }
     if (account.viaProviderId) {
       const gateway = byId.get(account.viaProviderId);
       if (!gateway?.enabled) continue;
@@ -442,8 +504,9 @@ export function buildProviders(config: ModelConfig, credentials: CredentialResol
       if (route) providers.push(route);
       continue;
     }
-    const spec = PROVIDER_KINDS[account.kind];
-    if (!spec.api) continue;
+    const spec = kindSpec(account.kind, options.kinds);
+    const { api } = spec;
+    if (!api) continue;
     const baseUrl = trimSlash(account.baseUrl || spec.defaultBaseUrl || "");
     if (!baseUrl) continue;
     providers.push(
@@ -454,10 +517,8 @@ export function buildProviders(config: ModelConfig, credentials: CredentialResol
         auth: keyAuth(`${spec.label} key`, account, credentials),
         models: rows
           .filter((row) => row.type === "chat")
-          .map((row) =>
-            chatModel(withOpenRouterCaching(row, baseUrl), account.id, spec.api!, baseUrl),
-          ),
-        api: API_FACTORIES[spec.api](),
+          .map((row) => chatModel(withOpenRouterCaching(row, baseUrl), account.id, api, baseUrl)),
+        api: API_FACTORIES[api](),
       }) as Provider,
     );
   }

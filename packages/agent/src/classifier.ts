@@ -6,7 +6,7 @@ import type {
   Model,
 } from "@earendil-works/pi-ai";
 import type { Models } from "@earendil-works/pi-ai/models";
-import type { ModelCatalog } from "@tiny-agents/models";
+import type { BotModelCatalog } from "./model-roles";
 import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 
@@ -105,7 +105,7 @@ async function classifyWithChat(
 }
 
 export function createClassifier(source: {
-  catalog(): ModelCatalog;
+  catalog(): BotModelCatalog;
   models: Pick<Models, "classify" | "completeSimple">;
 }): Classifier {
   const current = () => source.catalog().forRole("classifier");

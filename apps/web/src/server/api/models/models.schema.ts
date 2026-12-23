@@ -6,6 +6,7 @@ const KINDS = [
   "openai-responses",
   "gemini",
   "cloudflare-ai-gateway",
+  "tiny-ai-gateway",
 ] as const;
 
 export const ROLES = [

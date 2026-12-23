@@ -3,12 +3,13 @@ import {
   REPORT_ROUTINE_BLOCKED,
   type ActivityChange,
   type AgentRuntime,
+  type BotModelCatalog,
   type ChatMessage,
   type ChatState,
   type FinishedReply,
   type WaitEvent,
 } from "../../../packages/agent/src/index";
-import type { CatalogModel, ModelCatalog } from "../../../packages/models/src/index";
+import type { CatalogModel } from "@groot/ai";
 import { openTestRuntime, type TestRuntimeOptions } from "../../../packages/agent/src/testing";
 import {
   botsCapability,
@@ -121,7 +122,7 @@ type FakeMethod = (typeof FAKE_METHODS)[number];
 type Procedure = (...args: any[]) => any;
 type MockOf<F> = F extends Procedure ? ReturnType<typeof vi.fn<F>> : never;
 
-export type FakeCatalog = { [K in keyof ModelCatalog]: MockOf<ModelCatalog[K]> };
+export type FakeCatalog = { [K in keyof BotModelCatalog]: MockOf<BotModelCatalog[K]> };
 
 export type FakeRuntime = { [K in FakeMethod]: MockOf<AgentRuntime[K]> } & {
   catalog: FakeCatalog;
@@ -280,17 +281,17 @@ function createScript(): Script {
 
 export function fakeCatalog(models: CatalogModel[] = FAKE_MODELS): FakeCatalog {
   const catalog: FakeCatalog = {
-    list: vi.fn<ModelCatalog["list"]>(() => models),
-    get: vi.fn<ModelCatalog["get"]>(
+    list: vi.fn<BotModelCatalog["list"]>(() => models),
+    get: vi.fn<BotModelCatalog["get"]>(
       (id) => catalog.list().find((m) => m.id === id) ?? fakeModel(id),
     ),
-    route: vi.fn<ModelCatalog["route"]>(() => undefined),
-    piModel: vi.fn<ModelCatalog["piModel"]>(() => undefined),
-    classifierModel: vi.fn<ModelCatalog["classifierModel"]>(() => undefined),
-    forRole: vi.fn<ModelCatalog["forRole"]>(() => models[0]),
-    roleIsSet: vi.fn<ModelCatalog["roleIsSet"]>(() => false),
-    providers: vi.fn<ModelCatalog["providers"]>(() => []),
-    canAnswer: vi.fn<ModelCatalog["canAnswer"]>(() => true),
+    route: vi.fn<BotModelCatalog["route"]>(() => undefined),
+    piModel: vi.fn<BotModelCatalog["piModel"]>(() => undefined),
+    classifierModel: vi.fn<BotModelCatalog["classifierModel"]>(() => undefined),
+    forRole: vi.fn<BotModelCatalog["forRole"]>(() => models[0]),
+    roleIsSet: vi.fn<BotModelCatalog["roleIsSet"]>(() => false),
+    providers: vi.fn<BotModelCatalog["providers"]>(() => []),
+    canAnswer: vi.fn<BotModelCatalog["canAnswer"]>(() => true),
   };
   return catalog;
 }

@@ -3,7 +3,7 @@ import { logger } from "@groot/core/logger";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
 import type { BrowserSession } from "@tiny-agents/browser-sdk";
 import type { AgentHooks, AgentRuntime, Capability, ToolImage } from "@tiny-agents/agent";
-import type { ModelProvider } from "@tiny-agents/models";
+import type { ModelProvider } from "@groot/ai";
 import {
   checkPlugins,
   hooksOf,

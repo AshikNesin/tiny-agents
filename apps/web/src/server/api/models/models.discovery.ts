@@ -1,22 +1,18 @@
+import { gatewayCustomBaseUrl } from "@groot/ai";
 import {
   detectEndpoint,
   discoverModels,
-  gatewayCustomBaseUrl,
   resolveCapabilities,
   type DiscoveredModel,
-} from "@tiny-agents/models";
+} from "@groot/ai/discovery";
+import { MODEL_PROVIDERS } from "@tiny-agents/agent";
 import { Boom } from "@groot/core/errors";
 import { checkBaseUrl, guardedGet } from "./models.fetch";
 import type { DiscoverDTO } from "./models.schema";
 import type { DiscoveredModels } from "../../../shared/api/models";
 import { accountOrThrow, parseObject, storedKey } from "./models.records";
-import {
-  canonicalEndpoint,
-  outbound,
-  refuseClaudeToken,
-  type Endpoint,
-  type Kind,
-} from "./models.endpoint";
+import { canonicalEndpoint, outbound, refuseClaudeToken, type Endpoint } from "./models.endpoint";
+import type { Kind } from "./models.kinds";
 
 export interface Detected {
   kind: Kind;
@@ -129,6 +125,7 @@ async function discoverDirect(input: Endpoint): Promise<DiscoveredModel[]> {
   const baseUrl = canonicalEndpoint(input);
   try {
     return await discoverModels({
+      ...MODEL_PROVIDERS,
       kind: input.kind,
       baseUrl,
       ...(input.apiKey ? { apiKey: input.apiKey } : {}),

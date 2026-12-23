@@ -50,10 +50,10 @@ import {
   createModelCatalog,
   EMPTY_MODEL_CONFIG,
   type CredentialResolver,
-  type ModelCatalog,
   type ModelConfig,
   type ModelUnavailableReason,
-} from "@tiny-agents/models";
+} from "@groot/ai";
+import { MODEL_PROVIDERS, MODEL_ROLES, type BotModelCatalog } from "./model-roles";
 import { gateExtension, PiEngine } from "./engines/pi";
 import { ConversationStore } from "./conversation-store";
 import type { CompiledConversation, EnginePost, EngineSubmission } from "./engine";
@@ -145,7 +145,7 @@ export class AgentRuntime {
   readonly #images: ImageProcessor;
   readonly #codemodeSandbox: CodemodeSandbox;
   readonly #models: MutableModels;
-  #catalog: ModelCatalog;
+  #catalog: BotModelCatalog;
   #credentials: CredentialResolver;
   #built = new Set<string>();
   readonly #lock: StoreLock | undefined;
@@ -164,19 +164,19 @@ export class AgentRuntime {
     return this.#models;
   }
 
-  get catalog(): ModelCatalog {
+  get catalog(): BotModelCatalog {
     return this.#catalog;
   }
 
   applyModelConfig(config: ModelConfig): void {
-    const providers = buildProviders(config, this.#credentials);
+    const providers = buildProviders(config, this.#credentials, MODEL_PROVIDERS);
     const next = new Set(providers.map((provider) => provider.id));
     for (const id of this.#built) {
       if (!next.has(id)) this.#models.deleteProvider(id);
     }
     for (const provider of providers) this.#models.setProvider(provider);
     this.#built = next;
-    this.#catalog = createModelCatalog(config, this.#models);
+    this.#catalog = createModelCatalog(config, this.#models, MODEL_ROLES);
   }
 
   private constructor(
@@ -209,7 +209,7 @@ export class AgentRuntime {
     });
     this.#models = models;
     this.#credentials = credentials;
-    this.#catalog = createModelCatalog(EMPTY_MODEL_CONFIG, models);
+    this.#catalog = createModelCatalog(EMPTY_MODEL_CONFIG, models, MODEL_ROLES);
     this.#lock = lock;
     this.#registry = registry;
     this.#approvals = approvals;
@@ -247,7 +247,11 @@ export class AgentRuntime {
       storage = inMemory ? new MemoryStorage() : await openNodeSqliteStorage(options.storePath);
       const models = options.models ?? createModels();
       const credentials = options.credentials ?? noCredentials;
-      const initial = buildProviders(options.modelConfig ?? EMPTY_MODEL_CONFIG, credentials);
+      const initial = buildProviders(
+        options.modelConfig ?? EMPTY_MODEL_CONFIG,
+        credentials,
+        MODEL_PROVIDERS,
+      );
       for (const provider of initial) models.setProvider(provider);
       const registry = createRegistry();
       const approvals = options.approvalTracker ?? new WaitTracker();

@@ -30,6 +30,8 @@ for (const key of [
   "AWS_SESSION_TOKEN",
   "COPILOT_GITHUB_TOKEN",
   "GEMINI_API_KEY",
+  "TINY_AIGW_BASE_URL",
+  "TINY_AIGW_API_KEY",
 ]) {
   delete process.env[key];
 }
@@ -79,6 +81,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      "@groot/ai": path.resolve(rootDir, "packages/ai/src"),
       "@groot/core": path.resolve(rootDir, "packages/core/src"),
       "@groot/jobs/server": path.resolve(rootDir, "packages/jobs/src/server"),
     },

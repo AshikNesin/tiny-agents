@@ -1,8 +1,7 @@
 import { parseEach, parseJson } from "@tiny-agents/std";
 import { logger } from "@groot/core/logger";
 import { z } from "zod";
-import type { McpToolInfo } from "@tiny-agents/agent";
-import type { ModelCatalog } from "@tiny-agents/models";
+import type { BotModelCatalog, McpToolInfo } from "@tiny-agents/agent";
 import { pluginDefaultToolsets, plugins, type AppPlugin } from "../../plugins";
 
 const CORE_BOT_TOOLKITS = [
@@ -84,14 +83,14 @@ export function connectionTools(
 }
 
 export function botModelId(
-  catalog: Pick<ModelCatalog, "forRole">,
+  catalog: Pick<BotModelCatalog, "forRole">,
   modelId: string | null | undefined,
 ): string {
   return modelId ?? catalog.forRole("bot_default")?.id ?? "";
 }
 
 export function modelSeesImages(
-  catalog: Pick<ModelCatalog, "get" | "forRole">,
+  catalog: Pick<BotModelCatalog, "get" | "forRole">,
   modelId: string | null,
 ): boolean {
   return Boolean(catalog.get(botModelId(catalog, modelId))?.vision);
@@ -106,7 +105,7 @@ export function botToolkits(
     modelId: string | null;
     connections?: readonly BotConnectionTools[];
   },
-  catalog: Pick<ModelCatalog, "get" | "forRole">,
+  catalog: Pick<BotModelCatalog, "get" | "forRole">,
   list: readonly AppPlugin[] = plugins(),
 ): string[] {
   const connections = bot.connections ?? [];

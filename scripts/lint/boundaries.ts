@@ -247,14 +247,14 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
-    scope: "packages/models/**",
+    scope: "packages/ai/**",
     enabled: true,
     restrict: {
       patterns: [
         {
           regex: "^@earendil-works/pi-durable(/|$)|^@tiny-agents/agent(/|$)|(^|/)agent/src(/|$)",
           message:
-            "R11: @tiny-agents/models imports neither pi-durable nor @tiny-agents/agent (ADR 0047). Move the pi-durable-free code it needs into packages/models, or have the caller pass it in.",
+            "R11: @groot/ai imports neither pi-durable nor @tiny-agents/agent (ADR 0126): it is synced from groot, which has neither. Have the caller pass in what it needs; a generic change goes to groot first.",
         },
       ],
     },
@@ -542,7 +542,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   ...[
     "apps/web/src/**",
     "packages/agent/src/**",
-    "packages/models/src/**",
+    "packages/ai/src/**",
     "packages/sandbox/src/**",
     "packages/std/src/**",
   ].map((scope): BoundaryRule => ({
@@ -607,7 +607,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   ...[
     "apps/web/src/server/**",
     "packages/agent/src/**",
-    "packages/models/src/**",
+    "packages/ai/src/**",
     "packages/plugin/src/**",
     "packages/sandbox/src/**",
   ].map((scope): BoundaryRule => ({

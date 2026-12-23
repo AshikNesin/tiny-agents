@@ -1,6 +1,6 @@
 # ADR 0047: The sandbox and the model layer are their own packages
 
-- Status: **accepted**
+- Status: **accepted** (the model half superseded by [0126](0126-the-model-layer-is-groots-ai-package.md))
 - Date: 2026-11-28
 
 ## Context
@@ -17,7 +17,7 @@ the pi-durable boundary package with it.
 ## Decision
 
 - **`@tiny-agents/sandbox`** (`packages/sandbox`) holds the sandbox VM layer.
-  **`@tiny-agents/models`** (`packages/models`) holds the model layer.
+  **`@tiny-agents/models`** (removed by ADR 0126) holds the model layer.
 - **Neither imports pi-durable nor `@tiny-agents/agent`.** Code they need
   from the runtime moves into them, or the caller passes it in.
 - The browser, computer and sandbox toolkits stay in `@tiny-agents/agent`
@@ -31,7 +31,7 @@ the pi-durable boundary package with it.
 ## Consequences
 
 - Package dependencies make the layering real: `packages/sandbox` and
-  `packages/models` cannot list `@tiny-agents/agent`.
+  the models package cannot list `@tiny-agents/agent`.
 - Lint R11 (`scripts/lint/boundaries.ts`) refuses the imports, with the
   same rule for `packages/code` (ADR 0020, removed in d46b2002) and
   `packages/github` (ADR 0022, removed in d46b2002).

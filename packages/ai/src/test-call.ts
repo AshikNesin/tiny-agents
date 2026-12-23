@@ -7,8 +7,8 @@ import type {
 } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import type { CredentialResolver, ModelConfig } from "./config";
-import { buildProviders, gatewayModelRoute } from "./kinds";
-import { errorText } from "@tiny-agents/std";
+import { buildProviders, chatModelRoute, type BuildProvidersOptions } from "./providers";
+import { errorText } from "./util";
 
 const PIXEL =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -19,6 +19,7 @@ export interface TestResult {
   error?: string;
 }
 
+/** Send one short message, with a pixel when `image` is set, and say whether an answer came back. */
 export async function testModelCall(
   models: { completeSimple: ReturnType<typeof createModels>["completeSimple"] },
   model: Model<Api>,
@@ -64,6 +65,7 @@ export async function testModelCall(
   }
 }
 
+/** Ask a classifier one question and say whether it answered. */
 export async function testClassifierCall(
   models: { classify: ReturnType<typeof createModels>["classify"] },
   model: ClassifierModel<ClassifierApi>,
@@ -107,21 +109,19 @@ export async function testClassifierCall(
   }
 }
 
+/** `testModelCall` for a config that is not saved yet, on a registry of its own. */
 export function testUnsavedModel(
   config: ModelConfig,
   credentials: CredentialResolver,
   providerId: string,
   upstreamId: string,
-  options: { image?: boolean; fetch?: FetchFunction } = {},
+  options: { image?: boolean; fetch?: FetchFunction } & BuildProvidersOptions = {},
 ): Promise<TestResult> {
   const models = createModels();
-  for (const provider of buildProviders(config, credentials)) models.setProvider(provider);
+  for (const provider of buildProviders(config, credentials, options)) models.setProvider(provider);
   const account = config.providers.find((p) => p.id === providerId);
-  const route =
-    account?.kind === "cloudflare-ai-gateway"
-      ? gatewayModelRoute(account, upstreamId)
-      : { providerId, upstreamId };
-  const model = models.getModel(route.providerId, route.upstreamId);
+  const route = account && chatModelRoute(account, upstreamId);
+  const model = route && models.getModel(route.providerId, route.upstreamId);
   if (!model) return Promise.resolve({ ok: false, latencyMs: 0, error: "The model isn't set up." });
   return testModelCall(models, model, options);
 }

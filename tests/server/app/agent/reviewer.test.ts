@@ -20,9 +20,8 @@ import {
   TEST_PROVIDER,
 } from "../../../../packages/agent/src/testing";
 import { fauxProvider } from "@earendil-works/pi-ai/providers/faux";
-import { createModelCatalog } from "../../../../packages/models/src/model-catalog";
-import type { ModelConfig } from "../../../../packages/models/src/config";
-import { buildProviders } from "../../../../packages/models/src/kinds";
+import { buildProviders, createModelCatalog, type ModelConfig } from "@groot/ai";
+import { MODEL_ROLES } from "../../../../packages/agent/src/model-roles";
 import { secretRedactor } from "../../../../packages/agent/src/redact";
 import {
   createReviewer,
@@ -273,7 +272,7 @@ describe("createClassifier (the classifier role, on Workers AI through the AI Ga
     const models = createModels();
     const credentials = { resolve: async () => "gateway-key" };
     for (const provider of buildProviders(config, credentials)) models.setProvider(provider);
-    const catalog = createModelCatalog(config, models);
+    const catalog = createModelCatalog(config, models, MODEL_ROLES);
     return createClassifier({ catalog: () => catalog, models });
   }
 
@@ -287,7 +286,11 @@ describe("createClassifier (the classifier role, on Workers AI through the AI Ga
     expect(fallback.configured).toBe(true);
 
     const emptyModels = createModels();
-    const emptyCatalog = createModelCatalog({ providers: [], models: [], roles: {} }, emptyModels);
+    const emptyCatalog = createModelCatalog(
+      { providers: [], models: [], roles: {} },
+      emptyModels,
+      MODEL_ROLES,
+    );
     const unset = createClassifier({ catalog: () => emptyCatalog, models: emptyModels });
     expect(unset.id).toBe("none");
     expect(unset.configured).toBe(false);
@@ -431,7 +434,7 @@ describe("createClassifier with a chat model", () => {
       models: [{ id: TEST_MODEL, name: "Test Model" }],
     });
     models.setProvider(faux.provider);
-    const catalog = createModelCatalog(config, models);
+    const catalog = createModelCatalog(config, models, MODEL_ROLES);
     const seen: { context: PiContext; options?: SimpleStreamOptions }[] = [];
     const classifySpy = vi.fn(models.classify.bind(models));
     const classifier = createClassifier({

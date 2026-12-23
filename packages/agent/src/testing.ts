@@ -17,7 +17,7 @@ export { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 export { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 export { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { AgentRuntime, type AgentRuntimeOptions } from "./runtime";
-import type { ModelConfig, ModelRow } from "@tiny-agents/models";
+import type { ModelConfig, ModelRow } from "@groot/ai";
 
 export const TEST_PROVIDER = "faux";
 export const TEST_MODEL = "test-model";

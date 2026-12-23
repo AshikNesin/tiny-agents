@@ -27,14 +27,19 @@
     },
     {
       "path": "packages/agent/src/providers",
-      "replacedBy": "packages/models/src",
+      "replacedBy": "packages/ai/src",
       "note": "provider kinds, config, discovery, test calls and Workers AI",
       "step": "3.3"
     },
     {
       "path": "packages/agent/src/model-catalog.ts",
-      "replacedBy": "packages/models/src/model-catalog.ts",
+      "replacedBy": "packages/ai/src/catalog.ts",
       "step": "3.3"
+    },
+    {
+      "path": "packages/models",
+      "replacedBy": "packages/ai/src",
+      "note": "the app's own copy of the model layer, now groot's @groot/ai (ADR 0126); the app's roles are in packages/agent/src/model-roles.ts"
     },
     {
       "path": "packages/agent/src/ssh",
@@ -461,6 +466,6 @@
       "@tiny-agents/agent/browser",
       "@tiny-agents/agent/computer"
     ],
-    "note": "Re-exports of @tiny-agents/models and @tiny-agents/sandbox (ADR 0047), kept for outside importers until a major removes them. Nothing in this repo may import them."
+    "note": "Re-exports of @tiny-agents/sandbox (ADR 0047), kept for outside importers until a major removes them. Nothing in this repo may import them."
   }
 }

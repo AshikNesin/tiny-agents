@@ -189,13 +189,13 @@ describe("old-modules gate", () => {
       "packages/agent/src/index.ts": [
         "export { live } from './live';",
         "export {",
-        "  /** @deprecated Import from `@x/models`. */",
+        "  /** @deprecated Import from `@x/sandbox`. */",
         "  oldName,",
-        '} from "@x/models";',
+        '} from "@x/sandbox";',
         "export type {",
-        "  /** @deprecated Import from `@x/models`. */",
+        "  /** @deprecated Import from `@x/sandbox`. */",
         "  OldType,",
-        '} from "@x/models";',
+        '} from "@x/sandbox";',
         "",
       ].join("\n"),
       "packages/agent/src/inside.ts": 'import { oldName } from "@x/agent";\n',
@@ -211,8 +211,8 @@ describe("old-modules gate", () => {
       },
     });
     expect(problems).toEqual([
-      'apps/web/a.ts:1 imports oldName from "@x/agent", a deprecated re-export. Import it from the package that owns it (@tiny-agents/models or @tiny-agents/sandbox).',
-      'apps/web/b.ts:1 imports OldType from "@x/agent", a deprecated re-export. Import it from the package that owns it (@tiny-agents/models or @tiny-agents/sandbox).',
+      'apps/web/a.ts:1 imports oldName from "@x/agent", a deprecated re-export. Import it from the package that owns it (@tiny-agents/sandbox).',
+      'apps/web/b.ts:1 imports OldType from "@x/agent", a deprecated re-export. Import it from the package that owns it (@tiny-agents/sandbox).',
       'apps/web/c.ts:1 imports "@x/agent/sandbox", a deprecated re-export of @tiny-agents/sandbox. Import the package itself.',
     ]);
   });

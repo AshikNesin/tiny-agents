@@ -180,37 +180,7 @@ export {
   type OAuthClientProvider,
   type OAuthTokens,
 } from "./mcp";
-export {
-  discoverModels,
-  DiscoveryError,
-  gatewayCustomBaseUrl,
-  PROVIDER_KINDS,
-  PROVIDER_TEMPLATES,
-  resolveCapabilities,
-  testClassifierCall,
-  testModelCall,
-  testUnsavedModel,
-} from "@tiny-agents/models";
-export type {
-  CatalogModel,
-  CredentialResolver,
-  DiscoveredModel,
-  DiscoveryGet,
-  GatewayCustomProvider,
-  ModelCatalog,
-  ModelConfig,
-  ModelProvider,
-  ModelRole,
-  ModelRoute,
-  ModelRow,
-  ModelUnavailableReason,
-  ProviderAccount,
-  ProviderKind,
-  ProviderStatus,
-  ProviderSummary,
-  ProviderTemplate,
-  TestResult,
-} from "@tiny-agents/models";
+export { MODEL_PROVIDERS, MODEL_ROLES, type BotModelCatalog, type ModelRole } from "./model-roles";
 export {
   windowChat,
   pageBefore,
