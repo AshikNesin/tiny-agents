@@ -76,6 +76,8 @@ export interface App {
   chatPostListeners: Set<(conversation: string) => void>;
   pluginChangeListeners: Set<(change: PluginChange) => void>;
   ownerPlugins: Map<string, RunningOwnerPlugin>;
+  ownerPluginCompiles: Promise<void>;
+  ownerPluginToolsGiven: { runtime: AgentRuntime; key: string } | undefined;
   ownerPluginHost?: OwnerPluginHost;
   routineHealthListeners: Set<(health: RoutineHealth) => Promise<void>>;
   openSseStreams: Set<SseStream<never>>;
@@ -132,6 +134,8 @@ function emptyApp(): App {
     chatPostListeners: new Set(),
     pluginChangeListeners: new Set(),
     ownerPlugins: new Map(),
+    ownerPluginCompiles: Promise.resolve(),
+    ownerPluginToolsGiven: undefined,
     routineHealthListeners: new Set(),
     openSseStreams: new Set(),
     backgroundBotReleases: new Set(),

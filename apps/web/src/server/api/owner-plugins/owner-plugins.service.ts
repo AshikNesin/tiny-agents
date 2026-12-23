@@ -1,5 +1,6 @@
 import path from "node:path";
 import { Boom } from "@groot/core/errors";
+import { createPluginToolsToolkit, pluginToolName, type PluginTool } from "@tiny-agents/agent";
 import {
   OWNER_PLUGIN_PAGE_FILE,
   OWNER_PLUGIN_SERVER_FILE,
@@ -22,6 +23,7 @@ import {
   approvedOwnerPlugins,
   approveOwnerPlugin,
   switchOffOwnerPlugin,
+  type OwnerPluginApproval,
 } from "./owner-plugins.store";
 
 export interface OwnerPluginHost {
@@ -42,7 +44,21 @@ export async function refreshOwnerPlugins(host: OwnerPluginHost): Promise<Scanne
     running: app().ownerPlugins,
     ports: host.ports,
   });
+  giveToolsToBots();
   return scanned;
+}
+
+export function ownerPluginTools(): PluginTool[] {
+  return [...app().ownerPlugins.values()].flatMap((plugin) => plugin.tools);
+}
+
+function giveToolsToBots(): void {
+  const { runtime, ownerPlugins, ownerPluginToolsGiven: given } = app();
+  if (!runtime) return;
+  const key = [...ownerPlugins.values()].map((plugin) => `${plugin.id}:${plugin.hash}`).join(",");
+  if (given?.runtime === runtime && given.key === key) return;
+  runtime.installCapability(createPluginToolsToolkit(ownerPluginTools()));
+  app().ownerPluginToolsGiven = { runtime, key };
 }
 
 function statusOf(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefined) {
@@ -51,7 +67,11 @@ function statusOf(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefine
   return running.error ? "failed" : "running";
 }
 
-function view(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefined): OwnerPlugin {
+function view(
+  scanned: ScannedPlugin,
+  running: RunningOwnerPlugin | undefined,
+  approval: OwnerPluginApproval | undefined,
+): OwnerPlugin {
   const has = (name: string) => scanned.files.some((file) => file.path === name);
   return {
     id: scanned.id,
@@ -62,15 +82,18 @@ function view(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefined): 
     server: has(OWNER_PLUGIN_SERVER_FILE),
     page: has(OWNER_PLUGIN_PAGE_FILE),
     files: scanned.files,
+    tools: (running?.tools ?? []).map((tool) => pluginToolName(tool.plugin, tool.name)),
+    approved: approval && approval.hash !== scanned.hash ? approval.files : null,
   };
 }
 
 export async function viewOwnerPlugins(host: OwnerPluginHost): Promise<OwnerPlugins> {
   const scanned = await refreshOwnerPlugins(host);
   const running = app().ownerPlugins;
+  const approved = approvedOwnerPlugins();
   return {
     folder: host.dir,
-    plugins: scanned.map((plugin) => view(plugin, running.get(plugin.id))),
+    plugins: scanned.map((plugin) => view(plugin, running.get(plugin.id), approved[plugin.id])),
   };
 }
 
@@ -80,7 +103,7 @@ export async function approve(host: OwnerPluginHost, id: string, hash: string) {
   if (found.hash !== hash) {
     throw Boom.conflict("The plugin's files changed after you opened them. Read them again.");
   }
-  approveOwnerPlugin(id, hash);
+  approveOwnerPlugin(id, hash, found.files);
   return viewOwnerPlugins(host);
 }
 

@@ -16,6 +16,8 @@ export interface OwnerPlugin {
   server: boolean;
   page: boolean;
   files: OwnerPluginFile[];
+  tools: string[];
+  approved: OwnerPluginFile[] | null;
 }
 
 export interface OwnerPlugins {

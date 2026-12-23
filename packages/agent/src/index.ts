@@ -157,6 +157,17 @@ export {
 } from "./toolkits/past-chats";
 export { createSelfImproveCapability, type InstructionsStore } from "./toolkits/self-improve";
 export {
+  createPluginToolsToolkit,
+  pluginToolName,
+  PLUGIN_TOOLS_TOOLKIT,
+  type PluginTool,
+} from "./toolkits/plugin-tools";
+export {
+  createPluginBuilderToolkit,
+  type OwnedPlugin,
+  type PluginBuilderStore,
+} from "./toolkits/plugin-builder";
+export {
   createBotBuilderCapability,
   type BotCreationRefusal,
   type BotCreationStore,

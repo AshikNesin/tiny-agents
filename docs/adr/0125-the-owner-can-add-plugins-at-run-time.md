@@ -64,11 +64,12 @@ plugin. It does not replace the first.
 
 - esbuild is a runtime dependency. It is imported only when a page half is
   compiled, and its helper process is stopped after each compile.
-- An owner plugin can answer requests and add pages. It cannot yet add bot
-  tools, jobs or tables, and it cannot import npm packages.
-- Settings shows the whole source, not a diff against the approved version.
-  That is enough for small plugins and the first thing to improve for large
-  ones.
+- An owner plugin can answer requests and add pages, and since
+  [ADR 0127](0127-an-owner-plugin-can-give-bots-tools.md) give bots tools. It
+  cannot yet add jobs or tables, and it cannot import npm packages.
+- Settings showed the whole source of a changed plugin at first.
+  [ADR 0126](0126-a-bot-can-write-a-plugin-and-the-owner-reads-the-diff.md)
+  made it a diff against the approved files.
 - A guest gets none of this: the routes refuse anyone but the owner.
 - `docs/examples/plugins/hello/` is a working example, and the
   `owner-plugins` journey drives it in a browser.
