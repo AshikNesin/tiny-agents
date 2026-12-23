@@ -4,7 +4,7 @@ import type { WebPlugin } from "@tiny-agents/plugin/web";
 import { SettingsSections } from "../../lib/web-slots";
 import { webGifts } from "../../plugins";
 import type { SettingsSection } from "@groot/shell/pages/settings/Settings";
-import { LIBRARY_NAV } from "../../components/shell/nav";
+import { libraryNav } from "../../components/shell/nav";
 import {
   AppWindow,
   Bell,
@@ -265,7 +265,7 @@ export function settingsNavFor(guest: boolean): SettingsNavGroup[] {
       });
     }
   }
-  if (!guest) for (const item of LIBRARY_NAV) add("Bots", item);
+  if (!guest) for (const item of libraryNav()) add("Bots", item);
   return GROUP_ORDER.flatMap((label) => {
     const items = groups.get(label);
     return items ? [{ label, items }] : [];
@@ -273,7 +273,7 @@ export function settingsNavFor(guest: boolean): SettingsNavGroup[] {
 }
 
 export function isSettingsPath(pathname: string): boolean {
-  return ["/settings", ...LIBRARY_NAV.map((item) => item.to)].some(
+  return ["/settings", ...libraryNav().map((item) => item.to)].some(
     (base) => pathname === base || pathname.startsWith(`${base}/`),
   );
 }

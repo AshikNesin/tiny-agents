@@ -4,7 +4,11 @@ import {
   PLUGIN_TOOLS_TOOLKIT,
 } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
-import { ownerPluginTools } from "../../server/api/owner-plugins/owner-plugins.service";
+import {
+  ownerPluginListeners,
+  ownerPluginTools,
+  stopOwnerPlugins,
+} from "../../server/api/owner-plugins/owner-plugins.service";
 import type { AppPlugin } from "../../server/plugins";
 import { pluginBuilderStore } from "./server/plugin-builder.store";
 
@@ -15,4 +19,5 @@ export const pluginBuilderPlugin: AppPlugin = definePlugin({
     createPluginBuilderToolkit(pluginBuilderStore),
     createPluginToolsToolkit(ownerPluginTools()),
   ],
+  start: () => ({ on: ownerPluginListeners(), stop: stopOwnerPlugins }),
 });

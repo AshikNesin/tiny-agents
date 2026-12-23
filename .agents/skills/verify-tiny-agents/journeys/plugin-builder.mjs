@@ -1,6 +1,6 @@
 // Feature: owner-plugins (features/owner-plugins.md). A bot writes a plugin with
-// write_plugin: nothing runs until the owner approves it in Settings, and a later
-// change shows as a diff while the approved version keeps running.
+// write_plugin. The owner allows the tool once in the chat; after that what the
+// bot writes runs at once, and the chat shows the plugin under the step.
 import { rmSync } from "node:fs";
 import path from "node:path";
 import { journey, expect } from "../scripts/lib.mjs";
@@ -9,15 +9,17 @@ await journey("plugin-builder", async ({ page, step, proof, cleanup, api, stamp 
   const name = `Builder Bot ${stamp}`;
   const composer = page.getByPlaceholder(`Message ${name}`);
   const transcript = page.locator("main");
-  const settings = page.getByRole("region", { name: "Your plugins" });
-  const changes = settings.getByRole("region", { name: "Changes since you approved it" });
+  const card = page.getByRole("region", { name: "Plugin greeter" });
   const greet = async () => (await page.request.get("/api/v1/p/greeter/")).json();
   let botId;
 
-  const say = async (text, reply) => {
+  const say = async (text, reply, allow = false) => {
     await page.goto(`/chats/${botId}`);
     await composer.fill(text);
     await composer.press("Enter");
+    if (allow) {
+      await page.getByRole("button", { name: "Always allow" }).click({ timeout: 30_000 });
+    }
     await expect(transcript.getByText(reply).last()).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible({
       timeout: 30_000,
@@ -37,45 +39,24 @@ await journey("plugin-builder", async ({ page, step, proof, cleanup, api, stamp 
     });
   });
 
-  await step("the bot writes a plugin; it waits for the owner and does not run", async () => {
-    await say("/plugin greeter first", /Saved the plugin "greeter"\. Nothing in it runs yet\./);
-    expect((await page.request.get("/api/v1/p/greeter/")).status()).toBe(404);
-    await page.goto("/settings/plugins");
-    await expect(settings.getByText("greeter", { exact: true })).toBeVisible({ timeout: 15_000 });
-    await expect(settings.getByText("Waiting for you")).toBeVisible();
-    await settings.getByText("Read its file").click();
-    await expect(settings.getByText('message: "first"', { exact: false })).toBeVisible();
-  });
-
-  await step("the owner approves it and it runs", async () => {
-    await settings.getByRole("button", { name: "Approve and run" }).click();
-    await expect(settings.getByText("Running")).toBeVisible();
+  await step("the owner allows the tool once; the plugin the bot writes runs at once", async () => {
+    await say("/plugin greeter first", /The plugin "greeter" is saved and running\./, true);
     expect(await greet()).toEqual({ message: "first" });
+    await expect(card.getByText("Running")).toBeVisible({ timeout: 15_000 });
+    await card.getByText("Read its file").click();
+    await expect(card.getByText('message: "first"', { exact: false })).toBeVisible();
+    await proof("chat-card");
   });
 
-  await step(
-    "the bot changes it; Settings shows the diff and the old version still runs",
-    async () => {
-      await api.post(`/bots/${botId}/reset`);
-      await say("/plugin greeter second", /Saved the plugin "greeter"\./);
-      await page.goto("/settings/plugins");
-      await expect(settings.getByText("Changed, waiting for you")).toBeVisible({ timeout: 15_000 });
-      await expect(changes.getByText("plugin.ts · changed")).toBeVisible();
-      await expect(changes.locator("del")).toHaveText(
-        '- return Response.json({ message: "first" });',
-      );
-      await expect(changes.locator("ins")).toHaveText(
-        '+ return Response.json({ message: "second" });',
-      );
-      expect(await greet()).toEqual({ message: "first" });
-      await proof("diff");
-    },
-  );
-
-  await step("approving the change runs the new version", async () => {
-    await settings.getByRole("button", { name: "Approve the change" }).click();
-    await expect(settings.getByText("Running")).toBeVisible();
-    await expect(changes).toHaveCount(0);
+  await step("a change runs at once too, with no question this time", async () => {
+    await api.post(`/bots/${botId}/reset`);
+    await say("/plugin greeter second", /The plugin "greeter" is saved and running\./);
     expect(await greet()).toEqual({ message: "second" });
+  });
+
+  await step("the owner switches it off from the chat", async () => {
+    await card.getByRole("button", { name: "Switch off" }).click();
+    await expect(card.getByText("Waiting for you")).toBeVisible();
+    expect((await page.request.get("/api/v1/p/greeter/")).status()).toBe(404);
   });
 });

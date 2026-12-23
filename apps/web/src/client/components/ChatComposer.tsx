@@ -1,3 +1,6 @@
+import { useOwnerWebPlugins } from "../lib/use-owner-web-plugins";
+import { ComposerActions } from "../lib/web-slots";
+import { webGifts } from "../plugins";
 import {
   forwardRef,
   type MouseEvent,
@@ -121,6 +124,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   },
   ref,
 ) {
+  useOwnerWebPlugins();
   const composer = useComposer<AttachmentRef>({
     draftKey: draftKey ?? chatDraftKey(bot.id),
     uploads: {
@@ -529,6 +533,21 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                     <span className="text-muted-foreground ml-auto text-xs">@</span>
                   </DropdownMenuItem>
                 )}
+                {webGifts(ComposerActions).map((action) => (
+                  <DropdownMenuItem
+                    key={action.label}
+                    onSelect={() =>
+                      action.run({
+                        botId: bot.id,
+                        text,
+                        setText: (next) => composer.setText(next, next.length),
+                      })
+                    }
+                  >
+                    <action.icon />
+                    {action.label}
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
             {onModelChange && modelChoices.length > 0 && (

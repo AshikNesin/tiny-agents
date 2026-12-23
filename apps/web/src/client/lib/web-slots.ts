@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { slot } from "@tiny-agents/plugin/web";
+import type { ChatToolCall } from "./chat-types";
 import type { AppNavItem } from "../components/shell/nav";
 import type { SettingsSectionId, SettingsSectionInfo } from "../pages/settings/sections";
 
@@ -19,6 +20,34 @@ export interface PluginSettingsSection extends SettingsSectionInfo {
   before?: SettingsSectionId;
 }
 
+export interface PluginToolCard {
+  tool: string;
+  card: ComponentType<{ call: ChatToolCall }>;
+}
+
+type PluginIcon = ComponentType<{ className?: string }>;
+
+export interface PluginComposerAction {
+  label: string;
+  icon: PluginIcon;
+  run(composer: { botId: string; text: string; setText(text: string): void }): void;
+}
+
+export interface PluginMessageAction {
+  label: string;
+  icon: PluginIcon;
+  run(message: { text: string }): void;
+}
+
+export interface PluginBotSection {
+  title: string;
+  card: ComponentType<{ botId: string }>;
+}
+
 export const Nav = slot<PluginNavItem>("shell.nav");
 export const Pages = slot<PluginPage>("shell.pages");
 export const SettingsSections = slot<PluginSettingsSection>("shell.settings");
+export const ToolCards = slot<PluginToolCard>("chat.tool-card");
+export const ComposerActions = slot<PluginComposerAction>("chat.composer-action");
+export const MessageActions = slot<PluginMessageAction>("chat.message-action");
+export const BotSections = slot<PluginBotSection>("bot.section");

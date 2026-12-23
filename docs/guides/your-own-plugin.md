@@ -11,8 +11,8 @@ plugin is a folder. The reasons behind the design are in
 2. Copy `docs/examples/plugins/hello/` into that folder.
 3. Settings now lists `hello` as waiting. Open "Read its 2 files", read them,
    and choose "Approve and run".
-4. Reload the page. A "Hello" link is in the sidebar, and its page shows a
-   line the server half sent.
+4. Within a few seconds a "Hello" link is in the sidebar, without a reload,
+   and its page shows a line the server half sent.
 5. Ask a bot to greet someone. It finds the plugin's `hello_greet` tool and
    asks you before it calls it.
 
@@ -69,6 +69,37 @@ Once you approve the plugin, Settings lists the tools it gives, named
 bot asks you in chat before each call until you allow that tool for that bot,
 and a guest's chat or a routine cannot call them.
 [ADR 0127](../adr/0127-an-owner-plugin-can-give-bots-tools.md) has the
+reasons.
+
+## Reacting to the app, and running on a timer
+
+`on` lets the server half react to what the app does:
+
+```ts
+export default {
+  on: {
+    "message.received"({ conversationId, text }, { store }) {},
+    "turn.ended"({ conversationId, reply }, { store }) {},
+    "tool.finished"({ conversationId, name, isError }, { store }) {},
+  },
+  every: {
+    minutes: 15,
+    async run({ store }) {},
+  },
+};
+```
+
+`message.received` fires for every message that reaches a bot, `turn.ended`
+when a bot has finished answering (with the text of its reply), and
+`tool.finished` after each tool call. A listener watches; it cannot change or
+stop the message. `OWNER_PLUGIN_EVENTS` in
+`apps/web/src/server/api/owner-plugins/owner-plugins.load.ts` is the list.
+
+`every` runs work while the plugin runs, at most once a minute. A run that is
+still going when the next is due is skipped, and the timer stops when the
+plugin changes or is switched off. A failure in a listener or a timer is
+written to the server's log and does not stop the app.
+[ADR 0132](../adr/0132-an-owner-plugin-listens-and-runs-on-a-timer.md) has the
 reasons.
 
 ## Remembering things
@@ -131,23 +162,80 @@ offers. That is all: an icon library cannot be imported, so draw the icon as an
 component itself (`icon: Icon`, not `<Icon />`). A link without a usable icon
 gets a default one.
 
+## More places to plug in
+
+Besides `Nav`, `Pages` and `SettingsSections`, the page half can give to four
+slots in the chat and in a bot's settings:
+
+| Slot              | What it adds                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `ComposerActions` | An item in the plus menu of the composer. `run` gets the bot, the text typed so far and `setText`. |
+| `MessageActions`  | A button beside Copy on every message. `run` gets the message's text.                              |
+| `BotSections`     | A section in a bot's settings. The component gets the bot's id.                                    |
+| `ToolCards`       | A card in the chat under a finished call of one tool. The component gets the call.                 |
+
+```tsx
+ComposerActions.give({
+  label: "Write a greeting",
+  icon: Wave,
+  run: ({ text, setText }) => setText(`${text}Hello from your own plugin.`),
+});
+```
+
+`apps/web/src/client/lib/web-slots.ts` holds every slot and what it takes.
+[ADR 0133](../adr/0133-plugins-plug-into-the-chat-and-a-bots-settings.md) has
+the reasons.
+
+## Replacing something built in
+
+A page you give at an address the app already has takes that page's place.
+Give a page for `/tasks` and your page is the home screen; give one for
+`/chats` and it is the chat list. A link you give to an address that already
+has a link in the same group replaces that link, so the sidebar shows yours.
+
+```tsx
+Pages.give({ paths: ["/tasks"], page: MyHome });
+Nav.give({ group: "primary", label: "My home", icon: Wave, to: "/tasks" });
+```
+
+Switch the plugin off and the built-in page is back. Addresses under
+`/settings` cannot be replaced, so you can always reach Settings, Plugins to
+do that. [ADR 0134](../adr/0134-an-owner-page-takes-the-place-of-a-built-in-one.md)
+has the reasons.
+
 ## Have a bot write it
 
 Ask a bot in your own chat, for example "write a plugin that lists my
 bookmarks". It has two tools for this: `read_plugin`, which also tells it the
-rules above, and `write_plugin`. Writing only saves files. The plugin shows up
-in Settings, Plugins as waiting, exactly as if you had copied the folder
-yourself. It also bundles the page half without running it, and tells the bot
-about a syntax error or an import that does not exist.
+rules above, and `write_plugin`.
 
-When a bot changes a plugin you have approved, Settings shows the change as a
-diff: removed lines in red, added lines in green. The version you approved
-keeps running until you approve the change, also across a server restart.
+The first time a bot wants to write, the chat asks you, and shows what it
+wants to write. Choose "Always allow" and it will not ask again. From then on
+what the bot writes runs at once: its routes and tools switch over
+immediately, and a page shows in your open app within a few seconds. If the
+bot writes something that does not load, it is told why and fixes it, and the
+version before keeps running in the meantime.
 
-A guest's chat and a routine cannot use these tools. To take them away from
-one bot, switch them off in that bot's tool permissions.
-[ADR 0126](../adr/0126-a-bot-can-write-a-plugin-and-the-owner-reads-the-diff.md)
-has the reasons.
+Under the step the chat shows the plugin itself: its status, its files, and
+Switch off. The same row is in Settings, Plugins.
+
+This is powerful, so know what it means: the plugin runs inside your server,
+and after "Always allow" nobody reads it first. A bot that reads web pages or
+mail can be talked into writing something you did not ask for. For such a
+bot, leave `write_plugin` on "ask" in its tool permissions.
+
+A guest's chat and a routine cannot use these tools.
+[ADR 0131](../adr/0131-a-plugin-a-bot-writes-runs-at-once.md) has the reasons.
+
+A folder you copy in or edit by hand still waits for you in Settings, where a
+change shows as a diff against what you approved.
+
+## Tools that ask in the chat
+
+A tool your plugin gives a bot asks you before each call, in the chat, with
+Approve and Deny. The same card offers to always allow that tool, for this bot
+or for every bot, so you decide once. You can take that back in the bot's tool
+permissions.
 
 ## When it does not load
 

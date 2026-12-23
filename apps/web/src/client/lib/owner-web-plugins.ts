@@ -12,7 +12,15 @@ import {
 import { fillPath } from "../../shared/api/endpoint";
 import { checkOwnerWebPlugin } from "./owner-web-plugin-check";
 import { ownerPluginsApi } from "./owner-plugins-api";
-import { Nav, Pages, SettingsSections } from "./web-slots";
+import {
+  BotSections,
+  ComposerActions,
+  MessageActions,
+  Nav,
+  Pages,
+  SettingsSections,
+  ToolCards,
+} from "./web-slots";
 
 const LOAD_TIMEOUT_MS = 4_000;
 
@@ -21,6 +29,10 @@ const APP_DOOR: Readonly<Record<PageDoorAppExport, unknown>> = {
   Nav,
   Pages,
   SettingsSections,
+  ToolCards,
+  ComposerActions,
+  MessageActions,
+  BotSections,
   PageLayout,
 };
 

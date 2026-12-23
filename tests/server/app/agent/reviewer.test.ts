@@ -466,7 +466,7 @@ describe("createClassifier with a chat model", () => {
     );
     expect(classifier.id).toBe(TEST_MODEL);
     expect(classifier.configured).toBe(true);
-    expect(classifier.timeoutMs).toBe(10_000);
+    expect(classifier.timeoutMs).toBe(20_000);
 
     const verdict = await createReviewer(classifier)(browserInspectInput);
     expect(verdict).toEqual({
@@ -478,7 +478,7 @@ describe("createClassifier with a chat model", () => {
     expect(classifySpy).not.toHaveBeenCalled();
     expect(seen).toHaveLength(1);
     expect(seen[0]!.options?.temperature).toBe(0);
-    expect(seen[0]!.options?.maxTokens).toBeLessThanOrEqual(256);
+    expect(seen[0]!.options?.maxTokens).toBe(4_096);
     expect(seen[0]!.context.systemPrompt).toContain("Read-only inspection");
     const userBlock = seen[0]!.context.messages[0]?.content;
     const promptText =
@@ -560,5 +560,150 @@ describe("createClassifier with a chat model", () => {
       approve: false,
       error: "chat timed out",
     });
+  });
+});
+
+describe("createClassifier with a chat model, on the wire", () => {
+  const VERDICT = '{"requested":0.97,"risk":0,"riskConfidence":0.95}';
+
+  const events = (list: object[]) =>
+    new Response(
+      list
+        .map((event) => {
+          const type = (event as { type?: string }).type;
+          return `${type ? `event: ${type}\n` : ""}data: ${JSON.stringify(event)}\n\n`;
+        })
+        .join(""),
+      { headers: { "content-type": "text/event-stream" } },
+    );
+
+  const anthropicAnswer = (text: string, stop: string) =>
+    events([
+      {
+        type: "message_start",
+        message: { id: "m", role: "assistant", content: [], usage: { input_tokens: 1 } },
+      },
+      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: stop }, usage: { output_tokens: 1 } },
+      { type: "message_stop" },
+    ]);
+
+  const openAiAnswer = (text: string, stop: string) =>
+    events([
+      { id: "c", choices: [{ index: 0, delta: { content: text }, finish_reason: null }] },
+      { id: "c", choices: [{ index: 0, delta: {}, finish_reason: stop }] },
+    ]);
+
+  type Kind = "anthropic" | "openai-chat" | "tiny-ai-gateway";
+
+  async function reviewOver(kind: Kind, model: string, answer = VERDICT, stop?: string) {
+    const config: ModelConfig = {
+      providers: [
+        {
+          id: "acct",
+          name: "Gateway",
+          kind,
+          baseUrl: "https://models.example.com",
+          hasCredential: true,
+          viaProviderId: null,
+          settings: {},
+          enabled: true,
+          status: "ok",
+          statusDetail: null,
+        },
+      ],
+      models: [
+        {
+          ...fauxModelRow("reviewer", "Reviewer"),
+          providerId: "acct",
+          upstreamId: model,
+          maxOutputTokens: 64_000,
+          reasoning: true,
+        },
+      ],
+      roles: { classifier: "reviewer" },
+    };
+    const models = createModels();
+    for (const provider of buildProviders(config, { resolve: async () => "key" })) {
+      models.setProvider(provider);
+    }
+    const sent: Record<string, unknown>[] = [];
+    const classifier = createClassifier({
+      catalog: () => createModelCatalog(config, models, MODEL_ROLES),
+      models: {
+        classify: models.classify.bind(models),
+        completeSimple: (target, context, options) =>
+          models.completeSimple(target, context, {
+            ...options,
+            maxRetries: 0,
+            fetch: async (url, init) => {
+              const request = new Request(url, init);
+              sent.push(await request.json());
+              return new URL(request.url).pathname.endsWith("/messages")
+                ? anthropicAnswer(answer, stop ?? "end_turn")
+                : openAiAnswer(answer, stop ?? "stop");
+            },
+          }),
+      },
+    });
+    const verdict = await createReviewer(classifier)(input);
+    return { verdict, body: sent[0]! };
+  }
+
+  it.each<[Kind, string]>([
+    ["anthropic", "claude-haiku-5-5"],
+    ["anthropic", "anthropic/claude-haiku-5-5"],
+    ["openai-chat", "claude-haiku-5-5"],
+    ["tiny-ai-gateway", "claude-haiku-5-5"],
+  ])("sends no temperature over %s to %s, which refuses one", async (kind, model) => {
+    const { verdict, body } = await reviewOver(kind, model);
+    expect(body).not.toHaveProperty("temperature");
+    expect(verdict).toMatchObject({ approve: true });
+  });
+
+  it.each<[Kind, string]>([
+    ["anthropic", "claude-haiku-4-5"],
+    ["openai-chat", "claude-haiku-4-5"],
+    ["openai-chat", "glm-5.3-flash"],
+    ["tiny-ai-gateway", "claude-haiku-4-5"],
+    ["tiny-ai-gateway", "glm-5.3-flash"],
+  ])("keeps temperature 0 over %s for %s", async (kind, model) => {
+    const { body } = await reviewOver(kind, model);
+    expect(body.temperature).toBe(0);
+  });
+
+  it.each<[Kind, string, string]>([
+    ["anthropic", "claude-haiku-5-5", "max_tokens"],
+    ["openai-chat", "claude-haiku-5-5", "max_completion_tokens"],
+    ["openai-chat", "glm-5.3-flash", "max_completion_tokens"],
+    ["tiny-ai-gateway", "claude-haiku-5-5", "max_tokens"],
+    ["tiny-ai-gateway", "glm-5.3-flash", "max_tokens"],
+  ])("leaves room to think over %s for %s", async (kind, model, limit) => {
+    const { body } = await reviewOver(kind, model);
+    expect(body[limit]).toBe(4_096);
+  });
+
+  it("turns thinking off where Claude allows it, and does not ask where it refuses", async () => {
+    const allows = await reviewOver("anthropic", "claude-haiku-5-5");
+    expect(allows.body.thinking).toEqual({ type: "disabled" });
+    const refuses = await reviewOver("anthropic", "claude-sonnet-5-5");
+    expect(refuses.body.thinking).not.toEqual({ type: "disabled" });
+  });
+
+  it.each<[Kind, string, string, string]>([
+    ["anthropic", "cut off with a complete verdict", VERDICT, "max_tokens"],
+    ["openai-chat", "cut off with a complete verdict", VERDICT, "length"],
+    ["anthropic", "cut off before any answer", "", "max_tokens"],
+    ["openai-chat", "cut off before any answer", "", "length"],
+    ["tiny-ai-gateway", "cut off with a complete verdict", VERDICT, "max_tokens"],
+    ["tiny-ai-gateway", "cut off before any answer", "", "max_tokens"],
+    ["tiny-ai-gateway", "empty", "", "end_turn"],
+    ["anthropic", "empty", "", "end_turn"],
+    ["openai-chat", "empty", "", "stop"],
+  ])("never approves over %s when the answer is %s", async (kind, _why, answer, stop) => {
+    const { verdict } = await reviewOver(kind, "claude-haiku-5-5", answer, stop);
+    expect(verdict).toMatchObject({ approve: false, error: expect.any(String) });
   });
 });

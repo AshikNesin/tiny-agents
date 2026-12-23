@@ -8,7 +8,7 @@
 
 These decisions came out of the comment sweep under
 [ADR 0028](0028-code-carries-no-comments.md) over `packages/agent`,
-`packages/claude-worker` and the models package (now `packages/ai`, ADR 0131). Each one used to sit as a
+`packages/claude-worker` and the models package (now `packages/ai`, ADR 0135). Each one used to sit as a
 comment beside the code it governs. Only choices a reader could not recover
 from the code, its tests or an earlier ADR are kept here. The engine seam and
 the Tool gate's order are in [ADR 0014](0014-tool-gate-and-engine-seam.md),
