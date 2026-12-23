@@ -22,7 +22,7 @@ import { createRecorder, normalize, type Recorder, type TraceStep } from "../gol
 import { eq } from "drizzle-orm";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
-import { resetVncTicketsForTests } from "../../../apps/web/src/server/api/live/browser.vnc";
+import { resetVncTicketsForTests } from "../../../apps/web/src/plugins/browser/server/browser.vnc";
 import { setTerminalServiceForTests } from "../../../apps/web/src/server/api/terminal/terminal.instance";
 import {
   createBrowserSessions,

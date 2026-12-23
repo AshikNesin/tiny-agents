@@ -4,7 +4,7 @@ import { defineWebPlugin } from "@tiny-agents/plugin/web";
 import { Nav, Pages } from "../../client/lib/web-slots";
 
 const MemoryPage = lazy(() =>
-  import("./web/index").then((module) => ({ default: module.MemoryPage })),
+  import("./web/Memory").then((module) => ({ default: module.MemoryPage })),
 );
 
 export const memoryWeb = defineWebPlugin({

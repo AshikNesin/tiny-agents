@@ -440,13 +440,13 @@
       "forbid": [{ "pattern": "\\buse[A-Z]\\w*\\(", "why": "a panel's state lives in LivePanel" }]
     },
     {
-      "file": "apps/web/src/client/pages/browser/Browser.tsx",
+      "file": "apps/web/src/plugins/browser/web/Browser.tsx",
       "role": "the shared LivePage on the browser's surface (5.5)",
       "require": [{ "pattern": "<LivePage\\b", "why": "the page renders LivePage" }],
       "forbid": [{ "pattern": "\\buse[A-Z]\\w*\\(", "why": "a page's state lives in LivePage" }]
     },
     {
-      "file": "apps/web/src/client/pages/computer/Computer.tsx",
+      "file": "apps/web/src/plugins/computer/web/Computer.tsx",
       "role": "the shared LivePage on the computer's surface (5.5)",
       "require": [{ "pattern": "<LivePage\\b", "why": "the page renders LivePage" }],
       "forbid": [{ "pattern": "\\buse[A-Z]\\w*\\(", "why": "a page's state lives in LivePage" }]

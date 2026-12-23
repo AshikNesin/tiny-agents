@@ -1,10 +1,10 @@
 import { lazy } from "react";
 import { Globe } from "lucide-react";
 import { defineWebPlugin } from "@tiny-agents/plugin/web";
-import { Nav, Pages } from "../../lib/web-slots";
+import { Nav, Pages } from "../../client/lib/web-slots";
 
 const BrowserPage = lazy(() =>
-  import("./index").then((module) => ({ default: module.BrowserPage })),
+  import("./web/Browser").then((module) => ({ default: module.BrowserPage })),
 );
 
 export const browserWeb = defineWebPlugin({

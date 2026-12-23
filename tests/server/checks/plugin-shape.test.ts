@@ -40,6 +40,13 @@ function shapeProblems(sources: Sources): string[] {
         `${PLUGINS}/${folder}/ has neither plugin.ts nor web.tsx. A plugin folder holds a server half, a page half or both.`,
       );
     }
+    for (const index of ["index.ts", "index.tsx"]) {
+      if (has(`web/${index}`)) {
+        problems.push(
+          `${PLUGINS}/${folder}/web/${index} makes "./web" mean two files, since web.tsx sits beside it. Import the file by its own name and delete the index.`,
+        );
+      }
+    }
     const listed = (list: string, half: string) =>
       imports(list, sources[list] ?? "").includes(`${PLUGINS}/${folder}/${half}`);
     if (has("plugin.ts") && !listed(SERVER_LIST, "plugin")) {
@@ -148,6 +155,12 @@ describe("plugin folders", () => {
   it("refuse a folder with no half", () => {
     expect(shapeProblems({ [`${PLUGINS}/loose/helper.ts`]: "" })).toEqual([
       "apps/web/src/plugins/loose/ has neither plugin.ts nor web.tsx. A plugin folder holds a server half, a page half or both.",
+    ]);
+  });
+
+  it("refuse an index file inside a half", () => {
+    expect(shapeProblems({ ...notes, [`${PLUGINS}/notes/web/index.ts`]: "" })).toEqual([
+      'apps/web/src/plugins/notes/web/index.ts makes "./web" mean two files, since web.tsx sits beside it. Import the file by its own name and delete the index.',
     ]);
   });
 

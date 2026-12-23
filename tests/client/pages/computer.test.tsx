@@ -11,7 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
-import { ComputerPage } from "@/pages/computer";
+import { ComputerPage } from "../../../apps/web/src/plugins/computer/web/Computer";
 import type {
   Desktop,
   DesktopApps,

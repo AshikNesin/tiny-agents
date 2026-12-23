@@ -1,1 +1,0 @@
-export { ComputerPage } from "./Computer";

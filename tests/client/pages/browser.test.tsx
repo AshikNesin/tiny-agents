@@ -13,7 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
-import { BrowserPage } from "@/pages/browser";
+import { BrowserPage } from "../../../apps/web/src/plugins/browser/web/Browser";
 import type {
   DriverBody,
   LiveStarting,

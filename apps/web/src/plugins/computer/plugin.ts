@@ -1,15 +1,15 @@
 import { createComputerToolkit } from "@tiny-agents/agent";
 import { closeAllComputerSessions } from "@tiny-agents/sandbox/computer";
 import { definePlugin } from "@tiny-agents/plugin";
-import type { AppPlugin } from "../../plugins";
-import { app } from "../../app-root";
+import type { AppPlugin } from "../../server/plugins";
+import { app } from "../../server/app-root";
 import {
   computerProfileForConversation,
   computerSetupHint,
   getComputerSessions,
-} from "../bots/computer.sessions";
-import { createVaultBroker } from "../vault/vault.broker";
-import { attachComputerVnc } from "./computer.vnc";
+} from "../../server/api/bots/computer.sessions";
+import { createVaultBroker } from "../../server/api/vault/vault.broker";
+import { attachComputerVnc } from "./server/computer.vnc";
 
 export const computerPlugin: AppPlugin = definePlugin({
   id: "computer",

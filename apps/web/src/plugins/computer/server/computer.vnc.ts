@@ -1,5 +1,5 @@
-import { getComputerSessions } from "../bots/computer.sessions";
-import { createLiveVnc } from "./desktop.vnc";
+import { getComputerSessions } from "../../../server/api/bots/computer.sessions";
+import { createLiveVnc } from "../../../server/api/live/desktop.vnc";
 
 interface BotTicket {
   userId: number;

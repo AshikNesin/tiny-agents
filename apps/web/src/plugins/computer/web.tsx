@@ -1,10 +1,10 @@
 import { lazy } from "react";
 import { Monitor } from "lucide-react";
 import { defineWebPlugin } from "@tiny-agents/plugin/web";
-import { Nav, Pages } from "../../lib/web-slots";
+import { Nav, Pages } from "../../client/lib/web-slots";
 
 const ComputerPage = lazy(() =>
-  import("./index").then((module) => ({ default: module.ComputerPage })),
+  import("./web/Computer").then((module) => ({ default: module.ComputerPage })),
 );
 
 export const computerWeb = defineWebPlugin({

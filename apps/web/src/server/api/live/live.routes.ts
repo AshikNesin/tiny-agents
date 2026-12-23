@@ -9,9 +9,12 @@ import {
 } from "../bots/browser.sessions";
 import { featureOn } from "../options/features";
 import { SHARED_BROWSER_PROFILE } from "../bots/browser.targets";
-import { issueBrowserPageVncTicket, issueVncTicket } from "./browser.vnc";
+import { issueBrowserPageVncTicket, issueVncTicket } from "../../../plugins/browser/server/public";
 import { computerSetupHint, getComputerSessions } from "../bots/computer.sessions";
-import { issueComputerVncTicket, issueDesktopVncTicket } from "./computer.vnc";
+import {
+  issueComputerVncTicket,
+  issueDesktopVncTicket,
+} from "../../../plugins/computer/server/public";
 import { listProfiles } from "./profiles";
 import { liveRouter, OWNER_TAB, type LiveAddress, type LiveSurface } from "./live.router";
 import {

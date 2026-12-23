@@ -21,13 +21,15 @@ the rules on raw outbound requests (R28), module state (R12) and env reads
 
 **A plugin lives in `apps/web/src/plugins/<id>/`.**
 
-| Path          | Holds                                                     |
-| ------------- | --------------------------------------------------------- |
-| `plugin.ts`   | the server half (`definePlugin`)                          |
-| `server/`     | everything only the server half uses                      |
-| `web.tsx`     | the page half (`defineWebPlugin`)                         |
-| `web/`        | everything only the page half uses                        |
-| `contract.ts` | what both halves, and code outside the folder, may import |
+| Path               | Holds                                                     |
+| ------------------ | --------------------------------------------------------- |
+| `plugin.ts`        | the server half (`definePlugin`)                          |
+| `server/`          | everything only the server half uses                      |
+| `web.tsx`          | the page half (`defineWebPlugin`)                         |
+| `web/`             | everything only the page half uses                        |
+| `contract.ts`      | types and endpoints, for both halves and for outside code |
+| `server/public.ts` | the server code that other server code may import         |
+| `web/public.ts`    | the page code that other page code may import             |
 
 A folder has a server half, a page half or both. The two lists stay where
 they are: `apps/web/src/server/plugins.ts` and `apps/web/src/client/plugins.ts`.
@@ -43,12 +45,24 @@ rules a second time from inside a plugin folder.
 **Three things the lint engine cannot say are held by a test.**
 `tests/server/checks/plugin-shape.test.ts` fails when a folder has no half,
 when a half is missing from its list, when a page half imports server code or
-a server half page code, and when code outside a folder imports anything but
-its `contract.ts`.
+a server half page code, when code outside a folder imports anything but one
+of its three doors, and when `web/index.ts` exists, since `./web` would then
+mean two files.
 
-Memory moved first, then the plugins nothing else imports: the sandbox and
-browser places, `cli` and `web`. A plugin whose files other code still
-imports moves once that import goes through its `contract.ts` or a slot.
+**A door is a list, not a place to write code.** `server/public.ts` and
+`web/public.ts` hold only `export { name } from "./file"` lines. The chat
+composer needs the list of skills and the chat pane needs the artifact panel,
+so the core does import these plugins. The door makes that visible: one file
+per half says everything the rest of the app uses from a plugin, and anything
+not listed can change freely. A door with many lines is a plugin the core
+knows too well, and each line is a candidate for a slot.
+
+**All twenty-four plugins moved.** Three things are not plugins and stayed in
+the core, because the core cannot run without them: the sandbox host with its
+place type and reader (`server/api/sandbox/`), the live router and VNC bridge
+(`server/api/live/`) and the live panels (`client/components/live/`). The
+`browser` and `computer` plugins shared the live folder and are now a folder
+each. `tasks` gained a page half, so `App.tsx` no longer names its pages.
 
 ## Alternatives that lost
 
@@ -59,6 +73,10 @@ imports moves once that import goes through its `contract.ts` or a slot.
 - **Turn each plugin into a workspace package.** The cleanest wall, and far
   too heavy: twenty-four `package.json` files, a build order, and every core
   import turned into a published door before the door is designed.
+- **A slot for every use.** The core would import no plugin at all, which is
+  where a plugin loaded at run time has to be. For the built-in ones it means
+  a new slot for each of some sixty imports before a single file can move. The
+  doors let the files move now and show which slots are worth adding.
 - **Write each rule twice by hand.** Works today and rots tomorrow: the next
   rule added for `server/` would skip plugin folders and nothing would fail.
 
@@ -72,5 +90,9 @@ imports moves once that import goes through its `contract.ts` or a slot.
   code gate instead, since nothing imports it.
 - A plugin's server half still imports core modules by relative path. Giving
   the core one import door is the next decision, not this one.
-- Until the rest move, both layouts exist. `*.plugin.ts` and `*.web.tsx` are
-  the old names of `plugin.ts` and `web.tsx`, and R27 covers both.
+- `scripts/old-modules.json` had two patterns that scanned only `client/`.
+  They now scan plugin folders too. A check that names a source root by path
+  has to name `apps/web/src/plugins` as well.
+- The core still imports plugins through their doors. Replacing those imports
+  with slots, one door line at a time, is what remains before a plugin can be
+  loaded at run time.
