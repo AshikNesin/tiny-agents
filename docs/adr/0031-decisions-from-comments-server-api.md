@@ -1,6 +1,8 @@
 # 0031 — Decisions recorded from code comments: server API
 
-- Status: accepted
+- Status: accepted; the "Routines run on one clock" section superseded, and the
+  "Unattended work runs in a fresh conversation of its own" section amended for
+  routines, by [0086](0086-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md)
 - Date: 2026-11-20
 
 ## Context
