@@ -3,8 +3,8 @@ import { Lock } from "lucide-react";
 import { EmptyState } from "@groot/ui/empty-state";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
-import { useCredentialRequest } from "../../queries/vault";
-import { CredentialRequestForm } from "../../components/vault/CredentialRequestForm";
+import { useCredentialRequest } from "./queries";
+import { CredentialRequestForm } from "./CredentialRequestForm";
 
 export function CredentialRequestSheet({ taskId }: { taskId: number }) {
   const navigate = useNavigate();

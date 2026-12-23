@@ -39,7 +39,7 @@
     "apps/web/src/core-plugins/tasks/web/TaskFacts.tsx": 6,
     "apps/web/src/core-plugins/tasks/web/Tasks.tsx": 1,
     "apps/web/src/core-plugins/terminal/web/TerminalView.tsx": 1,
-    "apps/web/src/client/pages/vault/VaultItemDetail.tsx": 2,
+    "apps/web/src/core-plugins/vault/web/VaultItemDetail.tsx": 2,
     "packages/jobs/src/client/components/JobActions.tsx": 1,
     "packages/jobs/src/client/components/JobsFilters.tsx": 2,
     "packages/jobs/src/client/components/JobsStats.tsx": 1,

@@ -1,4 +1,4 @@
-import { reply, routes } from "../routes";
+import { reply, routes } from "../../../server/api/routes";
 import { Boom } from "@groot/core/errors";
 import { authRateLimiter } from "@groot/core/middlewares/rate-limit.middleware";
 import * as passkeyService from "@groot/core/passkey/passkey.service";
@@ -9,8 +9,8 @@ import {
   parseStringParam,
   requireUser,
 } from "@groot/core/utils/controller.utils";
-import * as admin from "./vault.admin.service";
-import * as requests from "./vault.requests.service";
+import * as admin from "../../../server/api/vault/vault.admin.service";
+import * as requests from "../../../server/api/vault/vault.requests.service";
 import {
   createItemSchema,
   deleteQuerySchema,
@@ -20,17 +20,19 @@ import {
   stepUpSchema,
   submitCredentialsSchema,
   updateItemSchema,
-} from "./vault.schema";
-import { issueStepUp, assertStepUp, verifyPassword } from "./vault.stepup";
+} from "../../../server/api/vault/vault.schema";
+import { issueStepUp, assertStepUp, verifyPassword } from "../../../server/api/vault/vault.stepup";
 import { vaultEndpoints as E } from "../../../shared/api/vault";
 
-export const vaultNoStore: Middleware = async (c, next) => {
+const vaultNoStore: Middleware = async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");
   c.header("Pragma", "no-cache");
 };
 
 const router = routes();
+
+router.hono.use("/vault/*", vaultNoStore);
 
 const handleParam = (c: AppContext) =>
   parseStringParam(c.req.param("handle"), "handle").toLowerCase();

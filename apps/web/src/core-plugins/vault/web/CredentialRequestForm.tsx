@@ -5,9 +5,9 @@ import { Field } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import type { CredentialRequestView } from "../../../shared/api/vault";
-import { hostOf } from "../../lib/format";
-import { apiError } from "../../lib/vault-api";
-import { useVaultMutations } from "../../queries/vault";
+import { hostOf } from "../../../client/lib/format";
+import { apiError } from "../../../client/lib/vault-api";
+import { useVaultMutations } from "./queries";
 import { Switch } from "@groot/ui/switch";
 import { SecretInput } from "./SecretInput";
 

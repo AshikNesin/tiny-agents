@@ -44,7 +44,6 @@ const Storage = page(() => import("@groot/shell/pages/storage/Storage"), "Storag
 const Jobs = page(() => import("@groot/jobs/client"), "Jobs");
 const JobDetail = page(() => import("@groot/jobs/client"), "JobDetail");
 const SettingsPage = page(() => import("./pages/settings/SettingsPage"), "SettingsPage");
-const VaultPage = page(() => import("./pages/vault/Vault"), "VaultPage");
 const SETTINGS_NAV = {
   label: "Settings",
   icon: SettingsIcon,
@@ -150,10 +149,7 @@ export const appRoutes: RouteObject[] = [
                       { path: "/traces", element: <Navigate to="/tasks" replace /> },
                       { path: "/traces/:id", element: <Navigate to="/tasks" replace /> },
                       ...pluginRoutes(),
-                      { path: "/vault", element: <VaultPage /> },
-                      { path: "/vault/new/:kind", element: <VaultPage /> },
-                      { path: "/vault/items/:handle", element: <VaultPage /> },
-                      { path: "/vault/requests/:taskId", element: <VaultPage /> },
+
                       { path: "/storage", element: <Storage /> },
                       { path: "/jobs", element: <Jobs /> },
                       { path: "/jobs/:jobId", element: <JobDetail /> },

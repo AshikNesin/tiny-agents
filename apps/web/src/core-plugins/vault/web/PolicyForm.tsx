@@ -5,9 +5,9 @@ import { Input } from "@groot/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { Textarea } from "@groot/ui/textarea";
 import type { VaultApproval, VaultKind, VaultPolicy } from "../../../shared/api/vault";
-import { useBotsStore } from "../../store/bots";
+import { useBotsStore } from "../../../client/store/bots";
 import { Switch } from "@groot/ui/switch";
-import { EveryBotSwitch } from "../EveryBotSwitch";
+import { EveryBotSwitch } from "../../../client/components/EveryBotSwitch";
 
 const APPROVAL_LABEL: Record<VaultApproval, string> = {
   every_use: "Ask every time",

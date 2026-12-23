@@ -40,7 +40,11 @@
       "apps/web/src/core-plugins/connections/**",
       "apps/web/src/core-plugins/connections/web/connections-api.ts"
     ],
-    "vault": ["apps/web/src/server/api/vault/**", "apps/web/src/client/lib/vault-api.ts"],
+    "vault": [
+      "apps/web/src/server/api/vault/**",
+      "apps/web/src/core-plugins/vault/**",
+      "apps/web/src/client/lib/vault-api.ts"
+    ],
     "bots": ["apps/web/src/server/api/bots/**", "apps/web/src/client/lib/bots-api.ts"],
     "t3code": [
       "apps/web/src/core-plugins/t3code/**",

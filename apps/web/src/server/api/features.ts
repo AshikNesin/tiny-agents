@@ -9,7 +9,6 @@ import botsRoutes from "./bots/bots.routes";
 import liveRoutes from "./live/live.routes";
 import dictationRoutes from "./dictation/dictation.routes";
 import uploadsRoutes from "./uploads/uploads.routes";
-import vaultRoutes from "./vault/vault.routes";
 import modelsRoutes from "./models/models.routes";
 import peopleRoutes from "./people/people.routes";
 import updatesRoutes from "./system/updates.routes";
@@ -50,7 +49,6 @@ export const FEATURES: readonly Feature[] = [
   { name: "models", routes: modelsRoutes },
   { name: "updates", routes: updatesRoutes },
   { name: "backup", routes: backupRoutes },
-  { name: "vault", routes: vaultRoutes },
   { name: "jobs", routes: kitRoutes(jobRoutes, JOBS_ACCESS), at: "/jobs" },
   { name: "storage", routes: kitRoutes(storageRoutes, STORAGE_ACCESS), at: "/storage" },
   { name: "settings", routes: kitRoutes(appSettingsRoutes, SETTINGS_ACCESS), at: "/settings" },

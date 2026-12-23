@@ -6,7 +6,7 @@ import { Field } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
-import { MoreOptions } from "../../components/MoreOptions";
+import { MoreOptions } from "../../../client/components/MoreOptions";
 import type { ValueField, VaultKind, VaultPolicy } from "../../../shared/api/vault";
 import {
   apiError,
@@ -14,11 +14,11 @@ import {
   FIELDS_BY_KIND,
   KIND_LABEL,
   SECRET_FIELDS,
-} from "../../lib/vault-api";
-import { useVaultMutations } from "../../queries/vault";
-import { submitOnModEnter } from "../../lib/form-keys";
-import { defaultPolicy, PolicyForm, suggestHandle } from "../../components/vault/PolicyForm";
-import { SecretInput } from "../../components/vault/SecretInput";
+} from "../../../client/lib/vault-api";
+import { useVaultMutations } from "./queries";
+import { submitOnModEnter } from "../../../client/lib/form-keys";
+import { defaultPolicy, PolicyForm, suggestHandle } from "./PolicyForm";
+import { SecretInput } from "./SecretInput";
 import { KIND_DEFAULT_TOOLS } from "../../../shared/vault-kinds";
 
 const AUTOCOMPLETE: Partial<Record<ValueField, string>> = {

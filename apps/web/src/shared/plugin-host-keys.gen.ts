@@ -9,6 +9,7 @@ export const PAGE_HOST_KEYS = [
   "@groot/ui/alert",
   "@groot/ui/button",
   "@groot/ui/card",
+  "@groot/ui/checkbox",
   "@groot/ui/dialog",
   "@groot/ui/dropdown-menu",
   "@groot/ui/empty-state",
@@ -41,6 +42,7 @@ export const PAGE_HOST_KEYS = [
   "~/client/components/ChatSessionTranscript",
   "~/client/components/CopyButton",
   "~/client/components/DefaultBotMark",
+  "~/client/components/EveryBotSwitch",
   "~/client/components/LeaveGuard",
   "~/client/components/MachineStatusBadge",
   "~/client/components/MentionAutocomplete",
@@ -114,4 +116,5 @@ export const PAGE_HOST_KEYS = [
   "~/shared/routines-schedule",
   "~/shared/task-protocol",
   "~/shared/task-state",
+  "~/shared/vault-kinds",
 ] as const;

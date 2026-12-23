@@ -243,7 +243,7 @@ export default defineConfig({
           "apps/web/src/client/components/chat-message/ToolRow.tsx",
           "packages/ui/vendor/fluid/ask-user-questions.tsx",
           "apps/web/src/client/components/ui/code-block.tsx",
-          "apps/web/src/client/components/vault/PolicyForm.tsx",
+          "apps/web/src/core-plugins/vault/web/PolicyForm.tsx",
           "apps/web/src/core-plugins/skills/web/Skills.tsx",
           "apps/web/src/core-plugins/terminal/web/TerminalView.tsx",
           "packages/shell/src/pages/settings/SettingsSearch.tsx",

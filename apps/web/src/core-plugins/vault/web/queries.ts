@@ -5,9 +5,13 @@ import type {
   VaultItemCreateBody,
   VaultItemUpdateBody,
   VaultLinkBody,
-} from "../../shared/api/vault";
-import { vaultApi } from "../lib/vault-api";
-import { RESOURCE_MUTATION, useResource, useSecretMutation } from "./resource";
+} from "../../../shared/api/vault";
+import { vaultApi } from "../../../client/lib/vault-api";
+import {
+  RESOURCE_MUTATION,
+  useResource,
+  useSecretMutation,
+} from "../../../client/queries/resource";
 
 export function useVaultOverview() {
   const force = useRef(false);

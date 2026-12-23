@@ -26,14 +26,14 @@ import {
   FIELDS_BY_KIND,
   KIND_LABEL,
   SECRET_FIELDS,
-} from "../../lib/vault-api";
-import { useVaultItem, useVaultMutations, useVaultReveal } from "../../queries/vault";
-import { PolicyForm } from "../../components/vault/PolicyForm";
-import { LeaveGuard } from "../../components/LeaveGuard";
-import { useStepUp } from "../../components/vault/StepUp";
-import { ignoreClipboardRefusal } from "../../lib/clipboard";
+} from "../../../client/lib/vault-api";
+import { useVaultItem, useVaultMutations, useVaultReveal } from "./queries";
+import { PolicyForm } from "./PolicyForm";
+import { LeaveGuard } from "../../../client/components/LeaveGuard";
+import { useStepUp } from "../../../client/components/vault/StepUp";
+import { ignoreClipboardRefusal } from "../../../client/lib/clipboard";
 import { Switch } from "@groot/ui/switch";
-import { rowsClass } from "../../components/library";
+import { rowsClass } from "../../../client/components/library";
 import { ValueFieldInput } from "./NewVaultItem";
 
 const SHOW_MS = 30_000;

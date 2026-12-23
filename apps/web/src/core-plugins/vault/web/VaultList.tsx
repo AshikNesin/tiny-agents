@@ -30,12 +30,12 @@ import type {
   VaultKind,
   VaultPolicy,
 } from "../../../shared/api/vault";
-import { apiError, BACKEND_LABEL, KIND_LABEL } from "../../lib/vault-api";
-import { useVaultMutations, useVaultOverview } from "../../queries/vault";
-import { defaultPolicy, PolicyForm, suggestHandle } from "../../components/vault/PolicyForm";
-import { useStepUp } from "../../components/vault/StepUp";
-import { StatusDot, rowClass, rowsClass } from "../../components/library";
-import { SettingsLinkedText } from "../../components/SettingsLinkedText";
+import { apiError, BACKEND_LABEL, KIND_LABEL } from "../../../client/lib/vault-api";
+import { useVaultMutations, useVaultOverview } from "./queries";
+import { defaultPolicy, PolicyForm, suggestHandle } from "./PolicyForm";
+import { useStepUp } from "../../../client/components/vault/StepUp";
+import { StatusDot, rowClass, rowsClass } from "../../../client/components/library";
+import { SettingsLinkedText } from "../../../client/components/SettingsLinkedText";
 
 const SECTIONS: { kind: VaultKind; title: string }[] = [
   { kind: "login", title: "Logins" },

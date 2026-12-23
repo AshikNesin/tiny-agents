@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { KeyRound, House } from "lucide-react";
+import { House } from "lucide-react";
 import { isGuestPage } from "../../../shared/guest-access";
 import type { FeatureName, Features } from "../../../shared/api/options";
 import type { WebPlugin } from "@tiny-agents/plugin/web";
@@ -15,13 +15,6 @@ export interface AppNavItem {
 }
 
 const HOME_NAV: AppNavItem = { label: "Home", icon: House, to: "/tasks" };
-
-const VAULT_NAV: AppNavItem = {
-  label: "Vault",
-  icon: KeyRound,
-  to: "/vault",
-  keywords: ["api key", "secret", "password", "login", "credential", "token"],
-};
 
 function given(group: NavGroup, list?: readonly WebPlugin[]): AppNavItem[] {
   return webGifts(Nav, list)
@@ -47,11 +40,7 @@ export function toolNav(list?: readonly WebPlugin[]): AppNavItem[] {
 }
 
 export function libraryNav(list?: readonly WebPlugin[]): AppNavItem[] {
-  const links = latestPerAddress([VAULT_NAV, ...given("library", list)]);
-  return [
-    ...links.filter((item) => item.to !== VAULT_NAV.to),
-    ...links.filter((item) => item.to === VAULT_NAV.to),
-  ];
+  return latestPerAddress(given("library", list));
 }
 
 export function appNav(list?: readonly WebPlugin[]): AppNavItem[] {

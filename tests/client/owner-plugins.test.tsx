@@ -350,17 +350,17 @@ describe("an owner plugin's page half", () => {
       });
       render(<Shell load={load} />);
       expect(screen.getByText("Reading page")).toBeTruthy();
-      expect(screen.getByRole("navigation").textContent).toBe("Reading, Vault");
+      expect(screen.getByRole("navigation").textContent).toBe("Reading");
 
       pages = [{ id: "reading", hash: "b".repeat(64) }];
       await vi.advanceTimersByTimeAsync(5_100);
       expect(await screen.findByText("Library page")).toBeTruthy();
-      expect(screen.getByRole("navigation").textContent).toBe("Library, Vault");
+      expect(screen.getByRole("navigation").textContent).toBe("Library");
 
       pages = [];
       await vi.advanceTimersByTimeAsync(5_100);
       expect(await screen.findByText("Home")).toBeTruthy();
-      expect(screen.getByRole("navigation").textContent).toBe("Vault");
+      expect(screen.getByRole("navigation").textContent).toBe("");
     } finally {
       vi.useRealTimers();
     }
