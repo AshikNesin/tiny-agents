@@ -44,8 +44,8 @@
   },
   "include": [
     "apps/web/src/server/**/*",
-    "apps/web/src/plugins/*/plugin.ts",
-    "apps/web/src/plugins/*/server/**/*",
+    "apps/web/src/core-plugins/*/plugin.ts",
+    "apps/web/src/core-plugins/*/server/**/*",
     "packages/core/src/**/*",
     "packages/jobs/src/server/**/*",
     "packages/agent/src/**/*",

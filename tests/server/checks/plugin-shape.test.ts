@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 const SRC = "apps/web/src";
-const PLUGINS = `${SRC}/plugins`;
+const PLUGINS = `${SRC}/core-plugins`;
 const SERVER_LIST = `${SRC}/server/plugins.ts`;
 const WEB_LIST = `${SRC}/client/plugins.ts`;
 
@@ -117,8 +117,8 @@ function readSources(): Sources {
 }
 
 const lists: Sources = {
-  [SERVER_LIST]: 'import { notesPlugin } from "../plugins/notes/plugin";\n',
-  [WEB_LIST]: 'import { notesWeb } from "../plugins/notes/web";\n',
+  [SERVER_LIST]: 'import { notesPlugin } from "../core-plugins/notes/plugin";\n',
+  [WEB_LIST]: 'import { notesWeb } from "../core-plugins/notes/web";\n',
 };
 
 const notes: Sources = {
@@ -145,22 +145,22 @@ describe("plugin folders", () => {
 
   it("refuse a half that its list leaves out", () => {
     expect(shapeProblems({ ...notes, [WEB_LIST]: "" })).toEqual([
-      "apps/web/src/plugins/notes/web.tsx is not in apps/web/src/client/plugins.ts. Import it there and add it to the list.",
+      "apps/web/src/core-plugins/notes/web.tsx is not in apps/web/src/client/plugins.ts. Import it there and add it to the list.",
     ]);
     expect(shapeProblems({ ...notes, [SERVER_LIST]: "" })).toEqual([
-      "apps/web/src/plugins/notes/plugin.ts is not in apps/web/src/server/plugins.ts. Import it there and add it to the list.",
+      "apps/web/src/core-plugins/notes/plugin.ts is not in apps/web/src/server/plugins.ts. Import it there and add it to the list.",
     ]);
   });
 
   it("refuse a folder with no half", () => {
     expect(shapeProblems({ [`${PLUGINS}/loose/helper.ts`]: "" })).toEqual([
-      "apps/web/src/plugins/loose/ has neither plugin.ts nor web.tsx. A plugin folder holds a server half, a page half or both.",
+      "apps/web/src/core-plugins/loose/ has neither plugin.ts nor web.tsx. A plugin folder holds a server half, a page half or both.",
     ]);
   });
 
   it("refuse an index file inside a half", () => {
     expect(shapeProblems({ ...notes, [`${PLUGINS}/notes/web/index.ts`]: "" })).toEqual([
-      'apps/web/src/plugins/notes/web/index.ts makes "./web" mean two files, since web.tsx sits beside it. Import the file by its own name and delete the index.',
+      'apps/web/src/core-plugins/notes/web/index.ts makes "./web" mean two files, since web.tsx sits beside it. Import the file by its own name and delete the index.',
     ]);
   });
 
@@ -170,7 +170,7 @@ describe("plugin folders", () => {
       [`${PLUGINS}/notes/web/NotesPage.tsx`]: 'import { store } from "../server/notes.routes";\n',
     };
     expect(shapeProblems(leaky)).toEqual([
-      "apps/web/src/plugins/notes/web/NotesPage.tsx imports apps/web/src/plugins/notes/server/notes.routes, which is server code. A page half runs in the browser: share types through contract.ts and call the server through its endpoints.",
+      "apps/web/src/core-plugins/notes/web/NotesPage.tsx imports apps/web/src/core-plugins/notes/server/notes.routes, which is server code. A page half runs in the browser: share types through contract.ts and call the server through its endpoints.",
     ]);
   });
 
@@ -180,7 +180,7 @@ describe("plugin folders", () => {
       [`${PLUGINS}/notes/plugin.ts`]: 'import { toast } from "../../client/lib/errors";\n',
     };
     expect(shapeProblems(leaky)).toEqual([
-      "apps/web/src/plugins/notes/plugin.ts imports apps/web/src/client/lib/errors, which is page code. A server half does not load React components: share types through contract.ts.",
+      "apps/web/src/core-plugins/notes/plugin.ts imports apps/web/src/client/lib/errors, which is page code. A server half does not load React components: share types through contract.ts.",
     ]);
   });
 
@@ -191,33 +191,33 @@ describe("plugin folders", () => {
       shapeProblems({
         ...notes,
         [core]:
-          'import type { Note } from "../../../plugins/notes/contract";\nimport { store } from "../../../plugins/notes/server/public";\n',
-        [page]: 'import { NotesPanel } from "../../plugins/notes/web/public";\n',
+          'import type { Note } from "../../../core-plugins/notes/contract";\nimport { store } from "../../../core-plugins/notes/server/public";\n',
+        [page]: 'import { NotesPanel } from "../../core-plugins/notes/web/public";\n',
       }),
     ).toEqual([]);
     expect(
       shapeProblems({
         ...notes,
-        [core]: 'import { store } from "../../../plugins/notes/server/notes.routes";\n',
+        [core]: 'import { store } from "../../../core-plugins/notes/server/notes.routes";\n',
       }),
     ).toEqual([
-      "apps/web/src/server/api/bots/bots.runtime.ts imports apps/web/src/plugins/notes/server/notes.routes. Outside its folder, the notes plugin is used only through its doors: contract.ts for types and endpoints, server/public.ts for server code and web/public.ts for page code. Export it from the door, or reach it through a slot.",
+      "apps/web/src/server/api/bots/bots.runtime.ts imports apps/web/src/core-plugins/notes/server/notes.routes. Outside its folder, the notes plugin is used only through its doors: contract.ts for types and endpoints, server/public.ts for server code and web/public.ts for page code. Export it from the door, or reach it through a slot.",
     ]);
     expect(
       shapeProblems({
         ...notes,
-        [page]: 'import { store } from "../../plugins/notes/server/public";\n',
+        [page]: 'import { store } from "../../core-plugins/notes/server/public";\n',
       }),
     ).toEqual([
-      "apps/web/src/client/components/ChatPane.tsx imports apps/web/src/plugins/notes/server/public, which is server code. Page code uses a plugin through its contract.ts and web/public.ts.",
+      "apps/web/src/client/components/ChatPane.tsx imports apps/web/src/core-plugins/notes/server/public, which is server code. Page code uses a plugin through its contract.ts and web/public.ts.",
     ]);
     expect(
       shapeProblems({
         ...notes,
-        [core]: 'import { NotesPanel } from "../../../plugins/notes/web/public";\n',
+        [core]: 'import { NotesPanel } from "../../../core-plugins/notes/web/public";\n',
       }),
     ).toEqual([
-      "apps/web/src/server/api/bots/bots.runtime.ts imports apps/web/src/plugins/notes/web/public, which is page code. Server code uses a plugin through its contract.ts and server/public.ts.",
+      "apps/web/src/server/api/bots/bots.runtime.ts imports apps/web/src/core-plugins/notes/web/public, which is page code. Server code uses a plugin through its contract.ts and server/public.ts.",
     ]);
   });
 });

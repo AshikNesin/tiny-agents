@@ -4,11 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
-import { ConnectionToolDetail } from "../../../apps/web/src/plugins/connections/web/ConnectionToolDetail";
+import { ConnectionToolDetail } from "../../../apps/web/src/core-plugins/connections/web/ConnectionToolDetail";
 import type {
   ConnectionToolDetail as ToolDetail,
   ToolCallResult,
-} from "../../../apps/web/src/plugins/connections/contract";
+} from "../../../apps/web/src/core-plugins/connections/contract";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 

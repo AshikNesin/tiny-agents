@@ -16,16 +16,16 @@ import { coreOptionDef, saveSetting } from "../../../apps/web/src/server/api/opt
 import {
   codeStore,
   viewHandoff,
-} from "../../../apps/web/src/plugins/t3code/server/handoffs.service";
+} from "../../../apps/web/src/core-plugins/t3code/server/handoffs.service";
 import {
   deliverHandoffReply,
   startHandoffWatch,
   type HandoffWatch,
   type WatchDeps,
-} from "../../../apps/web/src/plugins/t3code/server/handoffs.watch";
-import { requireTask } from "../../../apps/web/src/plugins/tasks/server/tasks.service";
-import { viewTask } from "../../../apps/web/src/plugins/tasks/server/tasks.view";
-import type { CodeHandoffData } from "../../../apps/web/src/plugins/t3code/contract";
+} from "../../../apps/web/src/core-plugins/t3code/server/handoffs.watch";
+import { requireTask } from "../../../apps/web/src/core-plugins/tasks/server/tasks.service";
+import { viewTask } from "../../../apps/web/src/core-plugins/tasks/server/tasks.view";
+import type { CodeHandoffData } from "../../../apps/web/src/core-plugins/t3code/contract";
 import { api, createTestApp } from "../helpers";
 import {
   authToken,

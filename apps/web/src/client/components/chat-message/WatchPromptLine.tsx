@@ -1,5 +1,5 @@
 import { Eye } from "lucide-react";
-import type { WatchPrompt } from "../../../plugins/tasks/contract";
+import type { WatchPrompt } from "../../../core-plugins/tasks/contract";
 import { Message } from "../ui/message";
 
 export function WatchPromptLine({ watch }: { watch: WatchPrompt }) {

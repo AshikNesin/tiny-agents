@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
-import type { Problem, SelfHeal } from "../../../apps/web/src/plugins/self-heal/contract";
+import type { Problem, SelfHeal } from "../../../apps/web/src/core-plugins/self-heal/contract";
 import { fakeApi } from "../fakes/api";
 import { signedInAs } from "../fakes/viewer";
 import { AppQueryProvider } from "../query-provider";

@@ -7,9 +7,9 @@ import { EmptyState } from "@groot/ui/empty-state";
 import { cn } from "@groot/ui/lib/utils";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { useConfirm } from "@groot/ui/primitives";
-import type { CopiedLogin } from "../../plugins/own-chrome/contract";
+import type { CopiedLogin } from "../../core-plugins/own-chrome/contract";
 import { errorMessage } from "../lib/errors";
-import { ownChromeApi } from "../../plugins/own-chrome/web/public";
+import { ownChromeApi } from "../../core-plugins/own-chrome/web/public";
 import { useResource } from "../queries/resource";
 import { SETTINGS_ROW, SettingsGroup } from "./SettingsRows";
 

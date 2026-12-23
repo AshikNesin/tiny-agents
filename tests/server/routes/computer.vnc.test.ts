@@ -7,7 +7,7 @@ import {
   issueComputerVncTicket,
   issueDesktopVncTicket,
   resetComputerVncTicketsForTests,
-} from "../../../apps/web/src/plugins/computer/server/computer.vnc";
+} from "../../../apps/web/src/core-plugins/computer/server/computer.vnc";
 import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
 import {
   createComputerSessions,

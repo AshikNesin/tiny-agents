@@ -27,16 +27,16 @@ import { coreOptionDef, saveSetting } from "../../../apps/web/src/server/api/opt
 import {
   codeStore,
   viewHandoff,
-} from "../../../apps/web/src/plugins/t3code/server/handoffs.service";
+} from "../../../apps/web/src/core-plugins/t3code/server/handoffs.service";
 import {
   startSandboxWorker,
   type SandboxWorker,
-} from "../../../apps/web/src/plugins/t3code/server/handoffs.sandbox";
+} from "../../../apps/web/src/core-plugins/t3code/server/handoffs.sandbox";
 import {
   deliverHandoffReply,
   startHandoffWatch,
   type HandoffWatch,
-} from "../../../apps/web/src/plugins/t3code/server/handoffs.watch";
+} from "../../../apps/web/src/core-plugins/t3code/server/handoffs.watch";
 import {
   closeAppRuntime,
   openAppRuntime,

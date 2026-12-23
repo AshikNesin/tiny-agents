@@ -1,7 +1,7 @@
 import { Boom } from "@groot/core/errors";
 import { mcpToolName, type ToolPermission } from "@tiny-agents/agent";
 import type { ToolChoice } from "../../../shared/api/bots";
-import type { ConnectionManager } from "../../../plugins/connections/server/public";
+import type { ConnectionManager } from "../../../core-plugins/connections/server/public";
 import { connectionPick, TOOL_PICK } from "../../../shared/tool-picks";
 import { connectionTools, type CachedTool, type ConnectionToolColumns } from "./bot-toolkits";
 

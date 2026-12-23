@@ -5,8 +5,8 @@ import { db, routineRuns, routines } from "../../../apps/web/src/server/db";
 import {
   insertRun,
   runRequestId,
-} from "../../../apps/web/src/plugins/routines/server/routines.runs";
-import * as routinesService from "../../../apps/web/src/plugins/routines/server/routines.service";
+} from "../../../apps/web/src/core-plugins/routines/server/routines.runs";
+import * as routinesService from "../../../apps/web/src/core-plugins/routines/server/routines.service";
 import {
   onBotChatEvent,
   type BotChatEvent,

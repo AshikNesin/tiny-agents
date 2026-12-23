@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   createConnectionAuth,
   type AuthPopup,
-} from "../../../apps/web/src/plugins/connections/web/connection-auth";
+} from "../../../apps/web/src/core-plugins/connections/web/connection-auth";
 
 function fakePorts(options: { blocked?: boolean } = {}) {
   const popups: (AuthPopup & { url?: string; closed: boolean })[] = [];

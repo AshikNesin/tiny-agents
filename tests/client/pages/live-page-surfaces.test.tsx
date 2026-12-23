@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { GrootUIProvider } from "@groot/ui";
-import { BrowserPage } from "../../../apps/web/src/plugins/browser/web/Browser";
-import { ComputerPage } from "../../../apps/web/src/plugins/computer/web/Computer";
+import { BrowserPage } from "../../../apps/web/src/core-plugins/browser/web/Browser";
+import { ComputerPage } from "../../../apps/web/src/core-plugins/computer/web/Computer";
 import type {
   Desktop,
   DesktopApps,

@@ -9,7 +9,7 @@ import {
   type ToolImage,
 } from "@tiny-agents/agent";
 import { db, botChats } from "../../db";
-import { chatCards } from "../../../plugins/routines/server/public";
+import { chatCards } from "../../../core-plugins/routines/server/public";
 import { firstMessageTitle, titlePastChat } from "./chats.title";
 import { publishBotChatEvent } from "./bots.events";
 import type { ChatHistoryDTO } from "./bots.schema";

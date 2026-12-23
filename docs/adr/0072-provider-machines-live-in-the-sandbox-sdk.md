@@ -25,7 +25,7 @@ fields and plugin registration are.
   `@tiny-agents/sandbox-sdk/instabox`. Another project uses it with
   `createSandbox(instaboxMachine(...))` and installs nothing else.
 - **A provider's app glue is a plugin folder in the app**, as the MicroVM's
-  already was: `apps/web/src/plugins/instabox-sandbox/` holds its place
+  already was: `apps/web/src/core-plugins/instabox-sandbox/` holds its place
   (Settings fields, note, `target()`) and its plugin. `packages/instabox` is
   gone.
 - **Everything else in ADR 0071 stands.** The core knows no provider; a place

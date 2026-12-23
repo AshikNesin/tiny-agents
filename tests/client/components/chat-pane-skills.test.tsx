@@ -9,7 +9,7 @@ import { BrowserRouter } from "react-router-dom";
 import { ChatPane } from "@/components/ChatPane";
 import type { ToolChoice } from "../../../apps/web/src/shared/api/bots";
 import type { Bot, SendMessageBody } from "../../../apps/web/src/shared/api/bots";
-import type { Skill } from "../../../apps/web/src/plugins/skills/contract";
+import type { Skill } from "../../../apps/web/src/core-plugins/skills/contract";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";

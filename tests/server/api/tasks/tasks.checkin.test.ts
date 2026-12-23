@@ -7,8 +7,8 @@ import {
   checkIn,
   tickCheckins,
   tickMorning,
-} from "../../../../apps/web/src/plugins/tasks/server/tasks.checkin";
-import { tasksHost } from "../../../../apps/web/src/plugins/tasks/server/tasks.host";
+} from "../../../../apps/web/src/core-plugins/tasks/server/tasks.checkin";
+import { tasksHost } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.host";
 import {
   checkinDue,
   latestSlot,
@@ -22,7 +22,7 @@ import type {
   Task,
   TaskHandOver,
   TaskThread,
-} from "../../../../apps/web/src/plugins/tasks/contract";
+} from "../../../../apps/web/src/core-plugins/tasks/contract";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,

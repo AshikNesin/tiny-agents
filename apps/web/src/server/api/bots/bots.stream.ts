@@ -1,7 +1,7 @@
 import { CHAT_WINDOW, type AgentRuntime } from "@tiny-agents/agent";
 import { logger } from "@groot/core/logger";
 import type { BotStreamEvent } from "../../../shared/bot-stream";
-import { chatCards } from "../../../plugins/routines/server/public";
+import { chatCards } from "../../../core-plugins/routines/server/public";
 import { onBotChatEvent } from "./bots.events";
 import { getAgentRuntime } from "./bots.runtime";
 import { watchBot } from "./bots.viewers";

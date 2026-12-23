@@ -7,7 +7,7 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { GrootUIProvider } from "@groot/ui/provider";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { AppShell } from "@/components/shell/AppShell";
-import { PastChatPane } from "../../../../apps/web/src/plugins/past-chats/web/PastChatPane";
+import { PastChatPane } from "../../../../apps/web/src/core-plugins/past-chats/web/PastChatPane";
 import { useBotsStore } from "@/store/bots";
 import type {
   Bot,

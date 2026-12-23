@@ -29,7 +29,7 @@ import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bo
 import { holdLiveAccess } from "../../../apps/web/src/server/api/people/live-access";
 import { app as appRoot } from "../../../apps/web/src/server/app-root";
 import { botChannel } from "../../../apps/web/src/server/api/bots/bots.channel";
-import { startSandboxWorker } from "../../../apps/web/src/plugins/t3code/server/handoffs.sandbox";
+import { startSandboxWorker } from "../../../apps/web/src/core-plugins/t3code/server/handoffs.sandbox";
 import { fakeGitHub } from "../t3code/fake-github";
 import { fakeSandbox } from "../t3code/fake-sandbox";
 import {

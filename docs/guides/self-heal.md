@@ -33,5 +33,5 @@ Self-heal needs a build name to know that a fix is live (see
 [Sentry source maps](sentry-source-maps.md)). It reads pull requests with `gh`
 in the sandbox, as other coding work does.
 
-The code is in `apps/web/src/plugins/self-heal/`; the decision is
+The code is in `apps/web/src/core-plugins/self-heal/`; the decision is
 [ADR 0119](../adr/0119-self-heal.md).

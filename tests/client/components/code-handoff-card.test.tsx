@@ -7,7 +7,7 @@
 import React from "react";
 import { act, render as renderBare, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { CodeHandoffCard } from "../../../apps/web/src/plugins/t3code/web/CodeHandoffCard";
+import { CodeHandoffCard } from "../../../apps/web/src/core-plugins/t3code/web/CodeHandoffCard";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { handoff, pull } from "../fakes/handoff";
 import { AppQueryProvider } from "../query-provider";

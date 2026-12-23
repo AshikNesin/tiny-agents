@@ -13,7 +13,7 @@ const BOTS = "apps/web/src/server/api/bots/bots.routes.ts";
 const CLIENT = "apps/web/src/client/lib/bots-api.ts";
 
 const listed = (unconverted: Endpoints["unconverted"]): Endpoints => ({
-  converted: { routines: ["apps/web/src/plugins/routines/**"] },
+  converted: { routines: ["apps/web/src/core-plugins/routines/**"] },
   unconverted,
 });
 

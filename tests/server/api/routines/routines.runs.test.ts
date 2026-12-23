@@ -2,14 +2,14 @@ import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import { db, routineRuns, routines } from "../../../../apps/web/src/server/db";
-import * as service from "../../../../apps/web/src/plugins/routines/server/routines.service";
+import * as service from "../../../../apps/web/src/core-plugins/routines/server/routines.service";
 import {
   routinesHost,
   tickRoutines,
-} from "../../../../apps/web/src/plugins/routines/server/routines.tick";
-import type { CheckFetch } from "../../../../apps/web/src/plugins/routines/server/routines.check";
-import { listTasks } from "../../../../apps/web/src/plugins/tasks/server/tasks.service";
-import { viewTasks } from "../../../../apps/web/src/plugins/tasks/server/tasks.view";
+} from "../../../../apps/web/src/core-plugins/routines/server/routines.tick";
+import type { CheckFetch } from "../../../../apps/web/src/core-plugins/routines/server/routines.check";
+import { listTasks } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.service";
+import { viewTasks } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.view";
 import {
   closeAppRuntime,
   openAppRuntime,

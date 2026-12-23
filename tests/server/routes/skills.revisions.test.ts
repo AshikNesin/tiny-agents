@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { skillStore } from "../../../apps/web/src/plugins/skills/server/skills.store";
+import { skillStore } from "../../../apps/web/src/core-plugins/skills/server/skills.store";
 import { bots, db, skills } from "../../../apps/web/src/server/db";
 import { api, createTestApp } from "../helpers";
 import { authToken, seedBot } from "../fixtures";

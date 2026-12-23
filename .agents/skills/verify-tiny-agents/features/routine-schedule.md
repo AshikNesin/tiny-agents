@@ -38,7 +38,7 @@ Preconditions:
 
 - `Once` has minute resolution and the tick runs on the minute: a one-time slot 1–2 minutes ahead is the quickest scheduled fire the editor can create; the drive spends about 80–110 s waiting for it.
 - Without a check URL an interval is at least `MIN_INTERVAL_MINUTES` (`apps/web/src/shared/routines-schedule.ts`), so `Once` is the only clock a drive can wait for.
-- A slot later than its grace (`withinGrace`, `apps/web/src/plugins/routines/server/routines.schedule.ts`) is recorded `skipped`, not fired: a stopped instance does not catch up.
+- A slot later than its grace (`withinGrace`, `apps/web/src/core-plugins/routines/server/routines.schedule.ts`) is recorded `skipped`, not fired: a stopped instance does not catch up.
 - The card's switch sends `PATCH /routines/<id> { enabled }`, not `POST /pause|/resume`. The page uses `POST /resume` only through the `Resume` button, which appears only on a routine the app paused itself (`pausedReason`, after 3 troubled runs in a row). Driving that needs three failed runs, so the two endpoints are exercised through the API only.
 - Upcoming slots and run rows also mention the routine's name. Scope assertions to one card (anchored on its switch), or filter list items by name plus the status label.
 - With the faux model the run only echoes the labelled prompt. Anything a real model would do inside a routine (tools, vault, `NOTHING_NEW`, blocked runs) needs a real provider.

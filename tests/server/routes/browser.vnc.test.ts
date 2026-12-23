@@ -8,7 +8,7 @@ import {
   issueVncTicket,
   redeemVncTicket,
   resetVncTicketsForTests,
-} from "../../../apps/web/src/plugins/browser/server/browser.vnc";
+} from "../../../apps/web/src/core-plugins/browser/server/browser.vnc";
 import {
   createBrowserSessions,
   type BrowserSession,

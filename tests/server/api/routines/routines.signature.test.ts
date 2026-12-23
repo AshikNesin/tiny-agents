@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { signatureProblem } from "../../../../apps/web/src/plugins/routines/server/routines.signature";
+import { signatureProblem } from "../../../../apps/web/src/core-plugins/routines/server/routines.signature";
 
 const vector = {
   secret: "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",

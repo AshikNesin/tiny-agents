@@ -13,13 +13,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { ChatPane } from "@/components/ChatPane";
-import { useArtifactPanel } from "../../../apps/web/src/plugins/artifacts/web/store";
+import { useArtifactPanel } from "../../../apps/web/src/core-plugins/artifacts/web/store";
 import { useBotsStore } from "@/store/bots";
 import { chatSessions } from "@/store/chats";
 import type {
   ArtifactDetail,
   ArtifactVersion,
-} from "../../../apps/web/src/plugins/artifacts/contract";
+} from "../../../apps/web/src/core-plugins/artifacts/contract";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import type { ChatMessage } from "@/lib/chat-types";
