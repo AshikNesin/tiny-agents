@@ -1,6 +1,6 @@
 import { eq, ne } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import { AgentRuntime } from "@tiny-agents/agent";
+import { AgentRuntime, type AttachmentRef } from "@tiny-agents/agent";
 import { db, bots, promptRevisions } from "../../db";
 import { reachBot, setBotReach } from "./bot-reach";
 import { assertBotNameFree, requireBot } from "./bots.identity";
@@ -17,7 +17,7 @@ import {
   type Bot,
 } from "./bots.conversation";
 import type { CreateBotDTO, UpdateBotDTO } from "./bots.schema";
-import { listBots as listBotEntries } from "./bots.list";
+import { previewText } from "./bots.list";
 import type { Viewer } from "../people/access";
 import { markGuestRead, setBotGuests } from "../people/people.service";
 
@@ -47,10 +47,6 @@ export type BotAgentRuntime = Pick<
 
 function runtime(): BotAgentRuntime {
   return getAgentRuntime();
-}
-
-export async function listBots(rt: BotAgentRuntime = runtime(), viewer: Viewer) {
-  return listBotEntries(rt, viewer);
 }
 
 export async function getBot(id: string): Promise<Bot> {
@@ -199,4 +195,11 @@ export async function markRead(id: string, viewer: Viewer) {
   if (viewer.kind === "guest") await markGuestRead(id, viewer.userId);
   else await updateBotRow(id, { lastReadAt: new Date() });
   return getBot(id);
+}
+
+export async function touchBot(id: string, text: string, attachments?: AttachmentRef[]) {
+  await updateBotRow(id, {
+    lastActivityAt: new Date(),
+    lastMessagePreview: previewText(text, attachments),
+  });
 }

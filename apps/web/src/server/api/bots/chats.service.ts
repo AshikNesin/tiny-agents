@@ -10,13 +10,13 @@ import {
 import { db, botChats, bots } from "../../db";
 import { getAgentRuntime } from "./bots.runtime";
 import {
+  conversationRef,
   findBotRow,
   startBotConversation,
   submitToBot,
   reconcileBotConversation,
 } from "./bots.conversation";
 import { openBotChat, type ApprovalChoice } from "./bots.chat";
-import { conversationRef } from "./bots.conversation";
 import type { ChatHistoryDTO } from "./bots.schema";
 import { findPastChat, leaveChat } from "./chats.history";
 import { deliverMentions, type MentionSender } from "./bots.delivery";
@@ -24,7 +24,7 @@ import { publishBotChatEvent } from "./bots.events";
 import { previewText } from "./bots.list";
 import type { Viewer } from "../people/access";
 import { authorOf } from "../people/people.service";
-import { getBot, updateBotRow, type BotAgentRuntime } from "./bots.service";
+import { getBot, touchBot, updateBotRow, type BotAgentRuntime } from "./bots.service";
 import type {
   ApprovalIntent,
   ChatSearchHit,
@@ -63,8 +63,8 @@ export async function sendMessage(
     tools?: string[];
     whenBusy?: "steer" | "followUp";
   },
-  rt: BotAgentRuntime = runtime(),
   viewer: Viewer,
+  rt: BotAgentRuntime = runtime(),
 ) {
   const chat = await openBotChat(id, rt);
   const shared = chat.row.guests?.length;
@@ -83,10 +83,7 @@ export async function sendMessage(
     },
     rt,
   );
-  await updateBotRow(id, {
-    lastActivityAt: new Date(),
-    lastMessagePreview: previewText(typed, attachments),
-  });
+  await touchBot(id, typed, attachments);
   if (input.mentions && input.mentions.length > 0) {
     const guest = viewer.kind === "guest";
     const sender: MentionSender = guest

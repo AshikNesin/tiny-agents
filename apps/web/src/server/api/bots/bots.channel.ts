@@ -7,18 +7,14 @@ import {
   submitToBot,
   type BotConversationRuntime,
 } from "./bots.conversation";
-import { previewText } from "./bots.list";
-import { updateBotRow } from "./bots.service";
+import { touchBot } from "./bots.service";
 import { announceChatPosted } from "./bots.events";
 
 export function botChannel(rt: BotConversationRuntime & Pick<AgentRuntime, "post">): Channel {
   return {
     async send({ botId, requestId, text }) {
       const { bot } = await submitToBot(botId, { requestId, text }, rt);
-      await updateBotRow(botId, {
-        lastActivityAt: new Date(),
-        lastMessagePreview: previewText(text),
-      });
+      await touchBot(botId, text);
       return { conversationId: Number(bot.conversationId) };
     },
 
@@ -26,10 +22,7 @@ export function botChannel(rt: BotConversationRuntime & Pick<AgentRuntime, "post
       const bot = await findBotRow(botId);
       const conversationId = conversationRef(bot.conversationId);
       await rt.post(conversationId, { requestId, text, context });
-      await updateBotRow(botId, {
-        lastActivityAt: new Date(),
-        lastMessagePreview: previewText(text),
-      });
+      await touchBot(botId, text);
       announceChatPosted(String(conversationId));
       return { conversationId };
     },
