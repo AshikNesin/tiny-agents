@@ -31,7 +31,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
         run: |
-          if git diff --quiet "$BASE" HEAD -- mobile .github/workflows/mobile.yml; then
+          if git diff --quiet "$BASE" HEAD -- mobile; then
             echo "mobile=false" >> "$GITHUB_OUTPUT"
           else
             echo "mobile=true" >> "$GITHUB_OUTPUT"
