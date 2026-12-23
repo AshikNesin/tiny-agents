@@ -109,7 +109,7 @@ describe("deleting an owner plugin", () => {
     await openAppRuntime();
     await resetAppTables();
     db.delete(kv)
-      .where(or(like(kv.key, "OWNER_PLUGIN:%"), like(kv.key, "PLUGIN_DATA:%")))
+      .where(or(like(kv.key, "OWNER_PLUGIN%"), like(kv.key, "PLUGIN_DATA:%")))
       .run();
     await setOwnerToolPermissions({});
     dir = mkdtempSync(path.join(tmpdir(), "plugin-delete-test-"));

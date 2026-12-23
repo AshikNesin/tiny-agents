@@ -7,6 +7,7 @@ import { app } from "../../app-root";
 import { pluginIds } from "../../plugins";
 import { forgetAllowedTools } from "../bots/tool-permissions";
 import { clearOwnerPluginStore } from "./owner-plugins.data";
+import { forgetVersions } from "./owner-plugins.history";
 import { isOwnerPluginId, scanOwnerPlugins } from "./owner-plugins.scan";
 import { giveToolsToBots, type OwnerPluginHost } from "./owner-plugins.service";
 import { switchOffOwnerPlugin } from "./owner-plugins.store";
@@ -69,5 +70,6 @@ export async function deleteOwnerPlugin(host: OwnerPluginHost, id: string): Prom
     );
   }
   clearOwnerPluginStore(id);
+  forgetVersions(id);
   await forgetItsAllowedTools(id);
 }

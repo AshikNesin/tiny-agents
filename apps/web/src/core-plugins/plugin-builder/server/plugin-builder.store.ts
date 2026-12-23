@@ -9,6 +9,7 @@ import {
   viewOwnerPlugins,
 } from "../../../server/api/owner-plugins/owner-plugins.service";
 import { laidOver } from "../../../server/api/owner-plugins/owner-plugins.load";
+import { undoOwnerPlugin } from "../../../server/api/owner-plugins/owner-plugins.undo";
 import { deleteOwnerPlugin } from "../../../server/api/owner-plugins/owner-plugins.delete";
 import { writeOwnerPlugin } from "../../../server/api/owner-plugins/owner-plugins.write";
 
@@ -64,8 +65,9 @@ export const pluginBuilderStore: PluginBuilderStore = {
     const saved = await writeOwnerPlugin(host, id, change);
     if (saved.status === "refused") return saved;
     if (saved.problems.length > 0) return { ...saved, error: null };
-    return { ...saved, error: await runIfItLoads(host, id) };
+    return { ...saved, error: await runIfItLoads(host, id, "keep") };
   },
+  undo: (id) => undoOwnerPlugin(ownerPluginHost(), id),
   delete: async (id) => {
     try {
       await deleteOwnerPlugin(ownerPluginHost(), id);

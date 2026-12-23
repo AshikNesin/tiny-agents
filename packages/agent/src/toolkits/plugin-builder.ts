@@ -20,6 +20,10 @@ type OwnedPluginWrite =
   | { status: "saved"; problems: string[]; error: string | null }
   | { status: "refused"; reason: string };
 
+type OwnedPluginUndo =
+  | { status: "undone"; back: "running" | "earlier" | "shipped"; error: string | null }
+  | { status: "refused"; reason: string };
+
 type OwnedPluginDelete = { status: "deleted" } | { status: "refused"; reason: string };
 
 export interface PluginBuilderStore {
@@ -29,6 +33,7 @@ export interface PluginBuilderStore {
     id: string,
     change: { files: OwnedPluginFile[]; remove: string[] },
   ): Promise<OwnedPluginWrite>;
+  undo(id: string): Promise<OwnedPluginUndo>;
   delete(id: string): Promise<OwnedPluginDelete>;
 }
 
@@ -50,6 +55,7 @@ const PLUGIN_GUIDE = [
   "",
   "The app's own features are plugins too, listed below as built in. To change one, read it with read_plugin, then write the changed files with write_plugin under the same name. Your files are laid over the shipped ones; removing a file with remove brings the shipped one back, and the owner switching the plugin off brings all of it back. Both halves can be changed: web.tsx and plugin.ts, and the files they import. A changed server file runs at once: its tools, routes and listeners replace the shipped ones, and a route the change drops keeps answering as shipped. Keep the names of what web.tsx and plugin.ts export. A built-in's files may also import the app's own modules by the relative paths its shipped files already use. Change a built-in only when the owner asks for it.",
   "A plugin needs at least one of the two files. What you write with write_plugin runs at once, inside the owner's server, so write only what the owner asked for. If it fails to load, the result says why: fix it and write again.",
+  "The app keeps the last versions of each plugin that ran. undo_plugin goes back one: use it when the owner says a change made things worse, instead of writing the old files again.",
   "To get rid of one of the owner's own plugins, use delete_plugin; do not empty its files. A built-in plugin cannot be deleted.",
 ].join("\n");
 
@@ -174,6 +180,40 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
     },
   });
 
+  const UNDONE = {
+    running: "The change that never ran is discarded; the files are again the version that runs.",
+    earlier: "It is back at the version before the last change, and that version is running.",
+    shipped: "The owner's changes are gone and it runs as shipped again.",
+  } as const;
+
+  const undo = tool({
+    name: "undo_plugin",
+    ownerOnly: true,
+    label: "Undid a plugin change",
+    askLabel: "undo the last change to a plugin",
+    summary: "Go back one version of one of the owner's plugins",
+    description:
+      "Undo the last change to a plugin: its files go back to the version that ran before, and that version runs at once. A change that failed to load is discarded first. Call it again to go back further; the app keeps the last few versions. Use it when the owner says a change made things worse.",
+    parameters: Type.Object({
+      name: Type.String({
+        minLength: 1,
+        maxLength: 64,
+        description: "The plugin's name, as read_plugin lists it",
+      }),
+    }),
+    replay: "unsafe",
+    execute: async (args) => {
+      const result = await store.undo(args.name);
+      if (result.status === "refused") return fail(result.reason);
+      if (result.error !== null) {
+        return fail(
+          `The files of "${args.name}" are back at the earlier version, but it failed to load: ${result.error}`,
+        );
+      }
+      return ok(`${UNDONE[result.back]} Read it with read_plugin before you change it again.`);
+    },
+  });
+
   const remove = tool({
     name: "delete_plugin",
     ownerOnly: true,
@@ -203,7 +243,7 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
     cataloged: true,
     name: "Plugin builder",
     description:
-      "Write plugins for this app; they run as soon as they are written, and delete them",
-    tools: [read, write, remove],
+      "Write plugins for this app; they run as soon as they are written. Undo a change, or delete a plugin",
+    tools: [read, write, undo, remove],
   });
 }

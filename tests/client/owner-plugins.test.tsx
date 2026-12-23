@@ -60,6 +60,7 @@ const hello: OwnerPlugin = {
   files: [{ path: "plugin.ts", text: "export default { fetch() {} };" }],
   tools: [],
   approved: null,
+  undoable: false,
 };
 
 const listOf = (...plugins: OwnerPlugin[]): OwnerPlugins => ({ folder: "/data/plugins", plugins });
@@ -156,6 +157,29 @@ describe("OwnerPluginsSettings", () => {
     expect(approved).toHaveBeenCalledWith({ hash: HASH });
     expect(screen.getByRole("button", { name: "Switch off" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Approve and run" })).toBeNull();
+  });
+
+  it("offers Undo only for a plugin with an earlier version, and shows the version it went back to", async () => {
+    const running = { ...hello, status: "running" as const, runningHash: HASH };
+    api.get("/owner-plugins", () =>
+      listOf({ ...running, id: "fresh" }, { ...running, undoable: true }),
+    );
+    const undone = vi.fn(() =>
+      listOf({
+        ...running,
+        files: [{ path: "plugin.ts", text: "export default { earlier() {} };" }],
+      }),
+    );
+    api.post("/owner-plugins/hello/undo", undone);
+    render(<OwnerPluginsSettings />);
+
+    const undo = await screen.findAllByRole("button", { name: "Undo last change" });
+    expect(undo).toHaveLength(1);
+    await userEvent.click(undo[0]!);
+
+    expect(await screen.findByText("export default { earlier() {} };")).toBeTruthy();
+    expect(undone).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Undo last change" })).toBeNull();
   });
 
   it("shows a changed plugin as a diff against what the owner approved", async () => {

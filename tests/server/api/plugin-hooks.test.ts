@@ -83,7 +83,7 @@ describe("a run-time plugin that listens and runs on a timer", () => {
       respondWith: () => fauxAssistantMessage([fauxText("Hello back.")]),
     });
     await resetAppTables();
-    db.delete(kv).where(like(kv.key, "OWNER_PLUGIN:%")).run();
+    db.delete(kv).where(like(kv.key, "OWNER_PLUGIN%")).run();
     db.delete(kv).where(like(kv.key, "PLUGIN_DATA:%")).run();
     dir = mkdtempSync(path.join(tmpdir(), "plugin-hooks-test-"));
     timers = [];

@@ -53,7 +53,7 @@ describe("owner plugins", () => {
   beforeEach(async () => {
     await openAppRuntime();
     await resetAppTables();
-    db.delete(kv).where(like(kv.key, "OWNER_PLUGIN:%")).run();
+    db.delete(kv).where(like(kv.key, "OWNER_PLUGIN%")).run();
     dir = mkdtempSync(path.join(tmpdir(), "owner-plugins-test-"));
     installAppForTests({
       ownerPluginHost: { dir, ports: NODE_PORTS },
@@ -86,6 +86,7 @@ describe("owner plugins", () => {
         files: [{ path: "plugin.ts", text: HELLO }],
         tools: [],
         approved: null,
+        undoable: false,
       },
     ]);
     expect((await call("hello/greet")).status).toBe(404);

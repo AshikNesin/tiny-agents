@@ -39,6 +39,7 @@ const running: OwnerPlugins = {
       files: [{ path: "web.tsx", text: "" }],
       tools: [],
       approved: null,
+      undoable: false,
     },
   ],
 };

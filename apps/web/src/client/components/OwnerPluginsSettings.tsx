@@ -80,9 +80,9 @@ function PluginChanges({
 }
 
 export function OwnerPluginRow({ plugin }: { plugin: OwnerPlugin }) {
-  const { approve, switchOff, remove } = useOwnerPluginActions();
+  const { approve, switchOff, undo, remove } = useOwnerPluginActions();
   const confirm = useConfirm();
-  const busy = approve.isPending || switchOff.isPending || remove.isPending;
+  const busy = approve.isPending || switchOff.isPending || undo.isPending || remove.isPending;
   const needsApproval = plugin.runningHash !== plugin.hash;
   const run = () =>
     approve.mutate(
@@ -95,6 +95,11 @@ export function OwnerPluginRow({ plugin }: { plugin: OwnerPlugin }) {
   const stop = () =>
     switchOff.mutate(plugin.id, {
       onError: (error) => toast.error(errorMessage(error, "Could not switch the plugin off")),
+    });
+  const goBack = () =>
+    undo.mutate(plugin.id, {
+      onSuccess: () => toast.success("Went back one version."),
+      onError: (error) => toast.error(errorMessage(error, "Could not undo the change")),
     });
   const deletePlugin = async () => {
     const sure = await confirm({
@@ -130,6 +135,11 @@ export function OwnerPluginRow({ plugin }: { plugin: OwnerPlugin }) {
             {plugin.runningHash && (
               <Button size="sm" variant="outline" disabled={busy} onClick={stop}>
                 Switch off
+              </Button>
+            )}
+            {plugin.undoable && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={goBack}>
+                Undo last change
               </Button>
             )}
             {!plugin.builtIn && (

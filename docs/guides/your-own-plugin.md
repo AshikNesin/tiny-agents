@@ -247,6 +247,13 @@ version before keeps running in the meantime.
 Under the step the chat shows the plugin itself: its status, its files, and
 Switch off. The same row is in Settings, Plugins.
 
+If a change made things worse, press "Undo last change" on that row, or ask
+the bot to undo it. The plugin goes back to the version that ran before, and
+that version runs at once. Press it again to go back further; the app keeps
+the last few versions that ran. For one of the app's own plugins, undoing the
+first change brings back the shipped one. Undo does not bring back what a
+plugin saved, and a deleted plugin cannot be brought back.
+
 This is powerful, so know what it means: the plugin runs inside your server,
 and after "Always allow" nobody reads it first. A bot that reads web pages or
 mail can be talked into writing something you did not ask for. For such a

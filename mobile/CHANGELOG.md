@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.8
+
+### Patch Changes
+
+- Wire fixtures list the new endpoint that undoes a plugin change; nothing changes in the app.
+
 ## 0.36.7
 
 ### Patch Changes

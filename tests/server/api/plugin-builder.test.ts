@@ -70,7 +70,7 @@ describe("a bot writing a plugin", () => {
   beforeEach(async () => {
     await openAppRuntime();
     await resetAppTables();
-    db.delete(kv).where(like(kv.key, "OWNER_PLUGIN:%")).run();
+    db.delete(kv).where(like(kv.key, "OWNER_PLUGIN%")).run();
     dir = mkdtempSync(path.join(tmpdir(), "plugin-builder-test-"));
     installAppForTests({
       ownerPluginHost: { dir, ports: NODE_PORTS },
@@ -345,6 +345,27 @@ export default defineWebPlugin({
     expect(await listing()).toMatch(
       /^- memory: built in, with the owner's changes to web\.tsx; running as written; \d+ files$/m,
     );
+  });
+
+  it("lets a bot undo its last change, and says what the undo did", async () => {
+    const write = (text: string) =>
+      pluginBuilderStore.write("greeter", { files: [{ path: "plugin.ts", text }], remove: [] });
+    await write(GREETER);
+    await write(GREETER.replace("written by a bot", "changed"));
+    const call = await botCalls("undo_plugin", { name: "greeter" });
+    expect(call).toMatchObject({
+      name: "undo_plugin",
+      status: "done",
+      output:
+        "It is back at the version before the last change, and that version is running. Read it with read_plugin before you change it again.",
+    });
+    expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
+
+    const again = await botCalls("undo_plugin", { name: "greeter" });
+    expect(again).toMatchObject({
+      status: "error",
+      output: 'The plugin "greeter" has no earlier version to go back to.',
+    });
   });
 
   it("tells the bot why a built-in's server half was not replaced, and leaves the shipped one running", async () => {

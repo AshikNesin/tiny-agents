@@ -4,5 +4,8 @@ import { PluginApprovalCard } from "./web/PluginApprovalCard";
 
 export const pluginBuilderWeb = defineWebPlugin({
   id: "plugin-builder",
-  give: [ToolCards.give({ tool: "write_plugin", card: PluginApprovalCard })],
+  give: [
+    ToolCards.give({ tool: "write_plugin", card: PluginApprovalCard }),
+    ToolCards.give({ tool: "undo_plugin", card: PluginApprovalCard }),
+  ],
 });
