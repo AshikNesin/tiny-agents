@@ -106,6 +106,7 @@ describe.skipIf(!chromiumPath)("an agent's tabs in real Chromium", () => {
       unwatch: () => {},
       mark: () => 0,
       refusedSince: () => undefined,
+      onOpenedTabGone: () => () => {},
     };
     const session = pageSession(page, open, { close: async () => {}, guard: unguardedNetwork });
     await session.navigate(`${base}/sneak`);

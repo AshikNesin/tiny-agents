@@ -134,6 +134,15 @@ export async function startRelay(driver: string, request: Request): Promise<Rela
     }
   };
 
+  const refusedPopup = (tabId: number, openerId: string) => {
+    const targetId = `refused-${tabId}`;
+    const targetInfo = { targetId, type: "page", title: "", url: "", attached: false, openerId };
+    for (const root of roots) {
+      emit({ sessionId: root, method: "Target.targetCreated", params: { targetInfo } });
+      emit({ sessionId: root, method: "Target.targetDestroyed", params: { targetId } });
+    }
+  };
+
   const onTabCommand = async (session: Session, { method, params = {} }: Command) => {
     if (method === "Target.getTargetInfo" && !session.child) {
       return { targetInfo: tabs.get(session.tabId)?.targetInfo };
@@ -267,8 +276,9 @@ export async function startRelay(driver: string, request: Request): Promise<Rela
       if (typeof event.tabId !== "number") return;
       if (event.event === "cdp") onCdpEvent(event.tabId, event);
       if (event.event === "detached") forget(event.tabId);
+      const opener = tabs.get(Number(event.opener))?.targetInfo.targetId;
+      if (event.event === "popupRefused" && opener) refusedPopup(event.tabId, opener);
       if (event.event === "popup") {
-        const opener = tabs.get(Number(event.opener))?.targetInfo.targetId;
         const targetInfo = event.targetInfo as TargetInfo;
         announce({
           tabId: event.tabId,

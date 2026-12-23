@@ -63,6 +63,7 @@ export interface NavigationGuard {
   unwatch(page: Page): void;
   mark(): number;
   refusedSince(frameId: string, mark: number): string | undefined;
+  onOpenedTabGone(frameId: string, listener: () => void): () => void;
 }
 
 export interface NavigationGuardOptions {
@@ -171,6 +172,25 @@ async function createGuard(
     refusedSince: (frameId, mark) => {
       const last = refused.get(frameId);
       return last && last.at > mark ? last.url : undefined;
+    },
+    onOpenedTabGone: (frameId, listener) => {
+      const opened = new Set<string>();
+      const onCreated = ({
+        targetInfo,
+      }: {
+        targetInfo: { targetId: string; openerId?: string };
+      }) => {
+        if (targetInfo.openerId === frameId) opened.add(targetInfo.targetId);
+      };
+      const onDestroyed = ({ targetId }: { targetId: string }) => {
+        if (opened.has(targetId)) listener();
+      };
+      cdp.on("Target.targetCreated", onCreated);
+      cdp.on("Target.targetDestroyed", onDestroyed);
+      return () => {
+        cdp.off("Target.targetCreated", onCreated);
+        cdp.off("Target.targetDestroyed", onDestroyed);
+      };
     },
   };
 }
