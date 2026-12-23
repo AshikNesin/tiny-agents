@@ -1,4 +1,4 @@
-# ADR 0135: The model layer is groot's AI package
+# ADR 0137: The model layer is groot's AI package
 
 - Status: **accepted** (supersedes the model half of [0047](0047-sandbox-and-models-are-their-own-packages.md), amends [0028](0028-code-carries-no-comments.md))
 - Date: 2026-12-23

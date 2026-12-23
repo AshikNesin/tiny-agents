@@ -1,4 +1,5 @@
 import type { RunningOwnerPlugin } from "./api/owner-plugins/owner-plugins.load";
+import type { AppPlugin, ReplacedRouters, StartedPlugins } from "./plugins";
 import type { OwnerPluginHost } from "./api/owner-plugins/owner-plugins.service";
 import type { JWK } from "jose";
 import { env } from "@groot/core/env";
@@ -76,6 +77,9 @@ export interface App {
   chatPostListeners: Set<(conversation: string) => void>;
   pluginChangeListeners: Set<(change: PluginChange) => void>;
   ownerPlugins: Map<string, RunningOwnerPlugin>;
+  builtInReplacements: Map<string, AppPlugin>;
+  replacedRouters: WeakMap<AppPlugin, ReplacedRouters>;
+  startedPlugins?: StartedPlugins;
   ownerPluginCompiles: Promise<void>;
   ownerPluginToolsGiven: { runtime: AgentRuntime; key: string } | undefined;
   ownerPluginHost?: OwnerPluginHost;
@@ -134,6 +138,8 @@ function emptyApp(): App {
     chatPostListeners: new Set(),
     pluginChangeListeners: new Set(),
     ownerPlugins: new Map(),
+    builtInReplacements: new Map(),
+    replacedRouters: new WeakMap(),
     ownerPluginCompiles: Promise.resolve(),
     ownerPluginToolsGiven: undefined,
     routineHealthListeners: new Set(),

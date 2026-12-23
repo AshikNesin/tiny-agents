@@ -254,7 +254,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "^@earendil-works/pi-durable(/|$)|^@tiny-agents/agent(/|$)|(^|/)agent/src(/|$)",
           message:
-            "R11: @groot/ai imports neither pi-durable nor @tiny-agents/agent (ADR 0135): it is synced from groot, which has neither. Have the caller pass in what it needs; a generic change goes to groot first.",
+            "R11: @groot/ai imports neither pi-durable nor @tiny-agents/agent (ADR 0137): it is synced from groot, which has neither. Have the caller pass in what it needs; a generic change goes to groot first.",
         },
       ],
     },

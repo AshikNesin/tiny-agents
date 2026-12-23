@@ -118,18 +118,21 @@ function settledSteps(runtime: AgentRuntime, options: TurnOptions): SettledStep[
     },
     botListStep(),
     runNotificationsStep(options.notifier),
-    ...(options.listeners ?? []).flatMap(({ id, on }) => {
-      const ended = on["turn.ended"];
-      if (!ended) return [];
-      return [
-        {
-          name: `${id} plugin`,
-          run: async ({ conversationId, chat, startedAt }: SettledConversation) =>
-            ended({ conversationId, chat, ...(startedAt !== undefined ? { startedAt } : {}) }),
-        },
-      ];
-    }),
   ];
+}
+
+function listenerSteps(listeners: readonly PluginListeners[]): SettledStep[] {
+  return listeners.flatMap(({ id, on }) => {
+    const ended = on["turn.ended"];
+    if (!ended) return [];
+    return [
+      {
+        name: `${id} plugin`,
+        run: async ({ conversationId, chat, startedAt }: SettledConversation) =>
+          ended({ conversationId, chat, ...(startedAt !== undefined ? { startedAt } : {}) }),
+      },
+    ];
+  });
 }
 
 export function turnLifecycle(): TurnLifecycle {
@@ -162,7 +165,7 @@ export function turnLifecycle(): TurnLifecycle {
         turnBudget.reset(conversationId);
         const startedAt = starts.get(conversationId);
         starts.delete(conversationId);
-        void settle(runtime, conversationId, steps, startedAt);
+        void settle(runtime, conversationId, [...steps, ...listenerSteps(heard)], startedAt);
       });
       const offWait = runtime.onWait((event) => {
         if (event.kind === "question") {

@@ -47,6 +47,7 @@ const hello: OwnerPlugin = {
   error: null,
   server: true,
   page: false,
+  builtIn: false,
   files: [{ path: "plugin.ts", text: "export default { fetch() {} };" }],
   tools: [],
   approved: null,
@@ -55,6 +56,13 @@ const hello: OwnerPlugin = {
 const listOf = (...plugins: OwnerPlugin[]): OwnerPlugins => ({ folder: "/data/plugins", plugins });
 
 let api: ReturnType<typeof fakeApi>;
+
+const offeredToPlugins = (keys: string[]) =>
+  (
+    globalThis as unknown as {
+      __tinyAgents: (keys: string[]) => Promise<Record<string, unknown>>;
+    }
+  ).__tinyAgents(keys);
 
 beforeEach(() => {
   api = fakeApi();
@@ -229,7 +237,7 @@ describe("an owner plugin's page half", () => {
       async () => [{ id: "reading", hash: HASH }],
       async (url) => {
         seen.push(url);
-        const door = (globalThis as { __tinyAgents?: Record<string, unknown> }).__tinyAgents!;
+        const door = await offeredToPlugins(["react", "@tiny-agents/app"]);
         expect((door.react as typeof React).useState).toBe(React.useState);
         expect(Object.keys(door["@tiny-agents/app"] as object)).toContain("defineWebPlugin");
         return { default: reading };
@@ -279,13 +287,26 @@ describe("an owner plugin's page half", () => {
     expect(webGifts(Nav).map((item) => item.label)).not.toContain("Reading");
   });
 
-  it("refuses a second page half with the same id, and one named like a built-in plugin", () => {
+  it("refuses a second page half with the same id", () => {
     const twin = defineWebPlugin({ id: "reading" });
-    expect(setOwnerWebPlugins([reading, twin, defineWebPlugin({ id: "skills" })])).toEqual([
-      "reading",
-      "skills",
-    ]);
+    expect(setOwnerWebPlugins([reading, twin])).toEqual(["reading"]);
     expect(webGifts(Nav).map((item) => item.label)).toContain("Reading");
+  });
+
+  it("puts a page half named like a built-in plugin in that plugin's place", () => {
+    expect(libraryNav().map((item) => item.label)).toContain("Skills");
+    const mine = defineWebPlugin({
+      id: "skills",
+      give: [Nav.give({ group: "library", label: "My skills", icon: Star, to: "/skills" })],
+    });
+    expect(setOwnerWebPlugins([mine])).toEqual([]);
+    const labels = libraryNav().map((item) => item.label);
+    expect(labels).toContain("My skills");
+    expect(labels).not.toContain("Skills");
+    expect(labels).toContain("Memory");
+
+    setOwnerWebPlugins([]);
+    expect(libraryNav().map((item) => item.label)).toContain("Skills");
   });
 
   const pageOf = (text: string) =>
@@ -370,17 +391,17 @@ describe("an owner plugin's page half", () => {
       async () => [],
       async () => ({}),
     );
-    const door = (globalThis as { __tinyAgents?: Record<string, unknown> }).__tinyAgents!;
-    expect(Object.keys(door["@tiny-agents/app"] as object)).toEqual([
-      "defineWebPlugin",
+    const door = await offeredToPlugins(["@tiny-agents/app"]);
+    expect(Object.keys(door["@tiny-agents/app"] as object).toSorted()).toEqual([
+      "BotSections",
+      "ComposerActions",
+      "MessageActions",
       "Nav",
+      "PageLayout",
       "Pages",
       "SettingsSections",
       "ToolCards",
-      "ComposerActions",
-      "MessageActions",
-      "BotSections",
-      "PageLayout",
+      "defineWebPlugin",
     ]);
   });
 

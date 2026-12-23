@@ -25,7 +25,10 @@ function hashFiles(files: readonly OwnerPluginFile[]): string {
   return hash.digest("hex");
 }
 
-function readFiles(folder: string): { files: OwnerPluginFile[]; problem: string | null } {
+export function readPluginFiles(folder: string): {
+  files: OwnerPluginFile[];
+  problem: string | null;
+} {
   const paths = readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) =>
@@ -57,7 +60,7 @@ export function scanOwnerPlugins(dir: string): ScannedPlugin[] {
   return readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && isOwnerPluginId(entry.name))
     .map((entry) => {
-      const { files, problem } = readFiles(path.join(dir, entry.name));
+      const { files, problem } = readPluginFiles(path.join(dir, entry.name));
       return { id: entry.name, hash: hashFiles(files), files, problem };
     })
     .toSorted((a, b) => a.id.localeCompare(b.id));

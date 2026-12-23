@@ -21,6 +21,7 @@ const STATUS_LABELS: Readonly<Record<OwnerPluginStatus, string>> = {
 };
 
 function halves(plugin: OwnerPlugin): string {
+  if (plugin.builtIn) return "Your changes to a built-in plugin";
   if (plugin.server && plugin.page) return "Server and page";
   if (plugin.server) return "Server only";
   return plugin.page ? "Page only" : "No plugin.ts or web.tsx";
