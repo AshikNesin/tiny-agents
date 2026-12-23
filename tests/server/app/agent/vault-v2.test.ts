@@ -190,12 +190,12 @@ describe("Vault v2: atomic browser_fill_secret login + TOTP", () => {
   });
 });
 
-describe("Vault v2: one cataloged vault tool", () => {
+describe("Vault v2: the cataloged vault toolkit", () => {
   afterEach(() => {
     secretRedactor.clear();
   });
 
-  it("consolidates search, fill, request, and capture under one cataloged vault tool", async () => {
+  it("offers vault_list alone, and it searches the items the bot may use", async () => {
     const secret = "sk-unified-vault-tool-1122";
     const item = makeItem({
       handle: "github",
@@ -222,43 +222,16 @@ describe("Vault v2: one cataloged vault tool", () => {
       requested: async () => ({}),
     };
 
-    const toolkit = createVaultToolkit({
-      broker,
-      sinks: {
-        fillSecret: async (args) => ({ text: `filled:${args.handle}:${args.field ?? "default"}` }),
-        request: async (args) => ({ text: `requested:${args.title}` }),
-        capture: async (args) => ({ text: `captured:${args.handle}` }),
-      },
-    });
+    const toolkit = createVaultToolkit({ broker });
 
-    const vaultTool = toolkit.extension.tools!.find((t) => t.name === "vault")!;
     expect(toolkit.cataloged).toBe(true);
-    expect(JSON.stringify(vaultTool.parameters)).not.toContain('"bind"');
+    expect(toolkit.extension.tools!.map((t) => t.name)).toEqual(["vault_list"]);
     const api = { conversationId: "42" } as unknown as ToolExecutionApi;
-
-    const run = async (args: Record<string, unknown>) => {
-      const res = (await vaultTool.execute(
-        args as never,
-        api,
-        BACKGROUND_CONTEXT,
-      )) as ToolExecutionResult;
-      return (res.output ?? []).map((b) => (b.type === "text" ? b.text : "")).join("");
-    };
-
-    expect(await run({ action: "search", query: "github" })).toContain("github");
-    expect(await run({ action: "fill", handle: "github", field: "login" })).toBe(
-      "filled:github:login",
-    );
-    expect(
-      await run({
-        action: "request",
-        title: "Sign in",
-        purpose: "Auth",
-        fields: [{ key: "email", label: "Email", type: "email" }],
-      }),
-    ).toBe("requested:Sign in");
-    expect(await run({ action: "capture", handle: "new-key", label: "New Key" })).toBe(
-      "captured:new-key",
-    );
+    const res = (await toolkit.extension.tools![0]!.execute(
+      { query: "github" } as never,
+      api,
+      BACKGROUND_CONTEXT,
+    )) as ToolExecutionResult;
+    expect(res.details).toEqual({ handles: ["github"] });
   });
 });

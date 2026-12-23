@@ -78,7 +78,6 @@ export {
   renderVaultManifest,
   VAULT_SECTION_KEY,
   type VaultToolkitOptions,
-  type VaultToolSinks,
 } from "./toolkits/vault";
 export type { SecretFillField } from "@tiny-agents/sandbox/browser";
 export { InvalidAnswersError } from "./toolkits/questions";
