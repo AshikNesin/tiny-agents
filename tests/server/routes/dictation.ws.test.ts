@@ -5,8 +5,8 @@ import {
   attachDictationWs,
   issueDictationTicket,
   resetDictationTicketsForTests,
-} from "../../../apps/web/src/server/api/dictation/dictation.ws";
-import type { DictationEngine } from "../../../apps/web/src/server/api/dictation/dictation.engine";
+} from "../../../apps/web/src/core-plugins/dictation/server/dictation.ws";
+import type { DictationEngine } from "../../../apps/web/src/core-plugins/dictation/server/dictation.engine";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";
 import { setFeature } from "../../../apps/web/src/server/api/options/features";
 import { authToken } from "../fixtures";

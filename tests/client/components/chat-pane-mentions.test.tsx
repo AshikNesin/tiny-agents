@@ -7,12 +7,15 @@
  * The SSE store is mocked so no server is involved.
  */
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { BrowserRouter } from "react-router-dom";
 import { ChatPane } from "@/components/ChatPane";
 import { useBotsStore } from "@/store/bots";
+import { defineWebPlugin } from "@tiny-agents/plugin/web";
+import { ComposerControls } from "@/lib/web-slots";
+import { setOwnerWebPlugins } from "@/plugins";
 import type { Bot, SendMessageBody } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import { AppQueryProvider } from "../query-provider";
@@ -202,5 +205,47 @@ describe("ChatPane mention wiring", () => {
     );
     expect(sends()).toHaveLength(0);
     expect(composer.value).toBe("@Echo ping");
+  });
+
+  it("lets a plugin's control write into the box, and keeps the box and Send off while it holds them", async () => {
+    seedStore([]);
+    const composer = renderPane();
+    const arrive = () =>
+      setOwnerWebPlugins([
+        defineWebPlugin({
+          id: "stamp",
+          give: [
+            ComposerControls.give({
+              card: ({ setText, hold }) => (
+                <>
+                  <button onClick={() => hold(true)}>Hold</button>
+                  <button onClick={() => setText("spoken words")}>Write</button>
+                  <button onClick={() => hold(false)}>Release</button>
+                </>
+              ),
+            }),
+          ],
+        }),
+      ]);
+    try {
+      expect(screen.queryByRole("button", { name: "Hold" })).toBeNull();
+      act(arrive);
+      await user.type(composer, "hi");
+      const send = screen.getByRole("button", { name: "Send message" });
+      expect(send).toBeEnabled();
+
+      await user.click(screen.getByRole("button", { name: "Hold" }));
+      expect(composer.readOnly).toBe(true);
+      expect(send).toBeDisabled();
+
+      await user.click(screen.getByRole("button", { name: "Write" }));
+      expect(composer.value).toBe("spoken words");
+
+      await user.click(screen.getByRole("button", { name: "Release" }));
+      expect(composer.readOnly).toBe(false);
+      expect(send).toBeEnabled();
+    } finally {
+      setOwnerWebPlugins([]);
+    }
   });
 });

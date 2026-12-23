@@ -3,6 +3,7 @@ export { PageLayout } from "@groot/shell/components/layout/PageLayout";
 export {
   BotSections,
   ComposerActions,
+  ComposerControls,
   MessageActions,
   Nav,
   Pages,

@@ -3,15 +3,16 @@ import { Mic } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
-import { dictationApi } from "../lib/dictation-api";
-import { readDictationEvent, spliceTranscript, toPcm16 } from "../lib/dictation";
-import { Spinner } from "./ui/spinner";
-import { socketUrl } from "../lib/socket-url";
-import { useFeatureOn } from "../queries/options";
+import { dictationApi } from "./dictation-api";
+import { readDictationEvent, spliceTranscript, toPcm16 } from "./dictation";
+import { Spinner } from "../../../client/components/ui/spinner";
+import { socketUrl } from "../../../client/lib/socket-url";
+import { useFeatureOn } from "../../../client/queries/options";
+import type { ComposerControlProps } from "../../../client/lib/web-slots";
 
 type DictationState = "idle" | "starting" | "recording" | "finishing";
 
-export interface Dictation {
+interface Dictation {
   state: DictationState;
   active: boolean;
   label: string;
@@ -35,7 +36,7 @@ function micMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Could not start the microphone";
 }
 
-export function useDictation(
+function useDictation(
   textarea: RefObject<HTMLTextAreaElement | null>,
   onText: (text: string) => void,
 ): Dictation {
@@ -166,13 +167,17 @@ export function useDictation(
   return { state, active: state !== "idle", label, note: loading, toggle };
 }
 
-export function DictationButton({
-  dictation,
-  disabled,
-}: {
-  dictation: Dictation;
-  disabled?: boolean;
-}) {
+export function DictationControl({ textarea, setText, disabled, hold }: ComposerControlProps) {
+  const dictation = useDictation(textarea, setText);
+  const { active } = dictation;
+  useEffect(() => {
+    hold(active);
+    return () => hold(false);
+  }, [active, hold]);
+  return <DictationButton dictation={dictation} disabled={disabled} />;
+}
+
+function DictationButton({ dictation, disabled }: { dictation: Dictation; disabled?: boolean }) {
   const [supported] = useState(() => Boolean(navigator.mediaDevices?.getUserMedia));
   const voice = useFeatureOn("voice");
   if (!supported || !voice) return null;

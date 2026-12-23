@@ -1,9 +1,10 @@
 import { useOwnerWebPlugins } from "../lib/use-owner-web-plugins";
-import { ComposerActions } from "../lib/web-slots";
-import { webGifts } from "../plugins";
+import { ComposerActions, ComposerControls } from "../lib/web-slots";
+import { webGifts, webPlugins } from "../plugins";
 import {
   forwardRef,
   type MouseEvent,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -53,7 +54,6 @@ import type { OwnerSendOutcome, OwnerSubmission } from "../store/chats";
 import { StagedAttachment } from "./Attachments";
 import { MentionAutocomplete, type MentionableBot } from "./MentionAutocomplete";
 import { ComposerSendIcon } from "./composer-send-icon";
-import { DictationButton, useDictation } from "./DictationButton";
 import { ModelPicker } from "./ModelPicker";
 import { isKeyboardDriving } from "./keys";
 
@@ -124,7 +124,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   },
   ref,
 ) {
-  useOwnerWebPlugins();
+  const owned = useOwnerWebPlugins();
   const composer = useComposer<AttachmentRef>({
     draftKey: draftKey ?? chatDraftKey(bot.id),
     uploads: {
@@ -148,8 +148,26 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     if (!busy && stopRequested) setStopRequested(false);
   }
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dictation = useDictation(textareaRef, (spoken) =>
-    composer.update((current) => editText(current, spoken)),
+  const [holders, setHolders] = useState<readonly number[]>([]);
+  const held = holders.length > 0;
+  const controls = useMemo(
+    () =>
+      webGifts(ComposerControls, webPlugins(owned)).map(({ card }, index) => ({
+        card,
+        hold: (on: boolean) =>
+          setHolders((now) =>
+            on === now.includes(index)
+              ? now
+              : on
+                ? [...now, index]
+                : now.filter((one) => one !== index),
+          ),
+      })),
+    [owned],
+  );
+  const setSpokenText = useCallback(
+    (spoken: string) => composer.update((current) => editText(current, spoken)),
+    [composer],
   );
   const mentionFromMenu = useRef(false);
 
@@ -227,7 +245,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   );
   const modelKnown = model !== undefined;
   const enabled = canAnswer && modelKnown;
-  const canSend = enabled && composer.canSend && !dictation.active;
+  const canSend = enabled && composer.canSend && !held;
   const showStop = busy && !canSend;
   const stopping = stopRequested && busy;
 
@@ -478,7 +496,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             placeholder={placeholder ?? `Message ${bot.name}`}
             rows={1}
             disabled={!enabled}
-            readOnly={dictation.active}
+            readOnly={held}
             className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-13 w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.5] outline-none disabled:opacity-50 md:text-md"
           />
           {busy && coarsePointer && (
@@ -563,7 +581,15 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
               />
             )}
             <div className="min-w-0 flex-1" />
-            <DictationButton dictation={dictation} disabled={!enabled} />
+            {controls.map(({ card: Control, hold }, index) => (
+              <Control
+                key={index}
+                textarea={textareaRef}
+                setText={setSpokenText}
+                disabled={!enabled}
+                hold={hold}
+              />
+            ))}
             {busy && !showStop && (
               <>
                 <Button

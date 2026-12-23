@@ -5,6 +5,7 @@ import { containedCard, containedIcon, containedPage } from "../components/Plugi
 import {
   BotSections,
   ComposerActions,
+  ComposerControls,
   MessageActions,
   Nav,
   Pages,
@@ -101,6 +102,14 @@ function checkedSettingsCard(plugin: string, value: unknown): Fields {
   };
 }
 
+function checkedComposerControl(plugin: string, value: unknown): Fields {
+  const { card } = fieldsOf(value, "What ComposerControls.give gets");
+  if (!isComponent<object>(card)) {
+    throw new Error("ComposerControls.give: card must be a component.");
+  }
+  return { card: containedCard(plugin, card) };
+}
+
 function checkedToolCard(plugin: string, value: unknown): Fields {
   const { tool, card } = fieldsOf(value, "What ToolCards.give gets");
   if (!isComponent<object>(card)) throw new Error("ToolCards.give: card must be a component.");
@@ -142,6 +151,7 @@ const CHECKS: Readonly<Record<string, (plugin: string, value: unknown) => Fields
   [SettingsCards.id]: checkedSettingsCard,
   [ToolCards.id]: checkedToolCard,
   [BotSections.id]: checkedBotSection,
+  [ComposerControls.id]: checkedComposerControl,
   [ComposerActions.id]: checkedAction("ComposerActions"),
   [MessageActions.id]: checkedAction("MessageActions"),
 };

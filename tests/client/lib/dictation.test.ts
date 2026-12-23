@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { spliceTranscript, toPcm16 } from "../../../apps/web/src/client/lib/dictation";
+import {
+  spliceTranscript,
+  toPcm16,
+} from "../../../apps/web/src/core-plugins/dictation/web/dictation";
 
 describe("spliceTranscript", () => {
   it("puts the spoken words at the caret with spaces around them", () => {

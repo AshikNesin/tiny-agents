@@ -44,7 +44,10 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
   "node:module": () => import("node:module"),
   "node:os": () => import("node:os"),
   "node:path": () => import("node:path"),
+  "node:stream": () => import("node:stream"),
+  "node:stream/promises": () => import("node:stream/promises"),
   "node:url": () => import("node:url"),
+  "transcribe-cpp": () => import("transcribe-cpp"),
   ws: () => import("ws"),
   zod: () => import("zod"),
   "~/core-plugins/connections/server/public": () =>
@@ -75,6 +78,7 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
   "~/server/api/observability/log-export": () => import("./api/observability/log-export"),
   "~/server/api/observability/observability.settings": () =>
     import("./api/observability/observability.settings"),
+  "~/server/api/options/features": () => import("./api/options/features"),
   "~/server/api/options/option-checks": () => import("./api/options/option-checks"),
   "~/server/api/options/options": () => import("./api/options/options"),
   "~/server/api/options/time-zone": () => import("./api/options/time-zone"),

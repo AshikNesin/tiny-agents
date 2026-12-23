@@ -1,9 +1,14 @@
 import type { IncomingMessage, Server } from "node:http";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import { logger } from "@groot/core/logger";
-import type { DictationServerEvent } from "../../../shared/api/dictation";
-import { createTicketStore, isOriginAllowed, onUpgrade, rejectUpgrade } from "../ws/upgrade";
-import { featureOn } from "../options/features";
+import type { DictationServerEvent } from "../contract";
+import {
+  createTicketStore,
+  isOriginAllowed,
+  onUpgrade,
+  rejectUpgrade,
+} from "../../../server/api/ws/upgrade";
+import { featureOn } from "../../../server/api/options/features";
 import { DICTATION_SAMPLE_RATE, dictationEngine, type DictationStream } from "./dictation.engine";
 import { errorText } from "@tiny-agents/std";
 

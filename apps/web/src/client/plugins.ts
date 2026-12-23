@@ -9,6 +9,7 @@ import { pluginBuilderWeb } from "../core-plugins/plugin-builder/web";
 import { skillsWeb } from "../core-plugins/skills/web";
 import { backupWeb } from "../core-plugins/backup/web";
 import { observabilityWeb } from "../core-plugins/observability/web";
+import { dictationWeb } from "../core-plugins/dictation/web";
 import { vaultWeb } from "../core-plugins/vault/web";
 import { terminalWeb } from "../core-plugins/terminal/web";
 import { tasksWeb } from "../core-plugins/tasks/web";
@@ -27,6 +28,7 @@ const builtIn: readonly WebPlugin[] = checkWebPlugins([
   vaultWeb,
   backupWeb,
   observabilityWeb,
+  dictationWeb,
 ]);
 
 const owner = { plugins: [] as readonly WebPlugin[], listeners: new Set<() => void>() };

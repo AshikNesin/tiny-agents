@@ -29,10 +29,7 @@
       "apps/web/src/core-plugins/tasks/**",
       "apps/web/src/core-plugins/tasks/web/tasks-api.ts"
     ],
-    "dictation": [
-      "apps/web/src/server/api/dictation/**",
-      "apps/web/src/client/lib/dictation-api.ts"
-    ],
+    "dictation": ["apps/web/src/core-plugins/dictation/**"],
     "system": ["apps/web/src/server/api/system/**", "apps/web/src/client/lib/updates-api.ts"],
     "terminal": ["apps/web/src/core-plugins/terminal/**"],
     "live": ["apps/web/src/server/api/live/**", "apps/web/src/client/lib/live-api.ts"],
