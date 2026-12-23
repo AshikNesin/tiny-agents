@@ -4,15 +4,15 @@ import type { BrowserPlaceView } from "../../../shared/api/options";
 import { useFeatures, useOptions } from "../../queries/options";
 import { FeatureRow } from "./FeatureRow";
 import { OptionFields, PlaceOptionFields } from "../../components/OptionFields";
-import { CopiedLogins, OwnChromeSettings } from "../../../core-plugins/own-chrome/web/public";
+import { useSlot } from "../../lib/use-owner-web-plugins";
+import { SettingsCards } from "../../lib/web-slots";
 import { PlacePicker } from "./PlacePicker";
 import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup } from "../../components/SettingsRows";
-
-const OWN_CHROME = "own-chrome";
 
 export function BrowserSettings() {
   const features = useFeatures();
   const options = useOptions();
+  const cards = useSlot(SettingsCards);
   if (features.status === "failed") {
     return <p className="text-muted-foreground text-sm">{features.loadError}</p>;
   }
@@ -21,7 +21,7 @@ export function BrowserSettings() {
   }
   const { features: on, switches, botBrowserPlaces } = features.data;
   const browser = switches.find((feature) => feature.name === "browser");
-  const ownChrome = botBrowserPlaces.some((place) => place.id === OWN_CHROME);
+  const described = cards.map((given) => given.browserPlace);
   return (
     <div className="space-y-8">
       {browser && (
@@ -42,10 +42,8 @@ export function BrowserSettings() {
           <SharedBrowserPlace />
         </SettingsGroup>
       )}
-      {ownChrome && <CopiedLogins />}
-      {ownChrome && <OwnChromeSettings />}
       {botBrowserPlaces
-        .filter((place) => place.id !== OWN_CHROME)
+        .filter((place) => !described.includes(place.id))
         .map((place) => (
           <BotPlace key={place.id} place={place} />
         ))}

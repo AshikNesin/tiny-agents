@@ -6,6 +6,7 @@ import {
   useState,
   type ChangeEvent,
   type KeyboardEvent,
+  type RefObject,
   type SetStateAction,
   type SyntheticEvent,
 } from "react";
@@ -56,39 +57,19 @@ interface ComposerOptions<Ref> {
 
 const BLUR_CLOSES_AFTER_MS = 100;
 
-export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions<Ref>) {
-  const stored = useDraft(draftKey, composerTextSchema, EMPTY_TEXT);
-  const uploads = useStagedUploads(staging);
-  const [tools, setToolsState] = useState<string[]>([]);
-  const toolsMirror = useRef(tools);
-  const pickedMeanwhile = useRef<Set<string> | null>(null);
-  const inflight = useRef<Promise<unknown>>(Promise.resolve());
-  const currentKey = useRef(draftKey);
-  const textarea = useRef<HTMLTextAreaElement>(null);
+export function useSuggestionMenu<Token>(
+  textarea: RefObject<HTMLTextAreaElement | null>,
+  text: string,
+  tokenAt: (text: string, caret: number) => Token | null,
+) {
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
   const [listMark, setListMark] = useState("");
   const pendingCaret = useRef<{ text: string; at: number } | null>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const coarsePointer = useMemo(prefersCoarsePointer, []);
 
   useEffect(() => () => clearTimeout(blurTimer.current), []);
-
-  const setTools = (change: SetStateAction<string[]>) => {
-    const before = toolsMirror.current;
-    const next = typeof change === "function" ? change(before) : change;
-    const meanwhile = pickedMeanwhile.current;
-    if (meanwhile) for (const name of next) if (!before.includes(name)) meanwhile.add(name);
-    toolsMirror.current = next;
-    setToolsState(next);
-  };
-
-  useEffect(() => {
-    currentKey.current = draftKey;
-    uploads.reset();
-    setTools([]);
-  }, [draftKey]);
 
   useLayoutEffect(() => {
     const target = pendingCaret.current;
@@ -99,20 +80,13 @@ export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions
     if (document.activeElement !== box) box.focus();
   });
 
-  const draft: ComposerDraft<Ref> = { ...stored.value, staged: uploads.staged };
-  const token = dismissed ? null : tokenAt(draft.text, caret);
-  const sending = stored.submitting;
+  const token = dismissed ? null : tokenAt(text, caret);
 
   const placeCaret = (text: string, at: number) => {
     clearTimeout(blurTimer.current);
     pendingCaret.current = { text, at };
     setCaret(at);
     setDismissed(false);
-  };
-
-  const setText = (next: string, at?: number) => {
-    stored.update((current) => editText(current, next));
-    if (at !== undefined) placeCaret(next, at);
   };
 
   const menu = (keys: string[], choose: (index: number) => void): SuggestionMenu => {
@@ -153,6 +127,70 @@ export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions
         return false;
       },
     };
+  };
+
+  return {
+    caret,
+    token,
+    placeCaret,
+    menu,
+    typed: (at: number) => {
+      setCaret(at);
+      setDismissed(false);
+    },
+    bind: {
+      onSelect: (event: SyntheticEvent<HTMLTextAreaElement>) => {
+        const at = event.currentTarget.selectionStart ?? 0;
+        if (at === caret) return;
+        setCaret(at);
+        setDismissed(false);
+      },
+      onClick: () => setDismissed(false),
+      onFocus: () => clearTimeout(blurTimer.current),
+      onBlur: () => {
+        blurTimer.current = setTimeout(() => setDismissed(true), BLUR_CLOSES_AFTER_MS);
+      },
+    },
+  };
+}
+
+export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions<Ref>) {
+  const stored = useDraft(draftKey, composerTextSchema, EMPTY_TEXT);
+  const uploads = useStagedUploads(staging);
+  const [tools, setToolsState] = useState<string[]>([]);
+  const toolsMirror = useRef(tools);
+  const pickedMeanwhile = useRef<Set<string> | null>(null);
+  const inflight = useRef<Promise<unknown>>(Promise.resolve());
+  const currentKey = useRef(draftKey);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const coarsePointer = useMemo(prefersCoarsePointer, []);
+
+  const setTools = (change: SetStateAction<string[]>) => {
+    const before = toolsMirror.current;
+    const next = typeof change === "function" ? change(before) : change;
+    const meanwhile = pickedMeanwhile.current;
+    if (meanwhile) for (const name of next) if (!before.includes(name)) meanwhile.add(name);
+    toolsMirror.current = next;
+    setToolsState(next);
+  };
+
+  useEffect(() => {
+    currentKey.current = draftKey;
+    uploads.reset();
+    setTools([]);
+  }, [draftKey]);
+
+  const draft: ComposerDraft<Ref> = { ...stored.value, staged: uploads.staged };
+  const { caret, token, placeCaret, menu, typed, bind } = useSuggestionMenu(
+    textarea,
+    draft.text,
+    tokenAt,
+  );
+  const sending = stored.submitting;
+
+  const setText = (next: string, at?: number) => {
+    stored.update((current) => editText(current, next));
+    if (at !== undefined) placeCaret(next, at);
   };
 
   const send = async (
@@ -232,20 +270,9 @@ export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions
       onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {
         const next = event.target.value;
         stored.update((current) => editText(current, next));
-        setCaret(event.target.selectionStart ?? next.length);
-        setDismissed(false);
+        typed(event.target.selectionStart ?? next.length);
       },
-      onSelect: (event: SyntheticEvent<HTMLTextAreaElement>) => {
-        const at = event.currentTarget.selectionStart ?? 0;
-        if (at === caret) return;
-        setCaret(at);
-        setDismissed(false);
-      },
-      onClick: () => setDismissed(false),
-      onFocus: () => clearTimeout(blurTimer.current),
-      onBlur: () => {
-        blurTimer.current = setTimeout(() => setDismissed(true), BLUR_CLOSES_AFTER_MS);
-      },
+      ...bind,
     },
   };
 }

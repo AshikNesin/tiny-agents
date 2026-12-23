@@ -3,13 +3,16 @@
  *
  * Settings → Browser: the switch, the shared browser every bot uses by
  * default, the logins copied into it, and the browsers chosen bot by bot.
+ * The My Chrome groups are a card the own-chrome plugin gives to the section.
  */
 import React from "react";
 import { render as renderBare, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { GrootUIProvider } from "@groot/ui";
 import { ConfirmProvider } from "@groot/ui/primitives";
-import { BrowserSettings } from "@/pages/settings/BrowserSettings";
+import { SettingsPage } from "@/pages/settings/SettingsPage";
 import type {
   BrowserPlaceView,
   FeaturesData,
@@ -17,6 +20,7 @@ import type {
   OptionView,
 } from "../../../apps/web/src/shared/api/options";
 import { fakeApi } from "../fakes/api";
+import { signedInAs } from "../fakes/viewer";
 import { AppQueryProvider } from "../query-provider";
 
 const MY_CHROME: BrowserPlaceView = { id: "own-chrome", label: "My Chrome", note: null };
@@ -69,6 +73,7 @@ let api: ReturnType<typeof fakeApi>;
 
 beforeEach(() => {
   api = fakeApi();
+  signedInAs(api, "owner");
   api.get("/features", () => featuresData(true));
   api.get("/options", () => data());
   api.get("/own-chrome", () => []);
@@ -77,9 +82,15 @@ beforeEach(() => {
 
 const render = () =>
   renderBare(
-    <ConfirmProvider>
-      <BrowserSettings />
-    </ConfirmProvider>,
+    <GrootUIProvider>
+      <ConfirmProvider>
+        <MemoryRouter initialEntries={["/settings/browser"]}>
+          <Routes>
+            <Route path="/settings/*" element={<SettingsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </ConfirmProvider>
+    </GrootUIProvider>,
     { wrapper: AppQueryProvider },
   );
 
@@ -116,7 +127,9 @@ describe("BrowserSettings", () => {
         .getAllByRole("radio")
         .map((place) => place.textContent),
     ).toEqual(["Automatic", "This server", "A CDP URL", "Boxes Inc."]);
-    const mine = screen.getByRole("region", { name: "My Chrome" });
+    const mine = await screen.findByRole("region", { name: "My Chrome" });
+    expect(screen.getAllByRole("region", { name: "My Chrome" })).toHaveLength(1);
+    expect(screen.getByRole("region", { name: "Copied logins" })).toBeInTheDocument();
     expect(within(mine).getByText(/Only for the bots you choose/)).toBeInTheDocument();
     expect(within(mine).getByRole("button", { name: "Connect a Chrome" })).toBeInTheDocument();
   });
@@ -132,6 +145,7 @@ describe("BrowserSettings", () => {
     expect(
       within(kiosk).getByText("In a bot's settings, set Where it browses to The kiosk."),
     ).toBeInTheDocument();
+    await waitFor(() => expect(api.sent("GET", "/features")).not.toHaveLength(0));
     expect(screen.queryByRole("region", { name: "My Chrome" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Copied logins" })).toBeNull();
   });

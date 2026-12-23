@@ -54,6 +54,8 @@ export interface RemoveLoginBody {
   site: string;
 }
 
+export const OWN_CHROME_PLACE = "own-chrome";
+
 export const ownChromeExtension = page("/own-chrome/extension.zip");
 
 export const ownChromeSocketPath = "/api/v1/own-chrome/socket";

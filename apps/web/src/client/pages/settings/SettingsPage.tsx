@@ -13,8 +13,6 @@ import { MoreOptions } from "../../components/MoreOptions";
 import { rowClass, rowsClass, sectionLabelClass } from "../../components/library";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { AccountSection } from "./AccountSection";
-import { AssistantsSettings } from "../../../core-plugins/assistants/web/public";
-import { T3CodeSettings } from "../../../core-plugins/t3code/web/public";
 import { BrowserSettings } from "./BrowserSettings";
 import { CommandLineSettings } from "./CommandLineSettings";
 import { PeopleSettings } from "./PeopleSettings";
@@ -57,10 +55,8 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   ),
   mcp: (
     <div className="space-y-6">
-      <AssistantsSettings />
       <CommandLineSettings />
       <McpSettings />
-      <T3CodeSettings />
     </div>
   ),
   models: <ModelsSettings />,

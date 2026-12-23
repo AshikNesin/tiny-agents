@@ -1,12 +1,4 @@
-import {
-  type KeyboardEvent,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowUp, Eye } from "lucide-react";
@@ -15,6 +7,8 @@ import { Textarea } from "@groot/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { cn } from "@groot/ui/lib/utils";
 import { prefersCoarsePointer } from "../../../client/lib/composer-browser";
+import { insertMention } from "../../../client/lib/composer-draft";
+import { useSuggestionMenu } from "../../../client/lib/use-composer";
 import { isMac } from "../../../client/lib/platform";
 import { parseQuickTask } from "./task-quick-add";
 import { useHandOver } from "./use-hand-over";
@@ -52,7 +46,6 @@ export function HandOver({
   const actions = useTaskActions();
   const [text, setTextState] = useState("");
   const [picks, setPicks] = useState<PickedMention[]>([]);
-  const [caret, setCaret] = useState(0);
   const [focused, setFocused] = useState(false);
   const focusDecided = useRef(false);
   useEffect(() => {
@@ -66,15 +59,35 @@ export function HandOver({
     setPicks((current) => trackPickedMentions(text, next, current));
     setTextState(next);
   };
-  const pendingCaret = useRef<{ text: string; at: number } | null>(null);
-  useLayoutEffect(() => {
-    const target = pendingCaret.current;
-    const box = field.current;
-    if (!target || !box || box.value !== target.text) return;
-    pendingCaret.current = null;
-    box.setSelectionRange(target.at, target.at);
-  });
-  const mention = useMentionMenu(text, caret, focused, bots);
+  const { caret, token, placeCaret, menu, typed, bind } = useSuggestionMenu(
+    field,
+    text,
+    (value, at) => {
+      const raw = focused ? activeMentionToken(value, at) : null;
+      return raw && !value.slice(0, raw.start).trim() ? raw : null;
+    },
+  );
+  const query = token?.query.toLowerCase() ?? null;
+  const items = useMemo(
+    () =>
+      query === null
+        ? []
+        : bots
+            .filter((bot) => bot.name.toLowerCase().startsWith(query))
+            .map((bot) => ({ id: bot.id, name: bot.name, description: "" })),
+    [bots, query],
+  );
+  const mention = menu(
+    items.map((bot) => bot.id),
+    (index) => {
+      const bot = items[index];
+      if (!token || !bot) return;
+      const next = insertMention({ text, picked: [] }, token, caret, bot);
+      setTextState(next.draft.text);
+      setPicks(next.draft.picked);
+      placeCaret(next.draft.text, next.caret);
+    },
+  );
   const lead = leadingMention(text, bots, picks);
   const [botId, setBotId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -93,17 +106,6 @@ export function HandOver({
   const anyProvider = useBotsStore((s) => s.providers.some((provider) => provider.enabled));
   const request = lead && "botId" in lead ? lead.rest : text.trim();
   const empty = !request;
-
-  const pickMention = (bot: { id: string; name: string }) => {
-    if (!mention.token) return;
-    const insertion = `@${bot.name} `;
-    const next = text.slice(0, mention.token.start) + insertion + text.slice(caret);
-    setTextState(next);
-    setPicks([{ start: mention.token.start, botId: bot.id, name: bot.name }]);
-    const at = mention.token.start + insertion.length;
-    setCaret(at);
-    pendingCaret.current = { text: next, at };
-  };
 
   const handOverTask = useHandOver();
 
@@ -155,14 +157,13 @@ export function HandOver({
           value={text}
           onChange={(event) => {
             setText(event.target.value);
-            setCaret(event.target.selectionStart ?? event.target.value.length);
+            typed(event.target.selectionStart ?? event.target.value.length);
           }}
-          onSelect={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
+          onSelect={bind.onSelect}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (mention.keyDown(event, pickMention)) return;
+            if (mention.keyDown(event)) return;
             if (event.key === "ArrowDown" && !text && onArrowDown) {
               event.preventDefault();
               onArrowDown();
@@ -196,12 +197,9 @@ export function HandOver({
         {mention.open && (
           <MentionAutocomplete
             below
-            items={mention.items}
+            items={items}
             active={mention.active}
-            onPick={(index) => {
-              const bot = mention.items[index];
-              if (bot) pickMention(bot);
-            }}
+            onPick={mention.pick}
             onHover={mention.hover}
           />
         )}
@@ -294,61 +292,4 @@ export function HandOver({
       )}
     </>
   );
-}
-
-function useMentionMenu(
-  text: string,
-  caret: number,
-  focused: boolean,
-  bots: readonly { id: string; name: string }[],
-) {
-  const [active, setActive] = useState(0);
-  const [dismissedAt, setDismissedAt] = useState<string | null>(null);
-  const raw = focused ? activeMentionToken(text, caret) : null;
-  const token = raw && !text.slice(0, raw.start).trim() ? raw : null;
-  const query = token?.query.toLowerCase() ?? null;
-  const items = useMemo(
-    () =>
-      query === null
-        ? []
-        : bots
-            .filter((bot) => bot.name.toLowerCase().startsWith(query))
-            .map((bot) => ({ id: bot.id, name: bot.name, description: "" })),
-    [bots, query],
-  );
-  const mark = token ? `${token.start}:${token.query}` : null;
-  const open = items.length > 0 && mark !== dismissedAt;
-  const current = Math.min(active, Math.max(0, items.length - 1));
-  return {
-    token,
-    items,
-    open,
-    active: current,
-    hover: setActive,
-    keyDown: (
-      event: KeyboardEvent<HTMLTextAreaElement>,
-      pick: (bot: { id: string; name: string }) => void,
-    ): boolean => {
-      if (!open) return false;
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        const step = event.key === "ArrowDown" ? 1 : items.length - 1;
-        setActive((current + step) % items.length);
-        return true;
-      }
-      if (event.key === "Enter" || event.key === "Tab") {
-        event.preventDefault();
-        const bot = items[current];
-        if (bot) pick(bot);
-        setActive(0);
-        return true;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setDismissedAt(mark);
-        return true;
-      }
-      return false;
-    },
-  };
 }
