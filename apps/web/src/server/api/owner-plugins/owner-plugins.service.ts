@@ -7,6 +7,7 @@ import {
   OWNER_PLUGIN_PAGE_FILE,
   OWNER_PLUGIN_SERVER_FILE,
   type OwnerPlugin,
+  type OwnerPluginFile,
   type OwnerPluginPage,
   type OwnerPlugins,
   type OwnerPluginStatus,
@@ -37,6 +38,15 @@ export interface OwnerPluginHost {
 
 export function ownerPluginHost(): OwnerPluginHost {
   return app().ownerPluginHost ?? { dir: path.resolve(ownerPluginsDir()), ports: NODE_PORTS };
+}
+
+export function shippedPluginFiles(host: OwnerPluginHost): Map<string, OwnerPluginFile[]> {
+  return new Map(
+    pluginIds().flatMap((id) => {
+      const files = host.ports.builtInFiles(id);
+      return files ? [[id, files] as const] : [];
+    }),
+  );
 }
 
 export async function refreshOwnerPlugins(host: OwnerPluginHost): Promise<ScannedPlugin[]> {
@@ -111,14 +121,16 @@ function view(
   approval: OwnerPluginApproval | undefined,
 ): OwnerPlugin {
   const has = (name: string) => scanned.files.some((file) => file.path === name);
+  const builtIn = pluginIds().includes(scanned.id);
   return {
     id: scanned.id,
     status: statusOf(scanned, running),
     hash: scanned.hash,
     runningHash: running?.hash ?? null,
     error: running?.error ?? scanned.problem,
-    server: has(OWNER_PLUGIN_SERVER_FILE),
-    page: has(OWNER_PLUGIN_PAGE_FILE),
+    server: !builtIn && has(OWNER_PLUGIN_SERVER_FILE),
+    page: builtIn || has(OWNER_PLUGIN_PAGE_FILE),
+    builtIn,
     files: scanned.files,
     tools: (running?.tools ?? []).map((tool) => pluginToolName(tool.plugin, tool.name)),
     approved: approval && approval.hash !== scanned.hash ? approval.files : null,
@@ -152,7 +164,7 @@ export async function runIfItLoads(host: OwnerPluginHost, id: string): Promise<s
   if (running.get(id)?.hash === found.hash && approvedOwnerPlugins()[id]?.hash === found.hash) {
     return running.get(id)!.error;
   }
-  const loaded = await loadOwnerPlugin(found, host.ports);
+  const loaded = await loadOwnerPlugin(found, pluginIds().includes(id), host.ports);
   if (loaded.error !== null) return loaded.error;
   running.get(id)?.stop();
   running.set(id, loaded);

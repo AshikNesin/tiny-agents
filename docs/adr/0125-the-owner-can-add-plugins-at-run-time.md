@@ -42,6 +42,8 @@ running app (`apps/web/src/client/lib/owner-web-plugins.ts`), so a plugin uses
 the app's own React and gives to the same slots a built-in plugin does: `Nav`,
 `Pages` and `SettingsSections`. A page change showed after a reload until
 [ADR 0131](0131-a-plugin-a-bot-writes-runs-at-once.md).
+Since [ADR 0135](0135-a-built-in-plugin-is-rebuilt-at-run-time.md) a page half may
+import every package the app offers, not only these three.
 
 **The built-in plugins stay compiled in.** This adds a second, smaller kind of
 plugin. It does not replace the first.

@@ -23,12 +23,15 @@ const builtIn: readonly WebPlugin[] = checkWebPlugins([
 
 const owner = { plugins: [] as readonly WebPlugin[], listeners: new Set<() => void>() };
 
+const shippedUnless = (replaced: readonly WebPlugin[]) =>
+  builtIn.filter((plugin) => !replaced.some((other) => other.id === plugin.id));
+
 export function setOwnerWebPlugins(list: readonly WebPlugin[]): string[] {
   const added: WebPlugin[] = [];
   const refused: string[] = [];
   for (const plugin of list) {
     try {
-      checkWebPlugins([...builtIn, ...added, plugin]);
+      checkWebPlugins([...shippedUnless([...added, plugin]), ...added, plugin]);
       added.push(plugin);
     } catch {
       refused.push(plugin.id);
@@ -47,6 +50,10 @@ export function builtInWebPlugins(): readonly WebPlugin[] {
   return builtIn;
 }
 
+export function webPlugins(owned: readonly WebPlugin[] = owner.plugins): readonly WebPlugin[] {
+  return [...shippedUnless(owned), ...owned];
+}
+
 export function watchOwnerWebPlugins(changed: () => void): () => void {
   owner.listeners.add(changed);
   return () => void owner.listeners.delete(changed);
@@ -54,7 +61,7 @@ export function watchOwnerWebPlugins(changed: () => void): () => void {
 
 export function webGifts<Value>(
   from: Slot<Value>,
-  list: readonly WebPlugin[] = [...builtIn, ...owner.plugins],
+  list: readonly WebPlugin[] = webPlugins(),
 ): Value[] {
   return readSlot(list, from).map((given) => given.value);
 }

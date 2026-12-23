@@ -155,12 +155,12 @@ export default defineWebPlugin({
 });
 ```
 
-The `id` is the folder's name. It may import `react` and `@tiny-agents/app`;
-`apps/web/src/client/lib/owner-web-plugins.ts` holds what the second one
-offers. That is all: an icon library cannot be imported, so draw the icon as an
-`<svg>` in a component that takes a `className`, as above, and pass the
-component itself (`icon: Icon`, not `<Icon />`). A link without a usable icon
-gets a default one.
+The `id` is the folder's name. It may import `react`, `@tiny-agents/app` and
+the packages the app offers to plugins, such as `lucide-react` for icons and
+`@groot/ui/button` for the app's own controls.
+`apps/web/src/client/plugin-host.gen.ts` holds the list. Pass an icon as the
+component itself (`icon: Bookmark`, not `<Bookmark />`). A link without a
+usable icon gets a default one.
 
 ## More places to plug in
 
@@ -202,6 +202,27 @@ Switch the plugin off and the built-in page is back. Addresses under
 `/settings` cannot be replaced, so you can always reach Settings, Plugins to
 do that. [ADR 0134](../adr/0134-an-owner-page-takes-the-place-of-a-built-in-one.md)
 has the reasons.
+
+## Changing a built-in plugin
+
+The app's own features are plugins too, in `apps/web/src/core-plugins/`. A
+folder in your plugins folder with a built-in's name holds your changes to it.
+Put only the files you change there, at the same paths:
+
+```text
+plugins/memory/web.tsx      your version of this one file
+```
+
+The app lays your files over the shipped ones, rebuilds the plugin's pages and
+puts them in place of the shipped ones. Remove a file and the shipped one is
+back; switch the plugin off and all of it is back. A built-in's files may
+import the app's own modules by the relative paths the shipped files already
+use.
+
+So far this covers the page half: `web.tsx` and the files it imports. A bot
+does the same with `read_plugin` and `write_plugin`.
+[ADR 0135](../adr/0135-a-built-in-plugin-is-rebuilt-at-run-time.md) has the
+reasons.
 
 ## Have a bot write it
 

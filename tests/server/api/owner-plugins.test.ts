@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { like } from "drizzle-orm";
@@ -78,6 +78,7 @@ describe("owner plugins", () => {
         error: null,
         server: true,
         page: false,
+        builtIn: false,
         files: [{ path: "plugin.ts", text: HELLO }],
         tools: [],
         approved: null,
@@ -169,13 +170,40 @@ describe("owner plugins", () => {
     expect((await call("broken/")).status).toBe(404);
   });
 
-  it("refuses a folder named like a built-in plugin", async () => {
-    write("skills", "plugin.ts", HELLO);
-    const approved = await approve("skills", (await list()).plugins[0]!.hash);
-    expect(approved.body.data!.plugins[0]).toMatchObject({
+  const pageScript = async (id: string) =>
+    (
+      await app.request(`/api/v1/owner-plugins/${id}/page.js`, {
+        headers: { authorization: `Bearer ${ownerToken}` },
+      })
+    ).text();
+
+  it("rebuilds a built-in plugin's page half from its shipped source with the owner's file laid over it", async () => {
+    const shipped = readFileSync("apps/web/src/core-plugins/memory/web.tsx", "utf8");
+    write("memory", "web.tsx", shipped.replace('label: "Memory"', 'label: "What I remember"'));
+    const listed = (await list()).plugins[0]!;
+    expect(listed).toMatchObject({ id: "memory", status: "waiting", builtIn: true, page: true });
+
+    await approve("memory", listed.hash);
+    expect((await list()).plugins[0]).toMatchObject({ status: "running", error: null });
+    const text = await pageScript("memory");
+    expect(text).toContain('label: "What I remember"');
+    expect(text).not.toContain('label: "Memory"');
+    expect(text).toContain("MemoryPage");
+    const wanted = JSON.parse(/await globalThis\.__tinyAgents\((\[.*?\])\)/.exec(text)![1]!);
+    expect(wanted).toEqual(
+      expect.arrayContaining(["lucide-react", "react", "~/client/lib/web-slots"]),
+    );
+  });
+
+  it("says why a built-in plugin's change does not load, and serves no page for it", async () => {
+    write("memory", "web.tsx", 'import "../../server/db";\nexport const memoryWeb = {};\n');
+    await approve("memory", (await list()).plugins[0]!.hash);
+    expect((await list()).plugins[0]).toMatchObject({
       status: "failed",
-      error: 'A built-in plugin is already called "skills". Rename the folder.',
+      error: expect.stringContaining('Cannot import "../../server/db"'),
     });
+    const pages = await api<unknown[]>(app, "/api/v1/owner-plugins/pages", { token: ownerToken });
+    expect(pages.body.data).toEqual([]);
   });
 
   it("compiles the page half and serves it only once approved", async () => {
@@ -199,8 +227,9 @@ describe("owner plugins", () => {
     });
     expect(script.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
     const text = await script.text();
-    expect(text).toContain('globalThis.__tinyAgents["react"]');
-    expect(text).toContain('globalThis.__tinyAgents["@tiny-agents/app"]');
+    expect(text).toContain(
+      'const __tinyAgentsHost = await globalThis.__tinyAgents(["@tiny-agents/app","react","react/jsx-runtime"]);',
+    );
     expect(text).not.toContain("useState = function");
   });
 

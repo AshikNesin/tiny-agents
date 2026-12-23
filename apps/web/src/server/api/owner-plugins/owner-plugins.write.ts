@@ -35,7 +35,6 @@ function refusal(host: OwnerPluginHost, id: string, change: OwnerPluginChange): 
   if (!isOwnerPluginId(id)) {
     return "A plugin's name is lowercase letters, digits and dashes, starting with a letter.";
   }
-  if (pluginIds().includes(id)) return `A built-in plugin is already called "${id}".`;
   const paths = [...change.files.map((file) => file.path), ...change.remove];
   if (paths.length === 0) return "Pass a file to write or a path to remove.";
   const bad = paths.find(
@@ -84,5 +83,8 @@ export async function writeOwnerPlugin(
   const syntax = checked.filter((problem) => problem !== null);
   if (syntax.length > 0) return { status: "saved", problems: syntax };
   const saved = scanOwnerPlugins(host.dir).find((plugin) => plugin.id === id);
-  return { status: "saved", problems: await pageHalfProblems(saved, host.ports) };
+  return {
+    status: "saved",
+    problems: await pageHalfProblems(saved, pluginIds().includes(id), host.ports),
+  };
 }

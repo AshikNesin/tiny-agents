@@ -15,7 +15,9 @@ import {
   compileOwnerPluginPage,
   ownerPluginPageProblems,
   ownerPluginSyntaxProblem,
+  type PluginHome,
 } from "./owner-plugins.compile";
+import { BUILT_IN_PLUGINS_AT, builtInPluginFiles } from "./owner-plugins.host";
 import type { OwnerPluginApproval } from "./owner-plugins.store";
 import type { ScannedPlugin } from "./owner-plugins.scan";
 
@@ -48,10 +50,11 @@ const NOTHING: ServerHalf = { handle: null, tools: [], on: {}, stop() {} };
 
 export interface OwnerPluginPorts {
   importModule(file: string): Promise<unknown>;
-  compilePage(file: string): Promise<string>;
+  compilePage(home: PluginHome): Promise<string>;
   syntaxProblem(file: OwnerPluginFile): Promise<string | null>;
   every(ms: number, run: () => void): () => void;
-  pageProblems(root: string): Promise<string[]>;
+  pageProblems(home: PluginHome): Promise<string[]>;
+  builtInFiles(id: string): OwnerPluginFile[] | null;
 }
 
 export const NODE_PORTS: OwnerPluginPorts = {
@@ -64,6 +67,7 @@ export const NODE_PORTS: OwnerPluginPorts = {
     return () => clearInterval(timer);
   },
   pageProblems: ownerPluginPageProblems,
+  builtInFiles: builtInPluginFiles,
 };
 
 const TOOL_NAME = /^[a-z][a-z0-9_]*$/;
@@ -200,64 +204,106 @@ function serverHalf(id: string, loaded: unknown, ports: OwnerPluginPorts): Serve
   };
 }
 
-function copyOut(scanned: ScannedPlugin): string {
-  const root = mkdtempSync(path.join(tmpdir(), `tiny-agents-plugin-${scanned.id}-`));
-  for (const file of scanned.files) {
+interface PluginSource {
+  files: readonly OwnerPluginFile[];
+  standsAt: string | null;
+}
+
+export function laidOver(
+  shipped: readonly OwnerPluginFile[],
+  changed: readonly OwnerPluginFile[],
+): OwnerPluginFile[] {
+  const mine = new Map(changed.map((file) => [file.path, file]));
+  return [
+    ...shipped.map((file) => mine.get(file.path) ?? file),
+    ...changed.filter((file) => !shipped.some((other) => other.path === file.path)),
+  ];
+}
+
+function pluginSource(
+  scanned: ScannedPlugin,
+  builtIn: boolean,
+  ports: OwnerPluginPorts,
+): PluginSource | null {
+  if (!builtIn) return { files: scanned.files, standsAt: null };
+  const shipped = ports.builtInFiles(scanned.id);
+  if (!shipped) return null;
+  return {
+    files: laidOver(shipped, scanned.files),
+    standsAt: `${BUILT_IN_PLUGINS_AT}/${scanned.id}`,
+  };
+}
+
+function copyOut(id: string, source: PluginSource): PluginHome {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), `tiny-agents-plugin-${id}-`)));
+  for (const file of source.files) {
     const target = path.join(root, file.path);
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, file.text);
   }
-  return root;
+  return { root, standsAt: source.standsAt };
 }
+
+const hasFile = (source: PluginSource, name: string) =>
+  source.files.some((file) => file.path === name);
 
 export async function pageHalfProblems(
   scanned: ScannedPlugin | undefined,
+  builtIn: boolean,
   ports: OwnerPluginPorts,
 ): Promise<string[]> {
-  if (!scanned?.files.some((file) => file.path === OWNER_PLUGIN_PAGE_FILE)) return [];
-  const root = realpathSync(copyOut(scanned));
+  const source = scanned && pluginSource(scanned, builtIn, ports);
+  if (!source || !hasFile(source, OWNER_PLUGIN_PAGE_FILE)) return [];
+  const home = copyOut(scanned.id, source);
   try {
-    return await ports.pageProblems(root);
+    return await ports.pageProblems(home);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(home.root, { recursive: true, force: true });
   }
 }
 
 export async function loadOwnerPlugin(
   scanned: ScannedPlugin,
+  builtIn: boolean,
   ports: OwnerPluginPorts,
 ): Promise<RunningOwnerPlugin> {
   const base = { id: scanned.id, hash: scanned.hash };
-  if (scanned.problem) return { ...base, ...NOTHING, page: null, error: scanned.problem };
-  const has = (name: string) => scanned.files.some((file) => file.path === name);
+  const failed = (error: string) => ({ ...base, ...NOTHING, page: null, error });
+  if (scanned.problem) return failed(scanned.problem);
+  const source = pluginSource(scanned, builtIn, ports);
+  if (!source) {
+    return failed(
+      `The source of the built-in plugin "${scanned.id}" is not on this server, so it cannot be changed here.`,
+    );
+  }
+  const has = (name: string) => hasFile(source, name);
+  if (builtIn && !has(OWNER_PLUGIN_PAGE_FILE)) {
+    return failed(
+      `The built-in plugin "${scanned.id}" has no page half, and its server half cannot be changed yet.`,
+    );
+  }
   if (!has(OWNER_PLUGIN_SERVER_FILE) && !has(OWNER_PLUGIN_PAGE_FILE)) {
-    return {
-      ...base,
-      ...NOTHING,
-      page: null,
-      error: `It has neither ${OWNER_PLUGIN_SERVER_FILE} nor ${OWNER_PLUGIN_PAGE_FILE}.`,
-    };
+    return failed(`It has neither ${OWNER_PLUGIN_SERVER_FILE} nor ${OWNER_PLUGIN_PAGE_FILE}.`);
   }
   try {
-    const root = copyOut(scanned);
-    const server = has(OWNER_PLUGIN_SERVER_FILE)
-      ? serverHalf(
-          scanned.id,
-          await ports.importModule(path.join(root, OWNER_PLUGIN_SERVER_FILE)),
-          ports,
-        )
-      : NOTHING;
+    const home = copyOut(scanned.id, source);
+    const server =
+      !builtIn && has(OWNER_PLUGIN_SERVER_FILE)
+        ? serverHalf(
+            scanned.id,
+            await ports.importModule(path.join(home.root, OWNER_PLUGIN_SERVER_FILE)),
+            ports,
+          )
+        : NOTHING;
     try {
-      const page = has(OWNER_PLUGIN_PAGE_FILE)
-        ? await ports.compilePage(path.join(root, OWNER_PLUGIN_PAGE_FILE))
-        : null;
+      const page = has(OWNER_PLUGIN_PAGE_FILE) ? await ports.compilePage(home) : null;
       return { ...base, ...server, page, error: null };
     } catch (error) {
       server.stop();
       throw error;
     }
   } catch (error) {
-    return { ...base, ...NOTHING, page: null, error: errorText(error) };
+    return failed(errorText(error));
   }
 }
 
@@ -291,17 +337,6 @@ export async function syncOwnerPlugins(input: SyncInput): Promise<void> {
   for (const folder of scanned) {
     const plugin = approvedVersion(folder, approved[folder.id]);
     if (!plugin || running.get(plugin.id)?.hash === plugin.hash) continue;
-    running.set(
-      plugin.id,
-      builtIn.includes(plugin.id)
-        ? {
-            id: plugin.id,
-            hash: plugin.hash,
-            ...NOTHING,
-            page: null,
-            error: `A built-in plugin is already called "${plugin.id}". Rename the folder.`,
-          }
-        : await loadOwnerPlugin(plugin, ports),
-    );
+    running.set(plugin.id, await loadOwnerPlugin(plugin, builtIn.includes(plugin.id), ports));
   }
 }

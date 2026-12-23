@@ -1,46 +1,39 @@
-import * as React from "react";
-import * as jsxRuntime from "react/jsx-runtime";
-import { defineWebPlugin, type WebPlugin } from "@tiny-agents/plugin/web";
-import { PageLayout } from "@groot/shell/components/layout/PageLayout";
+import type { WebPlugin } from "@tiny-agents/plugin/web";
 import {
   ownerPluginEndpoints,
   PAGE_DOOR_GLOBAL,
   type OwnerPluginPage,
-  type PageDoorAppExport,
-  type PageDoorModule,
 } from "../../shared/api/owner-plugins";
 import { fillPath } from "../../shared/api/endpoint";
+import { PAGE_HOST } from "../plugin-host.gen";
 import { checkOwnerWebPlugin } from "./owner-web-plugin-check";
 import { ownerPluginsApi } from "./owner-plugins-api";
-import {
-  BotSections,
-  ComposerActions,
-  MessageActions,
-  Nav,
-  Pages,
-  SettingsSections,
-  ToolCards,
-} from "./web-slots";
 
 const LOAD_TIMEOUT_MS = 4_000;
 
-const APP_DOOR: Readonly<Record<PageDoorAppExport, unknown>> = {
-  defineWebPlugin,
-  Nav,
-  Pages,
-  SettingsSections,
-  ToolCards,
-  ComposerActions,
-  MessageActions,
-  BotSections,
-  PageLayout,
-};
+const host: Readonly<Record<string, (() => Promise<unknown>) | undefined>> = PAGE_HOST;
 
-const DOOR: Readonly<Record<PageDoorModule, unknown>> = {
-  react: React,
-  "react/jsx-runtime": jsxRuntime,
-  "@tiny-agents/app": APP_DOOR,
-};
+async function hostModules(keys: readonly string[]): Promise<Record<string, unknown>> {
+  const loaded = await Promise.all(
+    keys.map(async (key) => {
+      const load = host[key];
+      if (!load) throw new Error(`The app does not offer "${key}" to plugins.`);
+      const offered = Object.defineProperty({ ...((await load()) as object) }, "__esModule", {
+        value: true,
+      });
+      return [key, offered] as const;
+    }),
+  );
+  return Object.fromEntries(loaded);
+}
+
+function pluginOf(module: unknown, id: string): unknown {
+  const exported = (module ?? {}) as Record<string, unknown>;
+  return (
+    exported.default ??
+    Object.values(exported).find((value) => (value as { id?: unknown } | null)?.id === id)
+  );
+}
 
 export type ImportPage = (url: string) => Promise<unknown>;
 
@@ -61,7 +54,7 @@ export async function loadOwnerWebPlugins(
   list: () => Promise<OwnerPluginPage[]> = () => ownerPluginsApi.pages(),
   load: ImportPage = importPage,
 ): Promise<WebPlugin[]> {
-  Object.assign(globalThis, { [PAGE_DOOR_GLOBAL]: DOOR });
+  Object.assign(globalThis, { [PAGE_DOOR_GLOBAL]: hostModules });
   let pages: OwnerPluginPage[];
   try {
     pages = await timeout(list());
@@ -71,8 +64,8 @@ export async function loadOwnerWebPlugins(
   const loaded: WebPlugin[] = [];
   for (const page of pages) {
     try {
-      const module = (await timeout(load(pageUrl(page)))) as { default?: unknown };
-      loaded.push(checkOwnerWebPlugin(page.id, module.default));
+      const module = await timeout(load(pageUrl(page)));
+      loaded.push(checkOwnerWebPlugin(page.id, pluginOf(module, page.id)));
     } catch (error) {
       console.error(`The page half of the plugin "${page.id}" did not load.`, error);
     }
