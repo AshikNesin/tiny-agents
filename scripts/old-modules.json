@@ -207,7 +207,7 @@
       "step": "1.2"
     },
     {
-      "file": "apps/web/src/server/api/bots/bots.sse.ts",
+      "file": "apps/web/src/server/api/streams/streams.sse.ts",
       "names": ["openStreams"],
       "replacedBy": "apps/web/src/server/app-root.ts",
       "note": "the SSE set (App.openSseStreams)",

@@ -38,7 +38,7 @@ import { extractionSweep } from "./api/uploads/uploads.extraction";
 import { systemStarted } from "./api/notifications/notifications.events";
 import { attachWebPush } from "./api/notifications/push.channel";
 import { closeAgentRuntime, openAgentRuntime, agentRuntimeReady } from "./api/bots/bots.runtime";
-import { endAllSse } from "./api/bots/bots.sse";
+import { endAllSse } from "./api/streams/streams.sse";
 import { turnLifecycle } from "./api/bots/bots.settled";
 import { sweepBotReleases } from "./api/bots/bot-resources";
 import { setVaultAlertSink } from "./api/vault/vault.alerts";

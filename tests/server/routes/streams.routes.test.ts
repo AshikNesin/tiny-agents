@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { api, createTestApp } from "../helpers";
-import { endAllSse } from "../../../apps/web/src/server/api/bots/bots.sse";
+import { endAllSse } from "../../../apps/web/src/server/api/streams/streams.sse";
 import {
   authToken,
   closeAppRuntime,

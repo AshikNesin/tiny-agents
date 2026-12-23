@@ -6,7 +6,7 @@ import {
   ownerToolPermissions,
   setOwnerToolPermissions,
 } from "../../../apps/web/src/server/api/bots/tool-permissions";
-import { endAllSse } from "../../../apps/web/src/server/api/bots/bots.sse";
+import { endAllSse } from "../../../apps/web/src/server/api/streams/streams.sse";
 import {
   onBotChatEvent,
   type BotChatEvent,

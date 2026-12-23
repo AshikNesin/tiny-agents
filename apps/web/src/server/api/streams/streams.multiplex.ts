@@ -1,18 +1,10 @@
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { routes } from "../routes";
+import { MAX_BUFFERED_BYTES, SSE_HEADERS } from "./streams.sse";
 
 const STREAMS_PATH = "/api/v1/streams";
 const MAX_STREAMS = 12;
-const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
-
-const SSE_HEADERS = {
-  "Content-Type": "text/event-stream; charset=utf-8",
-  "Cache-Control": "no-cache, no-transform",
-  Connection: "keep-alive",
-  "X-Accel-Buffering": "no",
-} as const;
-
 type FetchApp = (request: Request, env: unknown) => Response | Promise<Response>;
 
 const encoder = new TextEncoder();

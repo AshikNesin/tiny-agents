@@ -12,7 +12,7 @@ import * as botsService from "./bots.service";
 import * as toolPermissions from "./tool-permissions";
 import * as chatsService from "./chats.service";
 import * as pastChats from "./chats.history";
-import { openSse } from "./bots.sse";
+import { openSse } from "../streams/streams.sse";
 import { followBotChat } from "./bots.stream";
 import {
   countsAsWatching,

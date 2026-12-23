@@ -9,9 +9,9 @@ import type { StreamReply } from "../routes";
 
 const HEARTBEAT_MS = 25_000;
 const PER_USER_STREAM_LIMIT = 20;
-const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
+export const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
 
-const SSE_HEADERS = {
+export const SSE_HEADERS = {
   "Content-Type": "text/event-stream; charset=utf-8",
   "Cache-Control": "no-cache, no-transform",
   Connection: "keep-alive",

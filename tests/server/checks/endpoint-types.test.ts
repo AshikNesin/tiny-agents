@@ -11,7 +11,7 @@ const PRELUDE = `
 import { ok } from ${from("packages/core/src/utils/api-response.utils.ts")};
 import { endpoint, page, stream } from ${from("apps/web/src/shared/api/endpoint.ts")};
 import { reply, routes } from ${from("apps/web/src/server/api/routes.ts")};
-import { openSse } from ${from("apps/web/src/server/api/bots/bots.sse.ts")};
+import { openSse } from ${from("apps/web/src/server/api/streams/streams.sse.ts")};
 import { client, pageUrl } from ${from("apps/web/src/client/lib/endpoint-client.ts")};
 import { subscribeSse } from ${from("apps/web/src/client/lib/sse.ts")};
 interface Thing { id: string; name: string }

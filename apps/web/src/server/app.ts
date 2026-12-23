@@ -9,7 +9,7 @@ import { FEATURES } from "./api/features";
 import { plugins, replacedRoutes } from "./plugins";
 import { readPushoverCredentials } from "@groot/core/notification/notification.service";
 import { option } from "./api/options/options";
-import { streamsRoutes } from "./api/bots/bots.streams";
+import { streamsRoutes } from "./api/streams/streams.multiplex";
 import { createMcpRoutes, MCP_OPEN_CORS_PATHS } from "@groot/core/mcp/mcp.routes";
 import { createMcpServer } from "./mcp/server";
 
