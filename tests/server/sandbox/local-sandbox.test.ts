@@ -4,13 +4,13 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   installStackCommand,
   STACK_VERSION,
-} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
+} from "../../../packages/browser-sdk/src/sandbox/vm-setup";
 import {
   COMPUTER_PACKAGES,
   COMPUTER_STACK_VERSION,
-} from "../../../../packages/computer-sdk/src/vm-setup";
+} from "../../../packages/computer-sdk/src/vm-setup";
 
-const dir = join(import.meta.dirname, "../../../../docker/sandbox");
+const dir = join(import.meta.dirname, "../../../docker/sandbox");
 const dockerfile = readFileSync(join(dir, "Dockerfile"), "utf8");
 const words = new Set(dockerfile.split(/[\s\\]+/));
 

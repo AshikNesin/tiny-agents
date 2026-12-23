@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, ne, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { sanitizePeerText, type BotMessagingStore } from "@tiny-agents/agent";
+import { formatPeerEnvelope } from "@tiny-agents/agent/peer-envelope";
 import { botGuests, botMessages, bots, db } from "../../db";
 import { createDeliveries, type DeliveryRuntime } from "./bots.delivery";
 import { conversationOwner, ownerAttends } from "./bots.owner";
@@ -33,10 +34,6 @@ export function turnBudgetOf(rt: object): TurnBudget {
     turnBudgets.set(rt, budget);
   }
   return budget;
-}
-
-function botToBotText(fromName: string, text: string): string {
-  return `**Message from ${fromName} (bot):** ${text}`;
 }
 
 function reachableFrom(senderBotId: string) {
@@ -105,7 +102,11 @@ export function createBotMessagingStore(rt: BotMessagingRuntime): BotMessagingSt
           fromBotId: sender.id,
           replyToBotId: sender.unattended ? null : sender.id,
           text: input.text,
-          prompt: botToBotText(sender.name, sanitizePeerText(input.text)),
+          prompt: formatPeerEnvelope({
+            kind: "message",
+            name: sender.name,
+            text: sanitizePeerText(input.text),
+          }),
           peer: { kind: "message", name: sender.name },
           sourceKey: input.sourceKey,
         },

@@ -120,7 +120,6 @@ export const PAGE_HOST_KEYS = [
   "~/core-plugins/artifacts/web/public",
   "~/core-plugins/connections/web/public",
   "~/core-plugins/routines/web/public",
-  "~/core-plugins/t3code/contract",
   "~/core-plugins/t3code/web/public",
   "~/core-plugins/tasks/web/public",
   "~/shared/api/endpoint",

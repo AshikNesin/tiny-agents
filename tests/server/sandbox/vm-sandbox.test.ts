@@ -7,7 +7,7 @@ import {
   resetSandboxHostKeysForTests,
   sandboxConnection,
   sandboxHostKeys,
-} from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
+} from "../../../apps/web/src/server/api/sandbox/sandbox-host";
 import {
   vmEndpoint,
   vmHost,
@@ -15,11 +15,11 @@ import {
   vmPrivateKey,
   vmPublicKey,
   writeVmPublicKey,
-} from "../../../../apps/web/src/core-plugins/vm-sandbox/server/vm-sandbox.place";
-import { sshPublicKey } from "../../../../packages/sandbox-sdk/src/ssh/keys";
-import { placeSettings } from "../../../../apps/web/src/server/api/options/place-settings";
-import { appEnv, type AppEnv } from "../../../../apps/web/src/server/env";
-import { db, kv } from "../../../../apps/web/src/server/db";
+} from "../../../apps/web/src/core-plugins/vm-sandbox/server/vm-sandbox.place";
+import { sshPublicKey } from "../../../packages/sandbox-sdk/src/ssh/keys";
+import { placeSettings } from "../../../apps/web/src/server/api/options/place-settings";
+import { appEnv, type AppEnv } from "../../../apps/web/src/server/env";
+import { db, kv } from "../../../apps/web/src/server/db";
 
 const vm = (env: AppEnv) => placeSettings(vmPlace, env);
 

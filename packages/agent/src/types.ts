@@ -1,4 +1,5 @@
 import type { CapabilitySelection } from "./capabilities";
+import type { ChatTakeover } from "./toolkits/owner-takeover";
 
 export type ConversationRef = number;
 
@@ -42,7 +43,7 @@ export interface ChatToolCall {
   asking?: string;
   gated?: string;
   credentials?: ChatCredentialRequest;
-  takeover?: { status: "pending" | "released" | "expired"; reason: string };
+  takeover?: ChatTakeover;
   sources?: { url: string; title: string }[];
   image?: true;
   code?: { id: string; title: string; repo: string | null };

@@ -1,7 +1,7 @@
 import { approvalOf } from "./approvals";
 import { credentialsOf } from "./credentials";
 import { secretRedactor } from "./redact";
-import { takeoverOf } from "@tiny-agents/sandbox/computer";
+import { takeoverOf } from "./toolkits/owner-takeover";
 import { questionsOf } from "./toolkits/questions";
 import type { ChatToolCall, ChatToolStatus } from "./types";
 import { record } from "@tiny-agents/std";

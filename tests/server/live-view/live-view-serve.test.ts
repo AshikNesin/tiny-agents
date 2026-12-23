@@ -7,7 +7,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import {
   serveLiveView,
   type ServeLiveViewOptions,
-} from "../../../../packages/live-view/src/server/index";
+} from "../../../packages/live-view/src/server/index";
 
 const b = (...bytes: number[]) => Buffer.from(bytes);
 const HANDSHAKE = Buffer.concat([Buffer.from("RFB 003.008\n"), b(1), b(1)]);

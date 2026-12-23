@@ -11,7 +11,7 @@ import {
 } from "../../../../packages/agent/src/toolkits/computer";
 import { normalizeKeys } from "../../../../packages/agent/src/toolkits/computer-keys";
 import { windowTarget } from "../../../../packages/agent/src/toolkits/computer-secret";
-import { takeoverOf } from "../../../../packages/sandbox/src/computer-sessions";
+import { takeoverOf } from "../../../../packages/agent/src/toolkits/owner-takeover";
 import { WaitTracker } from "../../../../packages/agent/src/waiting";
 import {
   FAKE_JPEG,

@@ -133,7 +133,7 @@ export {
   type RoutineUpdateInput,
 } from "./toolkits/routines";
 export { createVisionToolkit, createTranscriber, type VisionStore } from "./toolkits/vision";
-export { sanitizePeerText } from "./toolkits/peer-text";
+export { sanitizePeerText } from "./toolkits/peer-envelope";
 export { createSkillsCapability, SKILL_NAME, type SkillStore } from "./skills";
 export {
   createMemoryCapability,

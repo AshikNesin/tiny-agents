@@ -16,7 +16,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type { ReactNode } from "react";
 import type { Task } from "../contract";
-import { asksOwner } from "../../t3code/contract";
+import { asksOwner } from "../../../shared/machines/handoff";
 import { botLine, taskLine, type InboxRow, type InboxSection } from "./task-inbox";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
 import { useTaskActions, useTaskInbox, useWaitsSettled } from "./queries";

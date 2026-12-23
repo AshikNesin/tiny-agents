@@ -1,7 +1,14 @@
 import { z } from "zod";
-import { createMcpClient, NOT_SET_UP, T3NotSetUp, T3Refused, type McpOptions } from "./mcp";
+import {
+  createMcpClient,
+  NOT_SET_UP,
+  parseJson,
+  T3NotSetUp,
+  T3Refused,
+  type McpOptions,
+} from "./mcp";
 
-export { mcpEndpoint, T3NotSetUp, T3Offline, T3Refused, T3SignInNeeded } from "./mcp";
+export { mcpEndpoint, oneLine, T3NotSetUp, T3Offline, T3Refused, T3SignInNeeded } from "./mcp";
 
 const WAIT_MS = 5_000;
 
@@ -84,14 +91,6 @@ const Waited = z.object({
 });
 
 const ThreadRead = z.object({ thread: z.object({ status: z.string() }) });
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
 
 const marker = (kind: "request" | "reply" | "cancel", requestId: string) =>
   `[tiny-agents ${kind} ${requestId}]`;

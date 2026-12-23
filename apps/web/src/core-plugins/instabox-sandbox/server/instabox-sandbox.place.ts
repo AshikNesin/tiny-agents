@@ -1,6 +1,7 @@
 import { settingsPlace } from "@tiny-agents/sandbox";
 import { instaboxHttpApi, instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";
 import type { AppSandboxPlace } from "../../../server/api/sandbox/sandbox-place";
+import { oneWord } from "../../../server/api/options/option-checks";
 
 const OPTIONS = {
   instaboxApiKey: {
@@ -20,8 +21,7 @@ const OPTIONS = {
     placeholder: "tiny-agents",
   },
   instaboxTemplate: {
-    problem: (value: string) =>
-      /^\S+$/.test(value) ? undefined : `"${value}" is not a template: remove the spaces.`,
+    problem: oneWord("a template"),
     label: "Instabox template",
     hint: "What a new machine starts from. The free plan allows only agent-browser. Empty uses agent-browser.",
     placeholder: "agent-browser",

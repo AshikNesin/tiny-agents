@@ -128,7 +128,6 @@ export const PAGE_HOST: Readonly<Record<(typeof PAGE_HOST_KEYS)[number], () => P
     "~/core-plugins/artifacts/web/public": () => import("../core-plugins/artifacts/web/public"),
     "~/core-plugins/connections/web/public": () => import("../core-plugins/connections/web/public"),
     "~/core-plugins/routines/web/public": () => import("../core-plugins/routines/web/public"),
-    "~/core-plugins/t3code/contract": () => import("../core-plugins/t3code/contract"),
     "~/core-plugins/t3code/web/public": () => import("../core-plugins/t3code/web/public"),
     "~/core-plugins/tasks/web/public": () => import("../core-plugins/tasks/web/public"),
     "~/shared/api/endpoint": () => import("../shared/api/endpoint"),

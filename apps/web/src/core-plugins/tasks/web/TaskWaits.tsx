@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { Task } from "../contract";
-import { asksOwner } from "../../t3code/contract";
+import { asksOwner } from "../../../shared/machines/handoff";
 import {
   OwnerActionsProvider,
   type OwnerActions,

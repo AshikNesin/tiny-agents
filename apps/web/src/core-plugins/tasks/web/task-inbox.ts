@@ -1,5 +1,6 @@
 import type { BotListEntry } from "../../../shared/api/bots";
-import { asksOwner, type CodeHandoff } from "../../t3code/contract";
+import { asksOwner } from "../../../shared/machines/handoff";
+import type { CodeHandoff } from "../../t3code/contract";
 import type { Task } from "../contract";
 import { taskStateLabels, type TaskState } from "../../../shared/task-state";
 import { groupBots } from "../../../client/lib/bot-groups";

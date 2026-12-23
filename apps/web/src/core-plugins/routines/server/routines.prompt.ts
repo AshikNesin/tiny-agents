@@ -1,4 +1,4 @@
-import type { RoutineTrigger } from "../contract";
+import type { RoutineTrigger } from "../../../shared/machines/routine-run";
 import { formatLateness } from "./routines.schedule";
 import { NOTHING_NEW } from "../../../shared/checkin";
 import { formatIn } from "../../../shared/time-zone";

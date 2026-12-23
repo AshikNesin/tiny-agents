@@ -50,11 +50,11 @@ export function mcpEndpoint(url: string): string {
     .replace(/\/mcp$/, "")}/mcp`;
 }
 
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   return text.replaceAll(/\s*\n\s*/g, " ").trim();
 }
 
-function parseJson(text: string): unknown {
+export function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
