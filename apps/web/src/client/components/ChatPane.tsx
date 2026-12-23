@@ -12,8 +12,8 @@ import type { OwnerSubmission } from "../store/chats";
 import { useChat } from "../store/use-chat";
 import { useUiStore } from "../store/ui";
 import { useViewer, viewerRole } from "../queries/viewer";
-import { BrowserPanel } from "./BrowserPanel";
-import { ComputerPanel } from "./ComputerPanel";
+import { LivePanel } from "./live/LivePanel";
+import { browserSurface, computerSurface } from "./live/surfaces";
 import { ArtifactPanel } from "../../core-plugins/artifacts/web/public";
 import { useArtifactUrl } from "../../core-plugins/artifacts/web/public";
 import { useArtifactFollow } from "../../core-plugins/artifacts/web/public";
@@ -419,7 +419,8 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
         <ArtifactPanel botId={bot.id} owner={owner} />
       )}
       {live.showBrowser && (
-        <BrowserPanel
+        <LivePanel
+          surface={browserSurface}
           bot={bot}
           onClose={live.closeLive}
           tabs={live.liveTabs}
@@ -428,7 +429,8 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
         />
       )}
       {live.showComputer && (
-        <ComputerPanel
+        <LivePanel
+          surface={computerSurface}
           bot={bot}
           onClose={live.closeLive}
           tabs={live.liveTabs}

@@ -6,7 +6,7 @@ import {
   originLine,
   taskLine,
 } from "../../../apps/web/src/core-plugins/tasks/web/task-inbox";
-import { briefOf } from "../../../apps/web/src/shared/brief";
+import { briefOf } from "../../../apps/web/src/core-plugins/tasks/brief";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Task } from "../../../apps/web/src/core-plugins/tasks/contract";
 import { handoff } from "../fakes/handoff";

@@ -16,7 +16,7 @@ import { gatedCall } from "@tiny-agents/agent/wire";
 import { bots, db } from "../../../server/db";
 import type { TaskData, TaskHandOverData, TaskThread, TaskWait } from "../contract";
 import { trustOf } from "../../../shared/autonomy";
-import { taskReportText } from "../../../shared/task-report";
+import { taskReportText } from "../task-report";
 import {
   openConversation,
   type ApprovalChoice,
@@ -34,7 +34,6 @@ import {
 } from "../../../server/api/bots/bots.owner";
 import { isBotWatched, watchBot } from "../../../server/api/bots/bots.viewers";
 import type { ApprovalIntent } from "../../../shared/api/bots";
-import type { RoutineHealth } from "../../../server/api/bots/bots.events";
 import { withPickedTools } from "../../../server/api/bots/chats.service";
 import type { Viewer } from "../../../server/api/people/access";
 import { ownerUserId } from "../../../server/api/people/people.service";
@@ -74,7 +73,8 @@ import {
   taskContextText,
   taskRequestId,
   taskThreadMessages,
-} from "../../../shared/task-protocol";
+} from "../task-protocol";
+import { type RoutineHealth } from "../../../server/api/plugin-events";
 
 const REPORT_CHARS = 600;
 const THREAD_MESSAGES = 40;

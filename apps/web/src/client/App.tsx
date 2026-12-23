@@ -23,7 +23,6 @@ import { AppShell } from "./components/shell/AppShell";
 import { BrandMark } from "./components/shell/BrandMark";
 import { appNav, guestNav } from "./components/shell/nav";
 import { isGuestPage } from "../shared/guest-access";
-import { SCHEDULED_PATH } from "../shared/routines-schedule";
 import { setRouteFinder } from "./lib/crash";
 import { AppError, PageError } from "./components/shell/RouteError";
 import { ShellSkeleton } from "./components/shell/PageSkeleton";
@@ -35,6 +34,7 @@ import { builtInWebPlugins, webGifts, webPlugins } from "./plugins";
 import { useLiveOwnerWebPlugins, useOwnerWebPlugins } from "./lib/use-owner-web-plugins";
 import { onNotificationNavigate } from "./lib/pwa";
 import { DESKTOP_QUERY, useMediaQuery } from "./lib/media-query";
+import { SCHEDULED_PATH } from "../shared/app-links";
 
 function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
   return lazy(() => load().then((module) => ({ default: module[name] })));

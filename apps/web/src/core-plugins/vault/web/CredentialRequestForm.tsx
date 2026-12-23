@@ -6,7 +6,7 @@ import { Input } from "@groot/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import type { CredentialRequestView } from "../../../shared/api/vault";
 import { hostOf } from "../../../client/lib/format";
-import { apiError } from "../../../client/lib/vault-api";
+import { errorMessage } from "../../../client/lib/errors";
 import { useVaultMutations } from "./queries";
 import { Switch } from "@groot/ui/switch";
 import { SecretInput } from "./SecretInput";
@@ -60,7 +60,7 @@ export function CredentialRequestForm({
       );
       onSettled?.();
     } catch (error) {
-      toast.error(apiError(error, "Couldn't fill the page"));
+      toast.error(errorMessage(error, "Couldn't fill the page"));
     } finally {
       setBusy(false);
     }
@@ -72,7 +72,7 @@ export function CredentialRequestForm({
       await mutations.cancelRequest.mutateAsync(taskId);
       onSettled?.();
     } catch (error) {
-      toast.error(apiError(error, "Couldn't cancel"));
+      toast.error(errorMessage(error, "Couldn't cancel"));
     } finally {
       setBusy(false);
     }

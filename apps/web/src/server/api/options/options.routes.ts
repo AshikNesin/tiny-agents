@@ -6,15 +6,15 @@ import { optionEndpoints as E, type BrowserPlaceView } from "../../../shared/api
 import { closeSandboxConnections, sandboxPublicKey } from "../sandbox/sandbox-host";
 import { reply, routes } from "../routes";
 import { reinstallOptionCapabilities } from "../bots/bots.runtime";
-import { restartBrowserSessions } from "../bots/browser.sessions";
-import { restartComputerSessions } from "../bots/computer.sessions";
+import { restartBrowserSessions } from "../live/browser.sessions";
+import { restartComputerSessions } from "../live/computer.sessions";
 import { listOptions, saveSetting, type Restart } from "./options";
 import { placeSettingViews, settingDef } from "./place-settings";
 import { checkT3Code } from "../../../core-plugins/t3code/server/public";
 import { featureRestarts, features, featureSwitches, isFeatureName, setFeature } from "./features";
 import { pluginIds } from "../../plugins";
-import type { AppBrowserPlace } from "../bots/browser-place";
-import { botBrowserPlaces, browserPlaces } from "../bots/browser-places";
+import type { AppBrowserPlace } from "../live/browser-place";
+import { botBrowserPlaces, browserPlaces } from "../live/browser-places";
 import { sandboxPlaces } from "../sandbox/sandbox-places";
 
 const router = routes();

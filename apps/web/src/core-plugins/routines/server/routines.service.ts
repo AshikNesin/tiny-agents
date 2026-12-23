@@ -5,33 +5,34 @@ import { bots, db, routineRuns, routines } from "../../../server/db";
 import { conversationRef } from "../../../server/api/bots/bots.conversation";
 import { requireBot } from "../../../server/api/bots/bots.identity";
 import { getAgentRuntime } from "../../../server/api/bots/bots.runtime";
-import { announceRoutineHealth } from "../../../server/api/bots/bots.events";
-import { previewFireTimes as previewTimes } from "../../../shared/routines-schedule";
-import type {
-  RecentRoutineRunData,
-  RoutineCheck,
-  RoutineData,
-  RoutineEnds,
-  RoutineRunData,
-  Schedule as WireSchedule,
+import {
+  type RecentRoutineRunData,
+  type RoutineCheck,
+  type RoutineData,
+  type RoutineEnds,
+  type RoutineRunData,
+  type Schedule,
 } from "../contract";
 import { parseCheckState } from "./routines.check";
 import { fireRoutine } from "./routines.fire";
 import { cancelRunning } from "./routines.runs";
 import {
-  MAX_PROGRESS_CHARS,
   MAX_ROUTINES,
-  describeSchedule,
   frequencyProblem,
   isSpentOnce,
   safeParseEnds,
   safeParseSchedule,
   timeZoneOf,
-  type Schedule,
 } from "./routines.schedule";
 import type { CreateRoutineDTO, UpdateRoutineDTO } from "./routines.schema";
 import { armRoutine, disarmRoutine, insertRoutine } from "./routines.store";
 import { routinesHost } from "./routines.tick";
+import {
+  previewFireTimes as previewTimes,
+  MAX_PROGRESS_CHARS,
+  describeSchedule,
+} from "../schedule";
+import { announceRoutineHealth } from "../../../server/api/plugin-events";
 
 const routineWithBot = { bot: { columns: { id: true, name: true } } } as const;
 
@@ -55,7 +56,7 @@ function toApi(row: RoutineRow): RoutineData {
     prompt: row.prompt,
     action: row.action,
     request: row.request,
-    schedule: (schedule ?? row.schedule) as WireSchedule,
+    schedule: (schedule ?? row.schedule) as Schedule,
     scheduleDescription: schedule ? describeSchedule(schedule, timeZone) : "Unknown schedule",
     tz: row.tz,
     timeZone,

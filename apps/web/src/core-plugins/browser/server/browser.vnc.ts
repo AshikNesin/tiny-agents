@@ -1,5 +1,5 @@
 import type { BrowserTarget } from "@tiny-agents/sandbox/browser";
-import { getBrowserSessions } from "../../../server/api/bots/browser.sessions";
+import { getBrowserSessions } from "../../../server/api/live/browser.sessions";
 import { createLiveVnc } from "../../../server/api/live/desktop.vnc";
 
 interface Ticket {

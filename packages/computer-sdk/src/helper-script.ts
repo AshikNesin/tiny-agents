@@ -1,18 +1,21 @@
+import { DESKTOP_TOOL_PATHS } from "./vm-setup";
+
 export const DESKTOP_HELPER_FILE = ".desktop-helper.py";
+export const EPOCH_FILE = ".desktop-epoch";
 
 export const DESKTOP_HELPER_SOURCE = String.raw`#!/usr/bin/python3
 # tiny-agents desktop helper. One JSON request per stdin line, one JSON reply per stdout line.
 # Usage: helper.py STATE_DIR   (DISPLAY and DBUS_SESSION_BUS_ADDRESS come from the environment)
 import base64, fcntl, hashlib, json, os, re, subprocess, sys, tempfile, time
 
-XDOTOOL = "/usr/bin/xdotool"
-WMCTRL = "/usr/bin/wmctrl"
-SCROT = "/usr/bin/scrot"
-GTK_LAUNCH = "/usr/bin/gtk-launch"
+XDOTOOL = "${DESKTOP_TOOL_PATHS.xdotool}"
+WMCTRL = "${DESKTOP_TOOL_PATHS.wmctrl}"
+SCROT = "${DESKTOP_TOOL_PATHS.scrot}"
+GTK_LAUNCH = "${DESKTOP_TOOL_PATHS.gtkLaunch}"
 
 STATE_DIR = sys.argv[1] if len(sys.argv) > 1 else "."
 STATE_FILE = os.path.join(STATE_DIR, ".desktop-helper.json")
-EPOCH_FILE = os.path.join(STATE_DIR, ".desktop-epoch")
+EPOCH_FILE = os.path.join(STATE_DIR, "${EPOCH_FILE}")
 LOCK_FILE = os.path.join(STATE_DIR, ".desktop-helper.lock")
 
 MAX_NODES = 250

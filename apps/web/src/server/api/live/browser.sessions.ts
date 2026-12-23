@@ -12,9 +12,9 @@ import type { AppBrowserPlace } from "./browser-place";
 import { chosenPlaceId, placeSetting } from "../options/place-settings";
 import { appEnv, type AppEnv } from "../../env";
 import { isLocale, option } from "../options/options";
-import { isTimeZone } from "../../../shared/routines-schedule";
 import { featureOn } from "../options/features";
 import { app } from "../../app-root";
+import { isTimeZone } from "../../../shared/time-zone";
 
 const FALLBACK_PLACE = "local";
 

@@ -6,9 +6,9 @@ import { reachBot, setBotReach } from "./bot-reach";
 import { assertBotNameFree, requireBot } from "./bots.identity";
 import { getAgentRuntime } from "./bots.runtime";
 import { releaseBot } from "./bot-resources";
-import { leaveBrowser } from "./browser.sessions";
-import { browserTargetForBot } from "./browser.targets";
-import { botBrowserPlaces } from "./browser-places";
+import { leaveBrowser } from "../live/browser.sessions";
+import { browserTargetForBot } from "../live/browser.targets";
+import { botBrowserPlaces } from "../live/browser-places";
 import {
   findBotRow,
   startBotConversation,

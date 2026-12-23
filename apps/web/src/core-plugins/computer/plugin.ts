@@ -7,7 +7,7 @@ import {
   computerProfileForConversation,
   computerSetupHint,
   getComputerSessions,
-} from "../../server/api/bots/computer.sessions";
+} from "../../server/api/live/computer.sessions";
 import { createVaultBroker } from "../../server/api/vault/vault.broker";
 import { attachComputerVnc } from "./server/computer.vnc";
 

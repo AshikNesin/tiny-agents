@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { authToken, fakeCatalog, fakeModel, useTestRuntime } from "../fixtures";
 import { api, createTestApp } from "../helpers";
 import { db, bots, users } from "../../../apps/web/src/server/db";
-import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
-import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
+import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/live/browser.sessions";
+import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/live/computer.sessions";
 import {
   redeemBrowserPageVncTicket,
   redeemVncTicket,

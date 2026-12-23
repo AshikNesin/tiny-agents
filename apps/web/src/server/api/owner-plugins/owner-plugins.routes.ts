@@ -1,4 +1,4 @@
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "@groot/core/types";
 import { Boom } from "@groot/core/errors";
@@ -20,18 +20,14 @@ const router = routes();
 
 const DISPATCH = "/p/:id";
 
-router.use("/owner-plugins/*", async (c, next) => {
-  if (c.get("viewer").kind !== "owner") throw Boom.forbidden("Only the owner can manage plugins");
-  await next();
-});
-router.use("/owner-plugins", async (c, next) => {
-  if (c.get("viewer").kind !== "owner") throw Boom.forbidden("Only the owner can manage plugins");
-  await next();
-});
-router.use(`${DISPATCH}/*`, async (c, next) => {
+const ownerOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.get("viewer").kind !== "owner") throw Boom.forbidden("Only the owner can use plugins");
   await next();
-});
+};
+
+router.use("/owner-plugins/*", ownerOnly);
+router.use("/owner-plugins", ownerOnly);
+router.use(`${DISPATCH}/*`, ownerOnly);
 
 router.on(E.list, async (c) => reply(c, await viewOwnerPlugins(ownerPluginHost())));
 

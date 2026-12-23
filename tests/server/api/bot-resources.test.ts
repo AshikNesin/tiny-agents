@@ -24,8 +24,8 @@ import {
   sweepBotReleases,
 } from "../../../apps/web/src/server/api/bots/bot-resources";
 import { conversationRef } from "../../../apps/web/src/server/api/bots/bots.conversation";
-import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
-import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
+import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/live/browser.sessions";
+import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/live/computer.sessions";
 import { holdLiveAccess } from "../../../apps/web/src/server/api/people/live-access";
 import { app as appRoot } from "../../../apps/web/src/server/app-root";
 import { botChannel } from "../../../apps/web/src/server/api/bots/bots.channel";

@@ -1,7 +1,9 @@
+import { eq } from "drizzle-orm";
 import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
+import { Boom } from "@groot/core/errors";
 import { policyDigest } from "../../crypto/secret-box";
-import type { VaultItem } from "../../db";
+import { vaultItems, type AppDatabase, type VaultItem } from "../../db";
 
 export function storedList(raw: string | null | undefined): string[] {
   if (!raw) return [];
@@ -37,4 +39,21 @@ export function vaultPolicyDigest(row: PolicyColumns): string {
       .sort(),
     inject: json(row.injectJson) ?? null,
   });
+}
+
+export function freeHandle(
+  reader: Pick<AppDatabase, "select">,
+  base: string,
+  most: number,
+): string {
+  for (let n = 1; n <= most; n++) {
+    const handle = n === 1 ? base : `${base}-${n}`;
+    const taken = reader
+      .select({ id: vaultItems.id })
+      .from(vaultItems)
+      .where(eq(vaultItems.handle, handle))
+      .get();
+    if (!taken) return handle;
+  }
+  throw Boom.conflict("No free handle for the saved item");
 }

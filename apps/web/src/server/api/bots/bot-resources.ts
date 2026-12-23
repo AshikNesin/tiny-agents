@@ -36,19 +36,23 @@ import {
 import { revokeLiveAccess } from "../people/live-access";
 import { forgetBotInVault } from "../vault/vault.admin.service";
 import { findBotRow, type BotRow } from "./bots.conversation";
-import { getBrowserSessions } from "./browser.sessions";
+import { getBrowserSessions } from "../live/browser.sessions";
 import {
   browserTargetForBot,
   ownBrowserProfile,
   placedBrowserProfile,
   SHARED_BROWSER_PROFILE,
-} from "./browser.targets";
+} from "../live/browser.targets";
 import { retireConversation } from "./chats.history";
-import { computerProfileForBot, computerSetupHint, getComputerSessions } from "./computer.sessions";
+import {
+  computerProfileForBot,
+  computerSetupHint,
+  getComputerSessions,
+} from "../live/computer.sessions";
 import { sandboxConfigured } from "../sandbox/sandbox-host";
 import { sandboxWorker } from "../../../core-plugins/t3code/server/public";
 import { app } from "../../app-root";
-import { botBrowserPlaces } from "./browser-places";
+import { botBrowserPlaces } from "../live/browser-places";
 
 interface ReleaseContext {
   rt: Pick<AgentRuntime, "abort">;

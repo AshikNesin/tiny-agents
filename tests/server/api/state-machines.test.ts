@@ -17,7 +17,7 @@ import { memoryMachine } from "../../../apps/web/src/shared/machines/memory";
 import { pushSubscriptionMachine } from "../../../apps/web/src/shared/machines/push-subscription";
 import { routineRunMachine } from "../../../apps/web/src/shared/machines/routine-run";
 import { taskMachine, type TaskStatus } from "../../../apps/web/src/shared/machines/task";
-import { routineState } from "../../../apps/web/src/shared/machines/routine";
+import { routineState } from "../../../apps/web/src/core-plugins/routines/routine";
 
 const MACHINES: StateMachine<string>[] = [
   routineRunMachine,

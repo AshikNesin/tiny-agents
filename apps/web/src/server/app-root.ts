@@ -12,7 +12,7 @@ import type { ComputerSessions } from "@tiny-agents/sandbox/computer";
 import { emptyOwnChromeState, type OwnChromeState } from "../core-plugins/own-chrome/server/public";
 import type { UpdateStatus } from "../shared/local-updates";
 import type { TurnBudget } from "./api/bots/bots.messaging";
-import type { BotChatEvent, PluginChange, RoutineHealth } from "./api/bots/bots.events";
+import { type BotChatEvent } from "./api/bots/bots.events";
 import type { SseStream } from "./api/streams/streams.sse";
 import type { SideCaller } from "./api/bots/side-call";
 import type { T3Code } from "@tiny-agents/t3code";
@@ -39,6 +39,7 @@ import type { BackendStatus, CredentialSubmitted } from "../shared/api/vault";
 import type { DictationEngine, DictationModelLoad } from "../core-plugins/dictation/server/public";
 import type { LogExport } from "./api/observability/log-export";
 import type { SelfHealLoop } from "../core-plugins/self-heal/server/public";
+import type { PluginChange, RoutineHealth } from "./api/plugin-events";
 
 export interface App {
   runtime: AgentRuntime | undefined;

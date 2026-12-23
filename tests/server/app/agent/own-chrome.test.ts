@@ -16,7 +16,7 @@ import {
 } from "vite-plus/test";
 import { nodeRequestListener } from "../../../../apps/web/src/server/node-listener";
 import { attachPlugins } from "../../../../apps/web/src/server/plugins";
-import { getBrowserSessions } from "../../../../apps/web/src/server/api/bots/browser.sessions";
+import { getBrowserSessions } from "../../../../apps/web/src/server/api/live/browser.sessions";
 import { authToken, fakeCatalog, fakeModel, useTestRuntime } from "../../fixtures";
 import { api, createTestApp } from "../../helpers";
 

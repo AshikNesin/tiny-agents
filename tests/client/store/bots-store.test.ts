@@ -257,10 +257,6 @@ describe("bots store — activity feed", () => {
     const off = onConnectionChange((change) => seen.push(change));
     onEvent({ type: "connection", id: "c1", status: "connected" });
     onEvent({ type: "connection", id: "c2", status: "error", error: "refused" });
-    expect(useBotsStore.getState().connections).toEqual({
-      c1: { status: "connected" },
-      c2: { status: "error", error: "refused" },
-    });
     expect(seen).toHaveLength(2);
     off();
     onEvent({ type: "connection", id: "c1", status: "connecting" });

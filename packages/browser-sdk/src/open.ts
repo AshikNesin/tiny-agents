@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { browserOf, type Browser } from "./browser";
 import { alreadyClosed } from "./failures";
-import { launchChromium, loadChromium, pageSession } from "./local";
+import { launchChromium, loadChromium } from "./local";
+import { pageSession } from "./page-session";
 import { navigationGuard, type ResolveHost } from "./navigation-guard";
 import type { BrowserTransport, OpenBrowserOptions } from "./session";
 

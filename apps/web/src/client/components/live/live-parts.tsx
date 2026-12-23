@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Hand, LoaderCircle, MousePointerClick } from "lucide-react";
 import { cn } from "@groot/ui/lib/utils";
 import type { Connection } from "../../lib/live-view";
-import type { VncState } from "../browser/VncView";
+import type { VncState } from "./VncView";
 
 export function TakeoverBanner({
   testId,

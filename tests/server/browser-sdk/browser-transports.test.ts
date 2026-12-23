@@ -5,7 +5,7 @@ import { join } from "node:path";
 import net from "node:net";
 import type { BrowserContext, Page } from "playwright-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { pageSession } from "../../../packages/browser-sdk/src/local";
+import { pageSession } from "../../../packages/browser-sdk/src/page-session";
 import { createChromiumTransport } from "../../../packages/browser-sdk/src/chromium-transport";
 import {
   createRemoteCdpTransport,

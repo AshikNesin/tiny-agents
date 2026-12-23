@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   atFromLocalInput,
-  canonicalTimeZone,
   friendlySchedule,
   isValidCron,
   localInputFromAt,
   nextOccurrence,
   previewFireTimes,
-} from "../../../apps/web/src/shared/routines-schedule";
+} from "../../../apps/web/src/core-plugins/routines/schedule";
+import { canonicalTimeZone } from "../../../apps/web/src/shared/time-zone";
 
 const IST = "Asia/Kolkata";
 const LONDON = "Europe/London";

@@ -12,7 +12,7 @@ import {
   sameTitle,
   startOfLocalDay,
 } from "../../../shared/checkin";
-import { lookText, taskRequestId } from "../../../shared/task-protocol";
+import { lookText, taskRequestId } from "../task-protocol";
 import { submitToBot } from "../../../server/api/bots/bots.conversation";
 import { reply, routes } from "../../../server/api/routes";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";

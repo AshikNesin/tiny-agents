@@ -8,7 +8,8 @@ export {
   type ConnectBrowserOptions,
   type OpenLocalBrowserOptions,
 } from "./open";
-export { pageSession, type ChromiumLaunchOptions } from "./local";
+export { type ChromiumLaunchOptions } from "./local";
+export { pageSession } from "./page-session";
 export { createChromiumTransport, type ChromiumTransportOptions } from "./chromium-transport";
 export {
   browserProfileName,

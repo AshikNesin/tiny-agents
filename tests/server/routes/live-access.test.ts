@@ -12,7 +12,7 @@ import {
   redeemVncTicket,
   resetVncTicketsForTests,
 } from "../../../apps/web/src/core-plugins/browser/server/browser.vnc";
-import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
+import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/live/browser.sessions";
 import { holdLiveAccess } from "../../../apps/web/src/server/api/people/live-access";
 import { openSse } from "../../../apps/web/src/server/api/streams/streams.sse";
 import {

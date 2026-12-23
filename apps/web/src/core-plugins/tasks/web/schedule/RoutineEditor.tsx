@@ -16,15 +16,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Routine, RoutineAction } from "../../../routines/contract";
 import { landingBotId } from "../../../../client/lib/last-bot";
 import { useBotChoices } from "../../../../client/queries/bot-choices";
-import { useRoutineMutations } from "../../../routines/web/public";
 import {
+  useRoutineMutations,
   MAX_NAME_CHARS,
   MAX_PROMPT_CHARS,
   friendlySchedule,
-  formatIn,
   previewFireTimes,
   MAX_PROGRESS_CHARS,
-} from "../../../../shared/routines-schedule";
+} from "../../../routines/web/public";
 import { errorMessage } from "../../../../client/lib/errors";
 import { submitOnModEnter } from "../../../../client/lib/form-keys";
 import {
@@ -37,6 +36,7 @@ import {
   type EditorForm,
 } from "./routine-form";
 import { ScheduleFields } from "./ScheduleFields";
+import { formatIn } from "../../../../shared/time-zone";
 
 export function RoutineEditor({
   open,

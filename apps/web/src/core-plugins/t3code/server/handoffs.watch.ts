@@ -16,7 +16,6 @@ import {
   type DeliveryRuntime,
 } from "../../../server/api/bots/bots.delivery";
 import { conversationOwner } from "../../../server/api/bots/bots.owner";
-import { announcePluginChange } from "../../../server/api/bots/bots.events";
 import { taskIdOfConversation } from "./handoffs.service";
 import { codeUpdate } from "./t3code.notifications";
 import {
@@ -45,6 +44,7 @@ import { isT3CodeDown, t3code } from "./t3code.client";
 import { keepSignedIn } from "./t3code.status";
 import { resend } from "./handoffs.t3";
 import { sandboxWorker, workerOf } from "./handoffs.worker";
+import { announcePluginChange } from "../../../server/api/plugin-events";
 
 const POLL_MS = 2_000;
 const DOWN_POLL_MS = 15_000;

@@ -5,7 +5,6 @@ import { app as appRoot } from "../../../apps/web/src/server/app-root";
 import { db, botGuests, bots, guests, uploads } from "../../../apps/web/src/server/db";
 import { isBotWatched } from "../../../apps/web/src/server/api/bots/bots.viewers";
 import { botChannel } from "../../../apps/web/src/server/api/bots/bots.channel";
-import { announcePluginChange } from "../../../apps/web/src/server/api/bots/bots.events";
 import { api, createTestApp } from "../helpers";
 import {
   authToken,
@@ -17,6 +16,7 @@ import {
   TEST_MODEL,
   type SpiedRuntime,
 } from "../fixtures";
+import { announcePluginChange } from "../../../apps/web/src/server/api/plugin-events";
 
 const OWNER_ID = 990_701;
 const GUEST_ID = 990_702;

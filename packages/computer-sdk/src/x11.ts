@@ -22,7 +22,7 @@ import {
   type WindowBinding,
 } from "./desktop";
 import { createDesktopHelper } from "./helper";
-import { DESKTOP_HELPER_FILE, DESKTOP_HELPER_SOURCE } from "./helper-script";
+import { DESKTOP_HELPER_FILE, DESKTOP_HELPER_SOURCE, EPOCH_FILE } from "./helper-script";
 import {
   COMPUTER_PROFILES_DIR,
   computerVmStack,
@@ -204,7 +204,6 @@ function actionsBody(list: readonly ComputerAction[]): string {
 }
 
 const HELPER_PYTHON = "/usr/bin/python3";
-const EPOCH_FILE = ".desktop-epoch";
 const HELPER_TIMEOUT_MS = 90_000;
 
 function installHelperBody(): string {

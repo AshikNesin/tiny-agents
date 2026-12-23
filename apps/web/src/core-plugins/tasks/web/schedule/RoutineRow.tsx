@@ -10,9 +10,13 @@ import {
 import { cn } from "@groot/ui/lib/utils";
 import { Switch } from "@groot/ui/switch";
 import type { Routine } from "../../../routines/contract";
-import { formatIn, friendlySchedule } from "../../../../shared/routines-schedule";
-import { ROUTINE_NEEDS_ATTENTION, routineState } from "../../../../shared/machines/routine";
 import { ROW } from "../task-ui";
+import { formatIn } from "../../../../shared/time-zone";
+import {
+  ROUTINE_NEEDS_ATTENTION,
+  friendlySchedule,
+  routineState,
+} from "../../../routines/web/public";
 
 function nextLine(routine: Routine): string {
   if (routine.enabled && routine.schedule.kind === "manual") {

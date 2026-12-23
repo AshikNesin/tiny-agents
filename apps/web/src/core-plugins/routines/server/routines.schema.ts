@@ -1,13 +1,6 @@
 import { z } from "zod";
-import {
-  MAX_NAME_CHARS,
-  MAX_PROGRESS_CHARS,
-  MAX_PROMPT_CHARS,
-  checkSchema,
-  endsSchema,
-  scheduleSchema,
-  tzSchema,
-} from "./routines.schedule";
+import { checkSchema, endsSchema, scheduleSchema, tzSchema } from "./routines.schedule";
+import { MAX_NAME_CHARS, MAX_PROGRESS_CHARS, MAX_PROMPT_CHARS } from "../schedule";
 
 const MAX_MODEL_CHARS = 200;
 

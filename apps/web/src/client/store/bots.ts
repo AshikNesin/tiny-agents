@@ -12,11 +12,6 @@ import { isHeld, undoableDelete } from "../lib/held-delete";
 
 const heldKey = (id: string) => `bot:${id}`;
 
-interface ConnectionLive {
-  status: string;
-  error?: string;
-}
-
 interface BotsState {
   bots: BotListEntry[];
   botsLoaded: boolean;
@@ -29,7 +24,6 @@ interface BotsState {
   defaultModel?: string;
   models: CatalogModel[];
   fullBots: Record<string, Bot>;
-  connections: Record<string, ConnectionLive>;
 
   loadBots: (options?: { join?: boolean }) => Promise<BotListEntry[]>;
   loadModels: (options?: { join?: boolean }) => Promise<void>;
@@ -152,7 +146,6 @@ export const useBotsStore = create<BotsState>((set, get) => {
     defaultModel: undefined,
     models: [],
     fullBots: {},
-    connections: {},
 
     loadBots: ({ join = false } = {}) => {
       if (join && botsInFlight) return botsInFlight;
@@ -309,13 +302,6 @@ export const useBotsStore = create<BotsState>((set, get) => {
             return;
           }
           if (typed.type === "connection") {
-            const { id, status, error } = typed;
-            set((state) => ({
-              connections: {
-                ...state.connections,
-                [id]: { status, ...(error !== undefined ? { error } : {}) },
-              },
-            }));
             for (const listener of connectionListeners) listener(typed);
             return;
           }

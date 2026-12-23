@@ -30,7 +30,9 @@ import type {
   VaultKind,
   VaultPolicy,
 } from "../../../shared/api/vault";
-import { apiError, BACKEND_LABEL, KIND_LABEL } from "../../../client/lib/vault-api";
+import { errorMessage } from "../../../client/lib/errors";
+import { BACKEND_LABEL } from "../../../client/lib/vault-api";
+import { KIND_LABEL } from "./fields";
 import { useVaultMutations, useVaultOverview } from "./queries";
 import { defaultPolicy, PolicyForm, suggestHandle } from "./PolicyForm";
 import { useStepUp } from "../../../client/components/vault/StepUp";
@@ -74,7 +76,7 @@ function MoveLocalItems({ count, onMoved }: { count: number; onMoved: () => void
       }
       onMoved();
     } catch (error) {
-      toast.error(apiError(error, "Couldn't move the items"));
+      toast.error(errorMessage(error, "Couldn't move the items"));
     }
   };
   return (
@@ -177,7 +179,7 @@ function LinkDialog({
       );
       if (item) onLinked(item);
     } catch (error) {
-      toast.error(apiError(error, "Couldn't link the item"));
+      toast.error(errorMessage(error, "Couldn't link the item"));
     } finally {
       setBusy(false);
     }

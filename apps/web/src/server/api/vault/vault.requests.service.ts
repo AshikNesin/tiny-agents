@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import {
   SecretValue,
@@ -10,14 +9,15 @@ import {
 } from "@tiny-agents/agent";
 import { FrameOriginError, type SecretFillField } from "@tiny-agents/sandbox/browser";
 import { logger } from "@groot/core/logger";
-import { db, vaultItems } from "../../db";
-import { getBrowserSessions } from "../bots/browser.sessions";
-import { browserTargetForConversation } from "../bots/browser.targets";
+import { db } from "../../db";
+import { getBrowserSessions } from "../live/browser.sessions";
+import { browserTargetForConversation } from "../live/browser.targets";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import { conversationOwner } from "../bots/bots.owner";
 import { onOwnerWait } from "../bots/bots.chat";
 import { createItem, updateItem } from "./vault.admin.service";
 import { audit } from "./vault.service";
+import { freeHandle } from "./vault.policy";
 import { app } from "../../app-root";
 import type {
   CredentialCancelled,
@@ -86,15 +86,7 @@ function slug(host: string): string {
   );
 }
 
-async function freeHandle(base: string): Promise<string> {
-  for (let n = 1; n < 100; n++) {
-    const handle = n === 1 ? base : `${base}-${n}`;
-    if (!(await db.query.vaultItems.findFirst({ where: eq(vaultItems.handle, handle) }))) {
-      return handle;
-    }
-  }
-  throw Boom.conflict("No free handle for the saved item");
-}
+const MOST_HANDLES = 99;
 
 async function save(
   request: CredentialRequest,
@@ -125,7 +117,7 @@ async function save(
         urls: [request.origin],
         values,
         policy: {
-          handle: await freeHandle(slug(host)),
+          handle: freeHandle(db, slug(host), MOST_HANDLES),
           origins,
           hosts: [],
           tools: [],
@@ -153,7 +145,7 @@ async function save(
           ...(holder ? { card_holder: holder } : {}),
         },
         policy: {
-          handle: await freeHandle(`card-${slug(host)}`),
+          handle: freeHandle(db, `card-${slug(host)}`, MOST_HANDLES),
           origins,
           hosts: [],
           tools: [],

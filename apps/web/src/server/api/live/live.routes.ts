@@ -6,14 +6,14 @@ import {
   botPlaceView,
   browserLiveViewHint,
   getBrowserSessions,
-} from "../bots/browser.sessions";
+} from "./browser.sessions";
 import { featureOn } from "../options/features";
-import { SHARED_BROWSER_PROFILE } from "../bots/browser.targets";
+import { SHARED_BROWSER_PROFILE } from "./browser.targets";
 import {
   issueBrowserPageVncTicket,
   issueVncTicket,
 } from "../../../core-plugins/browser/server/public";
-import { computerSetupHint, getComputerSessions } from "../bots/computer.sessions";
+import { computerSetupHint, getComputerSessions } from "./computer.sessions";
 import {
   issueComputerVncTicket,
   issueDesktopVncTicket,

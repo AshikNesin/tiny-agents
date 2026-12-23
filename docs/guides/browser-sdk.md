@@ -78,10 +78,10 @@ sealing a `secret` one.
 
 A place that suits one bot and never the whole server, such as the owner's own
 Chrome (`apps/web/src/core-plugins/own-chrome/`), is given to the
-`BotBrowserPlaces` slot (`apps/web/src/server/api/bots/browser-place.ts`)
+`BotBrowserPlaces` slot (`apps/web/src/server/api/live/browser-place.ts`)
 instead. The owner picks it in that bot's settings, and the
 bot gets a profile of its own there (`placedBrowserProfile` in
-`apps/web/src/server/api/bots/browser.targets.ts`).
+`apps/web/src/server/api/live/browser.targets.ts`).
 
 A plugin that must set a browser up before any bot uses it, such as the one that
 copies logins, offers `prepareBrowser`. It gets the profile name and the open

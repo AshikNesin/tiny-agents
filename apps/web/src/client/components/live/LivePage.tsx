@@ -4,7 +4,7 @@ import { Button, EmptyState, ErrorState } from "@groot/ui";
 import type { ResizeBody } from "../../../shared/api/live";
 import { errorMessage } from "../../lib/errors";
 import { connectionOf, useLiveView } from "../../lib/live-view";
-import { VncView } from "../browser/VncView";
+import { VncView } from "./VncView";
 import { SettingsLinkedText } from "../SettingsLinkedText";
 import { SettingsSectionLink } from "../SettingsSectionLink";
 import { PageHeader } from "@groot/shell/components/layout/PageHeader";

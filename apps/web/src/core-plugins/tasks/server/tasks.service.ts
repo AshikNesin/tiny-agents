@@ -1,7 +1,6 @@
 import { clip } from "@tiny-agents/std";
 import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import { announcePluginChange, onPluginChange } from "../../../server/api/bots/bots.events";
 import { botSelfStarts, db, tasks } from "../../../server/db";
 import {
   EXPIRED_REASON,
@@ -15,6 +14,7 @@ import { option } from "../../../server/api/options/options";
 import type { TaskStatus } from "../../../shared/machines/task";
 import type { TaskPriority } from "../contract";
 import type { TaskOrigin } from "../../../shared/task-state";
+import { announcePluginChange, onPluginChange } from "../../../server/api/plugin-events";
 
 export interface TaskRow {
   id: string;

@@ -85,6 +85,20 @@ describe("check-doc-refs", () => {
     );
     expect(lines.filter((line) => line.startsWith("CONTRIBUTING.md"))).toHaveLength(1);
   });
+
+  it("checks only the links of a research note, which names files as they were", () => {
+    const note = "docs/research-notes/routines/notes/then.md";
+    mkdirSync(path.dirname(path.join(root, note)), { recursive: true });
+    writeFileSync(
+      path.join(root, note),
+      "It lived in `src/gone.ts` and ran with `pnpm nope`.\nSee [the design](../design.md).\n",
+    );
+    execFileSync("git", ["add", note], { cwd: root });
+    const { lines } = runChecker();
+    expect(lines.filter((line) => line.startsWith("docs/research-notes/"))).toEqual([
+      `${note}:2  missing link docs/research-notes/routines/design.md. Fix the path or delete the sentence.`,
+    ]);
+  });
 });
 
 describe("check-doc-refs in a child project", () => {

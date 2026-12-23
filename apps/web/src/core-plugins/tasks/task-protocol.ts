@@ -1,9 +1,9 @@
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatMessage } from "@tiny-agents/agent";
-import type { TaskThreadMessage, WatchPrompt } from "../core-plugins/tasks/contract";
-import { NOTHING_NEW } from "./checkin";
+import type { TaskThreadMessage, WatchPrompt } from "./contract";
+import { NOTHING_NEW } from "../../shared/checkin";
 import { taskReportRequestId } from "./task-report";
-import type { TaskOrigin } from "./task-state";
+import type { TaskOrigin } from "../../shared/task-state";
 
 export const taskRequestId = {
   start: (taskId: string) => `task:${taskId}`,

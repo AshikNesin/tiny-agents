@@ -2,7 +2,7 @@ import { asc, eq, isNull } from "drizzle-orm";
 import { parseStringParam } from "@groot/core/utils/controller.utils";
 import { Boom } from "@groot/core/errors";
 import { db, bots } from "../../db";
-import { ownBrowserProfile, SHARED_BROWSER_PROFILE } from "../bots/browser.targets";
+import { ownBrowserProfile, readOwnProfile, SHARED_BROWSER_PROFILE } from "./browser.targets";
 
 export interface ProfileEntry {
   profile: string;
@@ -36,7 +36,7 @@ export async function listProfiles(of: "browser" | "computer"): Promise<ProfileE
 export async function knownProfile(raw: string | undefined, notFound: string): Promise<string> {
   const profile = parseStringParam(raw, "profile");
   if (profile === SHARED_BROWSER_PROFILE) return profile;
-  const id = /^bot-(.+)$/.exec(profile)?.[1];
+  const id = readOwnProfile(profile);
   if (id) {
     const [row] = await db
       .select({ browserProfile: bots.browserProfile })

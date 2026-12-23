@@ -3,7 +3,7 @@ import {
   handoffLink,
   parseT3ThreadUri,
   resolveT3ThreadHref,
-} from "../../../apps/web/src/shared/handoff-link";
+} from "../../../apps/web/src/core-plugins/t3code/handoff-link";
 
 describe("parseT3ThreadUri", () => {
   it("parses a v2 thread URI and preserves colons in the thread id", () => {

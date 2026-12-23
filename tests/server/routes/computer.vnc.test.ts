@@ -8,7 +8,7 @@ import {
   issueDesktopVncTicket,
   resetComputerVncTicketsForTests,
 } from "../../../apps/web/src/core-plugins/computer/server/computer.vnc";
-import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
+import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/live/computer.sessions";
 import {
   createComputerSessions,
   type ComputerSessions,

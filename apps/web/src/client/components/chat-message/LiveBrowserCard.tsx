@@ -11,7 +11,7 @@ import { errorMessage } from "../../lib/errors";
 import { connectionOf, displayAspect, keepSize, POLL_MS } from "../../lib/live-view";
 import { showLivePanel } from "../../lib/owner-actions";
 import { useResource } from "../../queries/resource";
-import { VncView, type VncState } from "../browser/VncView";
+import { VncView, type VncState } from "../live/VncView";
 import { ConnectingOverlay } from "../live/live-parts";
 
 export interface LiveBrowserFloatingState {

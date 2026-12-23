@@ -8,7 +8,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { asksOwner, type CodeHandoff, type HandoffPullRequest } from "../contract";
 import { handoffStatusLabels } from "../../../shared/machines/handoff";
 import { errorMessage } from "../../../client/lib/errors";
-import { handoffLink, isWebHref } from "../../../shared/handoff-link";
+import { handoffLink, isWebHref } from "../handoff-link";
 import { isOpenHandoff, useHandoffActions, useT3CodeStatus } from "./queries";
 import { MachineStatusBadge } from "../../../client/components/MachineStatusBadge";
 

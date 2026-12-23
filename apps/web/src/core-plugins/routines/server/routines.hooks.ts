@@ -14,9 +14,9 @@ import {
   SecretLockedError,
   type SecretBinding,
 } from "../../../server/crypto/secret-box";
-import { formatIn } from "./routines.schedule";
 import { newSigningSecret, signatureProblem } from "./routines.signature";
 import { kickHook } from "./routines.tick";
+import { formatIn } from "../../../shared/time-zone";
 
 const HOOK_BODY_LIMIT_BYTES = 256 * 1024;
 const HOOK_PAYLOAD_CHARS = 8_000;

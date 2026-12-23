@@ -13,7 +13,7 @@ import {
 import { chromeLogins, db } from "../../../server/db";
 import type { CopiedLogin, LoginBody } from "../contract";
 import type { Jsonified } from "../../../shared/json";
-import { SHARED_BROWSER_PROFILE } from "../../../server/api/bots/browser.targets";
+import { SHARED_BROWSER_PROFILE } from "../../../server/api/live/browser.targets";
 
 const cookieSchema = z.object({
   name: z.string().max(4096),
