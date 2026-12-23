@@ -137,4 +137,29 @@ describe("the turn lifecycle", () => {
       "reply",
     );
   }, 15_000);
+
+  it("stops the old version of a swapped plugin and tells the new one how the next turn ends", async () => {
+    const heard: string[] = [];
+    const version = (name: string): AppPlugin =>
+      definePlugin({
+        id: "audit",
+        start: () => ({
+          on: { "turn.ended": () => void heard.push(`${name} heard the end`) },
+          stop: () => void heard.push(`${name} stopped`),
+        }),
+      });
+    const turns = turnLifecycle();
+    const engine = await openEngine({ hooks: () => [turns.hooks] });
+    const runtime: AgentRuntime = engine.runtime;
+    cleanup.push(() => runtime.close());
+    const started = startPlugins({ runtime, sideCaller: undefined }, [version("first")]);
+    cleanup.push(turns.start(runtime, { notifier: silentNotifier, listeners: started.listeners }));
+    const ref = await runtime.createConversation({ modelId: engine.modelId, systemPrompt: "" });
+
+    await started.swap(version("second"));
+    await engine.send(ref, { requestId: "r1", text: "hello" });
+    await until(() => heard.length >= 2, "the swapped plugin to hear the turn end");
+
+    expect(heard).toEqual(["first stopped", "second heard the end"]);
+  }, 15_000);
 });

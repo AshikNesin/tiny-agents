@@ -13,6 +13,7 @@ export interface OwnedPlugin {
   state: string;
   error: string | null;
   files: OwnedPluginFile[];
+  builtIn: boolean;
 }
 
 type OwnedPluginWrite =
@@ -20,6 +21,7 @@ type OwnedPluginWrite =
   | { status: "refused"; reason: string };
 
 export interface PluginBuilderStore {
+  offered(): readonly string[];
   list(): Promise<OwnedPlugin[]>;
   write(
     id: string,
@@ -40,37 +42,58 @@ const PLUGIN_GUIDE = [
   "",
   "To remember things, use the store passed as the last argument: fetch(request, { store }), run(args, { store }), a listener's second argument and every.run({ store }). It has await store.get(key), await store.set(key, value), await store.delete(key) and await store.list(prefix). Values are JSON. The store belongs to this plugin and survives restarts and approved changes; a variable in the file does not.",
   "",
-  'web.tsx is the page half. It default-exports defineWebPlugin({ id: "<plugin name>", give: [...] }) and may import only "react" and "@tiny-agents/app", which exports defineWebPlugin, PageLayout and the slots Nav, Pages, SettingsSections, ComposerActions, MessageActions, BotSections and ToolCards. Nav.give({ group: "library", label, icon, to }) adds a sidebar link, where to is the page\'s path and icon is a component you write yourself, because no icon library can be imported: const Icon = ({ className }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}><path d="M5 4h14v16l-7-4-7 4z" /></svg>. Pass the component, icon: Icon, not <Icon />; without one the link gets a default icon. Pages.give({ paths: ["/<path>"], page: Component }) adds a page; wrap its content in <PageLayout title="...">. A page at an address the app already has, such as /tasks or /chats, takes that page\'s place, and a Nav link in the same group to an address that already has a link replaces that link; do this only when the owner asks to replace something. A path under /settings, /login, /setup or /connect is refused. The app refuses the whole page half if a label, path, page, card or run function is missing. ComposerActions.give({ label, icon, run({ botId, text, setText }) {} }) adds an item to the plus menu of the chat composer. MessageActions.give({ label, icon, run({ text }) {} }) adds a button beside Copy on every message. BotSections.give({ title, card: Component }) adds a section to the settings of a bot, where the component gets { botId }. ToolCards.give({ tool: "<plugin name with _ for ->_<tool name>", card: Component }) shows a card under a finished call of that tool, where the component gets { call } with call.args and call.output. Reach the server half with fetch("/api/v1/p/<plugin name>/...").',
+  'web.tsx is the page half. It default-exports defineWebPlugin({ id: "<plugin name>", give: [...] }) and may import "react", "@tiny-agents/app" and the packages listed below as offered by the app. "@tiny-agents/app" exports defineWebPlugin, PageLayout and the slots Nav, Pages, SettingsSections, ComposerActions, MessageActions, BotSections and ToolCards. Nav.give({ group: "library", label, icon, to }) adds a sidebar link, where to is the page\'s path and icon is a component such as one from "lucide-react": import { Bookmark } from "lucide-react". Pass the component, icon: Bookmark, not <Bookmark />; without one the link gets a default icon. Build pages from the app\'s own controls, such as import { Button } from "@groot/ui/button", so they look like the rest of the app. Pages.give({ paths: ["/<path>"], page: Component }) adds a page; wrap its content in <PageLayout title="...">. A page at an address the app already has, such as /tasks or /chats, takes that page\'s place, and a Nav link in the same group to an address that already has a link replaces that link; do this only when the owner asks to replace something. A path under /settings, /login, /setup or /connect is refused. The app refuses the whole page half if a label, path, page, card or run function is missing. ComposerActions.give({ label, icon, run({ botId, text, setText }) {} }) adds an item to the plus menu of the chat composer. MessageActions.give({ label, icon, run({ text }) {} }) adds a button beside Copy on every message. BotSections.give({ title, card: Component }) adds a section to the settings of a bot, where the component gets { botId }. ToolCards.give({ tool: "<plugin name with _ for ->_<tool name>", card: Component }) shows a card under a finished call of that tool, where the component gets { call } with call.args and call.output. Reach the server half with fetch("/api/v1/p/<plugin name>/...").',
   "",
+  "",
+  "The app's own features are plugins too, listed below as built in. To change one, read it with read_plugin, then write the changed files with write_plugin under the same name. Your files are laid over the shipped ones; removing a file with remove brings the shipped one back, and the owner switching the plugin off brings all of it back. Both halves can be changed: web.tsx and plugin.ts, and the files they import. A changed server file runs at once: its tools, routes and listeners replace the shipped ones, and a route the change drops keeps answering as shipped. Keep the names of what web.tsx and plugin.ts export. A built-in's files may also import the app's own modules by the relative paths its shipped files already use. Change a built-in only when the owner asks for it.",
   "A plugin needs at least one of the two files. What you write with write_plugin runs at once, inside the owner's server, so write only what the owner asked for. If it fails to load, the result says why: fix it and write again.",
 ].join("\n");
 
 const fenced = (file: OwnedPluginFile) =>
   `<file path="${file.path}">\n${file.text.replace(/<(\/?)file/gi, "<$1file\u200b")}\n</file>`;
 
+const MAX_READ_CHARS = 60_000;
+
+const listed = (plugin: OwnedPlugin) =>
+  `- ${plugin.id}: ${plugin.state}${plugin.error ? ` (${plugin.error})` : ""}; files: ${plugin.files.map((file) => file.path).join(", ") || "none"}`;
+
 export function renderOwnedPlugins(
   plugins: readonly OwnedPlugin[],
   id: string | undefined,
+  only: readonly string[] = [],
+  offered: readonly string[] = [],
 ): string {
   if (id === undefined) {
-    const lines = plugins.map(
-      (plugin) =>
-        `- ${plugin.id}: ${plugin.state}${plugin.error ? ` (${plugin.error})` : ""}; files: ${plugin.files.map((file) => file.path).join(", ") || "none"}`,
-    );
+    const own = plugins.filter((plugin) => !plugin.builtIn).map(listed);
+    const builtIn = plugins
+      .filter((plugin) => plugin.builtIn)
+      .map((plugin) => `- ${plugin.id}: ${plugin.state}; ${plugin.files.length} files`);
     return [
       PLUGIN_GUIDE,
       "",
-      lines.length ? "The owner's plugins:" : "The owner has no plugins yet.",
-      ...lines,
+      `Offered by the app to a page half: ${offered.join(", ")}`,
+      "",
+      own.length ? "The owner's plugins:" : "The owner has no plugins yet.",
+      ...own,
+      ...(builtIn.length ? ["", "Built in:", ...builtIn] : []),
     ].join("\n");
   }
   const plugin = plugins.find((candidate) => candidate.id === id);
   if (!plugin)
     return `No plugin is called "${id}". Write its files with write_plugin to create it.`;
-  return [
-    `${plugin.id}: ${plugin.state}${plugin.error ? ` (${plugin.error})` : ""}`,
-    ...plugin.files.map(fenced),
-  ].join("\n\n");
+  const head = `${plugin.id}: ${plugin.state}${plugin.error ? ` (${plugin.error})` : ""}`;
+  const wanted = only.length
+    ? plugin.files.filter((file) => only.includes(file.path))
+    : plugin.files;
+  const size = wanted.reduce((sum, file) => sum + file.text.length, 0);
+  if (only.length === 0 && size > MAX_READ_CHARS) {
+    return [
+      head,
+      `It is too large to read at once. Pass files with the paths you need:`,
+      ...plugin.files.map((file) => `- ${file.path} (${file.text.length} characters)`),
+    ].join("\n");
+  }
+  return [head, ...wanted.map(fenced)].join("\n\n");
 }
 
 export function createPluginBuilderToolkit(store: PluginBuilderStore): Capability {
@@ -81,13 +104,20 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
     askLabel: "read the owner's plugins",
     summary: "Read the owner's own plugins and how to write one",
     description:
-      "Read the plugins the owner has added to this app. Call it with no name before you write a plugin: it returns the rules a plugin follows and lists each plugin with its state and any load error. Pass a name to read that plugin's files.",
+      "Read the plugins of this app: the ones the owner added and the built-in ones the app ships with. Call it with no name before you write a plugin: it returns the rules a plugin follows and lists each plugin with its state and any load error. Pass a name to read that plugin's files, and files to read only some of them.",
     policy: { readOnly: true },
     parameters: Type.Object({
       name: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+      files: Type.Optional(
+        Type.Array(Type.String({ minLength: 1, maxLength: 200 }), {
+          maxItems: 20,
+          description: "Read only these files of the named plugin",
+        }),
+      ),
     }),
     replay: "safe",
-    execute: async (args) => ok(renderOwnedPlugins(await store.list(), args.name)),
+    execute: async (args) =>
+      ok(renderOwnedPlugins(await store.list(), args.name, args.files, store.offered())),
   });
 
   const write = tool({

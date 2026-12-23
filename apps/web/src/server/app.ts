@@ -7,7 +7,7 @@ import appLinksRouter from "./api/system/app-links";
 import oidcRouter from "./api/system/oidc";
 import { guestGuard } from "./api/people/guest.guard";
 import { FEATURES } from "./api/features";
-import { plugins } from "./plugins";
+import { plugins, replacedRoutes } from "./plugins";
 import { readPushoverCredentials } from "@groot/core/notification/notification.service";
 import { option } from "./api/options/options";
 import { streamsRoutes } from "./api/bots/bots.streams";
@@ -37,6 +37,9 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
         "/",
         streamsRoutes((request, env) => app.fetch(request, env as AppEnv["Bindings"])),
       );
+      const guards = [requireSession, guestGuard()];
+      app.use("/api/v1/*", replacedRoutes("open", guards));
+      api.use(replacedRoutes("signedIn", guards));
       for (const feature of FEATURES) {
         if (feature.open) app.route(`/api/v1${feature.openAt ?? ""}`, feature.open);
         if (feature.routes) api.route(feature.at ?? "/", feature.routes);

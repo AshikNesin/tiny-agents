@@ -31,7 +31,7 @@ import { openSidebar } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
 import type { WebPlugin } from "@tiny-agents/plugin/web";
 import { Pages } from "./lib/web-slots";
-import { builtInWebPlugins, webGifts } from "./plugins";
+import { builtInWebPlugins, webGifts, webPlugins } from "./plugins";
 import { useLiveOwnerWebPlugins, useOwnerWebPlugins } from "./lib/use-owner-web-plugins";
 import { onNotificationNavigate } from "./lib/pwa";
 import { DESKTOP_QUERY, useMediaQuery } from "./lib/media-query";
@@ -63,7 +63,7 @@ function Root() {
   const owned = useOwnerWebPlugins();
   useLiveOwnerWebPlugins(!restricted);
   const config = useMemo<ShellConfig>(() => {
-    const nav = appNav([...builtInWebPlugins(), ...owned]);
+    const nav = appNav(webPlugins(owned));
     return {
       brand: { label: "tiny-agents", icon: BrandMark, to: "/" },
       openNav: openSidebar,

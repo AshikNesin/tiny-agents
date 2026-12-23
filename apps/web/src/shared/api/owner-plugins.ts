@@ -15,6 +15,7 @@ export interface OwnerPlugin {
   error: string | null;
   server: boolean;
   page: boolean;
+  builtIn: boolean;
   files: OwnerPluginFile[];
   tools: string[];
   approved: OwnerPluginFile[] | null;
@@ -35,8 +36,7 @@ export interface ApproveOwnerPluginBody {
 }
 
 export const PAGE_DOOR_GLOBAL = "__tinyAgents";
-export const PAGE_DOOR_MODULES = ["react", "react/jsx-runtime", "@tiny-agents/app"] as const;
-export const PAGE_DOOR_APP: PageDoorModule = "@tiny-agents/app";
+export const PAGE_DOOR_APP = "@tiny-agents/app";
 export const PAGE_DOOR_APP_EXPORTS = [
   "defineWebPlugin",
   "Nav",
@@ -48,8 +48,6 @@ export const PAGE_DOOR_APP_EXPORTS = [
   "BotSections",
   "PageLayout",
 ] as const;
-export type PageDoorAppExport = (typeof PAGE_DOOR_APP_EXPORTS)[number];
-export type PageDoorModule = (typeof PAGE_DOOR_MODULES)[number];
 
 export const OWNER_PLUGIN_SERVER_FILE = "plugin.ts";
 export const OWNER_PLUGIN_PAGE_FILE = "web.tsx";

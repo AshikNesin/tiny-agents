@@ -217,6 +217,7 @@ async function main(): Promise<void> {
     needs: ["agent runtime", "notifications"],
     start: () => {
       plugins = startPlugins({ runtime, sideCaller });
+      appRoot().startedPlugins = plugins;
       stopTurns = turns.start(runtime, { listeners: plugins.listeners });
     },
     stop: async () => {

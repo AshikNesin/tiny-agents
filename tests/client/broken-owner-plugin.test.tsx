@@ -35,6 +35,7 @@ const running: OwnerPlugins = {
       error: null,
       server: false,
       page: true,
+      builtIn: false,
       files: [{ path: "web.tsx", text: "" }],
       tools: [],
       approved: null,
@@ -65,7 +66,12 @@ async function openApp(
   const plugins = await loadOwnerWebPlugins(
     async () => [{ id: "reading", hash: HASH }],
     async () => {
-      const doors = (globalThis as unknown as { __tinyAgents: Record<string, Door> }).__tinyAgents;
+      const offered = (
+        globalThis as unknown as {
+          __tinyAgents: (keys: string[]) => Promise<Record<string, Door>>;
+        }
+      ).__tinyAgents;
+      const doors = await offered(["@tiny-agents/app"]);
       return { default: { id: "reading", give: give(doors["@tiny-agents/app"]!) } };
     },
   );

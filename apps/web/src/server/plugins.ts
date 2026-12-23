@@ -14,6 +14,10 @@ import {
   type Slot,
   type ToolsetDefaults,
 } from "@tiny-agents/plugin";
+import { Hono, type MiddlewareHandler } from "hono";
+import type { AppEnv as HonoEnv } from "@groot/core/types";
+import { errorText } from "@tiny-agents/std";
+import { app } from "./app-root";
 import type { AppEnv } from "./env";
 import type { FeatureName } from "../shared/api/options";
 import { featureOn } from "./api/options/features";
@@ -83,7 +87,8 @@ export interface ToolsetInput {
 export type AppPlugin = Plugin<PluginHost, PluginSurface, ToolsetInput, FeatureName>;
 
 export function plugins(): readonly AppPlugin[] {
-  return checkPlugins(builtInPlugins());
+  const replaced = app().builtInReplacements;
+  return checkPlugins(builtInPlugins().map((plugin) => replaced.get(plugin.id) ?? plugin));
 }
 
 function builtInPlugins(): readonly AppPlugin[] {
@@ -127,6 +132,7 @@ export interface PluginListeners {
 
 export interface StartedPlugins {
   listeners: readonly PluginListeners[];
+  swap(plugin: AppPlugin): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -245,23 +251,128 @@ export function startPlugins(
 ): StartedPlugins {
   const host: PluginHost = { ...base, channel: botChannel(base.runtime) };
   const listeners: PluginListeners[] = [];
-  const stops: { id: string; stop: () => void | Promise<void> }[] = [];
-  for (const plugin of list) {
+  const stops = new Map<string, () => void | Promise<void>>();
+  const begin = (plugin: AppPlugin) => {
     const started = plugin.start?.(host);
-    if (!started) continue;
-    if (started.on) listeners.push({ id: plugin.id, on: started.on });
-    if (started.stop) stops.push({ id: plugin.id, stop: started.stop });
-  }
+    if (started?.on) listeners.push({ id: plugin.id, on: started.on });
+    if (started?.stop) stops.set(plugin.id, started.stop);
+  };
+  const end = async (id: string) => {
+    const heard = listeners.findIndex((one) => one.id === id);
+    if (heard >= 0) listeners.splice(heard, 1);
+    const stop = stops.get(id);
+    stops.delete(id);
+    try {
+      await stop?.();
+    } catch (error) {
+      logger.warn({ error, plugin: id }, "A plugin failed to stop");
+    }
+  };
+  for (const plugin of list) begin(plugin);
   return {
     listeners,
-    async stop() {
-      for (const { id, stop } of stops.reverse()) {
-        try {
-          await stop();
-        } catch (error) {
-          logger.warn({ error, plugin: id }, "A plugin failed to stop");
-        }
-      }
+    async swap(plugin) {
+      await end(plugin.id);
+      begin(plugin);
     },
+    async stop() {
+      for (const id of [...stops.keys()].reverse()) await end(id);
+    },
+  };
+}
+
+const UNREPLACEABLE = "plugin-builder";
+
+function replacementOf(id: string, given: unknown): AppPlugin {
+  if (id === UNREPLACEABLE) {
+    throw new Error(
+      `The server half of "${id}" loads the other plugins, so it cannot be replaced.`,
+    );
+  }
+  const plugin = given as AppPlugin;
+  checkPlugins([plugin]);
+  if (plugin.id !== id) throw new Error(`It exports the plugin "${plugin.id}", not "${id}".`);
+  return plugin;
+}
+
+export async function replaceBuiltInPlugins(
+  wanted: ReadonlyMap<string, unknown>,
+  env: () => AppEnv,
+): Promise<Map<string, string>> {
+  const { builtInReplacements: replaced, runtime, startedPlugins } = app();
+  const failed = new Map<string, string>();
+  const put = async (id: string, next: AppPlugin | undefined) => {
+    const old = plugins().find((plugin) => plugin.id === id);
+    if (!old) throw new Error(`No built-in plugin is called "${id}".`);
+    const input = { env: env() };
+    if (runtime)
+      for (const toolset of old.toolsets?.(input) ?? []) runtime.uninstallCapability(toolset.id);
+    if (next) replaced.set(id, next);
+    else replaced.delete(id);
+    const now = plugins().find((plugin) => plugin.id === id)!;
+    await startedPlugins?.swap(now);
+    if (runtime) reinstallPluginToolsets(runtime, input, [now]);
+  };
+  for (const id of new Set([...replaced.keys(), ...wanted.keys()])) {
+    if (replaced.get(id) === wanted.get(id)) continue;
+    try {
+      await put(id, wanted.has(id) ? replacementOf(id, wanted.get(id)) : undefined);
+    } catch (error) {
+      failed.set(id, errorText(error));
+      if (replaced.has(id)) {
+        await put(id, undefined).catch((back: unknown) =>
+          logger.error({ error: back, plugin: id }, "The shipped plugin could not be put back"),
+        );
+      }
+    }
+  }
+  return failed;
+}
+
+const NO_ROUTE = "x-tiny-agents-no-route";
+
+function routersOf(plugin: AppPlugin, guards: readonly MiddlewareHandler<HonoEnv>[]) {
+  const { replacedRouters: routers } = app();
+  const made = routers.get(plugin);
+  if (made) return made;
+  const blank = () => {
+    const router = new Hono<HonoEnv>().basePath("/api/v1");
+    router.notFound(() => new Response(null, { status: 404, headers: { [NO_ROUTE]: "1" } }));
+    router.onError((error) => {
+      throw error;
+    });
+    return router;
+  };
+  const { surface } = plugin;
+  const routes = [surface?.routes ?? []].flat();
+  let signedIn: Hono<HonoEnv> | null = null;
+  if (routes.length > 0) {
+    signedIn = blank();
+    for (const guard of guards) signedIn.use(guard);
+    for (const one of routes) signedIn.route(surface?.at ?? "/", one);
+  }
+  const open = surface?.open ? blank().route(surface.openAt ?? "/", surface.open) : null;
+  const both = { open, signedIn };
+  routers.set(plugin, both);
+  return both;
+}
+
+export interface ReplacedRouters {
+  open: Hono<HonoEnv> | null;
+  signedIn: Hono<HonoEnv> | null;
+}
+
+export function replacedRoutes(
+  kind: "open" | "signedIn",
+  guards: readonly MiddlewareHandler<HonoEnv>[],
+): MiddlewareHandler<HonoEnv> {
+  return async (context, next) => {
+    for (const plugin of app().builtInReplacements.values()) {
+      const router = routersOf(plugin, guards)[kind];
+      if (!router) continue;
+      const response = await router.fetch(context.req.raw.clone(), context.env);
+      if (!response.headers.has(NO_ROUTE)) return response;
+    }
+    return next();
   };
 }

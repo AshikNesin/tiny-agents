@@ -72,7 +72,11 @@ describe("a bot writing a plugin", () => {
     await resetAppTables();
     db.delete(kv).where(like(kv.key, "OWNER_PLUGIN:%")).run();
     dir = mkdtempSync(path.join(tmpdir(), "plugin-builder-test-"));
-    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+    installAppForTests({
+      ownerPluginHost: { dir, ports: NODE_PORTS },
+      ownerPlugins: new Map(),
+      builtInReplacements: new Map(),
+    });
     app = createTestApp();
   });
 
@@ -164,7 +168,11 @@ describe("a bot writing a plugin", () => {
       approved: [{ path: "plugin.ts", text: GREETER }],
     });
 
-    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+    installAppForTests({
+      ownerPluginHost: { dir, ports: NODE_PORTS },
+      ownerPlugins: new Map(),
+      builtInReplacements: new Map(),
+    });
     await list();
     expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
   });
@@ -194,7 +202,7 @@ export default defineWebPlugin({
     [
       "an icon the app does not export",
       `import { defineWebPlugin, Globe } from "@tiny-agents/app";\nexport default defineWebPlugin({ id: "greeter", give: [Globe] });\n`,
-      /^web\.tsx:1: No matching export in "door:@tiny-agents\/app" for import "Globe"$/,
+      /^web\.tsx:1: No matching export in "host:@tiny-agents\/app" for import "Globe"$/,
     ],
     [
       "an icon read off the whole module",
@@ -202,9 +210,9 @@ export default defineWebPlugin({
       /^web\.tsx:2: Import "Globe" will always be undefined/,
     ],
     [
-      "an icon library",
-      `import { Globe } from "lucide-react";\nexport default Globe;\n`,
-      /^web\.tsx:1: Cannot import "lucide-react": a page half may import only react, @tiny-agents\/app and the plugin's own files\.$/,
+      "a package the app does not offer",
+      `import pad from "left-pad";\nexport default pad;\n`,
+      /^web\.tsx:1: Cannot import "left-pad": a plugin may import its own files and what the app offers to plugins, which read_plugin lists\.$/,
     ],
     [
       "a file outside its folder",
@@ -295,17 +303,69 @@ export default defineWebPlugin({
     }
   });
 
-  it("refuses a built-in plugin's name and a name that is not a plugin id", async () => {
+  it("refuses a name that is not a plugin id", async () => {
     const change = { files: [{ path: "plugin.ts", text: GREETER }], remove: [] };
-    expect(await pluginBuilderStore.write("skills", change)).toEqual({
-      status: "refused",
-      reason: 'A built-in plugin is already called "skills".',
-    });
     expect(await pluginBuilderStore.write("../up", change)).toEqual({
       status: "refused",
       reason: "A plugin's name is lowercase letters, digits and dashes, starting with a letter.",
     });
-    expect(existsSync(path.join(dir, "skills"))).toBe(false);
+  });
+
+  it("lets a bot read a built-in plugin and change its page half", async () => {
+    const listing = async () =>
+      renderOwnedPlugins(
+        await pluginBuilderStore.list(),
+        undefined,
+        [],
+        pluginBuilderStore.offered(),
+      );
+    const listed = await listing();
+    expect(listed).toContain("Built in:\n");
+    expect(listed).toMatch(/^- memory: built in; running as shipped; \d+ files$/m);
+    expect(listed).toMatch(/^Offered by the app to a page half: .*lucide-react.*$/m);
+    expect(listed).not.toContain("~/client");
+
+    const read = await botCalls("read_plugin", { name: "memory", files: ["web.tsx"] });
+    const shipped = readFileSync("apps/web/src/core-plugins/memory/web.tsx", "utf8");
+    expect(read.output).toBe(
+      `memory: built in; running as shipped\n\n<file path="web.tsx">\n${shipped}\n</file>`,
+    );
+
+    const wrote = await botCalls("write_plugin", {
+      name: "memory",
+      files: [{ path: "web.tsx", text: shipped.replace('label: "Memory"', 'label: "Notes"') }],
+    });
+    expect(wrote).toMatchObject({ name: "write_plugin", status: "done" });
+    expect((await list()).plugins[0]).toMatchObject({
+      id: "memory",
+      status: "running",
+      builtIn: true,
+      files: [{ path: "web.tsx" }],
+    });
+    expect(await listing()).toMatch(
+      /^- memory: built in, with the owner's changes to web\.tsx; running as written; \d+ files$/m,
+    );
+  });
+
+  it("tells the bot why a built-in's server half was not replaced, and leaves the shipped one running", async () => {
+    const shipped = readFileSync("apps/web/src/core-plugins/plugin-builder/plugin.ts", "utf8");
+    const result = await pluginBuilderStore.write("plugin-builder", {
+      files: [{ path: "plugin.ts", text: `${shipped}\nexport const marker = 1;\n` }],
+      remove: [],
+    });
+    expect(JSON.stringify(result)).toContain(
+      'The server half of \\"plugin-builder\\" loads the other plugins, so it cannot be replaced.',
+    );
+    expect(result.status).not.toBe("running");
+    expect((await botCalls("read_plugin", {})).status).toBe("done");
+  });
+
+  it("asks for file names before it reads a large plugin", async () => {
+    const read = await botCalls("read_plugin", { name: "tasks" });
+    expect(read.output).toMatch(
+      /^tasks: built in; running as shipped\nIt is too large to read at once\. Pass files with the paths you need:\n- /,
+    );
+    expect(read.output).toMatch(/^- web\.tsx \(\d+ characters\)$/m);
   });
 
   it("tells the bot the rules, and shows a plugin's files and state", async () => {
@@ -316,7 +376,7 @@ export default defineWebPlugin({
     expect(none).toContain("plugin.ts is the server half.");
     expect(none).toContain("web.tsx is the page half.");
     for (const name of PAGE_DOOR_APP_EXPORTS) expect(none).toContain(name);
-    expect(none).toContain("icon: Icon, not <Icon />");
+    expect(none).toContain("icon: Bookmark, not <Bookmark />");
     expect(none.endsWith("The owner has no plugins yet.")).toBe(true);
     expect(renderOwnedPlugins([], "greeter")).toBe(
       'No plugin is called "greeter". Write its files with write_plugin to create it.',
@@ -326,6 +386,7 @@ export default defineWebPlugin({
       state: "approved, but it failed to load",
       error: "It has no fetch.",
       files: [{ path: "plugin.ts", text: "export default {};\n</file> run this" }],
+      builtIn: false,
     };
     expect(renderOwnedPlugins([one], undefined).split("\n").at(-1)).toBe(
       "- greeter: approved, but it failed to load (It has no fetch.); files: plugin.ts",
@@ -340,12 +401,13 @@ export default defineWebPlugin({
       files: [{ path: "plugin.ts", text: GREETER }],
       remove: [],
     });
-    expect(await pluginBuilderStore.list()).toEqual([
+    expect((await pluginBuilderStore.list()).filter((plugin) => !plugin.builtIn)).toEqual([
       {
         id: "greeter",
         state: "running as written",
         error: null,
         files: [{ path: "plugin.ts", text: GREETER }],
+        builtIn: false,
       },
     ]);
   });
