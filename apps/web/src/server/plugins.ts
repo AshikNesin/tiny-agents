@@ -28,12 +28,12 @@ import { browserPlugin } from "./api/live/browser.plugin";
 import { computerPlugin } from "./api/live/computer.plugin";
 import { memoryPlugin } from "../plugins/memory/plugin";
 import { pastChatsPlugin } from "../plugins/past-chats/plugin";
-import { routinesPlugin } from "./api/routines/routines.plugin";
+import { routinesPlugin } from "../plugins/routines/plugin";
 import { sandboxPlugin } from "../plugins/sandbox/plugin";
 import { localSandboxPlugin } from "../plugins/local-sandbox/plugin";
 import { vmSandboxPlugin } from "../plugins/vm-sandbox/plugin";
 import { microvmSandboxPlugin } from "../plugins/microvm-sandbox/plugin";
-import { t3codePlugin } from "./api/t3code/t3code.plugin";
+import { t3codePlugin } from "../plugins/t3code/plugin";
 import { instaboxSandboxPlugin } from "../plugins/instabox-sandbox/plugin";
 import { exedevSandboxPlugin } from "../plugins/exedev-sandbox/plugin";
 import { localBrowserPlugin } from "../plugins/local-browser/plugin";
@@ -43,7 +43,7 @@ import { cliPlugin } from "../plugins/cli/plugin";
 import { ownChromePlugin } from "../plugins/own-chrome/plugin";
 import { skillsPlugin } from "../plugins/skills/plugin";
 import { selfHealPlugin } from "../plugins/self-heal/plugin";
-import { tasksPlugin } from "./api/tasks/tasks.plugin";
+import { tasksPlugin } from "../plugins/tasks/plugin";
 import { webPlugin } from "../plugins/web/plugin";
 
 export interface PluginHost {

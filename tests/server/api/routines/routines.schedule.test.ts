@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ClockSchedule } from "../../../../apps/web/src/shared/api/routines";
+import type { ClockSchedule } from "../../../../apps/web/src/plugins/routines/contract";
 import { DEFAULT_TIME_ZONE } from "../../../../apps/web/src/shared/routines-schedule";
-import { composeRunPrompt } from "../../../../apps/web/src/server/api/routines/routines.prompt";
+import { composeRunPrompt } from "../../../../apps/web/src/plugins/routines/server/routines.prompt";
 import {
   describeSchedule,
   formatIn,
@@ -12,7 +12,7 @@ import {
   periodMinutes,
   scheduleSchema,
   withinGrace,
-} from "../../../../apps/web/src/server/api/routines/routines.schedule";
+} from "../../../../apps/web/src/plugins/routines/server/routines.schedule";
 
 const FROM = new Date("2026-10-20T10:00:00.000Z");
 const IST = "Asia/Kolkata";

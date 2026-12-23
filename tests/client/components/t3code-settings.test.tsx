@@ -13,7 +13,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import type { OptionView } from "../../../apps/web/src/shared/api/options";
-import type { T3CodeStatus } from "../../../apps/web/src/shared/api/t3code";
+import type { T3CodeStatus } from "../../../apps/web/src/plugins/t3code/contract";
 import { fakeApi } from "../fakes/api";
 import { signedInAs } from "../fakes/viewer";
 import { AppQueryProvider } from "../query-provider";

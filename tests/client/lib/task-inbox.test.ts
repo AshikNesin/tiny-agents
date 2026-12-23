@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
-import { botLine, inboxSections, needsYouCount, originLine, taskLine } from "@/lib/task-inbox";
+import {
+  botLine,
+  inboxSections,
+  needsYouCount,
+  originLine,
+  taskLine,
+} from "../../../apps/web/src/plugins/tasks/web/task-inbox";
 import { briefOf } from "../../../apps/web/src/shared/brief";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
-import type { Task } from "../../../apps/web/src/shared/api/tasks";
+import type { Task } from "../../../apps/web/src/plugins/tasks/contract";
 import { handoff } from "../fakes/handoff";
 
 function task(id: string, overrides: Partial<Task> = {}): Task {

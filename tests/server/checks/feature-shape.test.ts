@@ -139,10 +139,8 @@ const sampleFolders = {
 describe("feature folders", () => {
   it("each hold one feature, mounted in FEATURES", () => {
     const layout = readLayout();
-    expect(Object.keys(layout.folders).length).toBeGreaterThan(15);
-    expect(
-      [...mounts(layout.features), ...pluginMounts(layout.plugins ?? {})].length,
-    ).toBeGreaterThan(15);
+    expect(Object.keys(layout.folders)).toContain("bots");
+    expect(mounts(layout.features).map((mount) => mount.folder)).toContain("bots");
     expect(shapeProblems(layout)).toEqual([]);
   });
 

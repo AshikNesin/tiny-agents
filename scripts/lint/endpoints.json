@@ -5,7 +5,10 @@
       "apps/web/src/plugins/artifacts/**",
       "apps/web/src/plugins/artifacts/web/artifacts-api.ts"
     ],
-    "routines": ["apps/web/src/server/api/routines/**", "apps/web/src/client/lib/routines-api.ts"],
+    "routines": [
+      "apps/web/src/plugins/routines/**",
+      "apps/web/src/plugins/routines/web/routines-api.ts"
+    ],
     "memories": [
       "apps/web/src/plugins/memory/server/**",
       "apps/web/src/plugins/memory/web/memories-api.ts"
@@ -19,7 +22,7 @@
     "traces": ["apps/web/src/server/api/traces/**"],
     "models": ["apps/web/src/server/api/models/**", "apps/web/src/client/lib/models-api.ts"],
     "skills": ["apps/web/src/plugins/skills/**", "apps/web/src/plugins/skills/web/skills-api.ts"],
-    "tasks": ["apps/web/src/server/api/tasks/**", "apps/web/src/client/lib/tasks-api.ts"],
+    "tasks": ["apps/web/src/plugins/tasks/**", "apps/web/src/plugins/tasks/web/tasks-api.ts"],
     "dictation": [
       "apps/web/src/server/api/dictation/**",
       "apps/web/src/client/lib/dictation-api.ts"
@@ -33,7 +36,7 @@
     ],
     "vault": ["apps/web/src/server/api/vault/**", "apps/web/src/client/lib/vault-api.ts"],
     "bots": ["apps/web/src/server/api/bots/**", "apps/web/src/client/lib/bots-api.ts"],
-    "t3code": ["apps/web/src/server/api/t3code/**", "apps/web/src/client/lib/t3code-api.ts"]
+    "t3code": ["apps/web/src/plugins/t3code/**", "apps/web/src/plugins/t3code/web/t3code-api.ts"]
   },
   "exceptions": {
     "apps/web/src/server/api/bots/bots.streams.ts": {

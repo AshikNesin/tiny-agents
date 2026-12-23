@@ -10,7 +10,7 @@ import {
   prepareScript,
   removeScript,
   repoRef,
-} from "../../../apps/web/src/server/api/t3code/handoffs.sandbox-shell";
+} from "../../../apps/web/src/plugins/t3code/server/handoffs.sandbox-shell";
 
 const ID = "c0mw4lhjk0tiw1ly7bntcq1m9";
 const BRANCH = "ta/fix-the-cart-total-tcq1m9";

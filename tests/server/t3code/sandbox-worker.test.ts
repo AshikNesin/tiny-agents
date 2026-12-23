@@ -24,16 +24,19 @@ import { submitToBot } from "../../../apps/web/src/server/api/bots/bots.conversa
 import { deleteBot } from "../../../apps/web/src/server/api/bots/bots.service";
 import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import { coreOptionDef, saveSetting } from "../../../apps/web/src/server/api/options/options";
-import { codeStore, viewHandoff } from "../../../apps/web/src/server/api/t3code/handoffs.service";
+import {
+  codeStore,
+  viewHandoff,
+} from "../../../apps/web/src/plugins/t3code/server/handoffs.service";
 import {
   startSandboxWorker,
   type SandboxWorker,
-} from "../../../apps/web/src/server/api/t3code/handoffs.sandbox";
+} from "../../../apps/web/src/plugins/t3code/server/handoffs.sandbox";
 import {
   deliverHandoffReply,
   startHandoffWatch,
   type HandoffWatch,
-} from "../../../apps/web/src/server/api/t3code/handoffs.watch";
+} from "../../../apps/web/src/plugins/t3code/server/handoffs.watch";
 import {
   closeAppRuntime,
   openAppRuntime,

@@ -19,8 +19,8 @@ import {
 import { createRoutinesToolkit } from "../../../packages/agent/src/toolkits/routines";
 import { createSelfImproveCapability } from "../../../packages/agent/src/toolkits/self-improve";
 import { createInstructionsStore } from "../../../apps/web/src/server/api/bots/self-improve.store";
-import { createRoutineStore } from "../../../apps/web/src/server/api/routines/routines.toolkit-store";
-import { setRoutinesHost } from "../../../apps/web/src/server/api/routines/routines.tick";
+import { createRoutineStore } from "../../../apps/web/src/plugins/routines/server/routines.toolkit-store";
+import { setRoutinesHost } from "../../../apps/web/src/plugins/routines/server/routines.tick";
 import { bots, db, promptRevisions, routineRuns, routines } from "../../../apps/web/src/server/db";
 import { installFakeRuntime, resetAppTables, seedBot, until } from "../fixtures";
 import { loaded } from "../fixtures/loaded-tools";

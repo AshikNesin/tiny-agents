@@ -10,7 +10,7 @@ import type {
 import { chatPath, taskPath } from "../../../shared/app-links";
 import { fixWaitsForOwner } from "../../../shared/machines/self-heal";
 import type { ProblemFixRow, ProblemRow } from "../../../server/db";
-import { isT3CodeDown, t3code } from "../../../server/api/t3code/t3code.client";
+import { isT3CodeDown, t3code } from "../../t3code/server/public";
 import { ignoredCount, readStatus, selfHealSettings, t3codeConnected } from "./self-heal.settings";
 import {
   decide,

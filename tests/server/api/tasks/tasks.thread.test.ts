@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { notificationService } from "@groot/core/notification/notification.service";
 import { fauxAssistantMessage } from "../../../../packages/agent/src/testing";
 import type { ChatEvent, ChatPage } from "../../../../packages/agent/src";
-import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
-import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.host";
-import { followTaskThread } from "../../../../apps/web/src/server/api/tasks/tasks.work";
+import type {
+  Task,
+  TaskHandOver,
+  TaskThread,
+} from "../../../../apps/web/src/plugins/tasks/contract";
+import { tasksHost } from "../../../../apps/web/src/plugins/tasks/server/tasks.host";
+import { followTaskThread } from "../../../../apps/web/src/plugins/tasks/server/tasks.work";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { db, routines } from "../../../apps/web/src/server/db";
-import { createRoutineStore } from "../../../apps/web/src/server/api/routines/routines.toolkit-store";
+import { createRoutineStore } from "../../../apps/web/src/plugins/routines/server/routines.toolkit-store";
 import { createFakeRuntime, installFakeRuntime, resetAppTables, seedBot } from "../fixtures";
 
 const CALLER_CHAT = 9201;

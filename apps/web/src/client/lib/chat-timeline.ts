@@ -6,7 +6,7 @@ import {
   type RoutineRunCard,
 } from "./chat-types";
 import type { OutboxEntry } from "./chat-session";
-import type { WatchPrompt } from "../../shared/api/tasks";
+import type { WatchPrompt } from "../../plugins/tasks/contract";
 
 function isHiddenReply(message: ChatMessage): boolean {
   if (isSkipReply(message)) return true;

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { chatCards } from "../../../apps/web/src/server/api/routines/routines.cards";
+import { chatCards } from "../../../apps/web/src/plugins/routines/server/routines.cards";
 import { listPastChats, readPastChat } from "../../../apps/web/src/server/api/bots/chats.history";
 import {
   continuePastChat,

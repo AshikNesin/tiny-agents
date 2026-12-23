@@ -10,7 +10,7 @@ import { restartBrowserSessions } from "../bots/browser.sessions";
 import { restartComputerSessions } from "../bots/computer.sessions";
 import { listOptions, saveSetting, type Restart } from "./options";
 import { placeSettingViews, settingDef } from "./place-settings";
-import { checkT3Code } from "../t3code/t3code.status";
+import { checkT3Code } from "../../../plugins/t3code/server/public";
 import { featureRestarts, features, featureSwitches, isFeatureName, setFeature } from "./features";
 import { pluginIds } from "../../plugins";
 import type { AppBrowserPlace } from "../bots/browser-place";

@@ -35,8 +35,6 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
   return lazy(() => load().then((module) => ({ default: module[name] })));
 }
 
-const Tasks = page(() => import("./pages/tasks/Tasks"), "Tasks");
-const TaskPage = page(() => import("./pages/tasks/TaskPage"), "TaskPage");
 const Storage = page(() => import("@groot/shell/pages/storage/Storage"), "Storage");
 const Jobs = page(() => import("@groot/jobs/client"), "Jobs");
 const JobDetail = page(() => import("@groot/jobs/client"), "JobDetail");
@@ -144,8 +142,6 @@ export const appRoutes: RouteObject[] = [
                   { path: "/chats", element: <ChatWorkspace /> },
                   { path: "/chats/:botId", element: <ChatWorkspace /> },
                   { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },
-                  { path: "/tasks", element: <Tasks /> },
-                  { path: "/tasks/:id", element: <TaskPage /> },
                   { path: "/terminal", element: <TerminalPage /> },
                   {
                     path: "/routines",

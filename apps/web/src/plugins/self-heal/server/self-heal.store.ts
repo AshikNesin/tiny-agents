@@ -17,7 +17,7 @@ import {
   type ProblemFixRow,
   type ProblemRow,
 } from "../../../server/db";
-import { workerReportShape } from "../../../server/api/t3code/handoffs.store";
+import { workerReportShape } from "../../t3code/server/public";
 import { newestSamples, type Pending, type Sample } from "./self-heal.catch";
 
 const HOUR_MS = 60 * 60_000;

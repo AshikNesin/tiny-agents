@@ -1,4 +1,4 @@
-import { asksOwner, type CodeHandoffData } from "./api/t3code";
+import { asksOwner, type CodeHandoffData } from "../plugins/t3code/contract";
 import type { HandoffStatus } from "./machines/handoff";
 import type { TaskStatus } from "./machines/task";
 import type { StatusLabels } from "./machines/status-label";

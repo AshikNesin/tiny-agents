@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import type { Channel, UnattendedStart } from "@tiny-agents/plugin";
 import { db, routineRuns, routines } from "../../../apps/web/src/server/db";
-import { runNow } from "../../../apps/web/src/server/api/routines/routines.service";
+import { runNow } from "../../../apps/web/src/plugins/routines/server/routines.service";
 import {
   setRoutinesHost,
   tickRoutines,
-} from "../../../apps/web/src/server/api/routines/routines.tick";
-import type { RoutinesHost } from "../../../apps/web/src/server/api/routines/routines.fire";
+} from "../../../apps/web/src/plugins/routines/server/routines.tick";
+import type { RoutinesHost } from "../../../apps/web/src/plugins/routines/server/routines.fire";
 import { createFakeRuntime, installFakeRuntime, resetAppTables, seedBot } from "../fixtures";
 
 const HOUR = 60 * 60_000;

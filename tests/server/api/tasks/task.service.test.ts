@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { bots, db, tasks } from "../../../../apps/web/src/server/db";
-import * as service from "../../../../apps/web/src/server/api/tasks/tasks.service";
-import { createTaskStore } from "../../../../apps/web/src/server/api/tasks/tasks.store";
+import * as service from "../../../../apps/web/src/plugins/tasks/server/tasks.service";
+import { createTaskStore } from "../../../../apps/web/src/plugins/tasks/server/tasks.store";
 import { api, createTestApp } from "../../helpers";
 import { authToken, createFakeRuntime, installFakeRuntime, resetAppTables } from "../../fixtures";
 

@@ -46,7 +46,7 @@ import {
 import { retireConversation } from "./chats.history";
 import { computerProfileForBot, computerSetupHint, getComputerSessions } from "./computer.sessions";
 import { sandboxConfigured } from "../sandbox/sandbox-host";
-import { sandboxWorker } from "../t3code/handoffs.worker";
+import { sandboxWorker } from "../../../plugins/t3code/server/public";
 import { app } from "../../app-root";
 import { botBrowserPlaces } from "./browser-places";
 

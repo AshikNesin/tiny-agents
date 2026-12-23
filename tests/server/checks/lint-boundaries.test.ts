@@ -151,7 +151,7 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export { db } from "../../../../apps/web/src/server/db";\n',
     rules: ["R1"],
   },
-  "apps/web/src/server/api/t3code/r3-default-param-fail.ts": {
+  "apps/web/src/plugins/t3code/server/r3-default-param-fail.ts": {
     source:
       "type Env = Readonly<Record<string, string | undefined>>;\nexport function shelleyUrl(env: Env = process.env) {\n  return env.SHELLEY_URL;\n}\n",
     rules: ["R3"],
@@ -668,7 +668,7 @@ const FIXTURES: Record<string, Fixture> = {
       'const ignoreClosedSocket = (error: unknown) => {\n  if (!(error instanceof Error && error.message.includes("closed"))) throw error;\n};\nexport async function close(socket: { end(): Promise<void> }) {\n  await socket.end().catch(ignoreClosedSocket);\n  try {\n    await socket.end();\n  } catch (error) {\n    throw new Error("Could not close the socket.", { cause: error });\n  }\n  return socket.end().then(\n    () => true,\n    (error: unknown) => {\n      throw error;\n    },\n  );\n}\n',
     rules: [],
   },
-  "apps/web/src/server/api/tasks/r19-query-fail.ts": {
+  "apps/web/src/plugins/tasks/server/r19-query-fail.ts": {
     source:
       'import { eq } from "drizzle-orm";\nimport { db, tasks } from "../../db";\nexport async function createTask(sourceKey: string) {\n  const existing = await db.query.tasks.findFirst({ where: eq(tasks.sourceKey, sourceKey) });\n  if (existing) return existing;\n  const [row] = await db.insert(tasks).values({ sourceKey }).returning();\n  return row;\n}\n',
     rules: ["R19"],
@@ -679,7 +679,7 @@ const FIXTURES: Record<string, Fixture> = {
       'import { eq } from "drizzle-orm";\nimport { db } from "../database";\nimport { passkeys } from "./schema";\nexport async function register(id: string) {\n  const [taken] = await db.select().from(passkeys).where(eq(passkeys.id, id));\n  if (taken) throw new Error("taken");\n  await db.insert(passkeys).values({ id });\n}\n',
     rules: ["R19"],
   },
-  "apps/web/src/server/api/tasks/r19-returned-insert-fail.ts": {
+  "apps/web/src/plugins/tasks/server/r19-returned-insert-fail.ts": {
     source:
       'import { eq } from "drizzle-orm";\nimport { db, tasks } from "../../db";\nexport async function createTask(sourceKey: string) {\n  const existing = await db.query.tasks.findFirst({ where: eq(tasks.sourceKey, sourceKey) });\n  if (existing) return existing;\n  return db.insert(tasks).values({ sourceKey }).returning();\n}\n',
     rules: ["R19"],
@@ -758,7 +758,7 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "Only the instabox-sandbox plugin imports its library",
   },
-  "apps/web/src/server/api/t3code/r11-instabox-folder-fail.ts": {
+  "apps/web/src/plugins/t3code/server/r11-instabox-folder-fail.ts": {
     source: 'export { instaboxPlace } from "../instabox-sandbox/instabox-sandbox.place";\n',
     rules: ["R11"],
     mentions: "The core knows no sandbox provider",
@@ -865,11 +865,11 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "Only the microvm-sandbox plugin imports its library",
   },
-  "apps/web/src/server/api/t3code/r11-sandbox-index-fail.ts": {
+  "apps/web/src/plugins/t3code/server/r11-sandbox-index-fail.ts": {
     source: 'export * from "../vm-sandbox";\n',
     rules: ["R11"],
   },
-  "apps/web/src/server/api/t3code/r11-sandbox-folder-fail.ts": {
+  "apps/web/src/plugins/t3code/server/r11-sandbox-folder-fail.ts": {
     source: 'export { vmPlace } from "../vm-sandbox/vm-sandbox.place";\n',
     rules: ["R11"],
   },
@@ -997,19 +997,19 @@ const FIXTURES: Record<string, Fixture> = {
       'import { vi } from "vite-plus/test";\nimport { toast } from "sonner";\nimport * as sse from "@/lib/sse";\nimport type { Bot } from "@/lib/chat-types";\nconst local = { run: (bot: Bot) => bot };\nvi.spyOn(console, "error").mockImplementation(() => undefined);\nvi.spyOn(window, "setInterval");\nvi.spyOn(HTMLElement.prototype, "getBoundingClientRect");\nvi.spyOn(Date, "now");\nvi.spyOn(toast, "error");\nvi.spyOn(sse, "subscribeSse");\nvi.spyOn(local, "run");\n',
     rules: [],
   },
-  "apps/web/src/server/api/routines/r26-fail.routes.ts": {
+  "apps/web/src/plugins/routines/server/r26-fail.routes.ts": {
     source:
       'type R = { get(p: string, h: () => void): void; post(p: string, a: string, h: () => void): void };\nexport function mount(router: R, id: string, handle: () => void) {\n  router.get("/routines/today", handle);\n  router.post(`/routines/${id}/snooze`, "signedIn", handle);\n}\n',
     rules: ["R26", "R26"],
     mentions: "routes().on(endpoint, access, handler)",
   },
-  "apps/web/src/client/lib/routines-api.ts": {
+  "apps/web/src/plugins/routines/web/routines-api.ts": {
     source:
       'import { apiClient } from "@groot/shell/lib/api";\nimport type { Routine } from "../../shared/api/routines";\nexport const routinesApi = {\n  list: () => apiClient.get<Routine[]>("/routines"),\n  pause: (id: string) => apiClient.post<Routine>(`/routines/${id}/pause`),\n};\n',
     rules: ["R26", "R26"],
     mentions: "client(endpoints)",
   },
-  "apps/web/src/server/api/routines/r26-pass.ts": {
+  "apps/web/src/plugins/routines/server/r26-pass.ts": {
     source:
       'type R = { on(e: unknown, h: () => void): void };\nexport function mount(router: R, list: unknown, handle: () => void, seen: Map<string, number>, url: URL) {\n  router.on(list, handle);\n  seen.delete("/routines");\n  return url.searchParams.get("limit") ?? seen.get("today");\n}\n',
     rules: [],

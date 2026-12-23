@@ -2,8 +2,12 @@ import React from "react";
 import { act, render, screen } from "@testing-library/react";
 import { Toaster } from "sonner";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { usePaletteTasks, useTaskActions, useTaskThread } from "@/queries/tasks";
-import type { Task, TaskThread } from "../../../apps/web/src/shared/api/tasks";
+import {
+  usePaletteTasks,
+  useTaskActions,
+  useTaskThread,
+} from "../../../apps/web/src/plugins/tasks/web/queries";
+import type { Task, TaskThread } from "../../../apps/web/src/plugins/tasks/contract";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { handoff } from "../fakes/handoff";

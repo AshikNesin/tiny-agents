@@ -2,8 +2,8 @@ import { Children, isValidElement, useContext, type ComponentProps, type ReactNo
 import { QueryClientContext } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Streamdown, defaultRehypePlugins } from "streamdown";
-import { useT3CodeStatus } from "../queries/t3code";
-import { isWebHref, parseT3ThreadUri, resolveT3ThreadHref } from "./handoff-link";
+import { useT3CodeStatus } from "../../plugins/t3code/web/public";
+import { isWebHref, parseT3ThreadUri, resolveT3ThreadHref } from "../../plugins/t3code/web/public";
 import { linkTarget } from "./link-target";
 import { MermaidBlock } from "./mermaid-block";
 

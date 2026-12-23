@@ -16,7 +16,7 @@ import type { MemoryStatus } from "../../shared/machines/memory";
 import type { PushSubscriptionStatus } from "../../shared/machines/push-subscription";
 import type { RoutineRunStatus } from "../../shared/machines/routine-run";
 import type { TaskStatus } from "../../shared/machines/task";
-import type { RoutineAction, RoutineTrigger } from "../../shared/api/routines";
+import type { RoutineAction, RoutineTrigger } from "../../plugins/routines/contract";
 import type { Autonomy } from "../../shared/autonomy";
 import type { CheckinOutcome, SelfStartKind } from "../../shared/checkin";
 import type { TaskOrigin } from "../../shared/task-state";

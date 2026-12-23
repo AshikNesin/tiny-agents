@@ -3,7 +3,7 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { definePlugin } from "@tiny-agents/plugin";
 import { app } from "../../server/app-root";
 import type { AppPlugin } from "../../server/plugins";
-import { sandboxPullReader } from "../../server/api/t3code/handoffs.github";
+import { sandboxPullReader } from "../t3code/server/public";
 import { startCapture } from "./server/self-heal.capture";
 import selfHealRoutes from "./server/self-heal.routes";
 import { startSelfHeal } from "./server/self-heal.run";

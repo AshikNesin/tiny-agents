@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { Capability } from "../../../../packages/agent/src/capabilities";
 import { db, routines } from "../../../../apps/web/src/server/db";
 import { botChannel } from "../../../../apps/web/src/server/api/bots/bots.channel";
-import { createRoutineStore } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
-import * as service from "../../../../apps/web/src/server/api/routines/routines.service";
-import { setRoutinesHost } from "../../../../apps/web/src/server/api/routines/routines.tick";
+import { createRoutineStore } from "../../../../apps/web/src/plugins/routines/server/routines.toolkit-store";
+import * as service from "../../../../apps/web/src/plugins/routines/server/routines.service";
+import { setRoutinesHost } from "../../../../apps/web/src/plugins/routines/server/routines.tick";
 import {
   createFakeRuntime,
   installFakeRuntime,

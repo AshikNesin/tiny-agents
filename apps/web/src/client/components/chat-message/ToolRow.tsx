@@ -33,7 +33,7 @@ import { useOwnerActions } from "../../lib/owner-actions";
 import { linkTarget } from "../../lib/link-target";
 import { useToolImageUrl } from "../../lib/tool-images";
 import { BotHandoff } from "../BotHandoff";
-import { CodeHandoffCard } from "../CodeHandoffCard";
+import { CodeHandoffCard } from "../../../plugins/t3code/web/public";
 import { ArtifactCard } from "../../../plugins/artifacts/web/public";
 import { HighlightedCode, MONO_DETAIL } from "./HighlightedCode";
 import {

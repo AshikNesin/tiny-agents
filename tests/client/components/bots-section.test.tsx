@@ -13,7 +13,7 @@ import { BotsSection } from "@/components/shell/BotsSection";
 import { useBotsStore } from "@/store/bots";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { PeopleMe } from "../../../apps/web/src/shared/api/people";
-import type { Task } from "../../../apps/web/src/shared/api/tasks";
+import type { Task } from "../../../apps/web/src/plugins/tasks/contract";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
 import { AppQueryProvider } from "../query-provider";

@@ -22,10 +22,10 @@ import {
   type ProblemState,
 } from "../../../shared/machines/self-heal";
 import { errorMessage } from "../../../client/lib/errors";
-import { handoffLink } from "../../../client/lib/handoff-link";
+import { handoffLink } from "../../t3code/web/public";
 import { useSelfHeal, useSelfHealActions } from "./queries";
-import { useT3CodeStatus } from "../../../client/queries/t3code";
-import { OutLink } from "../../../client/components/HandoffSummary";
+import { useT3CodeStatus } from "../../t3code/web/public";
+import { OutLink } from "../../t3code/web/public";
 import { MachineStatusBadge } from "../../../client/components/MachineStatusBadge";
 import { MoreOptions } from "../../../client/components/MoreOptions";
 import {

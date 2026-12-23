@@ -28,11 +28,11 @@ import {
 } from "@groot/ui/command-menu";
 import { cn } from "@groot/ui/lib/utils";
 import type { BotListEntry } from "../../../shared/api/bots";
-import { parseQuickTask, type QuickTask } from "../../lib/task-quick-add";
-import { formatDue } from "../../pages/tasks/task-dates";
+import { parseQuickTask, type QuickTask } from "../../../plugins/tasks/web/public";
+import { formatDue } from "../../../plugins/tasks/web/public";
 import { DEFAULT_BOT_HINT, defaultFirst } from "../DefaultBotMark";
-import { useTaskActions } from "../../queries/tasks";
-import { useHandOver } from "../../lib/use-hand-over";
+import { useTaskActions } from "../../../plugins/tasks/web/public";
+import { useHandOver } from "../../../plugins/tasks/web/public";
 
 const ALL_TAB = "all";
 const QUICK_PREFIX = "quick::";

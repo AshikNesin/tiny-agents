@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { db, routines } from "../../../../apps/web/src/server/db";
-import * as service from "../../../../apps/web/src/server/api/routines/routines.service";
+import * as service from "../../../../apps/web/src/plugins/routines/server/routines.service";
 import { resetAppTables, seedBot as seedBotRow } from "../../fixtures";
-import { formatLateness } from "../../../../apps/web/src/server/api/routines/routines.schedule";
-import { composeRunPrompt } from "../../../../apps/web/src/server/api/routines/routines.prompt";
+import { formatLateness } from "../../../../apps/web/src/plugins/routines/server/routines.schedule";
+import { composeRunPrompt } from "../../../../apps/web/src/plugins/routines/server/routines.prompt";
 
 const HOUR = 60 * 60_000;
 const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();

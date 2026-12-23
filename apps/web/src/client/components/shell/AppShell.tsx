@@ -35,7 +35,7 @@ import { useLiveChatCommandGroup } from "./live-chat-commands";
 import { pastChatGroup } from "../../../plugins/past-chats/web/public";
 import { useSearchCommandGroups } from "./search-commands";
 import { usePastChatsByBot } from "../../queries/bots";
-import { useTaskInbox } from "../../queries/tasks";
+import { useTaskInbox } from "../../../plugins/tasks/web/public";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { sidebarCommand } from "./sidebar-command";
 import { botActionGroup, botChatGroup, createCommands, themeSwitchCommand } from "./bot-commands";

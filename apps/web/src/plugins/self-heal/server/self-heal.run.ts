@@ -11,13 +11,9 @@ import {
   selfHealNeedsYou,
 } from "../../../server/api/notifications/notifications.events";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";
-import { isT3CodeDown, t3code } from "../../../server/api/t3code/t3code.client";
-import { followRun } from "../../../server/api/t3code/handoffs.follow";
-import {
-  pastDeadline,
-  verifyReport,
-  type PullReader,
-} from "../../../server/api/t3code/handoffs.verify";
+import { isT3CodeDown, t3code } from "../../t3code/server/public";
+import { followRun } from "../../t3code/server/public";
+import { pastDeadline, verifyReport, type PullReader } from "../../t3code/server/public";
 import { fixBrief } from "./self-heal.brief";
 import type { Capture } from "./self-heal.capture";
 import { OWN_COMPONENT } from "./self-heal.catch";

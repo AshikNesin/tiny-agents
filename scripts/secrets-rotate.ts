@@ -7,7 +7,7 @@ import { resealLocalItems } from "../apps/web/src/server/api/vault/backends/loca
 import { importStoredSecrets } from "../apps/web/src/server/api/vault/vault.import";
 import { resealSettings } from "../apps/web/src/server/api/options/place-settings";
 import { resealLogins } from "../apps/web/src/plugins/own-chrome/server/logins";
-import { resealHookSecrets } from "../apps/web/src/server/api/routines/routines.hooks";
+import { resealHookSecrets } from "../apps/web/src/plugins/routines/server/routines.hooks";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 if (!process.env.SECRETS_KEY?.trim()) {

@@ -3,12 +3,12 @@ import { AlertCircle, CheckSquare, FileText } from "lucide-react";
 import type { CommandGroupEntry } from "@groot/shell/components/CommandPalette";
 import type { ArtifactListItem } from "../../../plugins/artifacts/contract";
 import type { BotListEntry } from "../../../shared/api/bots";
-import type { Task } from "../../../shared/api/tasks";
+import type { Task } from "../../../plugins/tasks/contract";
 import { taskStateLabels } from "../../../shared/task-state";
-import { botLine } from "../../lib/task-inbox";
+import { botLine } from "../../../plugins/tasks/web/public";
 import { ARTIFACT_ICONS } from "../../../plugins/artifacts/web/public";
 import { useArtifactLibrary } from "../../../plugins/artifacts/web/public";
-import { usePaletteTasks } from "../../queries/tasks";
+import { usePaletteTasks } from "../../../plugins/tasks/web/public";
 
 const artifactPath = (artifactId: string) =>
   `/artifacts?artifact=${encodeURIComponent(artifactId)}`;

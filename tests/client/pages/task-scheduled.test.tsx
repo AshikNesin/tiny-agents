@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, beforeEach, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
-import { TaskScheduled, useScheduled } from "@/pages/tasks/TaskScheduled";
+import { TaskScheduled, useScheduled } from "../../../apps/web/src/plugins/tasks/web/TaskScheduled";
 import { GrootUIProvider } from "@groot/ui";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
@@ -14,7 +14,7 @@ import type {
   RoutineRuns,
   RoutineRunStarted,
   RoutineWithPreview,
-} from "../../../apps/web/src/shared/api/routines";
+} from "../../../apps/web/src/plugins/routines/contract";
 import { FIXED_NOW } from "../../test-clock";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";

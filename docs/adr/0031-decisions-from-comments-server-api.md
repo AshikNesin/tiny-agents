@@ -37,7 +37,7 @@ config.
 ## Unattended work runs in a fresh conversation of its own
 
 `apps/web/src/server/api/bots/bots.delivery.ts` and
-`apps/web/src/server/api/routines/routines.fire.ts`. A bot-to-bot message and
+`apps/web/src/plugins/routines/server/routines.fire.ts`. A bot-to-bot message and
 each routine run start a fresh durable conversation of the target bot's own,
 unattended and on a routine run's token budget. Answering one never re-sends
 the target's whole chat history, a run's cost never grows with the routine's
