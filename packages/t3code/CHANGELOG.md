@@ -1,5 +1,11 @@
 # @tiny-agents/t3code
 
+## 0.3.1
+
+### Patch Changes
+
+- [#964](https://github.com/AshikNesin/tiny-agents/pull/964) [`21c3708`](https://github.com/AshikNesin/tiny-agents/commit/21c3708aaee8e9927cfb1133c742e373578cc854) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Settings folds the Observability and T3 Code tabs into Server and Use from other apps (`apps/web/src/client/pages/settings/sections.ts`). Old `/settings/observability` and `/settings/t3code` links redirect to `/settings/server` and `/settings/mcp` while preserving query strings and hashes.
+
 ## 0.3.0
 
 ### Minor Changes

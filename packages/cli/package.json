@@ -1,6 +1,6 @@
 {
   "name": "@tiny-agents/cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The tiny-agents command: sign in to a tiny-agents server and drive its bot's browser from a terminal. It is a client of the server's /mcp, so the bot's permissions and approvals apply. scripts/build.mjs bundles it into the one file the server hands out.",
   "type": "module",

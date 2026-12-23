@@ -1,5 +1,16 @@
 # @groot/shell
 
+## 3.5.0
+
+### Minor Changes
+
+- [#973](https://github.com/AshikNesin/tiny-agents/pull/973) [`840b51f`](https://github.com/AshikNesin/tiny-agents/commit/840b51f52d10b0406aeec9e966043bcde59ab739) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A crash anywhere in the web app now shows one clear error screen with Reload, Go home and the technical details, and names a plugin that caused it so you can switch it off. With T3 Code connected, the owner can press Fix in T3 Code to send the crash with its context and follow the thread. The same crash is sent only once, and query strings, tokens and quoted text are removed first (ADR 0130). `apiClient.onFailure` reports failed requests.
+
+### Patch Changes
+
+- Updated dependencies [[`d35cd2a`](https://github.com/AshikNesin/tiny-agents/commit/d35cd2aa3db1d931d841a2adb994fdf49ccdc70e)]:
+  - @groot/core@2.5.3
+
 ## 3.4.0
 
 ### Minor Changes
