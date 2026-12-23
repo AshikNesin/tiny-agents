@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { HopResponse, PinnedFetch } from "../../../../packages/agent/src/node/outbound";
-import { mcpFetch } from "../../../../apps/web/src/server/api/connections/mcp-fetch";
+import { mcpFetch } from "../../../../apps/web/src/plugins/connections/server/mcp-fetch";
 
 function redirectingTo(location: string): { sent: string[]; send: PinnedFetch } {
   const sent: string[] = [];

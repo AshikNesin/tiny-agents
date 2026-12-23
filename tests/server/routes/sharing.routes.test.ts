@@ -8,7 +8,7 @@ import { botListStep } from "../../../apps/web/src/server/api/bots/bots.list";
 import {
   getConnectionManager,
   type ConnectionLiveState,
-} from "../../../apps/web/src/server/api/connections/connections.manager";
+} from "../../../apps/web/src/plugins/connections/server/connections.manager";
 import { isSkipReply, type AgentRuntime } from "../../../packages/agent/src/index";
 import { fauxAssistantMessage, fauxText } from "../../../packages/agent/src/testing";
 import { api, createTestApp } from "../helpers";

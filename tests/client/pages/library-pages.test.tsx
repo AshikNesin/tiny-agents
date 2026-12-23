@@ -12,7 +12,7 @@ import { MemoryRouter, RouterProvider, createMemoryRouter } from "react-router-d
 import { GrootUIProvider } from "@groot/ui";
 import { SkillsPage } from "../../../apps/web/src/plugins/skills/web/Skills";
 import { SkillDetail } from "../../../apps/web/src/plugins/skills/web/SkillDetail";
-import { ConnectionDetail } from "@/pages/connections/ConnectionDetail";
+import { ConnectionDetail } from "../../../apps/web/src/plugins/connections/web/ConnectionDetail";
 import { VaultItemDetail } from "@/pages/vault/VaultItemDetail";
 import { VaultList } from "@/pages/vault/VaultList";
 import { StepUpProvider } from "@/components/vault/StepUp";
@@ -21,7 +21,7 @@ import { StagedAttachment } from "@/components/Attachments";
 import { useBotsStore } from "@/store/bots";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Skill } from "../../../apps/web/src/plugins/skills/contract";
-import type { Connection } from "../../../apps/web/src/shared/api/connections";
+import type { Connection } from "../../../apps/web/src/plugins/connections/contract";
 import type { VaultItem, VaultOverview } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
 import { ApiFailure, fakeApi } from "../fakes/api";

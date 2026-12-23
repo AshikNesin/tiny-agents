@@ -1,5 +1,5 @@
 import { app } from "../../app-root";
-import { mcpFetch } from "../connections/mcp-fetch";
+import { mcpFetch } from "../../../plugins/connections/server/public";
 
 const owned = mcpFetch({ allowPrivateNetwork: true, secretHeader: null });
 

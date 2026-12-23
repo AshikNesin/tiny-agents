@@ -2,8 +2,8 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import userEvent from "@testing-library/user-event";
-import { ConnectionStatusCard } from "@/pages/connections/detail/ConnectionStatusCard";
-import type { Connection } from "../../../apps/web/src/shared/api/connections";
+import { ConnectionStatusCard } from "../../../apps/web/src/plugins/connections/web/detail/ConnectionStatusCard";
+import type { Connection } from "../../../apps/web/src/plugins/connections/contract";
 import { FIXED_NOW } from "../../test-clock";
 
 function connection(partial: Partial<Connection>): Connection {

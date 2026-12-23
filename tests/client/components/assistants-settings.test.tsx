@@ -8,8 +8,8 @@ import React from "react";
 import { render as renderBare, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { AssistantsSettings } from "@/components/AssistantsSettings";
-import type { Assistant } from "../../../apps/web/src/shared/api/assistants";
+import { AssistantsSettings } from "../../../apps/web/src/plugins/assistants/web/AssistantsSettings";
+import type { Assistant } from "../../../apps/web/src/plugins/assistants/contract";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 

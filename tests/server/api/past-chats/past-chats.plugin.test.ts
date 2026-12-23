@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { ChatMessage, ChatState } from "../../../../packages/agent/src/index";
-import { createChatLogSync } from "../../../../apps/web/src/server/api/past-chats/past-chats.sync";
-import { pastChatsPlugin } from "../../../../apps/web/src/server/api/past-chats/past-chats.plugin";
+import { createChatLogSync } from "../../../../apps/web/src/plugins/past-chats/server/past-chats.sync";
+import { pastChatsPlugin } from "../../../../apps/web/src/plugins/past-chats/plugin";
 import {
   searchChatLog,
   syncConversation,
-} from "../../../../apps/web/src/server/api/past-chats/past-chats.log";
+} from "../../../../apps/web/src/plugins/past-chats/server/past-chats.log";
 import { botChats, db } from "../../../../apps/web/src/server/db";
 import { resetAppTables, seedBot } from "../../fixtures";
 import { until } from "../../fixtures/until";

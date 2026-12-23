@@ -29,7 +29,7 @@ Issue 778 holds the longer design discussion.
    `AgentRuntime.toolSurface(selection)` exposes it. No tool is rewritten for
    MCP, so no gate rule needs a copy.
 2. **A connection acts as one bot.** The `assistants` plugin
-   (`apps/web/src/server/api/assistants/`) binds a connection, one OAuth client
+   (`apps/web/src/plugins/assistants/`) binds a connection, one OAuth client
    or API key of one user, to a bot the owner picks. That bot's tool
    permissions are the assistant's permissions. A connection with no bot gets
    `whoami` only.
@@ -47,7 +47,7 @@ Issue 778 holds the longer design discussion.
    it and nothing turns yolo on.
 6. **Approvals are answered in tiny-agents**, through the plugin's routes. A
    call waits for `CALL_WAIT_MS`
-   (`apps/web/src/server/api/assistants/assistants.service.ts`). After that the
+   (`apps/web/src/plugins/assistants/server/assistants.service.ts`). After that the
    assistant gets text telling it to ask the owner and call again with the same
    arguments. The call itself keeps waiting, and the repeat call picks up its
    result, so the tool runs once.

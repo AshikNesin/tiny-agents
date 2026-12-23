@@ -33,7 +33,7 @@ import type {
 } from "../../../shared/api/bots";
 import { withToolPicks } from "../../../shared/tool-picks";
 import type { ToolChoice } from "../../../shared/api/bots";
-import { getConnectionManager } from "../connections/connections.manager";
+import { getConnectionManager } from "../../../plugins/connections/server/public";
 import { reachedConnections } from "./bot-reach";
 import { effective } from "./tool-permissions";
 import { checkToolPicks, toolChoices, usableTools } from "./tool-choices";

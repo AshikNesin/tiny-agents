@@ -95,7 +95,7 @@ left out with a warning in the log, and no plugin can replace `whoami`.
 
 ## Lending a bot's tools to an outside assistant
 
-The `assistants` plugin (`apps/web/src/server/api/assistants/`) lets an
+The `assistants` plugin (`apps/web/src/plugins/assistants/`) lets an
 assistant that runs elsewhere use one bot's tools. ADR 0081 records why it is
 shaped this way.
 
@@ -111,7 +111,7 @@ shaped this way.
    `approvals`, and `POST /api/v1/assistants/:id/approvals/:taskId` with
    `{ "decision": "approved" }` or `"denied"` answers it.
 5. If the owner takes longer than `CALL_WAIT_MS`
-   (`apps/web/src/server/api/assistants/assistants.service.ts`), the assistant
+   (`apps/web/src/plugins/assistants/server/assistants.service.ts`), the assistant
    is told to ask the owner and call again with the same
    arguments. The repeat call returns the first call's result. The answer's
    `_meta` carries `tiny-agents/pending`, `approval` or `running`, so a program
@@ -119,7 +119,7 @@ shaped this way.
    without reading the text.
 
 The owner does steps 2 and 4 in **Settings → MCP → Assistants**
-(`apps/web/src/client/components/AssistantsSettings.tsx`), which also shows
+(`apps/web/src/plugins/assistants/web/AssistantsSettings.tsx`), which also shows
 each connection's last call. The card refreshes every few seconds, so a waiting
 approval appears without a reload.
 

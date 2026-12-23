@@ -22,11 +22,11 @@ import { McpServer, StreamableHTTPServerTransport } from "../../../packages/agen
 import {
   ConnectionManager,
   setConnectionManagerForTests,
-} from "../../../apps/web/src/server/api/connections/connections.manager";
+} from "../../../apps/web/src/plugins/connections/server/connections.manager";
 import { api, createTestApp, type TestApp } from "../helpers";
 import { authToken, until } from "../fixtures";
 import { issueStepUp } from "../../../apps/web/src/server/api/vault/vault.stepup";
-import { readOAuthState } from "../../../apps/web/src/server/api/connections/oauth";
+import { readOAuthState } from "../../../apps/web/src/plugins/connections/server/oauth";
 import { FIXED_NOW } from "../../test-clock";
 import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";

@@ -1,12 +1,12 @@
 import type { JWK } from "jose";
 import { env } from "@groot/core/env";
 import { WaitTracker, type AgentRuntime, type BotMessagingStore } from "@tiny-agents/agent";
-import type { AssistantsState } from "./api/assistants/assistants.service";
+import type { AssistantsState } from "../plugins/assistants/server/public";
 import type { BrowserSessions } from "@tiny-agents/sandbox/browser";
 import type { HostKeyStore, SandboxConnection } from "@tiny-agents/sandbox";
 import type { TerminalService } from "@tiny-agents/sandbox/terminal";
 import type { ComputerSessions } from "@tiny-agents/sandbox/computer";
-import { emptyOwnChromeState, type OwnChromeState } from "./api/own-chrome/own-chrome.state";
+import { emptyOwnChromeState, type OwnChromeState } from "../plugins/own-chrome/server/public";
 import type { UpdateStatus } from "../shared/local-updates";
 import type { TurnBudget } from "./api/bots/bots.messaging";
 import type { BotChatEvent, PluginChange, RoutineHealth } from "./api/bots/bots.events";
@@ -16,7 +16,7 @@ import type { T3Code } from "@tiny-agents/t3code";
 import type { T3CodeHealth } from "./api/t3code/t3code.client";
 import type { SignInAttempt } from "./api/t3code/t3code.sign-in";
 import type { SandboxWorker } from "./api/t3code/handoffs.sandbox";
-import type { ConnectionManager } from "./api/connections/connections.manager";
+import type { ConnectionManager } from "../plugins/connections/server/public";
 import type { HeldLiveAccess } from "./api/people/live-access";
 import type { VaultAlertSink } from "./api/vault/vault.alerts";
 import type { SupervisorChannel } from "./api/system/updates.service";
@@ -35,7 +35,7 @@ import type { ErrorReporter } from "@groot/core/errors";
 import type { BackendStatus, CredentialSubmitted } from "../shared/api/vault";
 import type { DictationEngine, DictationModelLoad } from "./api/dictation/dictation.engine";
 import type { LogExport } from "./api/observability/log-export";
-import type { SelfHealLoop } from "./api/self-heal/self-heal.run";
+import type { SelfHealLoop } from "../plugins/self-heal/server/public";
 
 export interface App {
   runtime: AgentRuntime | undefined;

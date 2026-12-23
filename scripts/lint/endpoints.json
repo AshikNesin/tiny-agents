@@ -28,8 +28,8 @@
     "terminal": ["apps/web/src/server/api/terminal/**", "apps/web/src/client/lib/terminal-api.ts"],
     "live": ["apps/web/src/server/api/live/**", "apps/web/src/client/lib/live-api.ts"],
     "connections": [
-      "apps/web/src/server/api/connections/**",
-      "apps/web/src/client/lib/connections-api.ts"
+      "apps/web/src/plugins/connections/**",
+      "apps/web/src/plugins/connections/web/connections-api.ts"
     ],
     "vault": ["apps/web/src/server/api/vault/**", "apps/web/src/client/lib/vault-api.ts"],
     "bots": ["apps/web/src/server/api/bots/**", "apps/web/src/client/lib/bots-api.ts"],

@@ -4,7 +4,7 @@ import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
 import { formatLocaleDateTime } from "@groot/shell/lib/date.utils";
 import type { T3CodeProblem, T3CodeStatus } from "../../shared/api/t3code";
-import { popupAuth } from "../lib/connection-auth";
+import { popupAuth } from "../../plugins/connections/web/public";
 import { errorMessage } from "../lib/errors";
 import { t3codeApi } from "../lib/t3code-api";
 import { useT3CodeActions, useT3CodeStatus } from "../queries/t3code";

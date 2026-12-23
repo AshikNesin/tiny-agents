@@ -32,7 +32,7 @@ import { APP_NAV, featureNav, guestNav } from "./nav";
 import { useFeatureFlags } from "../../queries/options";
 import { settingsCommandGroup } from "./settings-commands";
 import { useLiveChatCommandGroup } from "./live-chat-commands";
-import { pastChatGroup } from "./past-chat-commands";
+import { pastChatGroup } from "../../../plugins/past-chats/web/public";
 import { useSearchCommandGroups } from "./search-commands";
 import { usePastChatsByBot } from "../../queries/bots";
 import { useTaskInbox } from "../../queries/tasks";

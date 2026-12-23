@@ -28,7 +28,7 @@ import { AutonomySection } from "./bot-dialog/AutonomySection";
 import { BotDialogFooter } from "./bot-dialog/BotDialogFooter";
 import { useFeatures } from "../queries/options";
 import { BrowserSection } from "./bot-dialog/BrowserSection";
-import { ConnectionsSection } from "./bot-dialog/ConnectionsSection";
+import { ConnectionsSection } from "../../plugins/connections/web/public";
 import { ProfileSection } from "./bot-dialog/ProfileSection";
 import { SharingSection } from "./bot-dialog/SharingSection";
 import { SkillsSection } from "../../plugins/skills/web/public";

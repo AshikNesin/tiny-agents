@@ -11,7 +11,7 @@ import { MoreOptions } from "../../components/MoreOptions";
 import { rowClass, rowsClass, sectionLabelClass } from "../../components/library";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { AccountSection } from "../../components/AccountSection";
-import { AssistantsSettings } from "../../components/AssistantsSettings";
+import { AssistantsSettings } from "../../../plugins/assistants/web/public";
 import { BrowserSettings } from "../../components/BrowserSettings";
 import { CommandLineSettings } from "../../components/CommandLineSettings";
 import { PeopleSettings } from "../../components/PeopleSettings";
