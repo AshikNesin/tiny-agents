@@ -66,26 +66,21 @@ function manifestRules(): BoundaryRule[] {
     };
   });
   return members.map(({ file, dir, name, declared }): BoundaryRule => {
-    const others = members.filter((other) => other.name !== name);
-    const undeclared = others.filter((other) => !declared.has(other.name));
-    const packageDirs = others.filter((other) => other.dir.startsWith("packages/"));
+    const undeclared = members
+      .map((other) => other.name)
+      .filter((other) => other !== name && !declared.has(other));
     return {
       id: "R34",
-      kind: "import",
+      kind: "plugin",
       scope: `${dir}/**`,
-      enabled: true,
-      restrict: {
-        patterns: [
-          {
-            regex: `^(${undeclared.map((other) => other.name).join("|")})(/|$)`,
-            message: `R34: ${name} does not declare this package in ${file} (ADR 0146). Use what it already declares, or have the caller pass the value in. Add the dependency to ${file} only if the layering allows it: no R11 rule forbids it, and the imported package does not depend on ${name}, directly or through another.`,
-          },
-          {
-            regex: `(^|/)(${packageDirs.map((other) => path.basename(other.dir)).join("|")})/src(/|$)`,
-            message: `R34: import another package by its name, never by a path into its src (ADR 0146), so that ${file} shows what ${name} depends on.`,
-          },
-        ],
+      rule: "repo/declared-imports",
+      options: {
+        dir,
+        undeclared,
+        undeclaredMessage: `R34: ${name} does not declare this package in ${file} (ADR 0146). Use what it already declares, or have the caller pass the value in. Add the dependency to ${file} only if the layering allows it: no R11 rule forbids it, and the imported package does not depend on ${name}, directly or through another.`,
+        outsideMessage: `R34: this path leaves ${dir} (ADR 0146). Import another package by its name, so that ${file} shows what ${name} depends on. Move any other file it needs into ${dir}, or have the caller pass the value in.`,
       },
+      enabled: true,
     };
   });
 }

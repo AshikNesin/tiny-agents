@@ -22,8 +22,11 @@ that folder's own `package.json` declares it**, as a dependency, a dev
 dependency or a peer dependency. Lint R34 in `scripts/lint/boundaries.ts` reads
 the manifests, so it holds no list of packages and has no exceptions.
 
-**It imports the package by its name**, never by a relative path into another
-package's `src/`, because a path would not show in the manifest.
+**It imports the package by its name.** A path that leaves the folder is refused
+wherever it leads: another package's `src/`, a folder like `packages/ui/vendor`,
+or a repo file outside `packages/`. Such a path would not show in the manifest.
+The rule resolves the path from the file it is written in, so another spelling
+of the same path is refused too.
 
 **R11 keeps what a manifest cannot say**: that `packages/ai` and
 `packages/sandbox` may never declare `@tiny-agents/agent`, that the SDKs may
@@ -39,8 +42,14 @@ packages now refuse every `@tiny-agents` package except the one they allow.
   reviewer sees it. Lint does not judge that line, except where R11 does.
 - An import that breaks both rules gets both messages. R34 names the manifest,
   and R11 says that adding the dependency there is not allowed.
-- An inline type, `import("@tiny-agents/std").Name`, is not checked: the lint
-  rule both ids use does not read it. No file has one for a workspace package.
+- R34 reads `import` and `export` statements, `import()`, an inline type
+  (`import("@tiny-agents/std").Name`), `import x = require()` and `require()`,
+  each with a fixed string. It does not read a name built at run time, a
+  `require` function called by another name (as `createRequire(url)("x")` is),
+  `require.resolve()`, a path given to any other call, such as `vi.mock()`, or a
+  CSS `@import`.
+- R11 does not read an inline type, a `require()` call or an `import()` of a
+  template literal. R34 refuses those unless the manifest declares the package.
 
 ## Alternatives considered
 

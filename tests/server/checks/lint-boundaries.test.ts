@@ -102,7 +102,7 @@ type Fixture = { source: string; rules: string[]; mentions?: string };
 const FIXTURES: Record<string, Fixture> = {
   "packages/shell/src/r1-fail.ts": {
     source: 'export { db } from "../../../apps/web/src/server/db";\n',
-    rules: ["R1"],
+    rules: ["R1", "R34"],
     mentions: "have the app pass it in",
   },
   "packages/jobs/src/r1-alias-fail.ts": {
@@ -145,11 +145,11 @@ const FIXTURES: Record<string, Fixture> = {
   },
   "packages/core/src/auth/r2-file-gets-r1.ts": {
     source: 'export { db } from "../../../../apps/web/src/server/db";\n',
-    rules: ["R1"],
+    rules: ["R1", "R34"],
   },
   "packages/core/src/storage/node.ts": {
     source: 'export { db } from "../../../../apps/web/src/server/db";\n',
-    rules: ["R1"],
+    rules: ["R1", "R34"],
   },
   "apps/web/src/core-plugins/t3code/server/r3-default-param-fail.ts": {
     source:
@@ -789,7 +789,7 @@ const FIXTURES: Record<string, Fixture> = {
   "packages/sandbox-sdk/src/r34-sandbox-file-fail.ts": {
     source: 'export { survived } from "../../sandbox/src/failures";\n',
     rules: ["R34"],
-    mentions: "never by a path into its src",
+    mentions: "Import another package by its name",
   },
   "packages/sandbox-sdk/src/r11-other-package-fail.ts": {
     source: 'export { definePlugin } from "@tiny-agents/plugin";\n',
@@ -853,7 +853,7 @@ const FIXTURES: Record<string, Fixture> = {
   "packages/computer-sdk/src/r34-sandbox-sdk-file-fail.ts": {
     source: 'export { survived } from "../../sandbox-sdk/src/failures";\n',
     rules: ["R34"],
-    mentions: "never by a path into its src",
+    mentions: "Import another package by its name",
   },
   "packages/computer-sdk/src/r11-durable-fail.ts": {
     source: 'export { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";\n',
@@ -876,6 +876,27 @@ const FIXTURES: Record<string, Fixture> = {
   "packages/std/src/r34-dynamic-fail.ts": {
     source: 'export const load = () => import("@tiny-agents/t3code");\n',
     rules: ["R34"],
+  },
+  "packages/std/src/r34-every-form-fail.ts": {
+    source:
+      'export * from "@tiny-agents/t3code";\nexport const a = () => import(`@tiny-agents/t3code`);\nexport const b = require("@tiny-agents/t3code/x");\nexport const c = require(`../../t3code/src/x`);\nexport type D = import("@tiny-agents/t3code").Bot;\nimport e = require("@tiny-agents/t3code");\nexport type E = typeof e;\n',
+    rules: ["R34", "R34", "R34", "R34", "R34", "R34"],
+  },
+  "packages/shell/src/lib/r34-outside-fail.ts": {
+    source:
+      'export * from "../../../std/./src/x";\nexport * from "../../../std//src/x";\nexport * from "./../../../ui/vendor/fluid/tabs";\nexport * from "../../../../package.json";\nexport * from "../../../shell/src/x";\nexport * from "@groot/ui/../../std/src/x";\nexport * from "/repo/packages/std/src/x";\n',
+    rules: ["R34", "R34", "R34", "R34", "R34", "R34", "R34"],
+    mentions: "this path leaves packages/shell",
+  },
+  "packages/shell/src/lib/r34-inside-pass.ts": {
+    source:
+      'export * from "../../package.json";\nexport * from "../components/src/x";\nexport * from "..";\nexport const n = (name: string) => import(`./${name}`);\nexport const p = require("node:path");\n',
+    rules: [],
+  },
+  "apps/web/src/server/r34-outside-fail.ts": {
+    source: 'export * from "../../../../scripts/demo/launch/src/cuts.mjs";\n',
+    rules: ["R34"],
+    mentions: "this path leaves apps/web",
   },
   "apps/web/src/server/r34-app-fail.ts": {
     source: 'export { openComputer } from "@tiny-agents/computer-sdk";\n',
@@ -1151,6 +1172,11 @@ for (const manifest of globSync("packages/*/package.json")) {
     source: 'export { app } from "@groot/web";\n',
     rules: ["R1", "R34"],
     mentions: `in ${manifest}`,
+  };
+  FIXTURES[`${path.dirname(manifest)}/src/r34-repo-file-fail.ts`] = {
+    source: 'export * from "../../../scripts/demo/launch/src/cuts.mjs";\n',
+    rules: ["R34"],
+    mentions: `this path leaves ${path.dirname(manifest)} `,
   };
 }
 
