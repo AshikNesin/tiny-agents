@@ -149,7 +149,7 @@ describe("a bot writing a plugin", () => {
       name: "write_plugin",
       status: "error",
       output:
-        'Saved the plugin "greeter", but it failed to load: greeter/plugin.ts must default-export an object with a fetch(request) function, a tools list, or both.\nFix it with write_plugin.',
+        'Saved the plugin "greeter", but it failed to load: greeter/plugin.ts must default-export an object with at least one of: a fetch(request) function, a tools list, on listeners, an every timer.\nFix it with write_plugin.',
     });
   });
 

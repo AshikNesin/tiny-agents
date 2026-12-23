@@ -71,6 +71,37 @@ and a guest's chat or a routine cannot call them.
 [ADR 0127](../adr/0127-an-owner-plugin-can-give-bots-tools.md) has the
 reasons.
 
+## Reacting to the app, and running on a timer
+
+`on` lets the server half react to what the app does:
+
+```ts
+export default {
+  on: {
+    "message.received"({ conversationId, text }, { store }) {},
+    "turn.ended"({ conversationId, reply }, { store }) {},
+    "tool.finished"({ conversationId, name, isError }, { store }) {},
+  },
+  every: {
+    minutes: 15,
+    async run({ store }) {},
+  },
+};
+```
+
+`message.received` fires for every message that reaches a bot, `turn.ended`
+when a bot has finished answering (with the text of its reply), and
+`tool.finished` after each tool call. A listener watches; it cannot change or
+stop the message. `OWNER_PLUGIN_EVENTS` in
+`apps/web/src/server/api/owner-plugins/owner-plugins.load.ts` is the list.
+
+`every` runs work while the plugin runs, at most once a minute. A run that is
+still going when the next is due is skipped, and the timer stops when the
+plugin changes or is switched off. A failure in a listener or a timer is
+written to the server's log and does not stop the app.
+[ADR 0130](../adr/0130-an-owner-plugin-listens-and-runs-on-a-timer.md) has the
+reasons.
+
 ## Remembering things
 
 A variable in `plugin.ts` is lost when the server restarts and when you

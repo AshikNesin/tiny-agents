@@ -1,5 +1,7 @@
 import path from "node:path";
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
+import type { Listeners } from "@tiny-agents/plugin";
 import { createPluginToolsToolkit, pluginToolName, type PluginTool } from "@tiny-agents/agent";
 import {
   OWNER_PLUGIN_PAGE_FILE,
@@ -15,6 +17,7 @@ import { pluginIds } from "../../plugins";
 import {
   NODE_PORTS,
   syncOwnerPlugins,
+  type OwnerPluginEvent,
   type OwnerPluginPorts,
   type RunningOwnerPlugin,
 } from "./owner-plugins.load";
@@ -59,6 +62,40 @@ function giveToolsToBots(): void {
   if (given?.runtime === runtime && given.key === key) return;
   runtime.installCapability(createPluginToolsToolkit(ownerPluginTools()));
   app().ownerPluginToolsGiven = { runtime, key };
+}
+
+function hear(event: OwnerPluginEvent, payload: unknown): void {
+  for (const plugin of app().ownerPlugins.values()) {
+    const listener = plugin.on[event];
+    if (!listener) continue;
+    void Promise.resolve()
+      .then(() => listener(payload))
+      .catch((error: unknown) =>
+        logger.warn({ error, plugin: plugin.id, event }, "An owner plugin's listener failed"),
+      );
+  }
+}
+
+const listens = (event: OwnerPluginEvent) =>
+  [...app().ownerPlugins.values()].some((plugin) => plugin.on[event]);
+
+export function ownerPluginListeners(): Listeners {
+  return {
+    "message.received": ({ conversationId, text }) =>
+      hear("message.received", { conversationId, text }),
+    "tool.finished": ({ conversationId, name, isError }) =>
+      hear("tool.finished", { conversationId, name, isError }),
+    "turn.ended": async ({ conversationId, chat }) => {
+      if (!listens("turn.ended")) return;
+      const reply = (await chat()).messages.findLast((message) => message.role === "assistant");
+      hear("turn.ended", { conversationId, reply: reply?.text ?? "" });
+    },
+  };
+}
+
+export function stopOwnerPlugins(): void {
+  for (const plugin of app().ownerPlugins.values()) plugin.stop();
+  app().ownerPlugins.clear();
 }
 
 function statusOf(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefined) {
