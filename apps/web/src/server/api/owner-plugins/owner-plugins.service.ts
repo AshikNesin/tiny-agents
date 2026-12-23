@@ -1,5 +1,7 @@
 import path from "node:path";
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
+import type { Listeners } from "@tiny-agents/plugin";
 import { createPluginToolsToolkit, pluginToolName, type PluginTool } from "@tiny-agents/agent";
 import {
   OWNER_PLUGIN_PAGE_FILE,
@@ -13,8 +15,10 @@ import { app } from "../../app-root";
 import { ownerPluginsDir } from "../../env";
 import { pluginIds } from "../../plugins";
 import {
+  loadOwnerPlugin,
   NODE_PORTS,
   syncOwnerPlugins,
+  type OwnerPluginEvent,
   type OwnerPluginPorts,
   type RunningOwnerPlugin,
 } from "./owner-plugins.load";
@@ -61,6 +65,40 @@ function giveToolsToBots(): void {
   app().ownerPluginToolsGiven = { runtime, key };
 }
 
+function hear(event: OwnerPluginEvent, payload: unknown): void {
+  for (const plugin of app().ownerPlugins.values()) {
+    const listener = plugin.on[event];
+    if (!listener) continue;
+    void Promise.resolve()
+      .then(() => listener(payload))
+      .catch((error: unknown) =>
+        logger.warn({ error, plugin: plugin.id, event }, "An owner plugin's listener failed"),
+      );
+  }
+}
+
+const listens = (event: OwnerPluginEvent) =>
+  [...app().ownerPlugins.values()].some((plugin) => plugin.on[event]);
+
+export function ownerPluginListeners(): Listeners {
+  return {
+    "message.received": ({ conversationId, text }) =>
+      hear("message.received", { conversationId, text }),
+    "tool.finished": ({ conversationId, name, isError }) =>
+      hear("tool.finished", { conversationId, name, isError }),
+    "turn.ended": async ({ conversationId, chat }) => {
+      if (!listens("turn.ended")) return;
+      const reply = (await chat()).messages.findLast((message) => message.role === "assistant");
+      hear("turn.ended", { conversationId, reply: reply?.text ?? "" });
+    },
+  };
+}
+
+export function stopOwnerPlugins(): void {
+  for (const plugin of app().ownerPlugins.values()) plugin.stop();
+  app().ownerPlugins.clear();
+}
+
 function statusOf(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefined) {
   if (!running) return "waiting" satisfies OwnerPluginStatus;
   if (running.hash !== scanned.hash) return "changed" satisfies OwnerPluginStatus;
@@ -105,6 +143,22 @@ export async function approve(host: OwnerPluginHost, id: string, hash: string) {
   }
   approveOwnerPlugin(id, hash, found.files);
   return viewOwnerPlugins(host);
+}
+
+export async function runIfItLoads(host: OwnerPluginHost, id: string): Promise<string | null> {
+  const found = scanOwnerPlugins(host.dir).find((plugin) => plugin.id === id);
+  if (!found) return "its folder is no longer there";
+  const running = app().ownerPlugins;
+  if (running.get(id)?.hash === found.hash && approvedOwnerPlugins()[id]?.hash === found.hash) {
+    return running.get(id)!.error;
+  }
+  const loaded = await loadOwnerPlugin(found, host.ports);
+  if (loaded.error !== null) return loaded.error;
+  running.get(id)?.stop();
+  running.set(id, loaded);
+  approveOwnerPlugin(id, found.hash, found.files);
+  giveToolsToBots();
+  return null;
 }
 
 export async function switchOff(host: OwnerPluginHost, id: string) {

@@ -5,6 +5,9 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import { MemoryRouter } from "react-router-dom";
 import { BotDialog } from "@/components/BotDialog";
+import { BotSections } from "@/lib/web-slots";
+import { setOwnerWebPlugins } from "@/plugins";
+import { defineWebPlugin } from "@tiny-agents/plugin/web";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { Connection } from "../../../apps/web/src/core-plugins/connections/contract";
 import type { GuestList } from "../../../apps/web/src/shared/api/people";
@@ -115,6 +118,27 @@ describe("BotDialog", () => {
     const choice = await screen.findByLabelText("Where it browses");
     expect(choice).toHaveProperty("disabled", true);
     expect(screen.getByText(/guests never act with your logins/)).toBeTruthy();
+  });
+
+  it("shows a section a plugin gives, with the bot it is for", async () => {
+    setOwnerWebPlugins([
+      defineWebPlugin({
+        id: "reading",
+        give: [
+          BotSections.give({
+            title: "Reading list",
+            card: ({ botId }) => <p>Reading for {botId}</p>,
+          }),
+        ],
+      }),
+    ]);
+    try {
+      dialog(editing);
+      const section = await screen.findByRole("region", { name: "Reading list" });
+      expect(within(section).getByText(`Reading for ${editing.id}`)).toBeTruthy();
+    } finally {
+      setOwnerWebPlugins([]);
+    }
   });
 
   it("is one form with the autonomy dial and no tabs, model, reasoning, YOLO or tool permissions", async () => {

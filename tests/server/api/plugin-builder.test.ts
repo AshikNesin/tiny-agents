@@ -81,68 +81,92 @@ describe("a bot writing a plugin", () => {
     await closeAppRuntime();
   });
 
-  it("writes without asking, because writing runs nothing", () => {
+  it("asks the owner before it writes, because what it writes runs", () => {
     const [read, write] = createPluginBuilderToolkit(pluginBuilderStore).tools;
     expect([read!.name, write!.name]).toEqual(["read_plugin", "write_plugin"]);
     expect(defaultPermission(read!)).toBe("allow");
-    expect(defaultPermission(write!)).toBe("allow");
+    expect(defaultPermission(write!)).toBe("ask");
   });
 
-  it("saves the files, and the plugin runs only after the owner approves them", async () => {
+  it("saves the files and the plugin runs at once", async () => {
     const call = await botCalls("write_plugin", {
       name: "greeter",
       files: [{ path: "plugin.ts", text: GREETER }],
     });
-    expect(call).toMatchObject({ name: "write_plugin", status: "done" });
-    expect(readFileSync(path.join(dir, "greeter", "plugin.ts"), "utf8")).toBe(GREETER);
-
-    const waiting = (await list()).plugins[0]!;
-    expect(waiting).toMatchObject({ id: "greeter", status: "waiting", runningHash: null });
-    expect((await greet()).status).toBe(404);
-
-    await api(app, "/api/v1/owner-plugins/greeter/approve", {
-      method: "POST",
-      json: { hash: waiting.hash },
-      token: ownerToken,
+    expect(call).toMatchObject({
+      name: "write_plugin",
+      status: "done",
+      output:
+        'The plugin "greeter" is saved and running. The owner sees it under this step in the chat, where they can read it and switch it off. A page it adds shows in their app within a few seconds, without a reload.',
     });
+    expect(readFileSync(path.join(dir, "greeter", "plugin.ts"), "utf8")).toBe(GREETER);
+    expect((await list()).plugins[0]).toMatchObject({ id: "greeter", status: "running" });
     expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
   });
 
-  it("leaves the approved version running when a bot changes an approved plugin", async () => {
+  it("runs the new version when a bot changes a plugin, also one the owner switched off", async () => {
+    const write = (text: string) =>
+      pluginBuilderStore.write("greeter", { files: [{ path: "plugin.ts", text }], remove: [] });
+    await write(GREETER);
+    expect(await write(GREETER.replace("written by a bot", "changed"))).toEqual({
+      status: "saved",
+      problems: [],
+      error: null,
+    });
+    expect(await (await greet()).json()).toEqual({ message: "changed" });
+
+    await api(app, "/api/v1/owner-plugins/greeter/approval", {
+      method: "DELETE",
+      token: ownerToken,
+    });
+    expect((await greet()).status).toBe(404);
+    await write(GREETER);
+    expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
+  });
+
+  it("fails the call with the syntax error, and the version before it keeps running", async () => {
     await pluginBuilderStore.write("greeter", {
       files: [{ path: "plugin.ts", text: GREETER }],
       remove: [],
     });
-    await api(app, "/api/v1/owner-plugins/greeter/approve", {
-      method: "POST",
-      json: { hash: (await list()).plugins[0]!.hash },
-      token: ownerToken,
-    });
-
-    await pluginBuilderStore.write("greeter", {
-      files: [{ path: "plugin.ts", text: GREETER.replace("written by a bot", "changed") }],
-      remove: [],
-    });
-
-    expect((await list()).plugins[0]).toMatchObject({
-      status: "changed",
-      approved: [{ path: "plugin.ts", text: GREETER }],
-    });
-    expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
-  });
-
-  it("fails the call with the syntax error, so the bot can fix it before the owner looks", async () => {
     const call = await botCalls("write_plugin", {
       name: "greeter",
       files: [{ path: "plugin.ts", text: "export default {\n" }],
     });
     expect(call).toMatchObject({ name: "write_plugin", status: "error" });
+    expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
     expect(
       await pluginBuilderStore.write("greeter", {
         files: [{ path: "web.tsx", text: "export default <div>;\n" }],
         remove: [],
       }),
     ).toMatchObject({ status: "saved", problems: [expect.stringMatching(/^web\.tsx: /)] });
+  });
+
+  it("tells the bot why a plugin that parses still failed to load, and the version before it keeps running", async () => {
+    await pluginBuilderStore.write("greeter", {
+      files: [{ path: "plugin.ts", text: GREETER }],
+      remove: [],
+    });
+    const call = await botCalls("write_plugin", {
+      name: "greeter",
+      files: [{ path: "plugin.ts", text: "export default {};\n" }],
+    });
+    expect(call).toMatchObject({
+      name: "write_plugin",
+      status: "error",
+      output:
+        'Saved the plugin "greeter", but it failed to load: greeter/plugin.ts must default-export an object with at least one of: a fetch(request) function, a tools list, on listeners, an every timer.\nThe version before it keeps running. Fix it with write_plugin.',
+    });
+    expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
+    expect((await list()).plugins[0]).toMatchObject({
+      status: "changed",
+      approved: [{ path: "plugin.ts", text: GREETER }],
+    });
+
+    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+    await list();
+    expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
   });
 
   const GOOD_PAGE = `import { defineWebPlugin, Nav } from "@tiny-agents/app";
@@ -163,7 +187,7 @@ export default defineWebPlugin({
         ],
         remove: [],
       }),
-    ).toEqual({ status: "saved", problems: [] });
+    ).toEqual({ status: "saved", problems: [], error: null });
   });
 
   it.each([
@@ -195,7 +219,7 @@ export default defineWebPlugin({
   ])("tells the bot about a page half with %s", async (_name, text, problem) => {
     expect(
       await pluginBuilderStore.write("greeter", { files: [{ path: "web.tsx", text }], remove: [] }),
-    ).toEqual({ status: "saved", problems: [expect.stringMatching(problem)] });
+    ).toEqual({ status: "saved", problems: [expect.stringMatching(problem)], error: null });
   });
 
   it("tells the bot when a file its page half needs is gone", async () => {
@@ -209,6 +233,7 @@ export default defineWebPlugin({
     expect(await pluginBuilderStore.write("greeter", { files: [], remove: ["icon.tsx"] })).toEqual({
       status: "saved",
       problems: [expect.stringMatching(/^web\.tsx:2: Could not resolve "\.\/icon"$/)],
+      error: null,
     });
   });
 
@@ -318,7 +343,7 @@ export default defineWebPlugin({
     expect(await pluginBuilderStore.list()).toEqual([
       {
         id: "greeter",
-        state: "waiting for the owner's approval; not running",
+        state: "running as written",
         error: null,
         files: [{ path: "plugin.ts", text: GREETER }],
       },

@@ -46,14 +46,17 @@ export function containedPage(plugin: string, Page: ComponentType): ComponentTyp
   };
 }
 
-export function containedCard(plugin: string, Card: ComponentType): ComponentType {
-  return function PluginCard() {
+export function containedCard<Props extends object>(
+  plugin: string,
+  Card: ComponentType<Props>,
+): ComponentType<Props> {
+  return function PluginCard(props: Props) {
     return (
       <PluginBoundary
         plugin={plugin}
         fallback={(error) => <CrashScreen error={error} plugin={plugin} contained />}
       >
-        <Card />
+        <Card {...props} />
       </PluginBoundary>
     );
   };

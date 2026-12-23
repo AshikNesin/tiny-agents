@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { PluginTool } from "@tiny-agents/agent";
+import { logger } from "@groot/core/logger";
 import { errorText } from "@tiny-agents/std";
 import {
   OWNER_PLUGIN_PAGE_FILE,
@@ -24,19 +25,32 @@ interface OwnerPluginContext {
   store: OwnerPluginStore;
 }
 
-export interface RunningOwnerPlugin {
-  id: string;
-  hash: string;
+const OWNER_PLUGIN_EVENTS = ["message.received", "turn.ended", "tool.finished"] as const;
+export type OwnerPluginEvent = (typeof OWNER_PLUGIN_EVENTS)[number];
+
+type OwnerPluginListener = (payload: unknown) => unknown;
+
+interface ServerHalf {
   handle: OwnerPluginFetch | null;
   tools: PluginTool[];
+  on: Partial<Record<OwnerPluginEvent, OwnerPluginListener>>;
+  stop(): void;
+}
+
+export interface RunningOwnerPlugin extends ServerHalf {
+  id: string;
+  hash: string;
   page: string | null;
   error: string | null;
 }
+
+const NOTHING: ServerHalf = { handle: null, tools: [], on: {}, stop() {} };
 
 export interface OwnerPluginPorts {
   importModule(file: string): Promise<unknown>;
   compilePage(file: string): Promise<string>;
   syntaxProblem(file: OwnerPluginFile): Promise<string | null>;
+  every(ms: number, run: () => void): () => void;
   pageProblems(root: string): Promise<string[]>;
 }
 
@@ -44,6 +58,11 @@ export const NODE_PORTS: OwnerPluginPorts = {
   importModule: (file) => import(pathToFileURL(file).href),
   compilePage: compileOwnerPluginPage,
   syntaxProblem: ownerPluginSyntaxProblem,
+  every(ms, run) {
+    const timer = setInterval(run, ms);
+    timer.unref();
+    return () => clearInterval(timer);
+  },
   pageProblems: ownerPluginPageProblems,
 };
 
@@ -88,20 +107,79 @@ function toolsOf(id: string, given: unknown, context: OwnerPluginContext): Plugi
   });
 }
 
-function serverHalf(
+function listenersOf(id: string, given: unknown, context: OwnerPluginContext): ServerHalf["on"] {
+  if (given === undefined) return {};
+  const entries = Object.entries(
+    (typeof given === "object" && given !== null ? given : {}) as object,
+  );
+  const known: readonly string[] = OWNER_PLUGIN_EVENTS;
+  const on: ServerHalf["on"] = {};
+  for (const [event, listener] of entries) {
+    if (!known.includes(event) || typeof listener !== "function") {
+      throw new Error(
+        `${id}/${OWNER_PLUGIN_SERVER_FILE}: on takes functions named ${OWNER_PLUGIN_EVENTS.join(", ")}; "${event}" is not one.`,
+      );
+    }
+    on[event as OwnerPluginEvent] = (payload) =>
+      (listener as (payload: unknown, context: OwnerPluginContext) => unknown).call(
+        given,
+        payload,
+        context,
+      );
+  }
+  return on;
+}
+
+const MINUTE_MS = 60_000;
+
+function timerOf(
   id: string,
-  loaded: unknown,
-): { handle: OwnerPluginFetch | null; tools: PluginTool[] } {
+  given: unknown,
+  context: OwnerPluginContext,
+  ports: OwnerPluginPorts,
+): () => void {
+  if (given === undefined) return NOTHING.stop;
+  const { minutes, run } = (given ?? {}) as { minutes?: unknown; run?: unknown };
+  if (typeof minutes !== "number" || !Number.isFinite(minutes) || minutes < 1) {
+    throw new Error(`${id}/${OWNER_PLUGIN_SERVER_FILE}: every needs minutes of 1 or more.`);
+  }
+  if (typeof run !== "function") {
+    throw new Error(`${id}/${OWNER_PLUGIN_SERVER_FILE}: every needs a run() function.`);
+  }
+  const state = { busy: false };
+  return ports.every(minutes * MINUTE_MS, () => {
+    if (state.busy) return;
+    state.busy = true;
+    void Promise.resolve()
+      .then(() => (run as (context: OwnerPluginContext) => unknown).call(given, context))
+      .catch((error: unknown) =>
+        logger.warn({ error, plugin: id }, "An owner plugin's timer failed"),
+      )
+      .finally(() => {
+        state.busy = false;
+      });
+  });
+}
+
+function serverHalf(id: string, loaded: unknown, ports: OwnerPluginPorts): ServerHalf {
   const plugin = (loaded as { default?: unknown } | null)?.default;
   const parts = (typeof plugin === "object" && plugin !== null ? plugin : {}) as {
     fetch?: unknown;
     tools?: unknown;
+    on?: unknown;
+    every?: unknown;
   };
   const context: OwnerPluginContext = { store: ownerPluginStore(id) };
   const tools = toolsOf(id, parts.tools, context);
-  if (typeof parts.fetch !== "function" && tools.length === 0) {
+  const on = listenersOf(id, parts.on, context);
+  const does =
+    typeof parts.fetch === "function" ||
+    tools.length > 0 ||
+    Object.keys(on).length > 0 ||
+    parts.every !== undefined;
+  if (!does) {
     throw new Error(
-      `${id}/${OWNER_PLUGIN_SERVER_FILE} must default-export an object with a fetch(request) function, a tools list, or both.`,
+      `${id}/${OWNER_PLUGIN_SERVER_FILE} must default-export an object with at least one of: a fetch(request) function, a tools list, on listeners, an every timer.`,
     );
   }
   const handler = parts.fetch;
@@ -117,6 +195,8 @@ function serverHalf(
             ).call(plugin, request, context)
         : null,
     tools,
+    on,
+    stop: timerOf(id, parts.every, context, ports),
   };
 }
 
@@ -143,19 +223,17 @@ export async function pageHalfProblems(
   }
 }
 
-async function loadOwnerPlugin(
+export async function loadOwnerPlugin(
   scanned: ScannedPlugin,
   ports: OwnerPluginPorts,
 ): Promise<RunningOwnerPlugin> {
   const base = { id: scanned.id, hash: scanned.hash };
-  if (scanned.problem)
-    return { ...base, handle: null, tools: [], page: null, error: scanned.problem };
+  if (scanned.problem) return { ...base, ...NOTHING, page: null, error: scanned.problem };
   const has = (name: string) => scanned.files.some((file) => file.path === name);
   if (!has(OWNER_PLUGIN_SERVER_FILE) && !has(OWNER_PLUGIN_PAGE_FILE)) {
     return {
       ...base,
-      handle: null,
-      tools: [],
+      ...NOTHING,
       page: null,
       error: `It has neither ${OWNER_PLUGIN_SERVER_FILE} nor ${OWNER_PLUGIN_PAGE_FILE}.`,
     };
@@ -163,14 +241,23 @@ async function loadOwnerPlugin(
   try {
     const root = copyOut(scanned);
     const server = has(OWNER_PLUGIN_SERVER_FILE)
-      ? serverHalf(scanned.id, await ports.importModule(path.join(root, OWNER_PLUGIN_SERVER_FILE)))
-      : { handle: null, tools: [] };
-    const page = has(OWNER_PLUGIN_PAGE_FILE)
-      ? await ports.compilePage(path.join(root, OWNER_PLUGIN_PAGE_FILE))
-      : null;
-    return { ...base, ...server, page, error: null };
+      ? serverHalf(
+          scanned.id,
+          await ports.importModule(path.join(root, OWNER_PLUGIN_SERVER_FILE)),
+          ports,
+        )
+      : NOTHING;
+    try {
+      const page = has(OWNER_PLUGIN_PAGE_FILE)
+        ? await ports.compilePage(path.join(root, OWNER_PLUGIN_PAGE_FILE))
+        : null;
+      return { ...base, ...server, page, error: null };
+    } catch (error) {
+      server.stop();
+      throw error;
+    }
   } catch (error) {
-    return { ...base, handle: null, tools: [], page: null, error: errorText(error) };
+    return { ...base, ...NOTHING, page: null, error: errorText(error) };
   }
 }
 
@@ -196,7 +283,10 @@ export async function syncOwnerPlugins(input: SyncInput): Promise<void> {
   const { scanned, approved, builtIn, running, ports } = input;
   const folders = new Set(scanned.map((plugin) => plugin.id));
   for (const id of [...running.keys()]) {
-    if (!folders.has(id) || approved[id]?.hash !== running.get(id)!.hash) running.delete(id);
+    if (!folders.has(id) || approved[id]?.hash !== running.get(id)!.hash) {
+      running.get(id)!.stop();
+      running.delete(id);
+    }
   }
   for (const folder of scanned) {
     const plugin = approvedVersion(folder, approved[folder.id]);
@@ -207,8 +297,7 @@ export async function syncOwnerPlugins(input: SyncInput): Promise<void> {
         ? {
             id: plugin.id,
             hash: plugin.hash,
-            handle: null,
-            tools: [],
+            ...NOTHING,
             page: null,
             error: `A built-in plugin is already called "${plugin.id}". Rename the folder.`,
           }

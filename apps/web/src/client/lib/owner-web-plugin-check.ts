@@ -2,7 +2,15 @@ import type { ComponentType } from "react";
 import type { LucideProps } from "lucide-react";
 import type { Gift, WebPlugin } from "@tiny-agents/plugin/web";
 import { containedCard, containedIcon, containedPage } from "../components/PluginBoundary";
-import { Nav, Pages, SettingsSections } from "./web-slots";
+import {
+  BotSections,
+  ComposerActions,
+  MessageActions,
+  Nav,
+  Pages,
+  SettingsSections,
+  ToolCards,
+} from "./web-slots";
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -83,6 +91,30 @@ function checkedSection(plugin: string, value: unknown): Fields {
   };
 }
 
+function checkedToolCard(plugin: string, value: unknown): Fields {
+  const { tool, card } = fieldsOf(value, "What ToolCards.give gets");
+  if (!isComponent<object>(card)) throw new Error("ToolCards.give: card must be a component.");
+  return { tool: textOf(tool, "ToolCards.give: tool"), card: containedCard(plugin, card) };
+}
+
+function checkedBotSection(plugin: string, value: unknown): Fields {
+  const { title, card } = fieldsOf(value, "What BotSections.give gets");
+  if (!isComponent<object>(card)) throw new Error("BotSections.give: card must be a component.");
+  return { title: textOf(title, "BotSections.give: title"), card: containedCard(plugin, card) };
+}
+
+const checkedAction =
+  (slot: string) =>
+  (plugin: string, value: unknown): Fields => {
+    const action = fieldsOf(value, `What ${slot}.give gets`);
+    if (typeof action.run !== "function") throw new Error(`${slot}.give: run must be a function.`);
+    return {
+      ...action,
+      label: textOf(action.label, `${slot}.give: label`),
+      icon: shared(plugin, action).icon,
+    };
+  };
+
 function shared(plugin: string, given: Fields): Fields {
   const { icon, keywords } = given;
   return {
@@ -97,6 +129,10 @@ const CHECKS: Readonly<Record<string, (plugin: string, value: unknown) => Fields
   [Nav.id]: checkedNav,
   [Pages.id]: checkedPage,
   [SettingsSections.id]: checkedSection,
+  [ToolCards.id]: checkedToolCard,
+  [BotSections.id]: checkedBotSection,
+  [ComposerActions.id]: checkedAction("ComposerActions"),
+  [MessageActions.id]: checkedAction("MessageActions"),
 };
 
 export function checkOwnerWebPlugin(id: string, given: unknown): WebPlugin {

@@ -1,3 +1,4 @@
+import { useOwnerWebPlugins } from "../../lib/use-owner-web-plugins";
 import { Suspense, type ReactNode } from "react";
 import { AppSettings } from "@groot/shell/components/AppSettings";
 import { McpSettings } from "@groot/shell/components/McpSettings";
@@ -118,6 +119,7 @@ export function SettingsPage() {
   const splat = (useParams()["*"] ?? "").split("/").filter(Boolean);
   const { search, hash } = useLocation();
   const desktop = useMediaQuery(DESKTOP_QUERY);
+  useOwnerWebPlugins();
   if (role === "loading" || role === "unknown") return null;
   const sections = settingsSectionsFor(restricted);
   const first = sections[0];

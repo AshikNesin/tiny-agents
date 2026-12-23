@@ -164,7 +164,7 @@ describe("owner plugins", () => {
     expect(approved.body.data!.plugins[0]).toMatchObject({
       status: "failed",
       error:
-        "broken/plugin.ts must default-export an object with a fetch(request) function, a tools list, or both.",
+        "broken/plugin.ts must default-export an object with at least one of: a fetch(request) function, a tools list, on listeners, an every timer.",
     });
     expect((await call("broken/")).status).toBe(404);
   });

@@ -2,6 +2,7 @@ import {
   Navigate,
   Outlet,
   RouterProvider,
+  matchPath,
   useLocation,
   createBrowserRouter,
   matchRoutes,
@@ -20,7 +21,7 @@ import { ShellProvider, type ShellConfig } from "@groot/shell/lib/shell-config";
 import { Settings as SettingsIcon } from "lucide-react";
 import { AppShell } from "./components/shell/AppShell";
 import { BrandMark } from "./components/shell/BrandMark";
-import { APP_NAV, guestNav } from "./components/shell/nav";
+import { appNav, guestNav } from "./components/shell/nav";
 import { isGuestPage } from "../shared/guest-access";
 import { SCHEDULED_PATH } from "../shared/routines-schedule";
 import { setRouteFinder } from "./lib/crash";
@@ -30,7 +31,8 @@ import { openSidebar } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
 import type { WebPlugin } from "@tiny-agents/plugin/web";
 import { Pages } from "./lib/web-slots";
-import { webGifts } from "./plugins";
+import { builtInWebPlugins, webGifts } from "./plugins";
+import { useLiveOwnerWebPlugins, useOwnerWebPlugins } from "./lib/use-owner-web-plugins";
 import { onNotificationNavigate } from "./lib/pwa";
 import { DESKTOP_QUERY, useMediaQuery } from "./lib/media-query";
 
@@ -44,19 +46,12 @@ const JobDetail = page(() => import("@groot/jobs/client"), "JobDetail");
 const SettingsPage = page(() => import("./pages/settings/SettingsPage"), "SettingsPage");
 const VaultPage = page(() => import("./pages/vault/Vault"), "VaultPage");
 const TerminalPage = page(() => import("./pages/terminal"), "TerminalPage");
-const SHELL_CONFIG: ShellConfig = {
-  brand: { label: "tiny-agents", icon: BrandMark, to: "/" },
-  openNav: openSidebar,
-  nav: [
-    ...APP_NAV,
-    {
-      label: "Settings",
-      icon: SettingsIcon,
-      to: "/settings",
-      fullPage: true,
-      shortcut: "mod+,",
-    },
-  ],
+const SETTINGS_NAV = {
+  label: "Settings",
+  icon: SettingsIcon,
+  to: "/settings",
+  fullPage: true,
+  shortcut: "mod+,",
 };
 
 const PHONE_TOASTER = { position: "top-center" } as const;
@@ -65,25 +60,16 @@ const DESKTOP_TOASTER = { position: "bottom-right" } as const;
 function Root() {
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const restricted = viewerRole(useViewer()) !== "owner";
-  const config = useMemo<ShellConfig>(
-    () =>
-      restricted
-        ? {
-            ...SHELL_CONFIG,
-            nav: [
-              ...guestNav(APP_NAV),
-              {
-                label: "Settings",
-                icon: SettingsIcon,
-                to: "/settings",
-                fullPage: true,
-                shortcut: "mod+,",
-              },
-            ],
-          }
-        : SHELL_CONFIG,
-    [restricted],
-  );
+  const owned = useOwnerWebPlugins();
+  useLiveOwnerWebPlugins(!restricted);
+  const config = useMemo<ShellConfig>(() => {
+    const nav = appNav([...builtInWebPlugins(), ...owned]);
+    return {
+      brand: { label: "tiny-agents", icon: BrandMark, to: "/" },
+      openNav: openSidebar,
+      nav: [...(restricted ? guestNav(nav) : nav), SETTINGS_NAV],
+    };
+  }, [restricted, owned]);
   return (
     <NuqsAdapter>
       <GrootUIProvider toaster={desktop ? DESKTOP_TOASTER : PHONE_TOASTER}>
@@ -114,10 +100,18 @@ function HomeRedirect() {
   return <Navigate to={{ pathname: "/tasks", search, hash }} replace />;
 }
 
-export function pluginRoutes(list?: readonly WebPlugin[]): RouteObject[] {
+export function pluginRoutes(list: readonly WebPlugin[] = builtInWebPlugins()): RouteObject[] {
   return webGifts(Pages, list).flatMap(({ paths, page: Page }) =>
     paths.map((path) => ({ path, element: <Page /> })),
   );
+}
+
+export function OwnerPages() {
+  const { pathname } = useLocation();
+  const found = webGifts(Pages, useOwnerWebPlugins()).find(({ paths }) =>
+    paths.some((path) => matchPath(path, pathname)),
+  );
+  return found ? <found.page /> : <Outlet />;
 }
 
 export const appRoutes: RouteObject[] = [
@@ -143,6 +137,7 @@ export const appRoutes: RouteObject[] = [
                 element: <AppShell />,
                 children: [
                   {
+                    element: <OwnerPages />,
                     errorElement: <PageError />,
                     children: [
                       { path: "/", element: <HomeRedirect /> },
@@ -166,6 +161,7 @@ export const appRoutes: RouteObject[] = [
                       { path: "/jobs/:jobId", element: <JobDetail /> },
                       { path: "/jobs/:queueName/:jobId", element: <JobDetail /> },
                       { path: "/settings/*", element: <SettingsPage /> },
+                      { path: "*", element: <Navigate to="/" replace /> },
                     ],
                   },
                 ],

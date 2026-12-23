@@ -36,23 +36,34 @@ function given(group: NavGroup, list?: readonly WebPlugin[]): AppNavItem[] {
     .map(({ group: _group, ...item }) => item);
 }
 
+function latestPerAddress(items: readonly AppNavItem[]): AppNavItem[] {
+  const latest = new Map(items.map((item) => [item.to, item]));
+  return items.flatMap((item) => {
+    const kept = latest.get(item.to);
+    latest.delete(item.to);
+    return kept ? [kept] : [];
+  });
+}
+
 export function primaryNav(list?: readonly WebPlugin[]): AppNavItem[] {
-  return [HOME_NAV, ...given("primary", list)];
+  return latestPerAddress([HOME_NAV, ...given("primary", list)]);
 }
 
 export function toolNav(list?: readonly WebPlugin[]): AppNavItem[] {
-  return [TERMINAL_NAV, ...given("tools", list)];
+  return latestPerAddress([TERMINAL_NAV, ...given("tools", list)]);
 }
 
 export function libraryNav(list?: readonly WebPlugin[]): AppNavItem[] {
-  return [...given("library", list), VAULT_NAV];
+  const links = latestPerAddress([VAULT_NAV, ...given("library", list)]);
+  return [
+    ...links.filter((item) => item.to !== VAULT_NAV.to),
+    ...links.filter((item) => item.to === VAULT_NAV.to),
+  ];
 }
 
-export const PRIMARY_NAV: AppNavItem[] = primaryNav();
-export const TOOL_NAV: AppNavItem[] = toolNav();
-export const LIBRARY_NAV: AppNavItem[] = libraryNav();
-
-export const APP_NAV: AppNavItem[] = [...PRIMARY_NAV, ...TOOL_NAV, ...LIBRARY_NAV];
+export function appNav(list?: readonly WebPlugin[]): AppNavItem[] {
+  return [...primaryNav(list), ...toolNav(list), ...libraryNav(list)];
+}
 
 export function featureNav(
   items: readonly AppNavItem[],

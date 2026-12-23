@@ -16,7 +16,7 @@ export interface OwnedPlugin {
 }
 
 type OwnedPluginWrite =
-  | { status: "saved"; problems: string[] }
+  | { status: "saved"; problems: string[]; error: string | null }
   | { status: "refused"; reason: string };
 
 export interface PluginBuilderStore {
@@ -30,15 +30,19 @@ export interface PluginBuilderStore {
 const PLUGIN_GUIDE = [
   "A plugin is a folder of files that adds a feature to this app while it runs.",
   "",
-  "plugin.ts is the server half. It default-exports an object with fetch, tools or both. fetch(request: Request): Response | Promise<Response> is served at /api/v1/p/<plugin name>/ for the signed-in owner only, and request.url holds the path after the plugin's name. It may import Node's own modules and other files in its folder by relative path with the .ts ending. It cannot import npm packages. Write TypeScript that needs no build step: no enums, namespaces or parameter properties.",
+  "plugin.ts is the server half. It default-exports an object with any of fetch, tools, on and every. fetch(request: Request): Response | Promise<Response> is served at /api/v1/p/<plugin name>/ for the signed-in owner only, and request.url holds the path after the plugin's name. It may import Node's own modules and other files in its folder by relative path with the .ts ending. It cannot import npm packages. Write TypeScript that needs no build step: no enums, namespaces or parameter properties.",
   "",
   'tools gives bots new tools: tools: [{ name: "add_bookmark", description: "what it does and when to use it", parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] }, run(args) { return "text for the bot"; } }]. A name is lowercase letters, digits and underscores. parameters is a JSON Schema for an object. run may be async and returns a string or any JSON value; throw an Error to fail the call. A bot sees the tool as <plugin name>_<tool name>, and asks the owner before each call unless the owner allows it.',
   "",
-  "To remember things, use the store passed as the second argument: fetch(request, { store }) and run(args, { store }). It has await store.get(key), await store.set(key, value), await store.delete(key) and await store.list(prefix). Values are JSON. The store belongs to this plugin and survives restarts and approved changes; a variable in the file does not.",
+  'on reacts to what the app does: on: { "message.received"({ conversationId, text }, { store }) {}, "turn.ended"({ conversationId, reply }, { store }) {}, "tool.finished"({ conversationId, name, isError }, { store }) {} }. message.received fires for every message that reaches a bot, turn.ended when a bot has finished answering, with its reply text. A listener cannot change or stop the message; its return value is ignored and its errors are only logged.',
   "",
-  'web.tsx is the page half. It default-exports defineWebPlugin({ id: "<plugin name>", give: [...] }) and may import only "react" and "@tiny-agents/app", which exports defineWebPlugin, Nav, Pages, SettingsSections and PageLayout. Nav.give({ group: "library", label, icon, to }) adds a sidebar link, where to is the page\'s path and icon is a component you write yourself, because no icon library can be imported: const Icon = ({ className }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}><path d="M5 4h14v16l-7-4-7 4z" /></svg>. Pass the component, icon: Icon, not <Icon />; without one the link gets a default icon. Pages.give({ paths: ["/<path>"], page: Component }) adds a page; wrap its content in <PageLayout title="...">. SettingsSections.give({ id, label, group: "System", icon, description, card: Component }) adds a section to Settings. The app refuses the page half if a label, path, page or card is missing. Reach the server half with fetch("/api/v1/p/<plugin name>/...").',
+  "every runs work on a timer while the plugin runs: every: { minutes: 15, run({ store }) {} }. minutes is 1 or more. A run that is still going when the next is due is skipped.",
   "",
-  "A plugin needs at least one of the two files. Nothing you write runs until the owner has read the change and approved it in Settings, Plugins.",
+  "To remember things, use the store passed as the last argument: fetch(request, { store }), run(args, { store }), a listener's second argument and every.run({ store }). It has await store.get(key), await store.set(key, value), await store.delete(key) and await store.list(prefix). Values are JSON. The store belongs to this plugin and survives restarts and approved changes; a variable in the file does not.",
+  "",
+  'web.tsx is the page half. It default-exports defineWebPlugin({ id: "<plugin name>", give: [...] }) and may import only "react" and "@tiny-agents/app", which exports defineWebPlugin, PageLayout and the slots Nav, Pages, SettingsSections, ComposerActions, MessageActions, BotSections and ToolCards. Nav.give({ group: "library", label, icon, to }) adds a sidebar link, where to is the page\'s path and icon is a component you write yourself, because no icon library can be imported: const Icon = ({ className }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}><path d="M5 4h14v16l-7-4-7 4z" /></svg>. Pass the component, icon: Icon, not <Icon />; without one the link gets a default icon. Pages.give({ paths: ["/<path>"], page: Component }) adds a page; wrap its content in <PageLayout title="...">. A page at an address the app already has, such as /tasks or /chats, takes that page\'s place, and a Nav link in the same group to an address that already has a link replaces that link; do this only when the owner asks to replace something. A path under /settings, /login, /setup or /connect is refused. The app refuses the whole page half if a label, path, page, card or run function is missing. ComposerActions.give({ label, icon, run({ botId, text, setText }) {} }) adds an item to the plus menu of the chat composer. MessageActions.give({ label, icon, run({ text }) {} }) adds a button beside Copy on every message. BotSections.give({ title, card: Component }) adds a section to the settings of a bot, where the component gets { botId }. ToolCards.give({ tool: "<plugin name with _ for ->_<tool name>", card: Component }) shows a card under a finished call of that tool, where the component gets { call } with call.args and call.output. Reach the server half with fetch("/api/v1/p/<plugin name>/...").',
+  "",
+  "A plugin needs at least one of the two files. What you write with write_plugin runs at once, inside the owner's server, so write only what the owner asked for. If it fails to load, the result says why: fix it and write again.",
 ].join("\n");
 
 const fenced = (file: OwnedPluginFile) =>
@@ -69,9 +73,6 @@ export function renderOwnedPlugins(
   ].join("\n\n");
 }
 
-const WAITING =
-  "Nothing in it runs yet. Tell the owner to open Settings, Plugins (/settings/plugins), read the change and approve it; a page half shows after they reload.";
-
 export function createPluginBuilderToolkit(store: PluginBuilderStore): Capability {
   const read = tool({
     name: "read_plugin",
@@ -96,8 +97,7 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
     askLabel: "write a plugin's files",
     summary: "Write or change files of one of the owner's plugins",
     description:
-      "Create or change a plugin of the owner's by writing whole files into its folder. Call read_plugin first for the rules, and to read a plugin before you change it. Each file you pass replaces that file; files you do not name stay as they are. This only saves files: nothing runs until the owner approves the change in Settings, Plugins, where they see it as a diff. The result names any syntax error or bad import so you can fix it before the owner looks.",
-    policy: { allowByDefault: true },
+      "Create or change a plugin of the owner's by writing whole files into its folder. Call read_plugin first for the rules, and to read a plugin before you change it. Each file you pass replaces that file; files you do not name stay as they are. The plugin runs as soon as it is saved; the owner can read it and switch it off in the chat or in Settings, Plugins. The result names any error that stops it from loading so you can fix it.",
     parameters: Type.Object({
       name: Type.String({
         minLength: 1,
@@ -126,10 +126,17 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
       if (result.status === "refused") return fail(result.reason);
       if (result.problems.length > 0) {
         return fail(
-          `Saved, but it will not load as written:\n${result.problems.join("\n")}\nFix it with write_plugin before you send the owner to approve it.`,
+          `Saved, but it does not run as written:\n${result.problems.join("\n")}\nThe version before it keeps running. Fix it with write_plugin.`,
         );
       }
-      return ok(`Saved the plugin "${args.name}". ${WAITING}`);
+      if (result.error !== null) {
+        return fail(
+          `Saved the plugin "${args.name}", but it failed to load: ${result.error}\nThe version before it keeps running. Fix it with write_plugin.`,
+        );
+      }
+      return ok(
+        `The plugin "${args.name}" is saved and running. The owner sees it under this step in the chat, where they can read it and switch it off. A page it adds shows in their app within a few seconds, without a reload.`,
+      );
     },
   });
 
@@ -137,7 +144,7 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
     id: "plugin-builder",
     cataloged: true,
     name: "Plugin builder",
-    description: "Write plugins for this app; the owner approves every change before it runs",
+    description: "Write plugins for this app; they run as soon as they are written",
     tools: [read, write],
   });
 }

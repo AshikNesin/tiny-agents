@@ -77,7 +77,7 @@ function PluginChanges({
   );
 }
 
-function PluginRow({ plugin }: { plugin: OwnerPlugin }) {
+export function OwnerPluginRow({ plugin }: { plugin: OwnerPlugin }) {
   const { approve, switchOff } = useOwnerPluginActions();
   const busy = approve.isPending || switchOff.isPending;
   const needsApproval = plugin.runningHash !== plugin.hash;
@@ -85,10 +85,7 @@ function PluginRow({ plugin }: { plugin: OwnerPlugin }) {
     approve.mutate(
       { id: plugin.id, hash: plugin.hash },
       {
-        onSuccess: () =>
-          toast.success(
-            plugin.page ? "Approved. Reload the page to see its pages." : "Approved and running.",
-          ),
+        onSuccess: () => toast.success("Approved and running."),
         onError: (error) => toast.error(errorMessage(error, "Could not approve the plugin")),
       },
     );
@@ -171,7 +168,7 @@ export function OwnerPluginsSettings() {
           </p>
         </div>
       ) : (
-        list.map((plugin) => <PluginRow key={plugin.id} plugin={plugin} />)
+        list.map((plugin) => <OwnerPluginRow key={plugin.id} plugin={plugin} />)
       )}
     </SettingsGroup>
   );

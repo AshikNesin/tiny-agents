@@ -42,6 +42,10 @@ export const PAGE_DOOR_APP_EXPORTS = [
   "Nav",
   "Pages",
   "SettingsSections",
+  "ToolCards",
+  "ComposerActions",
+  "MessageActions",
+  "BotSections",
   "PageLayout",
 ] as const;
 export type PageDoorAppExport = (typeof PAGE_DOOR_APP_EXPORTS)[number];

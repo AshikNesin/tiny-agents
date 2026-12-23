@@ -28,7 +28,7 @@ import { CommandPalette } from "./CommandPalette";
 import { SettingsSidebar } from "./SettingsSidebar";
 import { PageSkeleton } from "./PageSkeleton";
 import { isSettingsPath } from "../../pages/settings/sections";
-import { APP_NAV, featureNav, guestNav } from "./nav";
+import { appNav, featureNav, guestNav } from "./nav";
 import { useFeatureFlags } from "../../queries/options";
 import { settingsCommandGroup } from "./settings-commands";
 import { useLiveChatCommandGroup } from "./live-chat-commands";
@@ -172,7 +172,7 @@ function Shell() {
             },
           ]
         : [];
-    const navItems = featureNav(restricted ? guestNav(APP_NAV) : APP_NAV, features);
+    const navItems = featureNav(restricted ? guestNav(appNav()) : appNav(), features);
     return [
       ...search.needsYou,
       {

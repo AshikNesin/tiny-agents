@@ -8,13 +8,29 @@ import React from "react";
 import { render as renderBare, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Star } from "lucide-react";
+import { MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { defineWebPlugin } from "@tiny-agents/plugin/web";
+import { ToolRow } from "@/components/chat-message/ToolRow";
 import { OwnerPluginsSettings } from "@/components/OwnerPluginsSettings";
+import type { ChatToolCall } from "@/lib/chat-types";
+import { OwnerActionsProvider, type OwnerActions } from "@/lib/owner-actions";
+import { NO_TOOL_LABELS } from "@/lib/tool-call-text";
 import { ownerPluginChanges } from "@/lib/owner-plugin-diff";
-import { loadOwnerWebPlugins } from "@/lib/owner-web-plugins";
-import { Nav } from "@/lib/web-slots";
-import { setOwnerWebPlugins, webGifts } from "@/plugins";
+import { loadOwnerWebPlugins, type ImportPage } from "@/lib/owner-web-plugins";
+import { useLiveOwnerWebPlugins, useOwnerWebPlugins } from "@/lib/use-owner-web-plugins";
+import { OwnerPages } from "@/App";
+import { libraryNav, primaryNav } from "@/components/shell/nav";
+import {
+  BotSections,
+  ComposerActions,
+  MessageActions,
+  Nav,
+  Pages,
+  ToolCards,
+} from "@/lib/web-slots";
+import { MessageMeta } from "@/components/chat-message/message-chrome";
+import { ownerWebPlugins, setOwnerWebPlugins, webGifts } from "@/plugins";
 import type { OwnerPlugin, OwnerPlugins } from "../../apps/web/src/shared/api/owner-plugins";
 import { fakeApi } from "./fakes/api";
 import { AppQueryProvider } from "./query-provider";
@@ -42,6 +58,59 @@ let api: ReturnType<typeof fakeApi>;
 
 beforeEach(() => {
   api = fakeApi();
+});
+
+describe("a write_plugin step in the chat", () => {
+  const actions: OwnerActions = { decideApproval: vi.fn(), answerQuestions: vi.fn() };
+  const wrote: ChatToolCall = {
+    id: "t1",
+    name: "call_tool",
+    args: { name: "write_plugin", arguments: { name: "hello", files: [] } },
+    status: "done",
+    output: 'Saved the plugin "hello".',
+  };
+  const row = (call: ChatToolCall, owner = true) => {
+    const line = <ToolRow call={call} labels={NO_TOOL_LABELS} botName="Bot" />;
+    return render(
+      owner ? <OwnerActionsProvider actions={actions}>{line}</OwnerActionsProvider> : line,
+    );
+  };
+
+  it("shows the plugin's source and lets the owner approve it there", async () => {
+    api.get("/owner-plugins", () => listOf(hello));
+    const approved = vi.fn((_body: unknown) =>
+      listOf({ ...hello, status: "running", runningHash: HASH }),
+    );
+    api.post("/owner-plugins/hello/approve", ({ body }) => approved(body));
+    row(wrote);
+
+    const card = await screen.findByRole("region", { name: "Plugin hello" });
+    expect(within(card).getByText("Waiting for you")).toBeTruthy();
+    expect(within(card).getByText("export default { fetch() {} };")).toBeTruthy();
+
+    await userEvent.click(within(card).getByRole("button", { name: "Approve and run" }));
+
+    expect(await within(card).findByText("Running")).toBeTruthy();
+    expect(approved).toHaveBeenCalledWith({ hash: HASH });
+  });
+
+  it("says so when the plugin's folder is gone", async () => {
+    api.get("/owner-plugins", () => listOf());
+    row(wrote);
+    expect(
+      await screen.findByText("The plugin hello is no longer in your plugins folder."),
+    ).toBeTruthy();
+  });
+
+  it("shows no card to a reader who is not the owner, or for a write that failed", async () => {
+    const asked = vi.fn(() => listOf(hello));
+    api.get("/owner-plugins", asked);
+    row(wrote, false);
+    row({ ...wrote, id: "t2", status: "error", output: "plugin.ts: Unexpected token" });
+    await screen.findAllByText(/write_plugin|plugin/i);
+    expect(screen.queryByRole("region", { name: "Plugin hello" })).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+  });
 });
 
 describe("OwnerPluginsSettings", () => {
@@ -217,5 +286,183 @@ describe("an owner plugin's page half", () => {
       "skills",
     ]);
     expect(webGifts(Nav).map((item) => item.label)).toContain("Reading");
+  });
+
+  const pageOf = (text: string) =>
+    defineWebPlugin({
+      id: "reading",
+      give: [
+        Nav.give({ group: "library", label: text, icon: Star, to: "/reading" }),
+        Pages.give({ paths: ["/reading"], page: () => <p>{text} page</p> }),
+      ],
+    });
+
+  function Shell({ load }: { load: ImportPage }) {
+    useLiveOwnerWebPlugins(true, load);
+    useOwnerWebPlugins();
+    return (
+      <MemoryRouter initialEntries={["/reading"]}>
+        <nav>
+          {libraryNav(ownerWebPlugins())
+            .map((item) => item.label)
+            .join(", ")}
+        </nav>
+        <Routes>
+          <Route element={<OwnerPages />}>
+            <Route path="/" element={<p>Home</p>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  it("shows a page a plugin adds or changes while the app is open, and drops one that stops", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let pages = [{ id: "reading", hash: HASH }];
+      api.get("/owner-plugins/pages", () => pages);
+      setOwnerWebPlugins([pageOf("Reading")]);
+      const versions: Record<string, string> = { [HASH]: "Reading", ["b".repeat(64)]: "Library" };
+      const load: ImportPage = async (url) => ({
+        default: pageOf(versions[url.split("?v=")[1]!]!),
+      });
+      render(<Shell load={load} />);
+      expect(screen.getByText("Reading page")).toBeTruthy();
+      expect(screen.getByRole("navigation").textContent).toBe("Reading, Vault");
+
+      pages = [{ id: "reading", hash: "b".repeat(64) }];
+      await vi.advanceTimersByTimeAsync(5_100);
+      expect(await screen.findByText("Library page")).toBeTruthy();
+      expect(screen.getByRole("navigation").textContent).toBe("Library, Vault");
+
+      pages = [];
+      await vi.advanceTimersByTimeAsync(5_100);
+      expect(await screen.findByText("Home")).toBeTruthy();
+      expect(screen.getByRole("navigation").textContent).toBe("Vault");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("adds a button beside Copy on a message, which gets the message's text", async () => {
+    const got: string[] = [];
+    setOwnerWebPlugins([
+      defineWebPlugin({
+        id: "reading",
+        give: [
+          MessageActions.give({
+            label: "Save for later",
+            icon: Star,
+            run: ({ text }) => got.push(text),
+          }),
+        ],
+      }),
+    ]);
+    render(<MessageMeta text="Read this tomorrow." />);
+    await userEvent.click(screen.getByRole("button", { name: "Save for later" }));
+    expect(got).toEqual(["Read this tomorrow."]);
+    expect(screen.getByRole("button", { name: "Copy message" })).toBeTruthy();
+  });
+
+  it("opens every slot of the shell and the chat to a page half through the door", async () => {
+    await loadOwnerWebPlugins(
+      async () => [],
+      async () => ({}),
+    );
+    const door = (globalThis as { __tinyAgents?: Record<string, unknown> }).__tinyAgents!;
+    expect(Object.keys(door["@tiny-agents/app"] as object)).toEqual([
+      "defineWebPlugin",
+      "Nav",
+      "Pages",
+      "SettingsSections",
+      "ToolCards",
+      "ComposerActions",
+      "MessageActions",
+      "BotSections",
+      "PageLayout",
+    ]);
+  });
+
+  const shell = (at: string) =>
+    render(
+      <MemoryRouter initialEntries={[at]}>
+        <Routes>
+          <Route element={<OwnerPages />}>
+            <Route path="/tasks" element={<p>Built-in home</p>} />
+            <Route path="/chats/:botId" element={<p>Built-in chat</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  const takeover = defineWebPlugin({
+    id: "reading",
+    give: [
+      Nav.give({ group: "primary", label: "My home", icon: Star, to: "/tasks" }),
+      Pages.give({ paths: ["/tasks"], page: () => <p>My own home</p> }),
+    ],
+  });
+
+  it("puts a plugin's page in place of a built-in page at the same address, and leaves the others", () => {
+    setOwnerWebPlugins([takeover]);
+    shell("/tasks");
+    expect(screen.getByText("My own home")).toBeTruthy();
+    expect(screen.queryByText("Built-in home")).toBeNull();
+    shell("/chats/b1");
+    expect(screen.getByText("Built-in chat")).toBeTruthy();
+  });
+
+  it("puts a plugin's link in place of the built-in link to the same address", () => {
+    expect(primaryNav([]).map((item) => item.label)).toEqual(["Home"]);
+    expect(primaryNav([takeover]).map((item) => item.label)).toEqual(["My home"]);
+  });
+});
+
+describe("a page half that gives something broken to the chat or a bot's settings", () => {
+  const Broken = (): React.ReactNode => {
+    throw new Error("boom");
+  };
+  const load = (give: unknown[]) =>
+    loadOwnerWebPlugins(
+      async () => [{ id: "reading", hash: "a".repeat(64) }],
+      async () => ({ default: { id: "reading", give } }),
+    );
+
+  beforeEach(() => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    return () => logged.mockRestore();
+  });
+
+  it("shows a message in place of a bot section that throws", async () => {
+    const loaded = await load([BotSections.give({ title: "Reading", card: Broken })]);
+    const [{ card: Card }] = webGifts(BotSections, loaded);
+    renderBare(<Card botId="b1" />);
+    expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
+  });
+
+  it("shows a message in place of a tool card that throws", async () => {
+    const loaded = await load([ToolCards.give({ tool: "reading_add", card: Broken })]);
+    const [{ card: Card }] = webGifts(ToolCards, loaded);
+    const done: ChatToolCall = {
+      id: "t1",
+      name: "reading_add",
+      args: {},
+      status: "done",
+      output: "",
+    };
+    renderBare(<Card call={done} />);
+    expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
+  });
+
+  it.each([
+    ["a composer item with no run", ComposerActions.give({ label: "Add", icon: Star } as never)],
+    ["a message button with no label", MessageActions.give({ icon: Star, run() {} } as never)],
+    ["a bot section with no card", BotSections.give({ title: "Reading" } as never)],
+    ["a tool card with no tool", ToolCards.give({ card: Broken } as never)],
+  ])("leaves out a plugin that gives %s", async (_name, gift) => {
+    expect(
+      await load([Nav.give({ group: "library", label: "R", icon: Star, to: "/r" }), gift]),
+    ).toEqual([]);
   });
 });
