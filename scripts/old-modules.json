@@ -39,7 +39,7 @@
     {
       "path": "packages/models",
       "replacedBy": "packages/ai/src",
-      "note": "the app's own copy of the model layer, now groot's @groot/ai (ADR 0126); the app's roles are in packages/agent/src/model-roles.ts"
+      "note": "the app's own copy of the model layer, now groot's @groot/ai (ADR 0129); the app's roles are in packages/agent/src/model-roles.ts"
     },
     {
       "path": "packages/agent/src/ssh",

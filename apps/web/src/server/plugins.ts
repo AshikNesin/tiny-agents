@@ -28,6 +28,7 @@ import { browserPlugin } from "../core-plugins/browser/plugin";
 import { computerPlugin } from "../core-plugins/computer/plugin";
 import { memoryPlugin } from "../core-plugins/memory/plugin";
 import { pastChatsPlugin } from "../core-plugins/past-chats/plugin";
+import { pluginBuilderPlugin } from "../core-plugins/plugin-builder/plugin";
 import { routinesPlugin } from "../core-plugins/routines/plugin";
 import { sandboxPlugin } from "../core-plugins/sandbox/plugin";
 import { localSandboxPlugin } from "../core-plugins/local-sandbox/plugin";
@@ -90,6 +91,7 @@ function builtInPlugins(): readonly AppPlugin[] {
     skillsPlugin,
     memoryPlugin,
     pastChatsPlugin,
+    pluginBuilderPlugin,
     tasksPlugin,
     routinesPlugin,
     artifactsPlugin,

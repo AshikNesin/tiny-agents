@@ -5,12 +5,13 @@
  * approved page half joins the shell's slots.
  */
 import React from "react";
-import { render as renderBare, screen } from "@testing-library/react";
+import { render as renderBare, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Star } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { defineWebPlugin } from "@tiny-agents/plugin/web";
 import { OwnerPluginsSettings } from "@/components/OwnerPluginsSettings";
+import { ownerPluginChanges } from "@/lib/owner-plugin-diff";
 import { loadOwnerWebPlugins } from "@/lib/owner-web-plugins";
 import { Nav } from "@/lib/web-slots";
 import { addOwnerWebPlugins, webGifts } from "@/plugins";
@@ -31,6 +32,8 @@ const hello: OwnerPlugin = {
   server: true,
   page: false,
   files: [{ path: "plugin.ts", text: "export default { fetch() {} };" }],
+  tools: [],
+  approved: null,
 };
 
 const listOf = (...plugins: OwnerPlugin[]): OwnerPlugins => ({ folder: "/data/plugins", plugins });
@@ -67,6 +70,72 @@ describe("OwnerPluginsSettings", () => {
     expect(approved).toHaveBeenCalledWith({ hash: HASH });
     expect(screen.getByRole("button", { name: "Switch off" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Approve and run" })).toBeNull();
+  });
+
+  it("shows a changed plugin as a diff against what the owner approved", async () => {
+    api.get("/owner-plugins", () =>
+      listOf({
+        ...hello,
+        status: "changed",
+        runningHash: "b".repeat(64),
+        files: [
+          { path: "lib/new.ts", text: "export const fresh = 1;\n" },
+          { path: "plugin.ts", text: "const a = 1;\nconst b = 3;\nexport default { a, b };\n" },
+        ],
+        approved: [
+          { path: "old.ts", text: "export const gone = 1;\n" },
+          { path: "plugin.ts", text: "const a = 1;\nconst b = 2;\nexport default { a, b };\n" },
+        ],
+      }),
+    );
+    render(<OwnerPluginsSettings />);
+
+    const changes = within(
+      await screen.findByRole("region", { name: "Changes since you approved it" }),
+    );
+    expect(changes.getByText("lib/new.ts · new file")).toBeTruthy();
+    expect(changes.getByText("old.ts · removed")).toBeTruthy();
+    expect(changes.getByText("plugin.ts · changed")).toBeTruthy();
+    expect(changes.getByText("- const b = 2;").tagName).toBe("DEL");
+    expect(changes.getByText("+ const b = 3;").tagName).toBe("INS");
+    expect(changes.getByText("+ export const fresh = 1;")).toBeTruthy();
+    expect(changes.getByText("- export const gone = 1;")).toBeTruthy();
+    expect(changes.getByText("const a = 1;").tagName).toBe("DIV");
+    expect(screen.getByRole("button", { name: "Approve the change" })).toBeTruthy();
+  });
+
+  it("shows only the lines near a change in a long file", () => {
+    const before = Array.from({ length: 20 }, (_, n) => `line ${n + 1}`);
+    const after = before.with(9, "line ten");
+    const [change] = ownerPluginChanges(
+      [{ path: "plugin.ts", text: `${before.join("\n")}\n` }],
+      [{ path: "plugin.ts", text: `${after.join("\n")}\n` }],
+    );
+    expect(change!.lines.map((line) => `${line.kind} ${line.text}`)).toEqual([
+      "same …",
+      "same line 7",
+      "same line 8",
+      "same line 9",
+      "removed line 10",
+      "added line ten",
+      "same line 11",
+      "same line 12",
+      "same line 13",
+      "same …",
+    ]);
+  });
+
+  it("names the tools a running plugin gives to bots", async () => {
+    api.get("/owner-plugins", () =>
+      listOf({
+        ...hello,
+        status: "running",
+        runningHash: HASH,
+        tools: ["hello_greet", "hello_wave"],
+      }),
+    );
+    render(<OwnerPluginsSettings />);
+    expect(await screen.findByText("hello_greet, hello_wave")).toBeTruthy();
   });
 
   it("shows why a plugin failed", async () => {
