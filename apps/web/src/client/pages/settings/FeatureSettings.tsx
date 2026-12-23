@@ -1,9 +1,9 @@
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import type { FeatureName } from "../../shared/api/options";
-import { useFeatures, useOptions } from "../queries/options";
+import type { FeatureName } from "../../../shared/api/options";
+import { useFeatures, useOptions } from "../../queries/options";
 import { FeatureRow } from "./FeatureRow";
-import { OptionFields } from "./OptionFields";
-import { SETTINGS_ROWS } from "./SettingsRows";
+import { OptionFields } from "../../components/OptionFields";
+import { SETTINGS_ROWS } from "../../components/SettingsRows";
 
 const OWN_SECTION: ReadonlySet<FeatureName> = new Set(["browser", "sandbox", "computer"]);
 

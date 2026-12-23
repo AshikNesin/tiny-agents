@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
-import { errorMessage } from "../lib/errors";
-import { useOptions, useSaveOption } from "../queries/options";
+import { errorMessage } from "../../lib/errors";
+import { useOptions, useSaveOption } from "../../queries/options";
 
 const AUTOMATIC = "auto";
 

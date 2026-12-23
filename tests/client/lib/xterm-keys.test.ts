@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { classifyKey, type KeyLike } from "@/lib/xterm";
+import { classifyKey, type KeyLike } from "../../../apps/web/src/core-plugins/terminal/web/xterm";
 
 const key = (code: string, mods: Partial<KeyLike> = {}): KeyLike => ({
   type: "keydown",

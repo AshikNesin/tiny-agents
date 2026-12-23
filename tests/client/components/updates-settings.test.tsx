@@ -9,7 +9,7 @@ import React from "react";
 import { render as renderBare, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { UpdatesSettings } from "@/components/UpdatesSettings";
+import { UpdatesSettings } from "@/pages/settings/UpdatesSettings";
 import { fakeApi } from "../fakes/api";
 import type { UpdateStatus, UpdateView } from "../../../apps/web/src/shared/local-updates";
 import { AppQueryProvider } from "../query-provider";

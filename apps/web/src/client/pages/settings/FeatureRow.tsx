@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import type { FeatureSwitchView } from "../../shared/api/options";
-import { errorMessage } from "../lib/errors";
-import { useSaveFeature } from "../queries/options";
-import { SwitchRow } from "./SettingsRows";
+import type { FeatureSwitchView } from "../../../shared/api/options";
+import { errorMessage } from "../../lib/errors";
+import { useSaveFeature } from "../../queries/options";
+import { SwitchRow } from "../../components/SettingsRows";
 
 export function FeatureRow({
   feature,

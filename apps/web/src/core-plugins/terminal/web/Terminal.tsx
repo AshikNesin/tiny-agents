@@ -22,7 +22,7 @@ import { TerminalView, type TerminalControls } from "./TerminalView";
 import { TerminalKeysPanel } from "./TerminalKeysPanel";
 import { errorMessage } from "../../../client/lib/errors";
 import { SettingsSectionLink } from "../../../client/components/SettingsSectionLink";
-import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "../../../client/lib/xterm";
+import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "./xterm";
 import { isMac } from "../../../client/lib/platform";
 import { useFullScreen } from "../../../client/lib/live-view";
 import { TAB_STRIP, TabDot } from "../../../client/components/live/LivePageTabs";

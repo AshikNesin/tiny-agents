@@ -7,11 +7,11 @@ import { Label } from "@groot/ui/label";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { cn } from "@groot/ui/lib/utils";
 import { useConfirm } from "@groot/ui/primitives";
-import type { Guest } from "../../shared/api/people";
-import { useBotsStore } from "../store/bots";
-import { errorMessage } from "../lib/errors";
-import { useGuestMutations, useGuests } from "../queries/people";
-import { SETTINGS_ROW, SettingsGroup } from "./SettingsRows";
+import type { Guest } from "../../../shared/api/people";
+import { useBotsStore } from "../../store/bots";
+import { errorMessage } from "../../lib/errors";
+import { useGuestMutations, useGuests } from "../../queries/people";
+import { SETTINGS_ROW, SettingsGroup } from "../../components/SettingsRows";
 
 const EMPTY = { name: "", email: "", password: "" };
 

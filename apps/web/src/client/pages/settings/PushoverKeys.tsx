@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { OptionFields } from "./OptionFields";
+import { OptionFields } from "../../components/OptionFields";
 
 export function PushoverKeys() {
   const queryClient = useQueryClient();

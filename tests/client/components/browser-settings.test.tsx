@@ -9,7 +9,7 @@ import { render as renderBare, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { ConfirmProvider } from "@groot/ui/primitives";
-import { BrowserSettings } from "@/components/BrowserSettings";
+import { BrowserSettings } from "@/pages/settings/BrowserSettings";
 import type {
   BrowserPlaceView,
   FeaturesData,

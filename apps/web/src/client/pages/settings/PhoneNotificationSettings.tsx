@@ -4,11 +4,11 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Skeleton } from "@groot/ui/loading-skeleton";
 import { useConfirm } from "@groot/ui/primitives";
-import type { PushDevice } from "../../shared/api/push";
-import { pushSubscriptionLabels } from "../../shared/machines/push-subscription";
-import { MachineStatusBadge } from "./MachineStatusBadge";
-import { errorMessage } from "../lib/errors";
-import { usePushDeviceMutations, usePushDevices } from "../queries/push";
+import type { PushDevice } from "../../../shared/api/push";
+import { pushSubscriptionLabels } from "../../../shared/machines/push-subscription";
+import { MachineStatusBadge } from "../../components/MachineStatusBadge";
+import { errorMessage } from "../../lib/errors";
+import { usePushDeviceMutations, usePushDevices } from "../../queries/push";
 
 const via = (device: PushDevice) =>
   device.distributor === "fcm"

@@ -1,8 +1,8 @@
 import type { Terminal, ITheme, ITerminalOptions, ITerminalInitOnlyOptions } from "@xterm/xterm";
 import type { WebglAddon } from "@xterm/addon-webgl";
 import type { IClipboardProvider } from "@xterm/addon-clipboard";
-import { copyText } from "./clipboard";
-import { isMac } from "./platform";
+import { copyText } from "../../../client/lib/clipboard";
+import { isMac } from "../../../client/lib/platform";
 
 export interface TerminalSize {
   cols: number;

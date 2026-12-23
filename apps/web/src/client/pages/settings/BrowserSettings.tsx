@@ -1,13 +1,12 @@
 import { cn } from "@groot/ui/lib/utils";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import type { BrowserPlaceView } from "../../shared/api/options";
-import { useFeatures, useOptions } from "../queries/options";
-import { CopiedLogins } from "./CopiedLogins";
+import type { BrowserPlaceView } from "../../../shared/api/options";
+import { useFeatures, useOptions } from "../../queries/options";
 import { FeatureRow } from "./FeatureRow";
-import { OptionFields, PlaceOptionFields } from "./OptionFields";
-import { OwnChromeSettings } from "../../core-plugins/own-chrome/web/public";
+import { OptionFields, PlaceOptionFields } from "../../components/OptionFields";
+import { CopiedLogins, OwnChromeSettings } from "../../../core-plugins/own-chrome/web/public";
 import { PlacePicker } from "./PlacePicker";
-import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup } from "./SettingsRows";
+import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup } from "../../components/SettingsRows";
 
 const OWN_CHROME = "own-chrome";
 

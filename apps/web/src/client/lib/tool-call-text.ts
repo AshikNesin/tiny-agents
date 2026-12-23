@@ -301,9 +301,19 @@ export function durationText(call: ChatToolCall): string | undefined {
   return `${formatDuration(call.durationMs)}${waited}`;
 }
 
-const META_TOOLS = new Set(["find_tools", "call_tool", "codemode"]);
+export const META_TOOLS = new Set(["find_tools", "call_tool", "codemode"]);
 
 const SUMMARY_PARTS = 3;
+
+export function workedMs(
+  calls: readonly ChatToolCall[],
+  startedAt: number,
+  createdAt: number,
+): number {
+  const toolTime = calls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
+  const waited = calls.reduce((sum, call) => sum + (call.waitedMs ?? 0), 0);
+  return Math.max(toolTime, createdAt - startedAt - waited, 0);
+}
 
 function plural(noun: string): string {
   if (/(s|x|z|ch|sh)$/.test(noun)) return `${noun}es`;
@@ -381,9 +391,7 @@ export function workLine(
       duration: formatDuration(Math.max(0, now - work.startedAt), { precision: "seconds" }),
     };
   }
-  const toolTime = calls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
-  const waited = calls.reduce((sum, call) => sum + (call.waitedMs ?? 0), 0);
-  const elapsed = Math.max(toolTime, work.createdAt - work.startedAt - waited);
+  const elapsed = workedMs(calls, work.startedAt, work.createdAt);
   const title =
     calls.length === 0
       ? "Thought"

@@ -8,9 +8,14 @@ import type {
   UpdatePhase,
   UpdateRelease,
   UpdateStatus,
-} from "../../shared/local-updates";
-import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup, SettingsRow } from "./SettingsRows";
-import { useUpdates } from "../store/use-updates";
+} from "../../../shared/local-updates";
+import {
+  SETTINGS_ROW,
+  SETTINGS_ROWS,
+  SettingsGroup,
+  SettingsRow,
+} from "../../components/SettingsRows";
+import { useUpdates } from "./updates";
 
 const PHASE_BADGE: Record<UpdatePhase, { variant: string; label: string }> = {
   idle: { variant: "success", label: "Running" },

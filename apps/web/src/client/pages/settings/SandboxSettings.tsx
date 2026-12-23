@@ -1,10 +1,10 @@
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import { useFeatures, useOptions, useSandboxKey } from "../queries/options";
-import { CopyButton } from "./CopyButton";
+import { useFeatures, useOptions, useSandboxKey } from "../../queries/options";
+import { CopyButton } from "../../components/CopyButton";
 import { FeatureRow } from "./FeatureRow";
-import { OptionFields, PlaceOptionFields } from "./OptionFields";
+import { OptionFields, PlaceOptionFields } from "../../components/OptionFields";
 import { PlacePicker } from "./PlacePicker";
-import { SETTINGS_ROWS } from "./SettingsRows";
+import { SETTINGS_ROWS } from "../../components/SettingsRows";
 
 export function SandboxSettings() {
   const features = useFeatures();

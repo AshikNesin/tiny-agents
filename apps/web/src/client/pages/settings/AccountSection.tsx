@@ -3,7 +3,7 @@ import { AccountSettings } from "@groot/shell/components/AccountSettings";
 import { Button } from "@groot/ui/button";
 import { settingsRowClass } from "@groot/ui/list-row";
 import { cn } from "@groot/ui/lib/utils";
-import { useSignOut } from "./shell/sign-out";
+import { useSignOut } from "../../components/shell/sign-out";
 
 function ActionRow({
   title,

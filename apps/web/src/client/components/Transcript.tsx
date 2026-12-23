@@ -8,7 +8,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import type { TimelineItem } from "../lib/chat-timeline";
+import { sameDay, type TimelineItem } from "../lib/chat-timeline";
 import { formatDayDivider } from "../lib/day-divider";
 import { OwnerActionsProvider, type OwnerActions } from "../lib/owner-actions";
 import { useToolLabels } from "../lib/use-tool-labels";
@@ -100,8 +100,6 @@ function DayDivider({ at }: { at: number }) {
     <div className="text-muted-foreground/70 text-center text-2xs">{formatDayDivider(at)}</div>
   );
 }
-
-const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 
 export function Transcript({
   botName,

@@ -47,7 +47,7 @@ import {
 } from "../../../client/components/ui/code-block";
 import { useHighlightedCode } from "../../../client/components/ui/hooks/use-highlighted-code";
 import { PaneTabs } from "../../../client/components/PaneTabs";
-import { ArtifactSidePane } from "../../../client/components/ResizablePane";
+import { ArtifactSidePane } from "./ResizablePane";
 import { ArtifactFrame } from "./ArtifactFrame";
 import { LATEST_VERSION } from "./use-artifact-url";
 

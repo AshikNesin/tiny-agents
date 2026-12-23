@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from "react";
 import { cn } from "@groot/ui/lib/utils";
-import { readStored, writeStored } from "../lib/browser-storage";
+import { readStored, writeStored } from "../../../client/lib/browser-storage";
 
 const STEP = 16;
 const BIG_STEP = 64;

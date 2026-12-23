@@ -1,6 +1,5 @@
-import { useOwnerWebPlugins } from "../lib/use-owner-web-plugins";
+import { useSlot } from "../lib/use-owner-web-plugins";
 import { ComposerActions, ComposerControls } from "../lib/web-slots";
-import { webGifts, webPlugins } from "../plugins";
 import {
   forwardRef,
   type MouseEvent,
@@ -124,7 +123,8 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   },
   ref,
 ) {
-  const owned = useOwnerWebPlugins();
+  const givenControls = useSlot(ComposerControls);
+  const givenActions = useSlot(ComposerActions);
   const composer = useComposer<AttachmentRef>({
     draftKey: draftKey ?? chatDraftKey(bot.id),
     uploads: {
@@ -152,7 +152,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const held = holders.length > 0;
   const controls = useMemo(
     () =>
-      webGifts(ComposerControls, webPlugins(owned)).map(({ card }, index) => ({
+      givenControls.map(({ card }, index) => ({
         card,
         hold: (on: boolean) =>
           setHolders((now) =>
@@ -163,7 +163,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                 : now.filter((one) => one !== index),
           ),
       })),
-    [owned],
+    [givenControls],
   );
   const setSpokenText = useCallback(
     (spoken: string) => composer.update((current) => editText(current, spoken)),
@@ -551,7 +551,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                     <span className="text-muted-foreground ml-auto text-xs">@</span>
                   </DropdownMenuItem>
                 )}
-                {webGifts(ComposerActions).map((action) => (
+                {givenActions.map((action) => (
                   <DropdownMenuItem
                     key={action.label}
                     onSelect={() =>

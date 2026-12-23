@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { GrootUIProvider } from "@groot/ui";
-import { PeopleSettings } from "@/components/PeopleSettings";
+import { PeopleSettings } from "@/pages/settings/PeopleSettings";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 

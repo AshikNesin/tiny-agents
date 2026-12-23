@@ -6,7 +6,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { TerminalPage } from "../../../apps/web/src/core-plugins/terminal/web/Terminal";
 import { GrootUIProvider } from "@groot/ui";
-import type { TerminalHandle } from "@/lib/xterm";
+import type { TerminalHandle } from "../../../apps/web/src/core-plugins/terminal/web/xterm";
 import type { TerminalConnection } from "@/lib/terminal-ws";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
 import type {
@@ -28,8 +28,10 @@ const connections: {
 
 const createTerminalMock = vi.fn();
 
-vi.mock("@/lib/xterm", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/xterm")>()),
+vi.mock("../../../apps/web/src/core-plugins/terminal/web/xterm", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../../apps/web/src/core-plugins/terminal/web/xterm")
+  >()),
   createTerminal: (...args: unknown[]) => createTerminalMock(...args),
 }));
 

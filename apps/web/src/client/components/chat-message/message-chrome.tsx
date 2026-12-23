@@ -6,9 +6,8 @@ import { cn } from "@groot/ui/lib/utils";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import type { ChatMessage } from "../../lib/chat-types";
-import { useOwnerWebPlugins } from "../../lib/use-owner-web-plugins";
+import { useSlot } from "../../lib/use-owner-web-plugins";
 import { MessageActions } from "../../lib/web-slots";
-import { webGifts } from "../../plugins";
 
 export function messageTime(at: number, now = Date.now()): { short: string; full: string } {
   const d = dayjs(at);
@@ -114,8 +113,7 @@ export function isFresh(message: ChatMessage): boolean {
 }
 
 function PluginActions({ text }: { text: string }) {
-  useOwnerWebPlugins();
-  return webGifts(MessageActions).map((action) => (
+  return useSlot(MessageActions).map((action) => (
     <Button
       key={action.label}
       variant="ghost"

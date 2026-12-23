@@ -46,7 +46,8 @@ export type TimelineItem =
   | { kind: "routine-runs"; runs: RoutineRunCard[]; at: number }
   | { kind: "echo"; echo: OutboxEntry; at: number };
 
-const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+export const sameDay = (a: number, b: number) =>
+  new Date(a).toDateString() === new Date(b).toDateString();
 
 function roundOf(message: ChatMessage): TimelineRound {
   return {

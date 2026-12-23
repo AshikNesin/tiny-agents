@@ -1,9 +1,9 @@
 import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
 import { toast } from "sonner";
-import { cliDownload } from "../../shared/api/cli";
-import { copyText } from "../lib/clipboard";
-import { SETTINGS_ROW, SettingsGroup } from "./SettingsRows";
+import { cliDownload } from "../../../shared/api/cli";
+import { copyText } from "../../lib/clipboard";
+import { SETTINGS_ROW, SettingsGroup } from "../../components/SettingsRows";
 
 function Command({ label, text }: { label: string; text: string }) {
   return (
