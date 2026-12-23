@@ -605,13 +605,16 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     kind: "plugin",
     scope: "apps/web/src/**",
     rule: "repo/no-core-plugin-import",
-    options: { listed: CORE_PLUGIN_IMPORTS },
-    except: [
-      "apps/web/src/core-plugins/**",
-      "apps/web/src/server/plugins.ts",
-      "apps/web/src/client/plugins.ts",
-      "apps/web/src/**/*.gen.ts",
-    ],
+    options: {
+      listed: CORE_PLUGIN_IMPORTS,
+      lists: [
+        "apps/web/src/server/plugins.ts",
+        "apps/web/src/client/plugins.ts",
+        "apps/web/src/server/plugin-host.gen.ts",
+        "apps/web/src/client/plugin-host.gen.ts",
+      ],
+    },
+    except: ["apps/web/src/core-plugins/**"],
     enabled: true,
   },
   {

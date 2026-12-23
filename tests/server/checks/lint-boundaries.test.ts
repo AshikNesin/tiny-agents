@@ -1132,23 +1132,67 @@ Object.assign(FIXTURES, {
     source: 'export type T = import("@/../core-plugins/tasks/contract").Task;\n',
     rules: ["R38"],
   },
-  "apps/web/src/client/lib/terminal-ws.ts": {
-    source: 'export { openTerminal } from "../../core-plugins/terminal/web/public";\n',
+  "apps/web/src/client/pages/r38-template-fail.ts": {
+    source: "export const open = () => import(`../../core-plugins/tasks/web/public`);\n",
+    rules: ["R38"],
+    mentions: 'not listed for "tasks"',
+  },
+  "apps/web/src/client/pages/r38-template-id-fail.ts": {
+    source: "export const open = (id: string) => import(`../../core-plugins/${id}/web/public`);\n",
+    rules: ["R38"],
+  },
+  "apps/web/src/client/pages/r38-template-root-fail.ts": {
+    source:
+      "export const open = (root: string) => import(`${root}/core-plugins/tasks/web/public`);\n",
+    rules: ["R38"],
+  },
+  "apps/web/src/client/pages/r38-template-pass.ts": {
+    source: "export const link = (id: string) => `/core-plugins/${id}`;\n",
     rules: [],
+  },
+  "apps/web/src/server/api/bots/cards.gen.ts": {
+    source: 'export { store } from "../../../core-plugins/memory/server/public";\n',
+    rules: ["R38"],
+  },
+  "apps/web/src/server/plugin-host.gen.ts": {
+    source: 'export const load = () => import("../core-plugins/memory/server/public");\n',
+    rules: [],
+  },
+  "apps/web/src/client/plugin-host.gen.ts": {
+    source: 'export * from "../core-plugins/memory/web/public";\n',
+    rules: ["R38"],
+    mentions: "does not re-export a plugin",
+  },
+  "apps/web/src/client/lib/terminal-ws.ts": {
+    source:
+      'import { openTerminal } from "../../core-plugins/terminal/web/public";\nexport const open = () => openTerminal("a");\n',
+    rules: [],
+  },
+  "apps/web/src/client/lib/markdown-view.tsx": {
+    source: 'export { T3Card } from "../../core-plugins/t3code/web/public";\n',
+    rules: ["R38"],
+    mentions: "does not re-export a plugin",
+  },
+  "apps/web/src/client/plugins.ts": {
+    source: 'export * from "../core-plugins/memory/web";\n',
+    rules: ["R38"],
+    mentions: "does not re-export a plugin",
   },
   "apps/web/src/client/components/ChatComposer.tsx": {
     source:
-      'export { Skills } from "../../core-plugins/skills/web/public";\nexport { Memory } from "../../core-plugins/memory/web/public";\n',
+      'import { Skills } from "../../core-plugins/skills/web/public";\nexport const s = Skills;\nexport { Memory } from "../../core-plugins/memory/web/public";\n',
     rules: ["R38"],
     mentions: 'not listed for "memory"',
   },
   "apps/web/src/client/components/BotDialog.tsx": {
-    source: 'export { Skills } from "../../core-plugins/skills/web/public";\n',
+    source:
+      'import { Skills } from "../../core-plugins/skills/web/public";\nexport const s = Skills;\n',
     rules: ["R38"],
     mentions: 'Delete "connections" from its entry',
   },
   "apps/web/src/server/plugins.ts": {
-    source: 'export { memoryPlugin } from "../core-plugins/memory/plugin";\n',
+    source:
+      'import { memoryPlugin } from "../core-plugins/memory/plugin";\nexport const all = [memoryPlugin];\n',
     rules: [],
   },
   "apps/web/src/core-plugins/hello/server/r38-pass.ts": {

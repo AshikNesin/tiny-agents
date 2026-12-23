@@ -14,10 +14,21 @@ and an agent that copied one of them passed every check.
 ## Decision
 
 **A core file does not import a plugin, by a door or any other path.** The
-core is everything under `apps/web/src/` outside `core-plugins/`. Lint R38
-refuses the import, type-only and lazy ones too. Only the two plugin lists
-and the generated plugin hosts are exempt. What the core needs, it declares as
-a slot and the plugin gives to it; routes and jobs go in the plugin's surface.
+core is everything under `apps/web/src/` outside `core-plugins/`. What the core
+needs, it declares as a slot and the plugin gives to it; routes and jobs go in
+the plugin's surface.
+
+**Lint R38 refuses a path into `core-plugins/<id>` written in the code**, in
+quotes or backticks, whether the import is static, type-only or lazy. A
+backtick path counts when the plugin's name, or only the part before it, is
+computed.
+
+- Four files may import any plugin: the two plugin lists (`server/plugins.ts`,
+  `client/plugins.ts`) and the two generated hosts (`server/plugin-host.gen.ts`,
+  `client/plugin-host.gen.ts`). Any other `.gen.ts` file is checked like the
+  rest.
+- No core file, those four included, may `export ... from` a plugin: that
+  would open the plugin to every core file.
 
 **The 31 files of that day are listed, each with the plugins it names, in
 `scripts/lint/core-plugin-imports.ts`.** A listed file may import only the
@@ -41,8 +52,16 @@ file.
 
 - Removing a plugin import from a core file includes deleting its name from
   the list.
-- The lint cannot see the base branch, so it cannot refuse a new line in the
-  list. Its message says not to add one, and a line added there shows in
-  review as what it is.
+- **The known remaining gap is a new line in the list.** The lint cannot see
+  the base branch, so it accepts one. The rule's message says not to add one,
+  and only review stops it. A check against the base branch would close this;
+  this decision does not build it.
+- These pass the lint too, and only review sees them:
+  - a listed file, a plugin list or a generated host imports a plugin and
+    passes the value on without `export ... from` (`import { x }`, then
+    `export { x }`), so another core file reads the plugin through it;
+  - a path joined with `+`, or split so that no one string or template holds
+    `core-plugins/<id>`;
+  - an `oxlint-disable` comment, which every lint rule here allows.
 - Plugins still import each other through doors. This decision is about the
   core.
