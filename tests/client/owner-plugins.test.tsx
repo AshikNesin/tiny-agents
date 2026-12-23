@@ -8,13 +8,13 @@ import React from "react";
 import { render as renderBare, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Star } from "lucide-react";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { defineWebPlugin } from "@tiny-agents/plugin/web";
 import { OwnerPluginsSettings } from "@/components/OwnerPluginsSettings";
 import { ownerPluginChanges } from "@/lib/owner-plugin-diff";
 import { loadOwnerWebPlugins } from "@/lib/owner-web-plugins";
 import { Nav } from "@/lib/web-slots";
-import { addOwnerWebPlugins, webGifts } from "@/plugins";
+import { setOwnerWebPlugins, webGifts } from "@/plugins";
 import type { OwnerPlugin, OwnerPlugins } from "../../apps/web/src/shared/api/owner-plugins";
 import { fakeApi } from "./fakes/api";
 import { AppQueryProvider } from "./query-provider";
@@ -198,12 +198,24 @@ describe("an owner plugin's page half", () => {
     expect(loaded).toEqual([]);
   });
 
-  it("joins the built-in plugins' gifts, and a second one with the same id is refused", () => {
-    expect(addOwnerWebPlugins([reading])).toEqual([]);
+  afterEach(() => {
+    setOwnerWebPlugins([]);
+  });
+
+  it("joins the built-in plugins' gifts until the list is set again", () => {
+    expect(setOwnerWebPlugins([reading])).toEqual([]);
     expect(webGifts(Nav).map((item) => item.label)).toContain("Reading");
-    expect(addOwnerWebPlugins([reading, defineWebPlugin({ id: "skills" })])).toEqual([
+
+    expect(setOwnerWebPlugins([])).toEqual([]);
+    expect(webGifts(Nav).map((item) => item.label)).not.toContain("Reading");
+  });
+
+  it("refuses a second page half with the same id, and one named like a built-in plugin", () => {
+    const twin = defineWebPlugin({ id: "reading" });
+    expect(setOwnerWebPlugins([reading, twin, defineWebPlugin({ id: "skills" })])).toEqual([
       "reading",
       "skills",
     ]);
+    expect(webGifts(Nav).map((item) => item.label)).toContain("Reading");
   });
 });

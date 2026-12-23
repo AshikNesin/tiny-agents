@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { setDefaultTheme, initTheme, resolveTheme } from "@groot/shell/lib/theme";
 import { ShellQueryProvider, createShellQueryClient } from "@groot/shell/lib/query-client";
 import { loadOwnerWebPlugins } from "./lib/owner-web-plugins";
-import { addOwnerWebPlugins } from "./plugins";
+import { setOwnerWebPlugins } from "./plugins";
 import { registerServiceWorker, syncThemeColor } from "./lib/pwa";
 import "@fontsource-variable/inter";
 import "@groot/shell/index.css";
@@ -40,7 +40,7 @@ if (!rootElement) {
   throw new Error("Root element not found");
 }
 
-addOwnerWebPlugins(await loadOwnerWebPlugins());
+setOwnerWebPlugins(await loadOwnerWebPlugins());
 const { default: App } = await import("./App");
 
 createRoot(rootElement).render(
