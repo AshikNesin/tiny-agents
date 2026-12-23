@@ -29,6 +29,7 @@ import {
   hostRelease,
 } from "./env";
 import { createWebApp, registerJobHandlers } from "./app";
+import { ownerPluginHost, refreshOwnerPlugins } from "./api/owner-plugins/owner-plugins.service";
 import { app as appRoot } from "./app-root";
 import { applyDatabaseDefaults, openNodeAppDatabase } from "./db/open";
 import { createCrashExit, createLifecycle } from "./lifecycle";
@@ -221,6 +222,18 @@ async function main(): Promise<void> {
     stop: async () => {
       stopTurns();
       await plugins?.stop();
+    },
+  });
+
+  add({
+    name: "owner plugins",
+    needs: ["plugins"],
+    start: async () => {
+      try {
+        await refreshOwnerPlugins(ownerPluginHost());
+      } catch (error) {
+        logger.warn({ error }, "The owner's plugins could not be read");
+      }
     },
   });
 

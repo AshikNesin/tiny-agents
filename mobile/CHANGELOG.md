@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.5
+
+### Patch Changes
+
+- Endpoint inventory lists the owner plugin routes; no change in the app.
+
 ## 0.36.4
 
 ### Patch Changes

@@ -1,3 +1,5 @@
+import type { RunningOwnerPlugin } from "./api/owner-plugins/owner-plugins.load";
+import type { OwnerPluginHost } from "./api/owner-plugins/owner-plugins.service";
 import type { JWK } from "jose";
 import { env } from "@groot/core/env";
 import { WaitTracker, type AgentRuntime, type BotMessagingStore } from "@tiny-agents/agent";
@@ -73,6 +75,8 @@ export interface App {
   botChatListeners: Map<string, Set<(event: BotChatEvent) => void>>;
   chatPostListeners: Set<(conversation: string) => void>;
   pluginChangeListeners: Set<(change: PluginChange) => void>;
+  ownerPlugins: Map<string, RunningOwnerPlugin>;
+  ownerPluginHost?: OwnerPluginHost;
   routineHealthListeners: Set<(health: RoutineHealth) => Promise<void>>;
   openSseStreams: Set<SseStream<never>>;
   backgroundBotReleases: Set<Promise<void>>;
@@ -127,6 +131,7 @@ function emptyApp(): App {
     botChatListeners: new Map(),
     chatPostListeners: new Set(),
     pluginChangeListeners: new Set(),
+    ownerPlugins: new Map(),
     routineHealthListeners: new Set(),
     openSseStreams: new Set(),
     backgroundBotReleases: new Set(),

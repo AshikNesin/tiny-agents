@@ -17,6 +17,7 @@ import updatesRoutes from "./system/updates.routes";
 import backupRoutes from "./backup/backup.routes";
 import pushRoutes from "./notifications/push.routes";
 import optionsRoutes from "./options/options.routes";
+import ownerPluginsRoutes from "./owner-plugins/owner-plugins.routes";
 import observabilityRoutes from "./observability/observability.routes";
 import { kitRoutes, type Routes } from "./routes";
 import { learnOriginOnSetup } from "./system/setup-origin";
@@ -58,6 +59,7 @@ export const FEATURES: readonly Feature[] = [
   { name: "mcp", routes: kitRoutes(mcpAccountRoutes, MCP_ACCESS), at: "/mcp" },
   { name: "push", routes: pushRoutes },
   { name: "options", routes: optionsRoutes },
+  { name: "owner-plugins", routes: ownerPluginsRoutes },
   { name: "observability", routes: observabilityRoutes },
   {
     name: "notifications",

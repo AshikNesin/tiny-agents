@@ -99,6 +99,11 @@ export function productionDataDir(
   return appEnv(source).DATA_DIR ?? "/data";
 }
 
+export function ownerPluginsDir(read: AppEnv = appEnv()): string {
+  if (read.NODE_ENV === "production") return `${read.DATA_DIR ?? "/data"}/plugins`;
+  return `${read.DATA_DIR ?? "./data"}/plugins`;
+}
+
 export function browserProfilesDir(read: AppEnv = appEnv()): string {
   if (read.BROWSER_PROFILES_DIR) return read.BROWSER_PROFILES_DIR;
   if (read.NODE_ENV === "production") return `${read.DATA_DIR ?? "/data"}/browser-profiles`;

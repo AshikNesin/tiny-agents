@@ -1,0 +1,61 @@
+# Your own plugin
+
+You can add a small feature to a running server without rebuilding it. A
+plugin is a folder. The reasons behind the design are in
+[ADR 0125](../adr/0125-the-owner-can-add-plugins-at-run-time.md).
+
+## Try it
+
+1. Open Settings, Plugins. It names the folder plugins go in, which is
+   `plugins` inside the server's data directory.
+2. Copy `docs/examples/plugins/hello/` into that folder.
+3. Settings now lists `hello` as waiting. Open "Read its 2 files", read them,
+   and choose "Approve and run".
+4. Reload the page. A "Hello" link is in the sidebar, and its page shows a
+   line the server half sent.
+
+Now change the message in `plugin.ts`. Settings shows the plugin as changed.
+The old version keeps answering until you approve the new one.
+
+## The server half: `plugin.ts`
+
+```ts
+export default {
+  fetch(request: Request): Response {
+    return Response.json({ message: "hello" });
+  },
+};
+```
+
+It is served at `/api/v1/p/<folder name>/` for you, signed in, and nobody
+else. The request's path is what comes after the folder name. It may import
+other files in its folder by relative path with the `.ts` ending, and Node's
+own modules. It cannot import npm packages.
+
+## The page half: `web.tsx`
+
+```tsx
+import { defineWebPlugin, Nav, PageLayout, Pages } from "@tiny-agents/app";
+
+function Page() {
+  return <PageLayout title="Hello">Hi.</PageLayout>;
+}
+
+export default defineWebPlugin({
+  id: "hello",
+  give: [
+    Nav.give({ group: "library", label: "Hello", icon: Icon, to: "/hello" }),
+    Pages.give({ paths: ["/hello"], page: Page }),
+  ],
+});
+```
+
+The `id` is the folder's name. It may import `react` and `@tiny-agents/app`;
+`apps/web/src/client/lib/owner-web-plugins.ts` holds what the second one
+offers. An icon is any component that takes a `className`.
+
+## When it does not load
+
+Settings shows "Failed to load" with the reason. A broken plugin never stops
+the server or the app: it is skipped. For a page half, the browser's console
+has the error too.

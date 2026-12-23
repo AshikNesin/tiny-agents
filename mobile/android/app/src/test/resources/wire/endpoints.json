@@ -77,6 +77,14 @@
   },
   {
     "method": "DELETE",
+    "path": "/api/v1/owner-plugins/:id/approval"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/p/:id/*"
+  },
+  {
+    "method": "DELETE",
     "path": "/api/v1/passkey/:id"
   },
   {
@@ -385,6 +393,22 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/owner-plugins"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/owner-plugins/:id/page.js"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/owner-plugins/pages"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/p/:id/*"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/passkey/list"
   },
   {
@@ -546,6 +570,10 @@
   {
     "method": "PATCH",
     "path": "/api/v1/models/providers/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/p/:id/*"
   },
   {
     "method": "PATCH",
@@ -833,6 +861,14 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/owner-plugins/:id/approve"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/p/:id/*"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/passkey/login/options"
   },
   {
@@ -1066,6 +1102,10 @@
   {
     "method": "PUT",
     "path": "/api/v1/options/:key"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/p/:id/*"
   },
   {
     "method": "PUT",

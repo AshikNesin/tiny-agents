@@ -10,6 +10,7 @@ import {
   Bell,
   Cpu,
   Globe,
+  Puzzle,
   Server,
   Terminal,
   ToggleRight,
@@ -157,6 +158,14 @@ const CORE_SECTIONS = defineSections([
       "token",
       "sign in",
     ],
+  },
+  {
+    id: "plugins",
+    label: "Plugins",
+    group: "System",
+    icon: Puzzle,
+    description: "Plugins you added to this server, and which of them may run.",
+    keywords: ["plugin", "extension", "extend", "add-on", "approve", "code"],
   },
   {
     id: "server",

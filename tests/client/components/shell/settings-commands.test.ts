@@ -18,6 +18,7 @@ describe("the ⌘K Settings group", () => {
       "Sandbox",
       "Features",
       "Use from other apps",
+      "Plugins",
       "Self-heal",
       "Server",
       "Check for updates",

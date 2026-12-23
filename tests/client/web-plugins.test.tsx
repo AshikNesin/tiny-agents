@@ -111,6 +111,7 @@ describe("a plugin's page half", () => {
       "sandbox",
       "features",
       "mcp",
+      "plugins",
       "self-heal",
       "server",
     ]);

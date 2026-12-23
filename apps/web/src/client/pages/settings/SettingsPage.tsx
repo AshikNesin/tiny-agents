@@ -20,6 +20,7 @@ import { PhoneNotificationSettings } from "../../components/PhoneNotificationSet
 import { FeatureSettings } from "../../components/FeatureSettings";
 import { OptionFields } from "../../components/OptionFields";
 import { PushoverKeys } from "../../components/PushoverKeys";
+import { OwnerPluginsSettings } from "../../components/OwnerPluginsSettings";
 import { SandboxSettings } from "../../components/SandboxSettings";
 import { SETTINGS_ROW, SettingsGroup } from "../../components/SettingsRows";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
@@ -73,6 +74,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   people: <PeopleSettings />,
   browser: <BrowserSettings />,
   sandbox: <SandboxSettings />,
+  plugins: <OwnerPluginsSettings />,
   server: (
     <div className="space-y-8">
       <BackupSettings />
