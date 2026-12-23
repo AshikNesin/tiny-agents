@@ -76,6 +76,10 @@ export const gates = [
   { name: "Duplicate functions", run: "pnpm check:duplicates" },
   { name: "No comments", run: "pnpm check:comments" },
   { name: "Layout at phone width", job: "layout", exclusive: true, run: "pnpm check:layout" },
+  {
+    name: "Plugin shape and plugin hosts",
+    run: "NODE_ENV=test pnpm exec vp test run --config vitest.config.server.ts --project server --maxWorkers=1 --testTimeout=20000 tests/server/checks/plugin-shape.test.ts tests/server/api/plugin-host.test.ts",
+  },
   { name: "Test timeout slack", run: "pnpm check:test-slack" },
   {
     name: "Endpoint ratchet",

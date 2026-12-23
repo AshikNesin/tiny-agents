@@ -1,5 +1,6 @@
 import { builtinModules } from "node:module";
 import { OUT_OF_SCOPE } from "./comments.mjs";
+import { CORE_PLUGIN_IMPORTS } from "./core-plugin-imports";
 import { readEndpoints } from "./endpoints.mjs";
 
 type Scope = "**" | `${string}/**`;
@@ -19,7 +20,10 @@ type BoundaryRule = {
       kind: "plugin";
       scope: string;
       rule: `repo/${string}`;
-      options?: Record<string, string | readonly string[]>;
+      options?: Record<
+        string,
+        string | readonly string[] | Readonly<Record<string, readonly string[]>>
+      >;
     }
 );
 
@@ -595,6 +599,27 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         },
       ],
     },
+  },
+  {
+    id: "R38",
+    kind: "plugin",
+    scope: "apps/web/src/**",
+    rule: "repo/no-core-plugin-import",
+    options: { listed: CORE_PLUGIN_IMPORTS },
+    except: [
+      "apps/web/src/core-plugins/**",
+      "apps/web/src/server/plugins.ts",
+      "apps/web/src/client/plugins.ts",
+      "apps/web/src/**/*.gen.ts",
+    ],
+    enabled: true,
+  },
+  {
+    id: "R38",
+    kind: "plugin",
+    scope: "scripts/lint/core-plugin-imports.ts",
+    rule: "repo/listed-file-exists",
+    enabled: true,
   },
   ...endpointScopes().map(({ scope, allow }): BoundaryRule => ({
     id: "R26",
