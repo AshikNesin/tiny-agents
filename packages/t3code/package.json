@@ -1,6 +1,6 @@
 {
   "name": "@tiny-agents/t3code",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Hands coding work to the owner's T3 Code orchestrator thread through its MCP endpoint (/mcp) with a bearer token: one queued request, its structured result, replies and cancels. Imports no app code.",
   "type": "module",

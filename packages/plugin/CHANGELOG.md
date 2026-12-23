@@ -1,5 +1,19 @@
 # @tiny-agents/plugin
 
+## 0.4.0
+
+### Minor Changes
+
+- [#966](https://github.com/AshikNesin/tiny-agents/pull/966) [`d2419a1`](https://github.com/AshikNesin/tiny-agents/commit/d2419a1b6cd922f4a3da6507a172a5ed6e7e8977) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A plugin can bring its own page and library link. Its page half is a `defineWebPlugin` object (`packages/plugin/src/web.ts`) listed in `apps/web/src/client/plugins.ts`, and it gives to the shell's slots in `apps/web/src/client/lib/web-slots.ts`. Skills, memory, connections, artifacts, computer and browser bring their link and page this way, and self-heal its settings section, so `App.tsx`, `nav.ts`, `sections.ts` and `SettingsPage.tsx` no longer name them (ADR 0123).
+
+- [#966](https://github.com/AshikNesin/tiny-agents/pull/966) [`d2419a1`](https://github.com/AshikNesin/tiny-agents/commit/d2419a1b6cd922f4a3da6507a172a5ed6e7e8977) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A plugin can add to a list another plugin owns. `slot()` in `packages/plugin/src/index.ts` declares the list, a plugin's `give` field adds to it, and `readSlot` reads it. Where the sandbox and the browser run are the first slots, so `PluginSurface` in `apps/web/src/server/plugins.ts` no longer names them (ADR 0122).
+
+### Patch Changes
+
+- [#968](https://github.com/AshikNesin/tiny-agents/pull/968) [`fb693c2`](https://github.com/AshikNesin/tiny-agents/commit/fb693c22cdfe5879b042bc4f77f52ffc86b57081) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The model layer is now groot's shared `@groot/ai` (`packages/ai`), synced from groot, and the app's own models package is gone (ADR 0137). Saved accounts, models and roles are read as before. Settings, Models can connect a tiny-ai-gateway as its own kind, with or without a key: "Detect automatically" recognises one, and its Claude models are called on the Messages API. `@tiny-agents/agent` no longer re-exports the model names; import them from `@groot/ai`. This app's roles and provider options are in `packages/agent/src/model-roles.ts`.
+- Updated dependencies [[`58859a3`](https://github.com/AshikNesin/tiny-agents/commit/58859a365d49ca3cedf2bdef9f995df0d55f6826), [`5de393c`](https://github.com/AshikNesin/tiny-agents/commit/5de393c0d20f80f396574af62d4f6ce1c1a68779), [`8b66c2d`](https://github.com/AshikNesin/tiny-agents/commit/8b66c2d18b11d9bf4a11cc3f53b476f4993694e0), [`6e5d775`](https://github.com/AshikNesin/tiny-agents/commit/6e5d775d9a5da9828abf9b044c500cfa574ede01), [`fb693c2`](https://github.com/AshikNesin/tiny-agents/commit/fb693c22cdfe5879b042bc4f77f52ffc86b57081), [`8a9f8cc`](https://github.com/AshikNesin/tiny-agents/commit/8a9f8ccebba388b7c9e4280677e359eb34309a37), [`a07f8ab`](https://github.com/AshikNesin/tiny-agents/commit/a07f8ab816871c222b59b8159ef6922ce002b2d2), [`acbea65`](https://github.com/AshikNesin/tiny-agents/commit/acbea65db8c9c1994e39e000b06ff256004e96c6)]:
+  - @tiny-agents/agent@1.7.0
+
 ## 0.3.1
 
 ### Patch Changes

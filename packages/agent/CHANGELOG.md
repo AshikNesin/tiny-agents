@@ -1,5 +1,29 @@
 # @tiny-agents/agent
 
+## 1.7.0
+
+### Minor Changes
+
+- [#959](https://github.com/AshikNesin/tiny-agents/pull/959) [`5de393c`](https://github.com/AshikNesin/tiny-agents/commit/5de393c0d20f80f396574af62d4f6ce1c1a68779) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Auto-review now works with any configured chat model when no dedicated classifier model is set (`packages/agent/src/model-roles.ts`, `packages/agent/src/classifier.ts`). Dedicated classifier models keep the fast `models.classify` path; chat-model reviews run a structured JSON check with strict fail-closed validation, and Settings → Models lets you pick either a classifier or a chat model for Auto-review.
+
+- [#980](https://github.com/AshikNesin/tiny-agents/pull/980) [`6e5d775`](https://github.com/AshikNesin/tiny-agents/commit/6e5d775d9a5da9828abf9b044c500cfa574ede01) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A plugin of your own can now be deleted: with Delete in Settings, Plugins, or by a bot with its new `delete_plugin` tool, which asks you every time. The plugin is stopped first, then its folder, approval, saved data and allowed tools are removed. Built-in plugins cannot be deleted (ADR 0138).
+
+- [#968](https://github.com/AshikNesin/tiny-agents/pull/968) [`fb693c2`](https://github.com/AshikNesin/tiny-agents/commit/fb693c22cdfe5879b042bc4f77f52ffc86b57081) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The model layer is now groot's shared `@groot/ai` (`packages/ai`), synced from groot, and the app's own models package is gone (ADR 0137). Saved accounts, models and roles are read as before. Settings, Models can connect a tiny-ai-gateway as its own kind, with or without a key: "Detect automatically" recognises one, and its Claude models are called on the Messages API. `@tiny-agents/agent` no longer re-exports the model names; import them from `@groot/ai`. This app's roles and provider options are in `packages/agent/src/model-roles.ts`.
+
+- [#918](https://github.com/AshikNesin/tiny-agents/pull/918) [`acbea65`](https://github.com/AshikNesin/tiny-agents/commit/acbea65db8c9c1994e39e000b06ff256004e96c6) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `tiny-agents` is a command that drives a bot's browser from a terminal, installed from Settings → Use from other apps (`docs/guides/command-line.md`). A connected assistant now also gets the images a tool returns, such as browser screenshots.
+
+### Patch Changes
+
+- [#958](https://github.com/AshikNesin/tiny-agents/pull/958) [`58859a3`](https://github.com/AshikNesin/tiny-agents/commit/58859a365d49ca3cedf2bdef9f995df0d55f6826) Thanks [@AshikNesin](https://github.com/AshikNesin)! - "Always allow" and "Allow for every bot" on an approval card for a tool called from a `codemode` script now allow that tool. Before, they allowed `codemode` itself, which already ran without asking, so the same tool asked again on the next script. A choice made on such a card before this fix saved nothing useful and is not migrated: choose it once more.
+
+- [#977](https://github.com/AshikNesin/tiny-agents/pull/977) [`8b66c2d`](https://github.com/AshikNesin/tiny-agents/commit/8b66c2d18b11d9bf4a11cc3f53b476f4993694e0) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Auto-review works again on chat models that think before they answer or refuse a temperature, such as Claude Haiku 5.5: `packages/agent/src/classifier.ts` leaves room and time for the thinking, and leaves the temperature out where the model catalog says it is refused. What auto-review approves has not changed, and a failed or cut-off answer still never approves.
+
+- [#963](https://github.com/AshikNesin/tiny-agents/pull/963) [`8a9f8cc`](https://github.com/AshikNesin/tiny-agents/commit/8a9f8ccebba388b7c9e4280677e359eb34309a37) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Settings has a Sandbox section (`apps/web/src/client/components/SandboxSettings.tsx`) under Bots. It holds the Sandbox switch, where the sandbox runs, its SSH key and outbound allowlist, and the Computer switch and desktop options, which moved out of Features. In-app links and setup hints for Sandbox, Terminal and Computer now point to `Settings → Sandbox` (`/settings/sandbox`).
+
+- [#926](https://github.com/AshikNesin/tiny-agents/pull/926) [`a07f8ab`](https://github.com/AshikNesin/tiny-agents/commit/a07f8ab816871c222b59b8159ef6922ce002b2d2) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `browser_save_secret` refuses a header name that cannot be sent before it asks the owner, instead of after they approve.
+- Updated dependencies [[`acbea65`](https://github.com/AshikNesin/tiny-agents/commit/acbea65db8c9c1994e39e000b06ff256004e96c6), [`acbea65`](https://github.com/AshikNesin/tiny-agents/commit/acbea65db8c9c1994e39e000b06ff256004e96c6), [`8a9f8cc`](https://github.com/AshikNesin/tiny-agents/commit/8a9f8ccebba388b7c9e4280677e359eb34309a37)]:
+  - @tiny-agents/sandbox@0.6.0
+
 ## 1.6.1
 
 ### Patch Changes

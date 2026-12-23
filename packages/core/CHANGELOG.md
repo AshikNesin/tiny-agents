@@ -1,5 +1,11 @@
 # @groot/core
 
+## 2.5.3
+
+### Patch Changes
+
+- [#915](https://github.com/AshikNesin/tiny-agents/pull/915) [`d35cd2a`](https://github.com/AshikNesin/tiny-agents/commit/d35cd2aa3db1d931d841a2adb994fdf49ccdc70e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Send the lowest-priority Web Push messages, such as the startup one, with an urgency Google's push service accepts, and record why a push service refused a message (`webpush.ts`).
+
 ## 2.5.2
 
 ### Patch Changes
