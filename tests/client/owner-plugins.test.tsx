@@ -21,7 +21,8 @@ import { loadOwnerWebPlugins, type ImportPage } from "@/lib/owner-web-plugins";
 import { useLiveOwnerWebPlugins, useOwnerWebPlugins } from "@/lib/use-owner-web-plugins";
 import { OwnerPluginPage } from "@/App";
 import { libraryNav } from "@/components/shell/nav";
-import { Nav, Pages } from "@/lib/web-slots";
+import { MessageActions, Nav, Pages } from "@/lib/web-slots";
+import { MessageMeta } from "@/components/chat-message/message-chrome";
 import { ownerWebPlugins, setOwnerWebPlugins, webGifts } from "@/plugins";
 import type { OwnerPlugin, OwnerPlugins } from "../../apps/web/src/shared/api/owner-plugins";
 import { fakeApi } from "./fakes/api";
@@ -333,5 +334,44 @@ describe("an owner plugin's page half", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("adds a button beside Copy on a message, which gets the message's text", async () => {
+    const got: string[] = [];
+    setOwnerWebPlugins([
+      defineWebPlugin({
+        id: "reading",
+        give: [
+          MessageActions.give({
+            label: "Save for later",
+            icon: Star,
+            run: ({ text }) => got.push(text),
+          }),
+        ],
+      }),
+    ]);
+    render(<MessageMeta text="Read this tomorrow." />);
+    await userEvent.click(screen.getByRole("button", { name: "Save for later" }));
+    expect(got).toEqual(["Read this tomorrow."]);
+    expect(screen.getByRole("button", { name: "Copy message" })).toBeTruthy();
+  });
+
+  it("opens every slot of the shell and the chat to a page half through the door", async () => {
+    await loadOwnerWebPlugins(
+      async () => [],
+      async () => ({}),
+    );
+    const door = (globalThis as { __tinyAgents?: Record<string, unknown> }).__tinyAgents!;
+    expect(Object.keys(door["@tiny-agents/app"] as object)).toEqual([
+      "defineWebPlugin",
+      "Nav",
+      "Pages",
+      "SettingsSections",
+      "ToolCards",
+      "ComposerActions",
+      "MessageActions",
+      "BotSections",
+      "PageLayout",
+    ]);
   });
 });

@@ -10,14 +10,32 @@ import {
 } from "../../shared/api/owner-plugins";
 import { fillPath } from "../../shared/api/endpoint";
 import { ownerPluginsApi } from "./owner-plugins-api";
-import { Nav, Pages, SettingsSections } from "./web-slots";
+import {
+  BotSections,
+  ComposerActions,
+  MessageActions,
+  Nav,
+  Pages,
+  SettingsSections,
+  ToolCards,
+} from "./web-slots";
 
 const LOAD_TIMEOUT_MS = 4_000;
 
 const DOOR: Readonly<Record<PageDoorModule, unknown>> = {
   react: React,
   "react/jsx-runtime": jsxRuntime,
-  "@tiny-agents/app": { defineWebPlugin, Nav, Pages, SettingsSections, PageLayout },
+  "@tiny-agents/app": {
+    defineWebPlugin,
+    Nav,
+    Pages,
+    SettingsSections,
+    ToolCards,
+    ComposerActions,
+    MessageActions,
+    BotSections,
+    PageLayout,
+  },
 };
 
 export type ImportPage = (url: string) => Promise<unknown>;

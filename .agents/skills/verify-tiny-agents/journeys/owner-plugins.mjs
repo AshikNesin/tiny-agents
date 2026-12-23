@@ -31,7 +31,9 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }
     await expect(settings.getByText("Waiting for you")).toBeVisible();
     await expect(settings.getByText("Server and page")).toBeVisible();
     await settings.getByText("Read its 2 files").click();
-    await expect(settings.getByText("Hello from your own plugin.", { exact: false })).toBeVisible();
+    await expect(
+      settings.getByText("Hello from your own plugin.", { exact: false }).first(),
+    ).toBeVisible();
     expect((await page.request.get("/api/v1/p/hello/greet")).status()).toBe(404);
     await expect(page.getByRole("link", { name: "Hello", exact: true })).toHaveCount(0);
     await proof("waiting");
@@ -61,6 +63,9 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }
     cleanup(() => api.delete(`/bots/${bot.id}`));
     await page.goto(`/chats/${bot.id}`);
     const composer = page.getByPlaceholder(`Message ${name}`);
+    await page.getByTestId("composer-add").click();
+    await page.getByRole("menuitem", { name: "Write a greeting" }).click();
+    await expect(composer).toHaveValue("Hello from your own plugin.");
     await composer.fill('/use hello_greet {"name":"Ada"}');
     await composer.press("Enter");
     await expect(page.getByRole("button", { name: "Always allow" })).toBeVisible({

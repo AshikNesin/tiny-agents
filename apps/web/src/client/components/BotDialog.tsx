@@ -1,3 +1,5 @@
+import { BotSections } from "../lib/web-slots";
+import { webGifts } from "../plugins";
 import { useState, type ReactNode } from "react";
 import {
   Dialog,
@@ -251,6 +253,12 @@ export function BotDialog({
               <DefaultBotRow bot={bot} />
             </Part>
           )}
+          {bot &&
+            webGifts(BotSections).map((section) => (
+              <Part key={section.title} title={section.title}>
+                <section.card botId={bot.id} />
+              </Part>
+            ))}
         </DialogBody>
 
         <BotDialogFooter

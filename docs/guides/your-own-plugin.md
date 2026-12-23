@@ -145,6 +145,30 @@ The `id` is the folder's name. It may import `react` and `@tiny-agents/app`;
 `apps/web/src/client/lib/owner-web-plugins.ts` holds what the second one
 offers. An icon is any component that takes a `className`.
 
+## More places to plug in
+
+Besides `Nav`, `Pages` and `SettingsSections`, the page half can give to four
+slots in the chat and in a bot's settings:
+
+| Slot              | What it adds                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `ComposerActions` | An item in the plus menu of the composer. `run` gets the bot, the text typed so far and `setText`. |
+| `MessageActions`  | A button beside Copy on every message. `run` gets the message's text.                              |
+| `BotSections`     | A section in a bot's settings. The component gets the bot's id.                                    |
+| `ToolCards`       | A card in the chat under a finished call of one tool. The component gets the call.                 |
+
+```tsx
+ComposerActions.give({
+  label: "Write a greeting",
+  icon: Wave,
+  run: ({ text, setText }) => setText(`${text}Hello from your own plugin.`),
+});
+```
+
+`apps/web/src/client/lib/web-slots.ts` holds every slot and what it takes.
+[ADR 0131](../adr/0131-plugins-plug-into-the-chat-and-a-bots-settings.md) has
+the reasons.
+
 ## Have a bot write it
 
 Ask a bot in your own chat, for example "write a plugin that lists my

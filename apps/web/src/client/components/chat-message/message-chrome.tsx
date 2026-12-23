@@ -1,10 +1,14 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import dayjs from "dayjs";
 import { motion, useReducedMotion } from "motion/react";
+import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import type { ChatMessage } from "../../lib/chat-types";
+import { useOwnerWebPlugins } from "../../lib/use-owner-web-plugins";
+import { MessageActions } from "../../lib/web-slots";
+import { webGifts } from "../../plugins";
 
 export function messageTime(at: number, now = Date.now()): { short: string; full: string } {
   const d = dayjs(at);
@@ -63,6 +67,7 @@ export function MessageMeta({
       )}
     >
       <CopyAction text={text} />
+      <PluginActions text={text} />
       {actions}
       {stamp && (
         <time
@@ -106,6 +111,23 @@ export function MessageEnter({
 export function isFresh(message: ChatMessage): boolean {
   if (message.status === "streaming") return true;
   return Boolean(message.createdAt) && Date.now() - message.createdAt < 5_000;
+}
+
+function PluginActions({ text }: { text: string }) {
+  useOwnerWebPlugins();
+  return webGifts(MessageActions).map((action) => (
+    <Button
+      key={action.label}
+      variant="ghost"
+      size="icon-xs"
+      className="shrink-0"
+      aria-label={action.label}
+      title={action.label}
+      onClick={() => action.run({ text })}
+    >
+      <action.icon className="size-3.5" />
+    </Button>
+  ));
 }
 
 function CopyAction({ text }: { text: string }) {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { defineWebPlugin, Nav, PageLayout, Pages } from "@tiny-agents/app";
+import { ComposerActions, defineWebPlugin, Nav, PageLayout, Pages } from "@tiny-agents/app";
 
 function Wave({ className }: { className?: string }) {
   return (
@@ -35,5 +35,10 @@ export default defineWebPlugin({
   give: [
     Nav.give({ group: "library", label: "Hello", icon: Wave, to: "/hello" }),
     Pages.give({ paths: ["/hello"], page: HelloPage }),
+    ComposerActions.give({
+      label: "Write a greeting",
+      icon: Wave,
+      run: ({ text, setText }) => setText(`${text}Hello from your own plugin.`),
+    }),
   ],
 });
