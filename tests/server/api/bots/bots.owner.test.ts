@@ -8,7 +8,7 @@ import {
   conversationOwner,
   isUnattended,
 } from "../../../../apps/web/src/server/api/bots/bots.owner";
-import { browserTargetForConversation } from "../../../../apps/web/src/server/api/bots/browser.targets";
+import { browserTargetForConversation } from "../../../../apps/web/src/server/api/live/browser.targets";
 import { skillStore } from "../../../../apps/web/src/core-plugins/skills/server/skills.store";
 
 const botIds: string[] = [];

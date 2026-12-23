@@ -16,7 +16,6 @@ import { bots, db, handoffs, tasks } from "../../../../apps/web/src/server/db";
 import { onTasksChanged } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.service";
 import { tasksHost } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.host";
 import { followUp } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.work";
-import { announceRoutineHealth } from "../../../../apps/web/src/server/api/bots/bots.events";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,
@@ -28,6 +27,7 @@ import {
   until,
   type TestRuntimeOptions,
 } from "../../fixtures";
+import { announceRoutineHealth } from "../../../../apps/web/src/server/api/plugin-events";
 
 const token = await authToken("tasks-owner@example.com", 991_301);
 

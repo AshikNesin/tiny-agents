@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * The chat's two live-view panels (`BrowserPanel`, `ComputerPanel`): each reset's confirm and toast, each failed open's toast, handing the computer back, and the poll's cadence. noVNC is faked.
+ * The chat's two live-view panels (`LivePanel` on the browser and computer surfaces): each reset's confirm and toast, each failed open's toast, handing the computer back, and the poll's cadence. noVNC is faked.
  */
 import React from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { GrootUIProvider } from "@groot/ui";
-import { BrowserPanel } from "@/components/BrowserPanel";
-import { ComputerPanel } from "@/components/ComputerPanel";
+import { LivePanel, type LivePanelProps } from "@/components/live/LivePanel";
+import { browserSurface, computerSurface } from "@/components/live/surfaces";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { BrowserStatus, ComputerStatus } from "../../../apps/web/src/shared/api/live";
 import { ApiFailure } from "../fakes/api";
@@ -21,6 +21,9 @@ import { novnc as fakes } from "../fakes/novnc";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }));
 vi.mock("@novnc/novnc", async () => (await import("../fakes/novnc")).novncModule);
+
+const BrowserPanel = (props: LivePanelProps) => <LivePanel surface={browserSurface} {...props} />;
+const ComputerPanel = (props: LivePanelProps) => <LivePanel surface={computerSurface} {...props} />;
 
 const bot = { id: "b1", name: "Surfer", conversationId: "1" } as unknown as Bot;
 

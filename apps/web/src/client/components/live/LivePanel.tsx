@@ -11,7 +11,7 @@ import {
   usePipPosition,
 } from "../../lib/live-view";
 import { useViewer, viewerRole } from "../../queries/viewer";
-import { VncView, type VncState } from "../browser/VncView";
+import { VncView, type VncState } from "./VncView";
 import { ConnectingOverlay, DrivingFrame, TakeControlLayer, TakeoverBanner } from "./live-parts";
 import { LivePanelHeader } from "./LivePanelHeader";
 import { LivePanelOffStates } from "./LivePanelOffStates";

@@ -24,7 +24,7 @@ import {
   type PlaceSocket,
 } from "../../../shared/api/options";
 import { selfStartsProblem } from "../../../shared/checkin";
-import { isTimeZone } from "../../../shared/routines-schedule";
+import { isTimeZone } from "../../../shared/time-zone";
 
 export type EnvName = {
   [K in keyof AppEnv]: AppEnv[K] extends string | undefined ? K : never;

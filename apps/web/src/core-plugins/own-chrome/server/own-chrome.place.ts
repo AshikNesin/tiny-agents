@@ -3,8 +3,8 @@ import { logger } from "@groot/core/logger";
 import type { BrowserTransport } from "@tiny-agents/sandbox/browser";
 import { app } from "../../../server/app-root";
 import { bots, db } from "../../../server/db";
-import type { AppBrowserPlace } from "../../../server/api/bots/browser-place";
-import { readPlacedProfile } from "../../../server/api/bots/browser.targets";
+import type { AppBrowserPlace } from "../../../server/api/live/browser-place";
+import { readPlacedProfile } from "../../../server/api/live/browser.targets";
 import { connectedChrome } from "./own-chrome.service";
 
 const NOT_CONNECTED =

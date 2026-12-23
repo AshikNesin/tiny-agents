@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { vaultAuditEvents, vaultItems } from "../../db";
 import type { DbTx } from "./backends/types";
 import { deleteLocalItem, insertLocalItem, replaceLocalItem } from "./backends/local";
-import { vaultPolicyDigest } from "./vault.policy";
+import { freeHandle, vaultPolicyDigest } from "./vault.policy";
 import { vaultItemsChanged } from "./vault.admin.views";
 
 export interface OwnedItem {
@@ -12,18 +12,6 @@ export interface OwnedItem {
   value: string;
   itemId: string | null;
   via: "connections" | "vault_import";
-}
-
-function freeHandle(tx: DbTx, slug: string): string {
-  for (let n = 1; ; n++) {
-    const handle = n === 1 ? `mcp-${slug}` : `mcp-${slug}-${n}`;
-    const taken = tx
-      .select({ id: vaultItems.id })
-      .from(vaultItems)
-      .where(eq(vaultItems.handle, handle))
-      .get();
-    if (!taken) return handle;
-  }
 }
 
 export function saveOwnedItem(tx: DbTx, input: OwnedItem): string {
@@ -54,7 +42,7 @@ export function saveOwnedItem(tx: DbTx, input: OwnedItem): string {
     item = tx
       .insert(vaultItems)
       .values({
-        handle: freeHandle(tx, input.slug),
+        handle: freeHandle(tx, `mcp-${input.slug}`, Number.POSITIVE_INFINITY),
         kind: "api_key",
         backend: "local",
         externalId: insertLocalItem(tx, draft, digest),

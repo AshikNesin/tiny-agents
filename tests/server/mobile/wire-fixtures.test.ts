@@ -21,7 +21,7 @@ import { useFreshTestDatabase } from "../fixtures/test-db";
 import { createRecorder, normalize, type Recorder, type TraceStep } from "../golden/recorder";
 import { eq } from "drizzle-orm";
 import { hashPassword } from "@groot/core/utils/password.utils";
-import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
+import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/live/browser.sessions";
 import { resetVncTicketsForTests } from "../../../apps/web/src/core-plugins/browser/server/browser.vnc";
 import { setTerminalServiceForTests } from "../../../apps/web/src/core-plugins/terminal/server/terminal.instance";
 import {

@@ -4,7 +4,7 @@ import {
   SANDBOX_BROWSER_PROFILES_DIR,
 } from "@tiny-agents/sandbox/browser";
 import type { AppPlugin } from "../../server/plugins";
-import { BrowserPlaces, type AppBrowserPlace } from "../../server/api/bots/browser-place";
+import { BrowserPlaces, type AppBrowserPlace } from "../../server/api/live/browser-place";
 import { sandboxConnection, sandboxSetupHint } from "../../server/api/sandbox/sandbox-host";
 
 const sandboxBrowserPlace: AppBrowserPlace = {

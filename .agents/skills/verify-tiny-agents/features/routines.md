@@ -5,7 +5,7 @@ A user schedules a bot to run once, daily, weekly, on an interval, on a cron, or
 ## Sub-features
 
 - `routines-editor` picks a bot, `Each run` (`Ask the bot, post its reply` / `Post this text as-is (no model)`), name, prompt, schedule (tabs `Once`, `Daily`, `Weekly`, `Interval`, `Cron`, `Manual`), `Time zone` and an optional check URL (`Only when this changes`), with a sentence + next-3-runs preview in the routine's zone.
-- `routines-interval-floor` an interval below the floor is refused (`Interval must be 60 to 1440 minutes; add a check URL to run more often`, `Create` disabled); a check URL lowers the floor. The numbers are `MIN_INTERVAL_MINUTES`, `MIN_CHECKED_INTERVAL_MINUTES` and `MAX_INTERVAL_MINUTES` in `apps/web/src/shared/routines-schedule.ts`.
+- `routines-interval-floor` an interval below the floor is refused (`Interval must be 60 to 1440 minutes; add a check URL to run more often`, `Create` disabled); a check URL lowers the floor. The numbers are `MIN_INTERVAL_MINUTES`, `MIN_CHECKED_INTERVAL_MINUTES` and `MAX_INTERVAL_MINUTES` in `apps/web/src/core-plugins/routines/schedule.ts`.
 - `routines-card` shows a routine with `<bot> · <schedule>` and `Paused` when disabled; a manual routine reads `Runs when you start it`; after a failed run `Needs attention` and `The last run went wrong. It pauses after 3 in a row.`
 - `routines-run-now` runs immediately (toast `Run started`) and lists a `manual` run under `Recent runs`.
 - `routines-chat-message` an `ask` run's reply, or a `say` run's text, appears in the bot's chat as the bot's message: the routine's name in bold, then the text.

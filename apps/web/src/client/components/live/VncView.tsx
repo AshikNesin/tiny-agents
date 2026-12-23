@@ -1,10 +1,10 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import { remapMetaChord, type KeyStroke } from "@tiny-agents/live-view";
 import { LiveView, type LiveViewHandle } from "@tiny-agents/live-view/react";
-import { botVncTicket, resizeBotBrowser } from "../../lib/vnc-session";
+import { browserBotApi, computerBotApi } from "../../lib/live-api";
 import { isMac } from "../../lib/platform";
 import { ignoreClipboardRefusal, sayClipboardReadRefused } from "../../lib/clipboard";
-import type { VncTicket } from "../../../shared/api/live";
+import type { ResizeBody, VncTicket } from "../../../shared/api/live";
 import { socketUrl } from "../../lib/socket-url";
 import { useFitToHost } from "../../lib/use-fit-to-host";
 
@@ -26,6 +26,12 @@ interface VncViewProps {
   interactive: boolean;
   onState: (state: VncState) => void;
 }
+
+const botVncTicket = (kind: "browser" | "computer", botId: string) =>
+  (kind === "computer" ? computerBotApi : browserBotApi).vncTicket({ params: { id: botId } });
+
+const resizeBotBrowser = (botId: string, size: ResizeBody) =>
+  browserBotApi.resize({ params: { id: botId }, body: size });
 
 const FIT_AFTER_CONNECT_MS = 300;
 const PASTE_SETTLE_MS = 80;

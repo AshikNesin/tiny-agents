@@ -9,12 +9,12 @@ import { createId } from "@groot/core/utils/id.utils";
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { t3codeEndpoints as E, t3codeSignInCallback } from "../contract";
 import { reply, routes } from "../../../server/api/routes";
-import { announcePluginChange } from "../../../server/api/bots/bots.events";
 import { getHandoff, listHandoffs, viewHandoff } from "./handoffs.service";
 import { dismissHandoff } from "./handoffs.store";
 import { workerOf } from "./handoffs.worker";
 import { finishSignIn, startSignIn } from "./t3code.sign-in";
 import { checkT3Code, t3codeStatus } from "./t3code.status";
+import { announcePluginChange } from "../../../server/api/plugin-events";
 
 const router = routes();
 

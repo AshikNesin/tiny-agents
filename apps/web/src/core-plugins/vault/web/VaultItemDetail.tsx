@@ -19,14 +19,9 @@ import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Section } from "@groot/shell/components/layout/Section";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type { ValueField, VaultItemDetail as Detail, VaultPolicy } from "../../../shared/api/vault";
-import {
-  apiError,
-  BACKEND_LABEL,
-  FIELD_LABEL,
-  FIELDS_BY_KIND,
-  KIND_LABEL,
-  SECRET_FIELDS,
-} from "../../../client/lib/vault-api";
+import { BACKEND_LABEL } from "../../../client/lib/vault-api";
+import { errorMessage } from "../../../client/lib/errors";
+import { FIELD_LABEL, FIELDS_BY_KIND, KIND_LABEL, SECRET_FIELDS } from "./fields";
 import { useVaultItem, useVaultMutations, useVaultReveal } from "./queries";
 import { PolicyForm } from "./PolicyForm";
 import { LeaveGuard } from "../../../client/components/LeaveGuard";
@@ -118,7 +113,7 @@ function FieldRow({
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setValue(null), SHOW_MS);
     } catch (error) {
-      toast.error(apiError(error, "Couldn't reveal it"));
+      toast.error(errorMessage(error, "Couldn't reveal it"));
     }
   };
 
@@ -133,7 +128,7 @@ function FieldRow({
         SHOW_MS,
       );
     } catch (error) {
-      toast.error(apiError(error, "Couldn't copy it"));
+      toast.error(errorMessage(error, "Couldn't copy it"));
     }
   };
 
@@ -202,7 +197,7 @@ export function VaultItemDetail({ handle }: { handle: string }) {
       if (item.handle !== handle) void navigate(`/vault/items/${item.handle}`, { replace: true });
       else await refresh();
     } catch (error) {
-      toast.error(apiError(error, "Couldn't save"));
+      toast.error(errorMessage(error, "Couldn't save"));
     } finally {
       setBusy(false);
     }
@@ -218,7 +213,7 @@ export function VaultItemDetail({ handle }: { handle: string }) {
       setDraft("");
       await refresh();
     } catch (error) {
-      toast.error(apiError(error, "Couldn't save"));
+      toast.error(errorMessage(error, "Couldn't save"));
     } finally {
       setBusy(false);
     }
@@ -233,7 +228,7 @@ export function VaultItemDetail({ handle }: { handle: string }) {
         void navigate("/vault", { replace: true });
       }
     } catch (error) {
-      toast.error(apiError(error, "Couldn't delete"));
+      toast.error(errorMessage(error, "Couldn't delete"));
     } finally {
       setBusy(false);
     }

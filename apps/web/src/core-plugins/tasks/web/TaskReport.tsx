@@ -4,7 +4,7 @@ import { Markdown } from "../../../client/lib/markdown";
 import type { ChatMessage } from "../../../client/lib/chat-types";
 import { Message } from "../../../client/components/ui/message";
 import { MessageMeta } from "../../../client/components/chat-message/message-chrome";
-import { readTaskReport, type TaskReport } from "../../../shared/task-report";
+import { readTaskReport, type TaskReport } from "../task-report";
 
 export function taskReportOf(message: ChatMessage): TaskReport | undefined {
   return message.posted ? readTaskReport(message.requestId, message.text) : undefined;

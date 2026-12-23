@@ -1,3 +1,4 @@
+export { handoffLink } from "../handoff-link";
 export { followRun } from "./handoffs.follow";
 export { sandboxPullReader } from "./handoffs.github";
 export type { SandboxWorker } from "./handoffs.sandbox";

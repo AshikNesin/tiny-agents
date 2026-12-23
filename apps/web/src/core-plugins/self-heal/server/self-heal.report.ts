@@ -3,7 +3,7 @@ import { config } from "@groot/core/config";
 import { Boom } from "@groot/core/errors";
 import { errorText } from "@tiny-agents/std";
 import { cleanReport, CRASH_LIMITS, type CrashReport } from "../../../shared/crash-report";
-import { handoffLink } from "../../../shared/handoff-link";
+import { handoffLink } from "../../t3code/server/public";
 import { OPEN_FIX_STATES } from "../../../shared/machines/self-heal";
 import type { ProblemFixRow, ProblemRow } from "../../../server/db";
 import type { CrashFix } from "../contract";

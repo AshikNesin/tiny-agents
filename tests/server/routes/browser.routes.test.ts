@@ -13,7 +13,7 @@ import {
   type BrowserVnc,
 } from "../../../packages/agent/src/toolkits/browser";
 import type { OpenBrowserOptions } from "../../../packages/browser-sdk/src/session";
-import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
+import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/live/browser.sessions";
 import { setFeature } from "../../../apps/web/src/server/api/options/features";
 
 let sessions: BrowserSessions | undefined;

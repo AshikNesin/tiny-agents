@@ -24,8 +24,8 @@ import {
   sandboxConnection,
   sandboxPublicKey,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
-import { computerSetupHint } from "../../../../apps/web/src/server/api/bots/computer.sessions";
-import { browserLiveViewHint } from "../../../../apps/web/src/server/api/bots/browser.sessions";
+import { computerSetupHint } from "../../../../apps/web/src/server/api/live/computer.sessions";
+import { browserLiveViewHint } from "../../../../apps/web/src/server/api/live/browser.sessions";
 import { db, kv } from "../../../../apps/web/src/server/db";
 import {
   closeAgentRuntime,

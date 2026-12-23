@@ -15,10 +15,10 @@ import {
 } from "lucide-react";
 import type { CommandGroupEntry, CommandItemEntry } from "@groot/shell/components/CommandPalette";
 import type { BotListEntry } from "../../../shared/api/bots";
-import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { NEW_PARAM } from "../../lib/open-from-url";
 import { useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
+import { SCHEDULED_PATH } from "../../../shared/app-links";
 
 export function botChatGroup(
   bots: readonly BotListEntry[],

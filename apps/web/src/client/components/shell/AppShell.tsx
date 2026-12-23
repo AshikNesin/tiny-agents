@@ -39,7 +39,6 @@ import { useTaskInbox } from "../../../core-plugins/tasks/web/public";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { sidebarCommand } from "./sidebar-command";
 import { botActionGroup, botChatGroup, createCommands, themeSwitchCommand } from "./bot-commands";
-import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BADGED_FAVICON, documentTitle, waitingCount } from "../../lib/attention";
 import { syncThemeColor } from "../../lib/pwa";
@@ -49,6 +48,7 @@ import {
   useScrollMemory,
   type HistoryEntry,
 } from "../../lib/scroll-memory";
+import { SCHEDULED_PATH } from "../../../shared/app-links";
 
 function useHistoryEntry(): HistoryEntry {
   const { key } = useLocation();

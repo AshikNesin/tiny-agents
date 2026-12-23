@@ -5,7 +5,7 @@ import {
   parseExtraPackages,
   type ComputerSessions,
 } from "@tiny-agents/sandbox/computer";
-import { conversationOwner } from "./bots.owner";
+import { conversationOwner } from "../bots/bots.owner";
 import { serverProfileOf, SHARED_BROWSER_PROFILE } from "./browser.targets";
 import { browserPlace } from "./browser.sessions";
 import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";

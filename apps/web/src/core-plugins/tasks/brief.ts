@@ -1,4 +1,4 @@
-import type { TaskOrigin, TaskState } from "./task-state";
+import type { TaskOrigin, TaskState } from "../../shared/task-state";
 
 interface BriefTask {
   state: TaskState;

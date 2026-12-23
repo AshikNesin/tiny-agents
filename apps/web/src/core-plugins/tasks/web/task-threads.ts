@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useStore } from "zustand";
 import { taskStreams } from "../contract";
-import { taskThreadMessages } from "../../../shared/task-protocol";
+import { taskThreadMessages } from "../task-protocol";
 import { chatView, newChatSession } from "../../../client/lib/chat-session";
 import { subscribeSse } from "../../../client/lib/sse";
 import { tasksApi } from "./tasks-api";

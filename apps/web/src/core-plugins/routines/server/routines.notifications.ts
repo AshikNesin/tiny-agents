@@ -1,8 +1,7 @@
 import type { Notification } from "@groot/core/notification/notifier";
 import { scrubText } from "@groot/core/notification/scrub";
 import { notificationService } from "@groot/core/notification/notification.service";
-import { chatPath } from "../../../shared/app-links";
-import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
+import { chatPath, SCHEDULED_PATH } from "../../../shared/app-links";
 import {
   eventPicker,
   type PlacedEvent,

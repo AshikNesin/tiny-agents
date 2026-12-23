@@ -3,9 +3,9 @@ import { routineRunLabels } from "../../../../shared/machines/routine-run";
 import { MachineStatusBadge } from "../../../../client/components/MachineStatusBadge";
 import { formatDuration, formatTokens } from "../../../../client/lib/format";
 import { Markdown } from "../../../../client/lib/markdown";
-import { formatIn } from "../../../../shared/routines-schedule";
 import { ROW_LIST, SectionLabel } from "../task-ui";
 import { browserTimeZone } from "./routine-form";
+import { formatIn } from "../../../../shared/time-zone";
 
 function durationMs(run: RoutineRun): number | null {
   if (!run.startedAt || !run.finishedAt) return null;

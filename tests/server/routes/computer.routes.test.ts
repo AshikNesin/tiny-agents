@@ -3,7 +3,7 @@ import { fakeCatalog, fakeModel, useTestRuntime } from "../fixtures";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 import { db, bots } from "../../../apps/web/src/server/db";
-import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
+import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/live/computer.sessions";
 import { settleBotReleases } from "../../../apps/web/src/server/api/bots/bot-resources";
 import { resetComputerVncTicketsForTests } from "../../../apps/web/src/core-plugins/computer/server/computer.vnc";
 import {

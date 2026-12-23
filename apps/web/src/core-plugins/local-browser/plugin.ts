@@ -1,7 +1,7 @@
 import { definePlugin } from "@tiny-agents/plugin";
 import { createChromiumTransport } from "@tiny-agents/sandbox/browser";
 import type { AppPlugin } from "../../server/plugins";
-import { BrowserPlaces, type AppBrowserPlace } from "../../server/api/bots/browser-place";
+import { BrowserPlaces, type AppBrowserPlace } from "../../server/api/live/browser-place";
 import { sandboxSetupHint } from "../../server/api/sandbox/sandbox-host";
 import { browserProfilesDir } from "../../server/env";
 

@@ -1,7 +1,6 @@
 import { logger } from "@groot/core/logger";
 import { createTasksToolkit } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
-import { onRoutineHealth } from "../../server/api/bots/bots.events";
 import { NotificationEvents } from "../../server/api/notifications/notifications.slot";
 import type { AppPlugin } from "../../server/plugins";
 import { registerCheckinJobs, scheduleCheckins } from "./server/tasks.checkin";
@@ -19,6 +18,7 @@ import {
   taskStarted,
   taskWaitChanged,
 } from "./server/tasks.work";
+import { onRoutineHealth } from "../../server/api/plugin-events";
 
 const quietly = (what: string, work: Promise<void>) =>
   work.catch((error: unknown) => logger.warn({ error }, `Tasks: ${what} failed`));

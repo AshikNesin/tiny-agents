@@ -28,9 +28,9 @@ import { getTerminalService } from "../../../apps/web/src/core-plugins/terminal/
 import {
   browserLiveViewHint,
   setBrowserSessionsForTests,
-} from "../../../apps/web/src/server/api/bots/browser.sessions";
+} from "../../../apps/web/src/server/api/live/browser.sessions";
 import type { FeaturesData, SandboxKeyData } from "../../../apps/web/src/shared/api/options";
-import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
+import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/live/computer.sessions";
 import type { BrowserSessions } from "../../../packages/sandbox/src/browser-sessions";
 import type { ComputerSessions } from "../../../packages/sandbox/src/computer-sessions";
 import { api, createTestApp } from "../helpers";

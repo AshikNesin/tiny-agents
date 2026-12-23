@@ -15,7 +15,7 @@ import { createLoginStore } from "../../../packages/cli/src/store";
 import type { AgentRuntime } from "../../../packages/agent/src/runtime";
 import { nodeRequestListener } from "../../../apps/web/src/server/node-listener";
 import { appEnv } from "../../../apps/web/src/server/env";
-import { getBrowserSessions } from "../../../apps/web/src/server/api/bots/browser.sessions";
+import { getBrowserSessions } from "../../../apps/web/src/server/api/live/browser.sessions";
 import {
   plugins,
   pluginToolsets,

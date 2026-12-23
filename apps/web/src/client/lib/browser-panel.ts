@@ -7,16 +7,20 @@ export type LiveLayout = "docked" | "pip";
 
 const LIVE_LAYOUT_KEY = "tiny-agents:live-view-layout";
 
-export function browserInUse(messages: ChatMessage[]): boolean {
+function toolInUse(messages: ChatMessage[], prefix: string): boolean {
   return messages.some(
     (m) =>
       m.role === "assistant" &&
       m.toolCalls?.some((c) => {
-        if (!c.name.startsWith("browser_")) return false;
+        if (!c.name.startsWith(prefix)) return false;
         const view = viewOf(c);
         return view.phase === "running" || view.waitingOn === "takeover";
       }),
   );
+}
+
+export function browserInUse(messages: ChatMessage[]): boolean {
+  return toolInUse(messages, "browser_");
 }
 
 function browsed(message: ChatMessage): boolean {
@@ -54,15 +58,7 @@ export function browserUsedThisTurn(messages: ChatMessage[], busy: boolean): boo
 }
 
 export function computerInUse(messages: ChatMessage[]): boolean {
-  return messages.some(
-    (m) =>
-      m.role === "assistant" &&
-      m.toolCalls?.some((c) => {
-        if (!c.name.startsWith("computer_")) return false;
-        const view = viewOf(c);
-        return view.phase === "running" || view.waitingOn === "takeover";
-      }),
-  );
+  return toolInUse(messages, "computer_");
 }
 
 function readLayout(): LiveLayout {

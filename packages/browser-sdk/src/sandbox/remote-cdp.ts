@@ -7,7 +7,8 @@ import {
   SandboxTimeoutError,
   type SandboxConnection,
 } from "@tiny-agents/sandbox-sdk/ssh";
-import { loadChromium, pageSession } from "../local";
+import { loadChromium } from "../local";
+import { pageSession } from "../page-session";
 import { navigationGuard } from "../navigation-guard";
 import { alreadyClosed, callerSeesRejection, survived } from "../failures";
 import { browserVmStack, launchedStack } from "./vm-setup";

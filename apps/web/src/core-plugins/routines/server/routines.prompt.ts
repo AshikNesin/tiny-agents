@@ -1,6 +1,7 @@
 import type { RoutineTrigger } from "../contract";
-import { formatIn, formatLateness } from "./routines.schedule";
+import { formatLateness } from "./routines.schedule";
 import { NOTHING_NEW } from "../../../shared/checkin";
+import { formatIn } from "../../../shared/time-zone";
 
 const ROUTINE_GUIDANCE =
   "This conversation runs one routine, and nobody watches it live: you cannot ask the owner " +

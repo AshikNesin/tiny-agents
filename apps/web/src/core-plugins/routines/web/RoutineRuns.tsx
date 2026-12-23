@@ -3,15 +3,11 @@ import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@groot/ui/lib/utils";
 import { Markdown } from "../../../client/lib/markdown";
-import {
-  DEFAULT_TIME_ZONE,
-  SCHEDULED_PATH,
-  formatIn,
-  isTimeZone,
-} from "../../../shared/routines-schedule";
 import { routineRunLabels } from "../../../shared/machines/routine-run";
 import { MachineStatusBadge } from "../../../client/components/MachineStatusBadge";
 import type { RoutineRunCard } from "../../../client/lib/chat-types";
+import { DEFAULT_TIME_ZONE, formatIn, isTimeZone } from "../../../shared/time-zone";
+import { SCHEDULED_PATH } from "../../../shared/app-links";
 
 const localZone = (() => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;

@@ -18,7 +18,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
-import { ComputerPanel } from "@/components/ComputerPanel";
+import { LivePanel } from "@/components/live/LivePanel";
+import { computerSurface } from "@/components/live/surfaces";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { ComputerStatus } from "../../../apps/web/src/shared/api/live";
 import { computerBackend } from "./live-backend";
@@ -75,7 +76,7 @@ describe("ComputerPanel", () => {
 
   it("streams the desktop at its fixed size without asking it to resize", async () => {
     const api = mockApi(liveStatus());
-    render(<ComputerPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={computerSurface} bot={bot} onClose={vi.fn()} />);
     await screen.findByTestId("computer-vnc");
     await waitFor(() => expect(fakes.rfbs).toHaveLength(1));
     expect(fakes.rfbs[0]!.url).toEqual(
@@ -92,7 +93,7 @@ describe("ComputerPanel", () => {
 
   it("takes control from a click on the desktop and hands it back", async () => {
     const api = mockApi(liveStatus());
-    render(<ComputerPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={computerSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
     const viewport = screen.getByTestId("computer-viewport");
     fireEvent.click(within(viewport).getByRole("button", { name: "Take control" }));
@@ -108,7 +109,7 @@ describe("ComputerPanel", () => {
 
   it("shows what the bot asked for during its takeover request, and hands back with I'm done", async () => {
     const api = mockApi(liveStatus({ driver: "human", takeover: "Sign in to the mail app" }));
-    render(<ComputerPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={computerSurface} bot={bot} onClose={vi.fn()} />);
     expect(await screen.findByTestId("computer-takeover-reason")).toHaveTextContent(
       "Sign in to the mail app",
     );
@@ -128,7 +129,7 @@ describe("ComputerPanel", () => {
         setupHint: "Set SANDBOX_HOST to give bots a computer on the sandbox VM.",
       }),
     );
-    render(<ComputerPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={computerSurface} bot={bot} onClose={vi.fn()} />);
     expect(await screen.findByTestId("computer-setup-hint")).toHaveTextContent("SANDBOX_HOST");
     expect(screen.queryByTestId("computer-open")).not.toBeInTheDocument();
     expect(screen.queryByTestId("computer-reset")).not.toBeInTheDocument();
@@ -136,7 +137,7 @@ describe("ComputerPanel", () => {
 
   it("opens a closed computer and shows the first-run setup", async () => {
     const api = mockApi(liveStatus({ active: false, driver: null }));
-    render(<ComputerPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={computerSurface} bot={bot} onClose={vi.fn()} />);
     const open = await screen.findByTestId("computer-open");
     api.set(liveStatus({ active: false, driver: null, starting: true, phase: "installing" }));
     fireEvent.click(open);

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser } from "playwright-core";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
-import { pageSession } from "../../../../packages/browser-sdk/src/local";
+import { pageSession } from "../../../../packages/browser-sdk/src/page-session";
 import { navigationGuard } from "../../../../packages/browser-sdk/src/navigation-guard";
 import {
   createBrowserSessions,

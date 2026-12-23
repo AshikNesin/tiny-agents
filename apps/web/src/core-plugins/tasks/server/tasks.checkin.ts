@@ -24,7 +24,7 @@ import {
   type ExchangeLine,
 } from "../../../shared/checkin";
 import { startsItsWork, type Autonomy } from "../../../shared/autonomy";
-import { briefOf } from "../../../shared/brief";
+import { briefOf } from "../brief";
 import { conversationRef } from "../../../server/api/bots/bots.conversation";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";
 import {

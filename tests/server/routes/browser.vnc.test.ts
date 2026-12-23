@@ -14,7 +14,7 @@ import {
   type BrowserSession,
   type BrowserSessions,
 } from "../../../packages/agent/src/toolkits/browser";
-import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
+import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/live/browser.sessions";
 import { authToken } from "../fixtures";
 
 await authToken("ticket-owner-1@example.com", 1);

@@ -3,14 +3,14 @@ import { Label } from "@groot/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
+import { PaneTabs } from "../../../../client/components/PaneTabs";
+import type { EditorForm, ScheduleKind } from "./routine-form";
 import {
   MAX_INTERVAL_MINUTES,
   MIN_CHECKED_INTERVAL_MINUTES,
   MIN_INTERVAL_MINUTES,
   localInputFromAt,
-} from "../../../../shared/routines-schedule";
-import { PaneTabs } from "../../../../client/components/PaneTabs";
-import type { EditorForm, ScheduleKind } from "./routine-form";
+} from "../../../routines/web/public";
 
 const WEEK: { value: string; short: string; name: string }[] = [
   { value: "1", short: "M", name: "Monday" },

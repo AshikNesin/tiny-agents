@@ -3,12 +3,11 @@ import cronstrue from "cronstrue";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
-import type { ClockSchedule, Schedule } from "../core-plugins/routines/contract";
+import { DEFAULT_TIME_ZONE, formatIn, zoneName } from "../../shared/time-zone";
+import type { ClockSchedule, Schedule } from "./contract";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
-
-export const DEFAULT_TIME_ZONE = "Asia/Kolkata";
 
 export const MIN_CHECKED_INTERVAL_MINUTES = 5;
 export const MIN_INTERVAL_MINUTES = 60;
@@ -16,65 +15,6 @@ export const MAX_INTERVAL_MINUTES = 1440;
 export const MAX_NAME_CHARS = 80;
 export const MAX_PROMPT_CHARS = 20_000;
 export const MAX_PROGRESS_CHARS = 1_500;
-
-const formats = new Map<string, Intl.DateTimeFormat>();
-
-function cached(key: string, make: () => Intl.DateTimeFormat): Intl.DateTimeFormat {
-  let format = formats.get(key);
-  if (!format) {
-    format = make();
-    formats.set(key, format);
-  }
-  return format;
-}
-
-const ZONE_LOCALES = ["en-GB", "en-US", "en-IN"] as const;
-const NUMERIC_ZONE = /^(GMT|UTC)[+-]/;
-
-function zoneName(date: Date, timeZone: string): string {
-  let fallback = "";
-  for (const locale of ZONE_LOCALES) {
-    const name =
-      cached(
-        `zone:${locale}:${timeZone}`,
-        () => new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "short" }),
-      )
-        .formatToParts(date)
-        .find((part) => part.type === "timeZoneName")?.value ?? "";
-    if (name && !NUMERIC_ZONE.test(name)) return name;
-    fallback ||= name;
-  }
-  return fallback;
-}
-
-export function formatIn(value: Date | string | number, timeZone: string): string {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  const stamp = cached(
-    `stamp:${timeZone}`,
-    () =>
-      new Intl.DateTimeFormat("en-GB", {
-        timeZone,
-        weekday: "short",
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      }),
-  ).format(date);
-  return `${stamp} ${zoneName(date, timeZone)}`;
-}
-
-export function isTimeZone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 function cronOf(expr: string, timeZone: string): Cron {
   return new Cron(expr, { timezone: timeZone, paused: true });
@@ -106,20 +46,6 @@ export function describeSchedule(schedule: Schedule, timeZone: string): string {
     case "manual":
       return "Only when run by hand or by its webhook";
   }
-}
-
-const ZONE_ALIASES: Record<string, string> = {
-  "Asia/Calcutta": "Asia/Kolkata",
-  "Asia/Katmandu": "Asia/Kathmandu",
-  "Asia/Rangoon": "Asia/Yangon",
-  "Asia/Saigon": "Asia/Ho_Chi_Minh",
-  "Europe/Kiev": "Europe/Kyiv",
-  "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
-  "Pacific/Truk": "Pacific/Chuuk",
-};
-
-export function canonicalTimeZone(zone: string): string {
-  return ZONE_ALIASES[zone] ?? zone;
 }
 
 export function friendlySchedule(schedule: Schedule, timeZone: string, now = new Date()): string {
@@ -200,5 +126,3 @@ export function localInputFromAt(at: string, timeZone: string): string {
   if (!date.isValid()) return "";
   return date.tz(timeZone).format("YYYY-MM-DDTHH:mm");
 }
-
-export const SCHEDULED_PATH = "/tasks?tab=scheduled";

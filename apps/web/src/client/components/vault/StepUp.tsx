@@ -20,7 +20,8 @@ import {
 } from "@groot/ui/dialog";
 import { Field } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
-import { apiError, hasStepUp, StepUpRequiredError, vaultApi } from "../../lib/vault-api";
+import { errorMessage } from "../../lib/errors";
+import { hasStepUp, StepUpRequiredError, vaultApi } from "../../lib/vault-api";
 
 type Run = <T>(work: () => Promise<T>) => Promise<T | undefined>;
 
@@ -78,7 +79,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
       else await vaultApi.confirmWithPasskey();
       settle(true);
     } catch (error) {
-      toast.error(apiError(error, "Couldn't confirm it's you"));
+      toast.error(errorMessage(error, "Couldn't confirm it's you"));
     } finally {
       setBusy(false);
     }

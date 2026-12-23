@@ -9,7 +9,7 @@ import {
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useConfirm, type ConfirmOptions } from "@groot/ui/primitives";
-import type { VncHandle, VncState } from "../components/browser/VncView";
+import type { VncHandle, VncState } from "../components/live/VncView";
 import { sayClipboardReadRefused } from "./clipboard";
 import { errorMessage } from "./errors";
 import { readStored, readStoredJson, writeStored } from "./browser-storage";

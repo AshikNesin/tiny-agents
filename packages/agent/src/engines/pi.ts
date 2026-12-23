@@ -43,8 +43,6 @@ export class PiEngine {
     this.#harness = store.harness;
   }
 
-  async start(): Promise<void> {}
-
   busy(ref: ConversationRef): boolean {
     return this.#store.replying(ref);
   }

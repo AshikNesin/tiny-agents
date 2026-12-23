@@ -8,13 +8,8 @@ import { Textarea } from "@groot/ui/textarea";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { MoreOptions } from "../../../client/components/MoreOptions";
 import type { ValueField, VaultKind, VaultPolicy } from "../../../shared/api/vault";
-import {
-  apiError,
-  FIELD_LABEL,
-  FIELDS_BY_KIND,
-  KIND_LABEL,
-  SECRET_FIELDS,
-} from "../../../client/lib/vault-api";
+import { errorMessage } from "../../../client/lib/errors";
+import { FIELD_LABEL, FIELDS_BY_KIND, KIND_LABEL, SECRET_FIELDS } from "./fields";
 import { useVaultMutations } from "./queries";
 import { submitOnModEnter } from "../../../client/lib/form-keys";
 import { defaultPolicy, PolicyForm, suggestHandle } from "./PolicyForm";
@@ -179,7 +174,7 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
       toast.success(`Saved ${item.label}`);
       void navigate(`/vault/items/${item.handle}`, { replace: true });
     } catch (error) {
-      toast.error(apiError(error, "Couldn't save the item"));
+      toast.error(errorMessage(error, "Couldn't save the item"));
     } finally {
       setSaving(false);
     }

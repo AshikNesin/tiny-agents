@@ -2,7 +2,7 @@ import { Boom } from "@groot/core/errors";
 import type { PlaceSettings } from "@tiny-agents/sandbox";
 import { isOptionKey, type OptionView, type PlaceSocket } from "../../../shared/api/options";
 import { appEnv, type AppEnv } from "../../env";
-import { browserPlaces } from "../bots/browser-places";
+import { browserPlaces } from "../live/browser-places";
 import { sandboxPlaces } from "../sandbox/sandbox-places";
 import {
   coreOptionDef,

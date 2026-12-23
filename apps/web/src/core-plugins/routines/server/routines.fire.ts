@@ -4,7 +4,6 @@ import { REPORT_ROUTINE_BLOCKED, SAVE_ROUTINE_PROGRESS, type ChatState } from "@
 import type { Channel } from "@tiny-agents/plugin";
 import { db, routineRuns, routines } from "../../../server/db";
 import { UNATTENDED_TOKEN_BUDGET } from "../../../server/api/bots/bots.conversation";
-import { announceRoutineHealth } from "../../../server/api/bots/bots.events";
 import type { RoutineTrigger } from "../contract";
 import { announceTrouble } from "./routines.cards";
 import { notifyRoutineRun, type RoutineRunRef } from "./routines.notifications";
@@ -41,6 +40,7 @@ import {
   saveTools,
 } from "./routines.store";
 import { errorText } from "@tiny-agents/std";
+import { announceRoutineHealth } from "../../../server/api/plugin-events";
 
 export interface RoutinesHost {
   channel: Channel;

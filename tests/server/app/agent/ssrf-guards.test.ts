@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { VaultBroker } from "../../../../packages/agent/src/vault";
 import { createWebToolkit } from "../../../../packages/agent/src/toolkits/web";
 import { pinnedFetch, type PinnedFetch } from "../../../../packages/agent/src/node/outbound";
-import { pageSession } from "../../../../packages/browser-sdk/src/local";
+import { pageSession } from "../../../../packages/browser-sdk/src/page-session";
 import {
   navigationGuard,
   refusesNavigation,

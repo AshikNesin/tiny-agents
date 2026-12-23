@@ -9,7 +9,7 @@ import { definePlugin } from "../../../../packages/plugin/src/index";
 import {
   browserLiveViewHint,
   browserPlace,
-} from "../../../../apps/web/src/server/api/bots/browser.sessions";
+} from "../../../../apps/web/src/server/api/live/browser.sessions";
 import {
   placeSetting,
   checkPlaceSettings,
@@ -17,8 +17,8 @@ import {
 import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import type { AppPlugin } from "../../../../apps/web/src/server/plugins";
-import { BrowserPlaces } from "../../../../apps/web/src/server/api/bots/browser-place";
-import { browserPlaces } from "../../../../apps/web/src/server/api/bots/browser-places";
+import { BrowserPlaces } from "../../../../apps/web/src/server/api/live/browser-place";
+import { browserPlaces } from "../../../../apps/web/src/server/api/live/browser-places";
 import { until } from "../../fixtures/until";
 
 const chromiumPath = [

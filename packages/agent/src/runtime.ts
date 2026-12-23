@@ -352,7 +352,6 @@ export class AgentRuntime {
         if (end.kind === "failed" && !opened.#closed) options.onFatal?.(end.error);
       });
       await opened.#store.start();
-      await opened.#pi.start();
       await restoreParkedWaits(harness, [approvals, questions], ctx);
       opened.#busy = new Set(opened.#store.replyingConversations());
       opened.#store.resume();

@@ -6,8 +6,8 @@ import { resealSettings } from "../../../apps/web/src/server/api/options/place-s
 import {
   browserLiveViewHint,
   setBrowserSessionsForTests,
-} from "../../../apps/web/src/server/api/bots/browser.sessions";
-import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
+} from "../../../apps/web/src/server/api/live/browser.sessions";
+import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/live/computer.sessions";
 import type { BrowserSessions } from "../../../packages/sandbox/src/browser-sessions";
 import type { ComputerSessions } from "../../../packages/sandbox/src/computer-sessions";
 import type {

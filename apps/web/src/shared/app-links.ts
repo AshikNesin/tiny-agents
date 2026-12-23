@@ -7,6 +7,8 @@ export const waitFocus = (kind: WaitKind, task: number): string => `${kind}:${ta
 
 export const isWaitFocus = (focus: string): boolean => WAIT_FOCUS.test(focus);
 
+export const SCHEDULED_PATH = "/tasks?tab=scheduled";
+
 export const taskPath = (taskId: string): string => `/tasks/${encodeURIComponent(taskId)}`;
 
 export const chatPath = (botId: string, focus?: string): string =>

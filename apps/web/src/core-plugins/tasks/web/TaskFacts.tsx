@@ -9,10 +9,10 @@ import { parseDue } from "./task-quick-add";
 import { originLine } from "./task-inbox";
 import { useTaskActions } from "./queries";
 import { useBotsStore } from "../../../client/store/bots";
-import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { DefaultBotMark, defaultFirst } from "../../../client/components/DefaultBotMark";
 import { formatDue } from "./task-dates";
 import { QUIET_SELECT } from "./task-ui";
+import { SCHEDULED_PATH } from "../../../shared/app-links";
 
 const FACT_LABEL = "text-muted-foreground py-1.5";
 const FACT_VALUE = "flex min-h-8 min-w-0 flex-wrap items-center gap-x-2 py-0.5";

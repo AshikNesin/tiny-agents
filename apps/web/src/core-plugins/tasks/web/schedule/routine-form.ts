@@ -1,16 +1,14 @@
 import dayjs from "dayjs";
 import type { Routine, RoutineAction, Schedule } from "../../../routines/contract";
+import { DEFAULT_TIME_ZONE, canonicalTimeZone, isTimeZone } from "../../../../shared/time-zone";
 import {
-  DEFAULT_TIME_ZONE,
   MAX_INTERVAL_MINUTES,
   MIN_CHECKED_INTERVAL_MINUTES,
   MIN_INTERVAL_MINUTES,
   atFromLocalInput,
-  canonicalTimeZone,
-  isTimeZone,
   isValidCron,
   localInputFromAt,
-} from "../../../../shared/routines-schedule";
+} from "../../../routines/web/public";
 
 export type ScheduleKind = "once" | "daily" | "weekly" | "interval" | "cron" | "manual";
 

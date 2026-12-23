@@ -18,7 +18,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
-import { BrowserPanel } from "@/components/BrowserPanel";
+import { LivePanel } from "@/components/live/LivePanel";
+import { browserSurface } from "@/components/live/surfaces";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { BrowserStatus } from "../../../apps/web/src/shared/api/live";
 import { ApiFailure } from "../fakes/api";
@@ -109,7 +110,7 @@ describe("BrowserPanel", () => {
 
   it("streams the browser and goes live once the viewer connects", async () => {
     mockApi(vncStatus());
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
 
     await screen.findByTestId("browser-vnc");
     expect(await screen.findByText("Connecting")).toBeInTheDocument();
@@ -132,7 +133,7 @@ describe("BrowserPanel", () => {
   it("lets a guest watch only: no take control, paste, reset, open or window fit (S2)", async () => {
     const api = mockApi(vncStatus());
     signedInAs(api.api, "guest");
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
 
     expect(latestRfb().viewOnly).toBe(true);
@@ -146,14 +147,14 @@ describe("BrowserPanel", () => {
   it("offers a guest no way to open a closed browser (S2)", async () => {
     const { api } = mockApi(vncStatus({ active: false, mode: null, driver: null, url: null }));
     signedInAs(api, "guest");
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     expect(await screen.findByText("No browser is open.")).toBeInTheDocument();
     expect(screen.queryByTestId("browser-open")).not.toBeInTheDocument();
   });
 
   it("titles the card and labels its tools", async () => {
     mockApi(vncStatus());
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
 
     expect(screen.getByRole("heading", { name: "Browser" })).toBeInTheDocument();
@@ -165,7 +166,7 @@ describe("BrowserPanel", () => {
 
   it("clicking the stream takes control; Hand back returns it", async () => {
     const api = mockApi(vncStatus());
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
 
     const viewport = screen.getByTestId("browser-viewport");
@@ -194,7 +195,7 @@ describe("BrowserPanel", () => {
 
   it("offers no take-over click until the stream is live", async () => {
     mockApi(vncStatus());
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await waitFor(() => expect(fakes.rfbs.length).toBeGreaterThan(0), { timeout: 4000 });
     expect(screen.getByText("Connecting")).toBeInTheDocument();
     expect(screen.queryByTestId("browser-takeover")).not.toBeInTheDocument();
@@ -207,7 +208,7 @@ describe("BrowserPanel", () => {
       value: { readText, writeText: vi.fn().mockResolvedValue(undefined) },
       configurable: true,
     });
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
 
     fireEvent.click(await screen.findByTestId("browser-paste"));
@@ -228,7 +229,7 @@ describe("BrowserPanel", () => {
       value: { readText: vi.fn(), writeText },
       configurable: true,
     });
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
 
     act(() => {
@@ -247,7 +248,7 @@ describe("BrowserPanel", () => {
     const lock = vi.fn().mockResolvedValue(undefined);
     const unlock = vi.fn();
     Object.defineProperty(navigator, "keyboard", { value: { lock, unlock }, configurable: true });
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
 
     fireEvent.click(screen.getByTestId("browser-fullscreen"));
@@ -292,7 +293,7 @@ describe("BrowserPanel", () => {
       height: 600.2,
     } as DOMRect);
     try {
-      render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+      render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
       await connected();
 
       notify();
@@ -311,7 +312,7 @@ describe("BrowserPanel", () => {
   it("offers picture in picture from the docked panel", async () => {
     mockApi(vncStatus());
     const onLayout = vi.fn();
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} onLayout={onLayout} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} onLayout={onLayout} />);
     await connected();
 
     fireEvent.click(screen.getByRole("button", { name: "Picture in picture" }));
@@ -323,7 +324,15 @@ describe("BrowserPanel", () => {
     const observer = stubResizeObserver();
     const onLayout = vi.fn();
     try {
-      render(<BrowserPanel bot={bot} onClose={vi.fn()} layout="pip" onLayout={onLayout} />);
+      render(
+        <LivePanel
+          surface={browserSurface}
+          bot={bot}
+          onClose={vi.fn()}
+          layout="pip"
+          onLayout={onLayout}
+        />,
+      );
       await connected();
 
       const panel = screen.getByTestId("browser-panel");
@@ -351,7 +360,15 @@ describe("BrowserPanel", () => {
 
   it("shapes the picture in picture like the remote display, within bounds", async () => {
     mockApi(vncStatus());
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} layout="pip" onLayout={vi.fn()} />);
+    render(
+      <LivePanel
+        surface={browserSurface}
+        bot={bot}
+        onClose={vi.fn()}
+        layout="pip"
+        onLayout={vi.fn()}
+      />,
+    );
     await connected();
     const viewport = screen.getByTestId("browser-viewport");
     const ratio = () => Number.parseFloat(viewport.style.aspectRatio);
@@ -374,7 +391,15 @@ describe("BrowserPanel", () => {
 
   it("in picture in picture, keeps Hand back while the owner drives", async () => {
     const api = mockApi(vncStatus({ driver: "human" }));
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} layout="pip" onLayout={vi.fn()} />);
+    render(
+      <LivePanel
+        surface={browserSurface}
+        bot={bot}
+        onClose={vi.fn()}
+        layout="pip"
+        onLayout={vi.fn()}
+      />,
+    );
     await connected();
     expect(latestRfb().viewOnly).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Hand back" }));
@@ -384,7 +409,13 @@ describe("BrowserPanel", () => {
   it("drags the picture in picture by its header and remembers where", async () => {
     mockApi(vncStatus());
     const { unmount } = render(
-      <BrowserPanel bot={bot} onClose={vi.fn()} layout="pip" onLayout={vi.fn()} />,
+      <LivePanel
+        surface={browserSurface}
+        bot={bot}
+        onClose={vi.fn()}
+        layout="pip"
+        onLayout={vi.fn()}
+      />,
     );
     await connected();
     const panel = screen.getByTestId("browser-panel");
@@ -405,7 +436,15 @@ describe("BrowserPanel", () => {
     expect(panel.style.bottom).toContain("412px");
 
     unmount();
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} layout="pip" onLayout={vi.fn()} />);
+    render(
+      <LivePanel
+        surface={browserSurface}
+        bot={bot}
+        onClose={vi.fn()}
+        layout="pip"
+        onLayout={vi.fn()}
+      />,
+    );
     expect(screen.getByTestId("browser-panel").style.right).toContain("416px");
   });
 
@@ -417,7 +456,7 @@ describe("BrowserPanel", () => {
       height: 828,
     } as DOMRect);
     try {
-      render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+      render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
       await connected();
 
       await waitFor(() => expect(api.resizes()).toContainEqual({ width: 500, height: 1176 }), {
@@ -441,7 +480,7 @@ describe("BrowserPanel", () => {
       (request) => new Promise((resolve) => (finishFirst = () => resolve(request.body))),
     );
     try {
-      render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+      render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
       await connected();
       await waitFor(() => expect(api.resizes()).toHaveLength(1), { timeout: 2000 });
       box = { width: 1440, height: 900 };
@@ -469,7 +508,7 @@ describe("BrowserPanel", () => {
     } as DOMRect);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+      render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
       await connected();
       const advance = (ms: number) =>
         act(async () => {
@@ -492,7 +531,7 @@ describe("BrowserPanel", () => {
 
   it("reconnects with a fresh ticket after the connection drops", async () => {
     const api = mockApi(vncStatus());
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
     const first = latestRfb();
 
@@ -512,7 +551,7 @@ describe("BrowserPanel", () => {
 
   it("disconnects the viewer when the panel closes", async () => {
     mockApi(vncStatus());
-    const { unmount } = render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    const { unmount } = render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
     const rfb = latestRfb();
     unmount();
@@ -526,7 +565,7 @@ describe("BrowserPanel", () => {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: innerWidth });
     });
     mockApi(vncStatus());
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
     const panel = screen.getByTestId("browser-panel");
     const before = Number(panel.style.getPropertyValue("--browser-panel-width").replace("px", ""));
@@ -543,7 +582,7 @@ describe("BrowserPanel", () => {
 
   it("says there is no live view for a headless browser", async () => {
     mockApi(vncStatus({ mode: "headless", scale: null }));
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
 
     expect(await screen.findByTestId("browser-headless")).toHaveTextContent(
       "No live view for this browser.",
@@ -562,7 +601,7 @@ describe("BrowserPanel", () => {
 
   it("offers to open a browser that is closed, then follows it opening", async () => {
     const api = mockApi(vncStatus({ active: false, url: null, driver: null, mode: null }));
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
 
     expect(await screen.findByText("No browser is open.")).toBeInTheDocument();
     expect(screen.getByText("Closed")).toBeInTheDocument();
@@ -589,7 +628,7 @@ describe("BrowserPanel", () => {
         phase: "installing",
       }),
     );
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     expect(await screen.findByText("Setting up the browser on the VM")).toBeInTheDocument();
     expect(screen.getByText(/First run only/)).toBeInTheDocument();
     expect(screen.queryByTestId("browser-open")).not.toBeInTheDocument();
@@ -605,7 +644,7 @@ describe("BrowserPanel", () => {
         error: "VM exec failed (1): install the browser stack",
       }),
     );
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
 
     expect(await screen.findByTestId("browser-error")).toHaveTextContent("VM exec failed");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -614,7 +653,7 @@ describe("BrowserPanel", () => {
 
   it("reset closes the browser and returns to the closed state", async () => {
     const api = mockApi(vncStatus({ profile: "own" }));
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
 
     api.set(vncStatus({ active: false, url: null, driver: null, mode: null }));
@@ -628,7 +667,7 @@ describe("BrowserPanel", () => {
 
   it("warns that resetting the shared browser signs every bot on it out", async () => {
     const api = mockApi(vncStatus({ profile: "shared" }));
-    render(<BrowserPanel bot={bot} onClose={vi.fn()} />);
+    render(<LivePanel surface={browserSurface} bot={bot} onClose={vi.fn()} />);
     await connected();
 
     fireEvent.click(screen.getByTestId("browser-reset"));

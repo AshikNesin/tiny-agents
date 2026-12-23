@@ -2,6 +2,26 @@
   "$comment": "The modules the rewrite retired or narrowed (docs/adr/0050-retired-modules-stay-gone.md). `pnpm check:old-modules` (scripts/check-old-modules.ts) fails when a retired path exists or is imported, a retired symbol is declared, a retired module singleton is back, a retired pattern matches, or a narrowed module grows back. `replacedBy` is a repo path that must exist.",
   "paths": [
     {
+      "path": "apps/web/src/client/components/BrowserPanel.tsx",
+      "replacedBy": "apps/web/src/client/components/live/LivePanel.tsx",
+      "note": "the pass-through panel: the chat renders LivePanel on the browser's surface from live/surfaces.tsx"
+    },
+    {
+      "path": "apps/web/src/client/components/ComputerPanel.tsx",
+      "replacedBy": "apps/web/src/client/components/live/LivePanel.tsx",
+      "note": "the pass-through panel: the chat renders LivePanel on the computer's surface from live/surfaces.tsx"
+    },
+    {
+      "path": "apps/web/src/client/components/browser/VncView.tsx",
+      "replacedBy": "apps/web/src/client/components/live/VncView.tsx",
+      "note": "the VNC viewer sits beside the live panel and page that render it"
+    },
+    {
+      "path": "apps/web/src/client/lib/vnc-session.ts",
+      "replacedBy": "apps/web/src/client/components/live/VncView.tsx",
+      "note": "the viewer's two per-bot calls, used only by VncView"
+    },
+    {
       "path": "apps/web/src/server/api/bots/browser.routes.ts",
       "replacedBy": "apps/web/src/server/api/live/live.routes.ts",
       "note": "the per-bot browser router: one profile-addressed live router plus per-bot aliases",
@@ -228,14 +248,14 @@
       "step": "1.2, 1.4"
     },
     {
-      "file": "apps/web/src/server/api/bots/browser.sessions.ts",
+      "file": "apps/web/src/server/api/live/browser.sessions.ts",
       "names": ["instance"],
       "replacedBy": "apps/web/src/server/app-root.ts",
       "note": "App.browserSessions",
       "step": "1.2"
     },
     {
-      "file": "apps/web/src/server/api/bots/computer.sessions.ts",
+      "file": "apps/web/src/server/api/live/computer.sessions.ts",
       "names": ["instance"],
       "replacedBy": "apps/web/src/server/app-root.ts",
       "note": "App.computerSessions",
@@ -431,18 +451,6 @@
           "why": "the old manager's own state is LiveSessions'"
         }
       ]
-    },
-    {
-      "file": "apps/web/src/client/components/BrowserPanel.tsx",
-      "role": "the shared LivePanel on the browser's surface (5.5)",
-      "require": [{ "pattern": "<LivePanel\\b", "why": "the panel renders LivePanel" }],
-      "forbid": [{ "pattern": "\\buse[A-Z]\\w*\\(", "why": "a panel's state lives in LivePanel" }]
-    },
-    {
-      "file": "apps/web/src/client/components/ComputerPanel.tsx",
-      "role": "the shared LivePanel on the computer's surface (5.5)",
-      "require": [{ "pattern": "<LivePanel\\b", "why": "the panel renders LivePanel" }],
-      "forbid": [{ "pattern": "\\buse[A-Z]\\w*\\(", "why": "a panel's state lives in LivePanel" }]
     },
     {
       "file": "apps/web/src/core-plugins/browser/web/Browser.tsx",
