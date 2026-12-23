@@ -1,6 +1,7 @@
 # ADR 0006: The computer is a desktop on the sandbox VM
 
-- Status: **accepted**
+- Status: **accepted** (amended by [0058](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md) and
+  [0082](0082-hybrid-computer-use-daemon-and-semantic-primitive.md))
 - Date: 2026-11-01
 - Issue: #108
 

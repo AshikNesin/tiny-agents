@@ -1,6 +1,6 @@
 # ADR 0089: Home is the landing page, and a task has a page with its code inline
 
-- Status: **accepted**, the inline code views are removed by the move to T3 Code only ([Code](../features/code.md)) (builds on [0088](0088-a-task-is-handed-work-with-its-own-thread.md); amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): the thread is drawn by the chat's transcript and composer; amended by [0117](0117-a-task-thread-streams-and-reports-once.md): the thread streams and is no longer polled)
+- Status: **accepted**, the inline code views are removed by the move to T3 Code only ([Code](../features/code.md)) (builds on [0088](0088-a-task-is-handed-work-with-its-own-thread.md); amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): the thread is drawn by the chat's transcript and composer; amended by [0117](0117-a-task-thread-streams-and-reports-once.md): the thread streams and is no longer polled; amended by [0105](0105-every-task-has-one-page-and-delete-undoes.md): a plain to-do opens the task page, not an editor dialog)
 - Date: 2026-12-13
 
 ## Context

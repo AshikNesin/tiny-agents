@@ -66,6 +66,7 @@ export const gates = [
   },
   { name: "Checks coverage", run: "pnpm check:coverage" },
   { name: "Doc references", run: "pnpm check:doc-refs" },
+  { name: "ADR index", run: "pnpm check:adr-index" },
   { name: "Action pinning", run: "pnpm check:action-pinning" },
   { name: "Rule table", run: "pnpm exec tsx scripts/check-rule-table.ts" },
   { name: "Agent text budget", run: "pnpm exec tsx scripts/check-agent-text.ts" },
