@@ -1,7 +1,7 @@
 import type { OwnedPlugin, PluginBuilderStore } from "@tiny-agents/agent";
 import type { OwnerPlugin } from "../../../shared/api/owner-plugins";
 import {
-  approve,
+  runIfItLoads,
   ownerPluginHost,
   viewOwnerPlugins,
 } from "../../../server/api/owner-plugins/owner-plugins.service";
@@ -29,11 +29,6 @@ export const pluginBuilderStore: PluginBuilderStore = {
     const saved = await writeOwnerPlugin(host, id, change);
     if (saved.status === "refused") return saved;
     if (saved.problems.length > 0) return { ...saved, error: null };
-    const written = (await viewOwnerPlugins(host)).plugins.find((plugin) => plugin.id === id);
-    if (!written) return { ...saved, error: "its folder is no longer there" };
-    const running = (await approve(host, id, written.hash)).plugins.find(
-      (plugin) => plugin.id === id,
-    );
-    return { ...saved, error: running?.error ?? null };
+    return { ...saved, error: await runIfItLoads(host, id) };
   },
 };

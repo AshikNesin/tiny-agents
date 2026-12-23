@@ -196,8 +196,8 @@ The first time a bot wants to write, the chat asks you, and shows what it
 wants to write. Choose "Always allow" and it will not ask again. From then on
 what the bot writes runs at once: its routes and tools switch over
 immediately, and a page shows in your open app within a few seconds. If the
-bot writes something that does not load, it is told why and fixes it; files
-that do not even parse leave the version before running.
+bot writes something that does not load, it is told why and fixes it, and the
+version before keeps running in the meantime.
 
 Under the step the chat shows the plugin itself: its status, its files, and
 Switch off. The same row is in Settings, Plugins.

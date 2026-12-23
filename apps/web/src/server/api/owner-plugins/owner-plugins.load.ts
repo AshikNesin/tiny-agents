@@ -204,7 +204,7 @@ function copyOut(scanned: ScannedPlugin): string {
   return root;
 }
 
-async function loadOwnerPlugin(
+export async function loadOwnerPlugin(
   scanned: ScannedPlugin,
   ports: OwnerPluginPorts,
 ): Promise<RunningOwnerPlugin> {

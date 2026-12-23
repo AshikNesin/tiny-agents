@@ -131,7 +131,7 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
       }
       if (result.error !== null) {
         return fail(
-          `Saved the plugin "${args.name}", but it failed to load: ${result.error}\nFix it with write_plugin.`,
+          `Saved the plugin "${args.name}", but it failed to load: ${result.error}\nThe version before it keeps running. Fix it with write_plugin.`,
         );
       }
       return ok(

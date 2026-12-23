@@ -15,6 +15,7 @@ import { app } from "../../app-root";
 import { ownerPluginsDir } from "../../env";
 import { pluginIds } from "../../plugins";
 import {
+  loadOwnerPlugin,
   NODE_PORTS,
   syncOwnerPlugins,
   type OwnerPluginEvent,
@@ -142,6 +143,22 @@ export async function approve(host: OwnerPluginHost, id: string, hash: string) {
   }
   approveOwnerPlugin(id, hash, found.files);
   return viewOwnerPlugins(host);
+}
+
+export async function runIfItLoads(host: OwnerPluginHost, id: string): Promise<string | null> {
+  const found = scanOwnerPlugins(host.dir).find((plugin) => plugin.id === id);
+  if (!found) return "its folder is no longer there";
+  const running = app().ownerPlugins;
+  if (running.get(id)?.hash === found.hash && approvedOwnerPlugins()[id]?.hash === found.hash) {
+    return running.get(id)!.error;
+  }
+  const loaded = await loadOwnerPlugin(found, host.ports);
+  if (loaded.error !== null) return loaded.error;
+  running.get(id)?.stop();
+  running.set(id, loaded);
+  approveOwnerPlugin(id, found.hash, found.files);
+  giveToolsToBots();
+  return null;
 }
 
 export async function switchOff(host: OwnerPluginHost, id: string) {

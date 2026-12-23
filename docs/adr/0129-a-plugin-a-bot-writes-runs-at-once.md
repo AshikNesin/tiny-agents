@@ -19,8 +19,9 @@ into writing one.
 **What a bot writes with `write_plugin` runs as soon as it is saved.** The
 plugin builder's store approves the files it just wrote
 (`apps/web/src/core-plugins/plugin-builder/server/plugin-builder.store.ts`).
-If the files do not parse, nothing changes and the version before keeps
-running. If they parse but fail to load, the bot gets the error and fixes it.
+The new files are loaded first (`runIfItLoads`). If they do not parse or do
+not load, the bot gets the error and the version before keeps running, also
+across a restart.
 
 **The gate is the tool, asked in the chat.** `write_plugin` no longer runs
 without asking. The first time, the chat shows the app's ordinary approval

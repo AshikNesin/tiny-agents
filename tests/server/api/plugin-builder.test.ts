@@ -140,7 +140,11 @@ describe("a bot writing a plugin", () => {
     ).toMatchObject({ status: "saved", problems: [expect.stringMatching(/^web\.tsx: /)] });
   });
 
-  it("tells the bot why a plugin that parses still failed to load", async () => {
+  it("tells the bot why a plugin that parses still failed to load, and the version before it keeps running", async () => {
+    await pluginBuilderStore.write("greeter", {
+      files: [{ path: "plugin.ts", text: GREETER }],
+      remove: [],
+    });
     const call = await botCalls("write_plugin", {
       name: "greeter",
       files: [{ path: "plugin.ts", text: "export default {};\n" }],
@@ -149,8 +153,17 @@ describe("a bot writing a plugin", () => {
       name: "write_plugin",
       status: "error",
       output:
-        'Saved the plugin "greeter", but it failed to load: greeter/plugin.ts must default-export an object with at least one of: a fetch(request) function, a tools list, on listeners, an every timer.\nFix it with write_plugin.',
+        'Saved the plugin "greeter", but it failed to load: greeter/plugin.ts must default-export an object with at least one of: a fetch(request) function, a tools list, on listeners, an every timer.\nThe version before it keeps running. Fix it with write_plugin.',
     });
+    expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
+    expect((await list()).plugins[0]).toMatchObject({
+      status: "changed",
+      approved: [{ path: "plugin.ts", text: GREETER }],
+    });
+
+    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+    await list();
+    expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
   });
 
   it("removes a file the bot names", async () => {
