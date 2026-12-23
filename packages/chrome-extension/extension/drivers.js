@@ -116,11 +116,16 @@ export function createDrivers({ send, blockedSites, onChange, onCanceled }) {
     else void remember();
   });
 
+  async function refuseTab(driver, opener, tabId) {
+    await closeTabs([tabId]);
+    send({ event: "popupRefused", driver: driver.id, tabId, opener });
+  }
+
   async function follow(driver, opener, tabId, url) {
-    if (isBlocked(url, blockedSites())) return closeTabs([tabId]);
+    if (isBlocked(url, blockedSites())) return refuseTab(driver, opener, tabId);
     const { targetInfo } = await attach(driver, tabId);
     const tab = await chrome.tabs.get(tabId);
-    if (isBlocked(tab.url, blockedSites())) return closeTabs([tabId]);
+    if (isBlocked(tab.url, blockedSites())) return refuseTab(driver, opener, tabId);
     send({ event: "popup", driver: driver.id, tabId, opener, targetInfo });
   }
 

@@ -159,26 +159,33 @@ export function pageSession(
 
   const clickOn = (target: LocatorTarget) =>
     guarded(async (current) => {
+      const frameId = await watch(current);
       let opened: Page | undefined;
+      let tabSettled = () => {};
+      const settled = new Promise<void>((resolve) => {
+        tabSettled = resolve;
+      });
       const onPopup = (tab: Page) => {
         opened ??= tab;
         checkedByClick.add(tab);
+        tabSettled();
       };
-      let lateTab: Promise<Page | undefined> | undefined;
+      let lateTab: Promise<void> | undefined;
       current.on("popup", onPopup);
+      current.once("close", tabSettled);
+      const stopWatchingTabs = frameId && guard?.onOpenedTabGone(frameId, tabSettled);
       try {
         await cued(current, target, () =>
           settleAfter(current, async () => {
             const { opensTab } = await clickTarget(current, target);
-            if (opened) return;
-            lateTab = current
-              .waitForEvent("popup", { timeout: opensTab ? SETTLE_MS : NAVIGATION_START_MS })
-              .catch(waitTimedOut);
+            lateTab = atMost(settled, opensTab ? SETTLE_MS : NAVIGATION_START_MS);
           }),
         );
-        opened ??= await lateTab;
+        await lateTab;
       } finally {
         current.off("popup", onPopup);
+        current.off("close", tabSettled);
+        if (stopWatchingTabs) stopWatchingTabs();
       }
       if (!opened) return { url: current.url() };
       await opened.waitForLoadState("domcontentloaded", { timeout: SETTLE_MS }).catch(waitTimedOut);
@@ -569,6 +576,14 @@ async function typedPasswordsInEveryFrame(page: Page): Promise<Set<string>> {
 async function textOf(page: Page, scope?: string): Promise<string> {
   const root = scope ? (assertRefShape(scope), page.getByRef(scope)) : page.locator("body");
   return tidyText(await root.innerText({ timeout: ACTION_TIMEOUT_MS }));
+}
+
+function atMost(work: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
 async function settleAfter<T>(page: Page, action: () => Promise<T>): Promise<T> {
