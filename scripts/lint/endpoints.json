@@ -2,8 +2,8 @@
   "$comment": "The endpoint ratchet (docs/adr/0056-an-endpoint-is-declared-once.md). `converted` lists each feature whose endpoints are descriptors, with the paths lint R26 (scripts/lint/repo-plugin.mjs, scoped in scripts/lint/boundaries.ts) holds to routes().on() and client(). `exceptions` names each hand-written registration that stays one, by file and site, with the reason routes().on() does not fit it; R26 and `pnpm check:endpoints` (scripts/check-endpoint-ratchet.ts) allow those and fail an exception the code no longer has or one without a reason. `unconverted` lists any other hand-written registration or apiClient call left; the check fails a site not listed in either, an entry the code no longer has, and an `unconverted` total that grows against the base branch.",
   "converted": {
     "artifacts": [
-      "apps/web/src/server/api/artifacts/**",
-      "apps/web/src/client/lib/artifacts-api.ts"
+      "apps/web/src/plugins/artifacts/**",
+      "apps/web/src/plugins/artifacts/web/artifacts-api.ts"
     ],
     "routines": ["apps/web/src/server/api/routines/**", "apps/web/src/client/lib/routines-api.ts"],
     "memories": [
@@ -18,7 +18,7 @@
     "uploads": ["apps/web/src/server/api/uploads/**", "apps/web/src/client/lib/uploads-api.ts"],
     "traces": ["apps/web/src/server/api/traces/**"],
     "models": ["apps/web/src/server/api/models/**", "apps/web/src/client/lib/models-api.ts"],
-    "skills": ["apps/web/src/server/api/skills/**", "apps/web/src/client/lib/skills-api.ts"],
+    "skills": ["apps/web/src/plugins/skills/**", "apps/web/src/plugins/skills/web/skills-api.ts"],
     "tasks": ["apps/web/src/server/api/tasks/**", "apps/web/src/client/lib/tasks-api.ts"],
     "dictation": [
       "apps/web/src/server/api/dictation/**",

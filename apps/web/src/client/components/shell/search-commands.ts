@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { AlertCircle, CheckSquare, FileText } from "lucide-react";
 import type { CommandGroupEntry } from "@groot/shell/components/CommandPalette";
-import type { ArtifactListItem } from "../../../shared/api/artifacts";
+import type { ArtifactListItem } from "../../../plugins/artifacts/contract";
 import type { BotListEntry } from "../../../shared/api/bots";
 import type { Task } from "../../../shared/api/tasks";
 import { taskStateLabels } from "../../../shared/task-state";
 import { botLine } from "../../lib/task-inbox";
-import { ARTIFACT_ICONS } from "../artifacts/ArtifactCard";
-import { useArtifactLibrary } from "../../queries/artifacts";
+import { ARTIFACT_ICONS } from "../../../plugins/artifacts/web/public";
+import { useArtifactLibrary } from "../../../plugins/artifacts/web/public";
 import { usePaletteTasks } from "../../queries/tasks";
 
 const artifactPath = (artifactId: string) =>

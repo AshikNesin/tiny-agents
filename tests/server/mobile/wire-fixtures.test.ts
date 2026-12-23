@@ -5,7 +5,7 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { api, createTestApp, type TestApp } from "../helpers";
 import { bots, connections, db, users } from "../../../apps/web/src/server/db";
-import { artifactStore } from "../../../apps/web/src/server/api/artifacts/artifacts.store";
+import { artifactStore } from "../../../apps/web/src/plugins/artifacts/server/artifacts.store";
 import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.tick";
 import { NOTIFICATION_EVENTS } from "../../../apps/web/src/server/api/notifications/notifications.events";
 import {

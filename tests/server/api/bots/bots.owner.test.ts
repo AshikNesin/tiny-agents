@@ -9,7 +9,7 @@ import {
   isUnattended,
 } from "../../../../apps/web/src/server/api/bots/bots.owner";
 import { browserTargetForConversation } from "../../../../apps/web/src/server/api/bots/browser.targets";
-import { skillStore } from "../../../../apps/web/src/server/api/skills/skills.store";
+import { skillStore } from "../../../../apps/web/src/plugins/skills/server/skills.store";
 
 const botIds: string[] = [];
 const skillIds: string[] = [];

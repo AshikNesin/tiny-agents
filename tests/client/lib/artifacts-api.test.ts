@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { artifactsApi } from "@/lib/artifacts-api";
-import type { ArtifactDetail, ArtifactVersion } from "../../../apps/web/src/shared/api/artifacts";
+import { artifactsApi } from "../../../apps/web/src/plugins/artifacts/web/artifacts-api";
+import type {
+  ArtifactDetail,
+  ArtifactVersion,
+} from "../../../apps/web/src/plugins/artifacts/contract";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";
 

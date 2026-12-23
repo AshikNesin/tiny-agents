@@ -8,7 +8,7 @@ import { BotDialog } from "@/components/BotDialog";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { Connection } from "../../../apps/web/src/shared/api/connections";
 import type { GuestList } from "../../../apps/web/src/shared/api/people";
-import type { Skill } from "../../../apps/web/src/shared/api/skills";
+import type { Skill } from "../../../apps/web/src/plugins/skills/contract";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";

@@ -10,10 +10,13 @@ import React, { StrictMode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { Link, MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
-import { useArtifactUrl } from "@/components/artifacts/use-artifact-url";
-import { useArtifactFollow } from "@/components/artifacts/use-artifact-follow";
+import { useArtifactUrl } from "../../../apps/web/src/plugins/artifacts/web/use-artifact-url";
+import { useArtifactFollow } from "../../../apps/web/src/plugins/artifacts/web/use-artifact-follow";
 import { useHotkey } from "@groot/ui/hotkeys";
-import { dismissArtifactPanel, useArtifactPanel } from "@/store/artifacts";
+import {
+  dismissArtifactPanel,
+  useArtifactPanel,
+} from "../../../apps/web/src/plugins/artifacts/web/store";
 import type { ChatMessage } from "@/lib/chat-types";
 
 afterEach(() => {

@@ -23,6 +23,8 @@ function part(file: string): string {
   return file.split("/").slice(5).join("/");
 }
 
+const DOORS = ["contract", "server/public", "web/public"];
+
 const isServerPart = (inside: string) => inside === "plugin" || inside.startsWith("server");
 const isWebPart = (inside: string) => inside === "web" || inside.startsWith("web/");
 const strip = (file: string) => file.replace(/\.tsx?$/, "");
@@ -74,9 +76,21 @@ function shapeProblems(sources: Sources): string[] {
       }
       if (to && to !== from) {
         const list = file === SERVER_LIST || file === WEB_LIST;
-        if (!list && targetPart !== "contract") {
+        if (!list && !DOORS.includes(targetPart)) {
           problems.push(
-            `${file} imports ${target}. Outside its folder, the ${to} plugin is used only through ${PLUGINS}/${to}/contract.ts: move what is shared there, or reach it through a slot.`,
+            `${file} imports ${target}. Outside its folder, the ${to} plugin is used only through its doors: contract.ts for types and endpoints, server/public.ts for server code and web/public.ts for page code. Export it from the door, or reach it through a slot.`,
+          );
+        }
+        const fromServer = from ? isServerPart(inside) : file.startsWith(`${SRC}/server/`);
+        const fromWeb = from ? isWebPart(inside) : file.startsWith(`${SRC}/client/`);
+        if (fromWeb && targetPart === "server/public") {
+          problems.push(
+            `${file} imports ${target}, which is server code. Page code uses a plugin through its contract.ts and web/public.ts.`,
+          );
+        }
+        if (fromServer && targetPart === "web/public") {
+          problems.push(
+            `${file} imports ${target}, which is page code. Server code uses a plugin through its contract.ts and server/public.ts.`,
           );
         }
       }
@@ -157,12 +171,15 @@ describe("plugin folders", () => {
     ]);
   });
 
-  it("refuse reaching into a plugin past its contract, and allow the contract", () => {
+  it("refuse reaching into a plugin past its doors, and allow each door from its side", () => {
     const core = `${SRC}/server/api/bots/bots.runtime.ts`;
+    const page = `${SRC}/client/components/ChatPane.tsx`;
     expect(
       shapeProblems({
         ...notes,
-        [core]: 'import type { Note } from "../../../plugins/notes/contract";\n',
+        [core]:
+          'import type { Note } from "../../../plugins/notes/contract";\nimport { store } from "../../../plugins/notes/server/public";\n',
+        [page]: 'import { NotesPanel } from "../../plugins/notes/web/public";\n',
       }),
     ).toEqual([]);
     expect(
@@ -171,7 +188,23 @@ describe("plugin folders", () => {
         [core]: 'import { store } from "../../../plugins/notes/server/notes.routes";\n',
       }),
     ).toEqual([
-      "apps/web/src/server/api/bots/bots.runtime.ts imports apps/web/src/plugins/notes/server/notes.routes. Outside its folder, the notes plugin is used only through apps/web/src/plugins/notes/contract.ts: move what is shared there, or reach it through a slot.",
+      "apps/web/src/server/api/bots/bots.runtime.ts imports apps/web/src/plugins/notes/server/notes.routes. Outside its folder, the notes plugin is used only through its doors: contract.ts for types and endpoints, server/public.ts for server code and web/public.ts for page code. Export it from the door, or reach it through a slot.",
+    ]);
+    expect(
+      shapeProblems({
+        ...notes,
+        [page]: 'import { store } from "../../plugins/notes/server/public";\n',
+      }),
+    ).toEqual([
+      "apps/web/src/client/components/ChatPane.tsx imports apps/web/src/plugins/notes/server/public, which is server code. Page code uses a plugin through its contract.ts and web/public.ts.",
+    ]);
+    expect(
+      shapeProblems({
+        ...notes,
+        [core]: 'import { NotesPanel } from "../../../plugins/notes/web/public";\n',
+      }),
+    ).toEqual([
+      "apps/web/src/server/api/bots/bots.runtime.ts imports apps/web/src/plugins/notes/web/public, which is page code. Server code uses a plugin through its contract.ts and server/public.ts.",
     ]);
   });
 });

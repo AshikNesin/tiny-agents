@@ -623,7 +623,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       "packages/browser-sdk/src/sandbox/remote-cdp.ts",
       "packages/browser-sdk/src/egress-proxy.ts",
       "packages/agent/src/toolkits/web.ts",
-      "apps/web/src/server/api/skills/skills.parse.ts",
+      "apps/web/src/plugins/skills/server/skills.parse.ts",
     ],
     enabled: true,
   })),

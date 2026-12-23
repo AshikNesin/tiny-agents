@@ -5,9 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { TaskPage } from "@/pages/tasks/TaskPage";
-import { useArtifactPanel } from "@/store/artifacts";
+import { useArtifactPanel } from "../../../apps/web/src/plugins/artifacts/web/store";
 import { useBotsStore } from "@/store/bots";
-import type { ArtifactDetail, ArtifactVersion } from "../../../apps/web/src/shared/api/artifacts";
+import type {
+  ArtifactDetail,
+  ArtifactVersion,
+} from "../../../apps/web/src/plugins/artifacts/contract";
 import { taskThreads } from "@/store/task-threads";
 import {
   taskStreams,

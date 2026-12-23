@@ -7,13 +7,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
-import { ArtifactsPage } from "@/pages/artifacts/Artifacts";
-import { useArtifactPanel } from "@/store/artifacts";
+import { ArtifactsPage } from "../../../apps/web/src/plugins/artifacts/web/Artifacts";
+import { useArtifactPanel } from "../../../apps/web/src/plugins/artifacts/web/store";
 import type {
   ArtifactDetail,
   ArtifactListItem,
   ArtifactVersion,
-} from "../../../apps/web/src/shared/api/artifacts";
+} from "../../../apps/web/src/plugins/artifacts/contract";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { FIXED_NOW } from "../../test-clock";

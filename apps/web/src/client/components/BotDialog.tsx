@@ -31,7 +31,7 @@ import { BrowserSection } from "./bot-dialog/BrowserSection";
 import { ConnectionsSection } from "./bot-dialog/ConnectionsSection";
 import { ProfileSection } from "./bot-dialog/ProfileSection";
 import { SharingSection } from "./bot-dialog/SharingSection";
-import { SkillsSection } from "./bot-dialog/SkillsSection";
+import { SkillsSection } from "../../plugins/skills/web/public";
 import { sectionLabelClass } from "./library";
 import { everyBotIds, useBotDialogLists } from "./bot-dialog/use-bot-dialog-lists";
 import { DefaultBotRow } from "./bot-dialog/DefaultBotRow";

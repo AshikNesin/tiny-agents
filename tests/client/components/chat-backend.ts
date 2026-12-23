@@ -6,7 +6,7 @@ import type {
   PastChatList,
 } from "../../../apps/web/src/shared/api/bots";
 import type { ComputerStatus } from "../../../apps/web/src/shared/api/live";
-import type { Skill } from "../../../apps/web/src/shared/api/skills";
+import type { Skill } from "../../../apps/web/src/plugins/skills/contract";
 import { fakeApi } from "../fakes/api";
 
 export function chatBackend(bot: Bot) {
