@@ -6,6 +6,7 @@ import {
   type ChatMessage,
   type FinishedReply,
 } from "@tiny-agents/agent";
+import { formatPeerEnvelope } from "@tiny-agents/agent/peer-envelope";
 import { db, botMessages, bots } from "../../db";
 import { openableBots, type Viewer } from "../people/access";
 import {
@@ -49,7 +50,7 @@ export interface Deliveries {
 }
 
 export function relayText(fromName: string, text: string): string {
-  return `**Reply from ${fromName}:** ${text}`;
+  return formatPeerEnvelope({ kind: "reply", name: fromName, text });
 }
 
 function answerText(reply: FinishedReply): string {
@@ -215,10 +216,6 @@ export function createDeliveries(rt: DeliveryRuntime): Deliveries {
   return { deliver, answer: awaited.answer, sweep: awaited.sweep };
 }
 
-function mentionText(sender: string, hostName: string, text: string): string {
-  return `[From ${sender}, in ${hostName}'s chat] ${text}`;
-}
-
 export interface MentionSender {
   viewer: Viewer;
   name: string;
@@ -246,7 +243,12 @@ export async function deliverMentions(
   const reachable = targets.filter((target) => openable.has(target.id));
   if (reachable.length === 0) return;
   const text = sanitizePeerText(input.text);
-  const prompt = mentionText(sender.name, host.name, text);
+  const prompt = formatPeerEnvelope({
+    kind: "mention",
+    sender: sender.name,
+    hostName: host.name,
+    text,
+  });
   const peer: NonNullable<ChatMessage["peer"]> = { kind: "mention", hostName: host.name };
   const deliveries = createDeliveries(rt);
   for (const target of reachable) {

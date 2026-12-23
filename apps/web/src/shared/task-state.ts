@@ -1,5 +1,4 @@
-import { asksOwner, type CodeHandoffData } from "../core-plugins/t3code/contract";
-import type { HandoffStatus } from "./machines/handoff";
+import { asksOwner, type HandoffStatus } from "./machines/handoff";
 import type { TaskStatus } from "./machines/task";
 import type { StatusLabels } from "./machines/status-label";
 
@@ -22,7 +21,7 @@ export interface StatedTask {
   assigned: boolean;
   conversationId: string | null;
   waits: { approvals: number; questions: number };
-  code: readonly Pick<CodeHandoffData, "status" | "dismissed">[];
+  code: readonly { status: HandoffStatus; dismissed: boolean }[];
   trouble: string | null;
   waitingFor: string | null;
   result: string | null;

@@ -1,11 +1,10 @@
 import { tool } from "../toolkit";
 import type { Frame } from "@tiny-agents/sandbox/computer";
 import type { ComputerDesktop, ComputerToolkitOptions } from "./computer-desktop";
-import { ownerTakesOver, takeoverParameters } from "./owner-takeover";
+import { ownerTakesOver, takeoverDetails, takeoverParameters } from "./owner-takeover";
 
 export function takeoverTool(desktop: ComputerDesktop, options: ComputerToolkitOptions) {
   const { sessions, profileOf, unavailable, describe, frameBlocks } = desktop;
-  const takeoverWaitMs = options.takeoverWaitMs ?? 15 * 60_000;
   return tool({
     name: "computer_request_takeover",
     label: "Asked you to take over the computer",
@@ -26,7 +25,8 @@ export function takeoverTool(desktop: ComputerDesktop, options: ComputerToolkitO
         thing: "computer",
         tracker: options.ownerWaits,
         target: () => profileOf(conversation),
-        wait: (profile, reason) => sessions.requestTakeover(profile, reason, takeoverWaitMs),
+        waitMs: options.takeoverWaitMs,
+        wait: (profile, reason, ms) => sessions.requestTakeover(profile, reason, ms),
         describe,
       });
       if ("result" in end) return end.result;
@@ -50,7 +50,7 @@ export function takeoverTool(desktop: ComputerDesktop, options: ComputerToolkitO
           ...(shot ? frameBlocks(conversation, shot, "send") : []),
         ],
         details: {
-          takeover: { status: "released", reason },
+          ...takeoverDetails("released", reason),
           ...(shot ? { screenshot: true } : {}),
         },
       };

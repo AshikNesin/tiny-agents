@@ -7,30 +7,30 @@ import {
   exedevSshKey,
   type ExedevApi,
   type ExedevVm,
-} from "../../../../packages/sandbox-sdk/src/subpaths/exedev";
-import { sshPublicKey } from "../../../../packages/sandbox-sdk/src/ssh/keys";
-import { createSandboxConnection } from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+} from "../../../packages/sandbox-sdk/src/subpaths/exedev";
+import { sshPublicKey } from "../../../packages/sandbox-sdk/src/ssh/keys";
+import { createSandboxConnection } from "../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
 import {
   startFakeSandboxServer,
   type ExecHandler,
-} from "../../../../packages/sandbox/src/testing-ssh-server";
+} from "../../../packages/sandbox/src/testing-ssh-server";
 import {
   placeSettingViews,
   savePlaceSetting,
-} from "../../../../apps/web/src/server/api/options/place-settings";
-import { appEnv } from "../../../../apps/web/src/server/env";
+} from "../../../apps/web/src/server/api/options/place-settings";
+import { appEnv } from "../../../apps/web/src/server/env";
 import {
   sandboxConfigured,
   sandboxConnection,
   sandboxPublicKey,
-} from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
-import { computerSetupHint } from "../../../../apps/web/src/server/api/live/computer.sessions";
-import { browserLiveViewHint } from "../../../../apps/web/src/server/api/live/browser.sessions";
-import { db, kv } from "../../../../apps/web/src/server/db";
+} from "../../../apps/web/src/server/api/sandbox/sandbox-host";
+import { computerSetupHint } from "../../../apps/web/src/server/api/live/computer.sessions";
+import { browserLiveViewHint } from "../../../apps/web/src/server/api/live/browser.sessions";
+import { db, kv } from "../../../apps/web/src/server/db";
 import {
   closeAgentRuntime,
   openAgentRuntime,
-} from "../../../../apps/web/src/server/api/bots/bots.runtime";
+} from "../../../apps/web/src/server/api/bots/bots.runtime";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {

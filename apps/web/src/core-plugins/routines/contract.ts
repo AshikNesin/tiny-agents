@@ -1,7 +1,7 @@
 import type { Jsonified } from "../../shared/json";
 import type { Deleted } from "../../shared/api/common";
 import { endpoint } from "../../shared/api/endpoint";
-import type { RoutineRunStatus } from "../../shared/machines/routine-run";
+import type { RoutineRunStatus, RoutineTrigger } from "../../shared/machines/routine-run";
 
 export type Schedule =
   | { kind: "once"; at: string }
@@ -16,8 +16,6 @@ export interface RoutineCheck {
 }
 
 export type RoutineEnds = { afterRuns: number } | { until: string };
-
-export type RoutineTrigger = "schedule" | "manual" | "webhook" | "check" | "test";
 
 export type RoutineAction = "say" | "ask";
 

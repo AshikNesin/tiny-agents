@@ -18,6 +18,8 @@ export const routineRunMachine = defineMachine({
 
 export type RoutineRunStatus = (typeof routineRunMachine.states)[number];
 
+export type RoutineTrigger = "schedule" | "manual" | "webhook" | "check" | "test";
+
 export type SettledRoutineRunStatus = Exclude<RoutineRunStatus, "running">;
 
 export const routineRunLabels: StatusLabels<RoutineRunStatus> = {

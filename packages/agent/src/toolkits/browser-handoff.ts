@@ -2,7 +2,7 @@ import { tool } from "../toolkit";
 import type { WaitTracker } from "../waiting";
 import { describeBrowserError } from "@tiny-agents/sandbox/browser";
 import type { BrowserPage } from "./browser-page";
-import { ownerTakesOver, takeoverParameters } from "./owner-takeover";
+import { ownerTakesOver, takeoverDetails, takeoverParameters } from "./owner-takeover";
 
 export interface BrowserHandoffOptions {
   ownerWaits?: WaitTracker;
@@ -10,7 +10,6 @@ export interface BrowserHandoffOptions {
 }
 
 export function createBrowserHandoffTool(page: BrowserPage, options: BrowserHandoffOptions) {
-  const takeoverWaitMs = options.takeoverWaitMs ?? 15 * 60_000;
   return tool({
     name: "browser_handoff",
     label: "Asked you to take over the browser",
@@ -29,7 +28,8 @@ export function createBrowserHandoffTool(page: BrowserPage, options: BrowserHand
         thing: "browser",
         tracker: options.ownerWaits,
         target: () => page.targetOf(api),
-        wait: (target, reason) => page.sessions.requestTakeover(target, reason, takeoverWaitMs),
+        waitMs: options.takeoverWaitMs,
+        wait: (target, reason, ms) => page.sessions.requestTakeover(target, reason, ms),
         describe: describeBrowserError,
       });
       if ("result" in end) return end.result;
@@ -43,7 +43,7 @@ export function createBrowserHandoffTool(page: BrowserPage, options: BrowserHand
               text: `The owner handed the browser back on ${turn.session.url()}.${after}`,
             },
           ],
-          details: { takeover: { status: "released", reason }, url: turn.session.url() },
+          details: { ...takeoverDetails("released", reason), url: turn.session.url() },
         };
       });
     },

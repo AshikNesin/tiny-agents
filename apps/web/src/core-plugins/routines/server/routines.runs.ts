@@ -11,9 +11,9 @@ import { db, routineEvents, routineRuns, type RoutineRun } from "../../../server
 import {
   routineRunMachine,
   type RoutineRunStatus,
+  type RoutineTrigger,
   type SettledRoutineRunStatus,
 } from "../../../shared/machines/routine-run";
-import type { RoutineTrigger } from "../contract";
 import { isNothingNew, NOTHING_NEW } from "../../../shared/checkin";
 
 const KEEP_RUNS_PER_ROUTINE = 50;

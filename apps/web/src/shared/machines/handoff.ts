@@ -19,6 +19,10 @@ export const handoffMachine = defineMachine({
 
 export type HandoffStatus = (typeof handoffMachine.states)[number];
 
+export function asksOwner(handoff: { status: HandoffStatus; dismissed: boolean }): boolean {
+  return handoff.status === "needs_user" && !handoff.dismissed;
+}
+
 export const OPEN_HANDOFF_STATES: readonly HandoffStatus[] = ["starting", "running", "needs_user"];
 
 export const handoffStatusLabels: StatusLabels<HandoffStatus> = {

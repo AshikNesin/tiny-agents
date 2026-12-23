@@ -4,6 +4,7 @@ import type {
   WorkerReport,
 } from "../../../shared/api/handoff-result";
 import { errorText } from "@tiny-agents/std";
+import { oneLine } from "@tiny-agents/t3code";
 
 export const RUN_DEADLINE_MS = 6 * 60 * 60_000;
 export const RUN_DEADLINE_TEXT = "6h";
@@ -25,10 +26,6 @@ export type Verdict =
       reason: string | null;
       verification: HandoffVerification | null;
     };
-
-function oneLine(text: string): string {
-  return text.replaceAll(/\s*\n\s*/g, " ").trim();
-}
 
 function reasonOf(error: unknown): string {
   const text = oneLine(errorText(error));

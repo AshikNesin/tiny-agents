@@ -1,27 +1,27 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
-import { definePlugin } from "../../../../packages/plugin/src/index";
+import { definePlugin } from "../../../packages/plugin/src/index";
 import {
   misconfiguredMachine,
   settingsPlace,
   type SandboxPlace,
-} from "../../../../packages/sandbox/src/index";
+} from "../../../packages/sandbox/src/index";
 import {
   sandboxConfigured,
   sandboxConnection,
   sandboxSetupHint,
   prepareSandboxPlaces,
   sandboxPlaceId,
-} from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
-import type { AppPlugin } from "../../../../apps/web/src/server/plugins";
-import { SandboxPlaces } from "../../../../apps/web/src/server/api/sandbox/sandbox-place";
-import { sandboxPlaces } from "../../../../apps/web/src/server/api/sandbox/sandbox-places";
-import { appEnv } from "../../../../apps/web/src/server/env";
+} from "../../../apps/web/src/server/api/sandbox/sandbox-host";
+import type { AppPlugin } from "../../../apps/web/src/server/plugins";
+import { SandboxPlaces } from "../../../apps/web/src/server/api/sandbox/sandbox-place";
+import { sandboxPlaces } from "../../../apps/web/src/server/api/sandbox/sandbox-places";
+import { appEnv } from "../../../apps/web/src/server/env";
 import {
   savePlaceSetting,
   checkPlaceSettings,
-} from "../../../../apps/web/src/server/api/options/place-settings";
-import { db, kv } from "../../../../apps/web/src/server/db";
+} from "../../../apps/web/src/server/api/options/place-settings";
+import { db, kv } from "../../../apps/web/src/server/db";
 
 const placePlugin = (pluginId: string, placeId: string): AppPlugin =>
   definePlugin({

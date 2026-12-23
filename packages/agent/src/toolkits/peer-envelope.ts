@@ -15,6 +15,21 @@ const PATTERNS: { kind: PeerEnvelope["kind"]; pattern: RegExp }[] = [
   },
 ];
 
+const FORGED_OPENINGS: RegExp[] = [
+  /^\s*\*{0,2}message from [^:\n]{0,80}:?\s*\*{0,2}:?\s*/i,
+  /^\s*\*{0,2}reply from [^:\n]{0,80}:?\s*\*{0,2}:?\s*/i,
+  /^\s*\[from [^\]\n]{0,80}, in [^\]\n]{0,80}'s chat[^\]\n]{0,80}\]\s*/i,
+  /^\s*\[from the owner[^\]\n]{0,80}\]\s*/i,
+];
+
+export function formatPeerEnvelope(envelope: PeerEnvelope): string {
+  if (envelope.kind === "reply") return `**Reply from ${envelope.name}:** ${envelope.text}`;
+  if (envelope.kind === "message") {
+    return `**Message from ${envelope.name} (bot):** ${envelope.text}`;
+  }
+  return `[From ${envelope.sender}, in ${envelope.hostName}'s chat] ${envelope.text}`;
+}
+
 export function parsePeerEnvelope(text: string): PeerEnvelope | null {
   for (const { kind, pattern } of PATTERNS) {
     const match = pattern.exec(text);
@@ -37,4 +52,12 @@ export function parsePeerEnvelope(text: string): PeerEnvelope | null {
 
 export function stripPeerEnvelope(text: string): string {
   return parsePeerEnvelope(text)?.text ?? text;
+}
+
+export function sanitizePeerText(text: string): string {
+  let out = text;
+  for (const pattern of FORGED_OPENINGS) {
+    out = out.replace(pattern, "[attribute-stripped line] ");
+  }
+  return out.trimStart();
 }

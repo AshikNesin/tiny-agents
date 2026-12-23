@@ -13,8 +13,10 @@ const ROOTS = [
   "packages/cli",
   "packages/computer-sdk",
   "packages/live-view",
+  "packages/plugin",
   "packages/sandbox",
   "packages/std",
+  "packages/t3code",
 ];
 const SKIP = /(^|\/)(vendor|dist|node_modules)\/|\.test\.tsx?$|\.d\.ts$/;
 const MIN_LENGTH = 90;

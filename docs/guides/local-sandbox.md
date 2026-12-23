@@ -145,7 +145,7 @@ Docker reads the mounts when it creates the container, so run
 - `docker/sandbox/Dockerfile` installs what the app would install on the VM
   on first use (the lists in `packages/browser-sdk/src/sandbox/vm-setup.ts` and `packages/computer-sdk/src/vm-setup.ts`)
   and leaves the same markers, so the first bot call doesn't wait on apt.
-  `tests/server/app/agent/local-sandbox.test.ts` fails when the lists drift.
+  `tests/server/sandbox/local-sandbox.test.ts` fails when the lists drift.
 - `docker/sandbox/compose.yml` publishes SSH on **127.0.0.1 only**;
   nothing off this machine can reach it. sshd accepts only `exedev` with the generated key.
 - The `home` volume keeps `/home/exedev` (bots' files, browser profiles,

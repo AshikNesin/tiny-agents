@@ -1,5 +1,5 @@
 import type { Context } from "@earendil-works/chord/context";
-import type { JsonObject, ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
+import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { oneLine } from "@tiny-agents/std";
 import { Type } from "typebox";
 import { refuseUnattended, unattendedOnce, type WaitTracker } from "../waiting";
@@ -13,12 +13,36 @@ export const takeoverParameters = Type.Object({
   }),
 });
 
+const TAKEOVER_WAIT_MS = 15 * 60_000;
+
+export type ChatTakeover = {
+  status: "pending" | "released" | "expired";
+  reason: string;
+};
+
+export function takeoverDetails(
+  status: ChatTakeover["status"],
+  reason: string,
+): { takeover: ChatTakeover } {
+  return { takeover: { status, reason } };
+}
+
+export function takeoverOf(details: unknown): ChatTakeover | undefined {
+  const own = details && typeof details === "object" ? (details as Record<string, unknown>) : {};
+  const takeover = own.takeover as Record<string, unknown> | undefined;
+  if (!takeover || typeof takeover !== "object") return undefined;
+  const status = takeover.status;
+  if (status !== "pending" && status !== "released" && status !== "expired") return undefined;
+  return { status, reason: typeof takeover.reason === "string" ? takeover.reason : "" };
+}
+
 export interface OwnerTakeover<Target> {
   tool: string;
   thing: "browser" | "computer";
   tracker: WaitTracker | undefined;
   target(): Promise<Target>;
-  wait(target: Target, reason: string): Promise<"released" | "timeout">;
+  waitMs: number | undefined;
+  wait(target: Target, reason: string, ms: number): Promise<"released" | "timeout">;
   describe(error: unknown): string;
 }
 
@@ -47,11 +71,11 @@ export async function ownerTakesOver<Target>(
   const task = Number(api.taskId);
   const target = await takeover.target();
   const reason = oneLine(asked);
-  await api.details({ takeover: { status: "pending", reason } } as JsonObject, context);
+  await api.details(takeoverDetails("pending", reason), context);
   tracker?.add(conversation, task, { tool, preview: reason });
   let outcome: "released" | "timeout";
   try {
-    outcome = await takeover.wait(target, reason);
+    outcome = await takeover.wait(target, reason, takeover.waitMs ?? TAKEOVER_WAIT_MS);
   } catch (error) {
     return { result: fail(takeover.describe(error)) };
   } finally {
@@ -67,7 +91,7 @@ export async function ownerTakesOver<Target>(
         },
       ],
       isError: true,
-      details: { takeover: { status: "expired", reason } },
+      details: takeoverDetails("expired", reason),
     },
   };
 }

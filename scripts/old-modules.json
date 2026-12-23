@@ -82,6 +82,11 @@
       "step": "3.4"
     },
     {
+      "path": "packages/agent/src/toolkits/peer-text.ts",
+      "replacedBy": "packages/agent/src/toolkits/peer-envelope.ts",
+      "note": "the forged-opening guard sits beside the envelope format it guards: formatPeerEnvelope, parsePeerEnvelope and sanitizePeerText share one module"
+    },
+    {
       "path": "packages/agent/src/toolkits/browser-sessions.ts",
       "replacedBy": "packages/sandbox/src/live-sessions.ts",
       "note": "the browser session manager: a thin LiveSessions instance in packages/sandbox/src/browser-sessions.ts (ADR 0050)",

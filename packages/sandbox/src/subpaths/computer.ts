@@ -2,7 +2,6 @@ export {
   closeAllComputerSessions,
   createComputerSessions,
   OwnerDrivingError,
-  takeoverOf,
   type ComputerSessions,
   type ComputerSessionsOptions,
   type LiveComputer,

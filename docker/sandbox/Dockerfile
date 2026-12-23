@@ -6,7 +6,7 @@
 # The app installs what it needs on first use (`packages/browser-sdk/src/sandbox/vm-setup.ts`,
 # `packages/computer-sdk/src/vm-setup.ts`); this image installs it ahead of time and leaves
 # the same markers, so the first bot call doesn't wait on apt. The package
-# lists mirror those files; tests/server/app/agent/local-sandbox.test.ts
+# lists mirror those files; tests/server/sandbox/local-sandbox.test.ts
 # keeps them in step.
 #
 # It builds for the host's architecture, so Apple Silicon runs it natively

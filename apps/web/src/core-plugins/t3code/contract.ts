@@ -48,10 +48,6 @@ export interface CodeHandoffData {
 
 export type CodeHandoff = Jsonified<CodeHandoffData>;
 
-export function asksOwner(handoff: Pick<CodeHandoffData, "status" | "dismissed">): boolean {
-  return handoff.status === "needs_user" && !handoff.dismissed;
-}
-
 export type T3CodeProblem = "not_set_up" | "no_orchestrator" | "sign_in" | "unreachable";
 
 export interface T3CodeStatusData {

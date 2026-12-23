@@ -57,20 +57,6 @@ export interface ComputerSessions {
 const OWNER_DRIVING =
   "The owner is driving the computer, so screenshots are paused. Wait for them to hand it back, or continue without the computer.";
 
-export interface ChatTakeover {
-  status: "pending" | "released" | "expired";
-  reason: string;
-}
-
-export function takeoverOf(details: unknown): ChatTakeover | undefined {
-  const own = details && typeof details === "object" ? (details as Record<string, unknown>) : {};
-  const takeover = own.takeover as Record<string, unknown> | undefined;
-  if (!takeover || typeof takeover !== "object") return undefined;
-  const status = takeover.status;
-  if (status !== "pending" && status !== "released" && status !== "expired") return undefined;
-  return { status, reason: typeof takeover.reason === "string" ? takeover.reason : "" };
-}
-
 const managers = new Set<ComputerSessions>();
 
 export function createComputerSessions(options: ComputerSessionsOptions): ComputerSessions {

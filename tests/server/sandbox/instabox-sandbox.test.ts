@@ -9,25 +9,25 @@ import {
   type InstaboxApi,
   type InstaboxMachineInfo,
   type InstaboxState,
-} from "../../../../packages/sandbox-sdk/src/subpaths/instabox";
-import { createMemoryHostKeyStore } from "../../../../packages/sandbox-sdk/src/ssh/connection";
-import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
-import { createSandboxConnection } from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+} from "../../../packages/sandbox-sdk/src/subpaths/instabox";
+import { createMemoryHostKeyStore } from "../../../packages/sandbox-sdk/src/ssh/connection";
+import { sshMachine } from "../../../packages/sandbox-sdk/src/ssh/machine";
+import { createSandboxConnection } from "../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
 import {
   startFakeSandboxServer,
   type ExecHandler,
-} from "../../../../packages/sandbox/src/testing-ssh-server";
+} from "../../../packages/sandbox/src/testing-ssh-server";
 import {
   placeSettingViews,
   savePlaceSetting,
-} from "../../../../apps/web/src/server/api/options/place-settings";
-import { appEnv } from "../../../../apps/web/src/server/env";
+} from "../../../apps/web/src/server/api/options/place-settings";
+import { appEnv } from "../../../apps/web/src/server/env";
 import {
   sandboxConfigured,
   sandboxConnection,
   sandboxPublicKey,
-} from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
-import { db, kv } from "../../../../apps/web/src/server/db";
+} from "../../../apps/web/src/server/api/sandbox/sandbox-host";
+import { db, kv } from "../../../apps/web/src/server/db";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
