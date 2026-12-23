@@ -8,7 +8,7 @@ import React from "react";
 import { render as renderBare, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Star } from "lucide-react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { defineWebPlugin } from "@tiny-agents/plugin/web";
 import { ToolRow } from "@/components/chat-message/ToolRow";
@@ -19,8 +19,8 @@ import { NO_TOOL_LABELS } from "@/lib/tool-call-text";
 import { ownerPluginChanges } from "@/lib/owner-plugin-diff";
 import { loadOwnerWebPlugins, type ImportPage } from "@/lib/owner-web-plugins";
 import { useLiveOwnerWebPlugins, useOwnerWebPlugins } from "@/lib/use-owner-web-plugins";
-import { OwnerPluginPage } from "@/App";
-import { libraryNav } from "@/components/shell/nav";
+import { OwnerPages } from "@/App";
+import { libraryNav, primaryNav } from "@/components/shell/nav";
 import { MessageActions, Nav, Pages } from "@/lib/web-slots";
 import { MessageMeta } from "@/components/chat-message/message-chrome";
 import { ownerWebPlugins, setOwnerWebPlugins, webGifts } from "@/plugins";
@@ -301,8 +301,10 @@ describe("an owner plugin's page half", () => {
             .join(", ")}
         </nav>
         <Routes>
-          <Route path="/" element={<p>Home</p>} />
-          <Route path="*" element={<OwnerPluginPage />} />
+          <Route element={<OwnerPages />}>
+            <Route path="/" element={<p>Home</p>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
         </Routes>
       </MemoryRouter>
     );
@@ -373,5 +375,47 @@ describe("an owner plugin's page half", () => {
       "BotSections",
       "PageLayout",
     ]);
+  });
+
+  const shell = (at: string) =>
+    render(
+      <MemoryRouter initialEntries={[at]}>
+        <Routes>
+          <Route element={<OwnerPages />}>
+            <Route path="/tasks" element={<p>Built-in home</p>} />
+            <Route path="/chats/:botId" element={<p>Built-in chat</p>} />
+            <Route path="/settings/*" element={<p>Built-in settings</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  const takeover = defineWebPlugin({
+    id: "reading",
+    give: [
+      Nav.give({ group: "primary", label: "My home", icon: Star, to: "/tasks" }),
+      Pages.give({ paths: ["/tasks", "/settings/*"], page: () => <p>My own home</p> }),
+    ],
+  });
+
+  it("puts a plugin's page in place of a built-in page at the same address, and leaves the others", () => {
+    setOwnerWebPlugins([takeover]);
+    shell("/tasks");
+    expect(screen.getByText("My own home")).toBeTruthy();
+    expect(screen.queryByText("Built-in home")).toBeNull();
+    shell("/chats/b1");
+    expect(screen.getByText("Built-in chat")).toBeTruthy();
+  });
+
+  it("never replaces Settings, where the owner switches a plugin off", () => {
+    setOwnerWebPlugins([takeover]);
+    shell("/settings/plugins");
+    expect(screen.getByText("Built-in settings")).toBeTruthy();
+    expect(screen.queryByText("My own home")).toBeNull();
+  });
+
+  it("puts a plugin's link in place of the built-in link to the same address", () => {
+    expect(primaryNav([]).map((item) => item.label)).toEqual(["Home"]);
+    expect(primaryNav([takeover]).map((item) => item.label)).toEqual(["My home"]);
   });
 });

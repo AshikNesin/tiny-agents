@@ -103,12 +103,16 @@ export function pluginRoutes(list: readonly WebPlugin[] = builtInWebPlugins()): 
   );
 }
 
-export function OwnerPluginPage() {
+const isSettings = (pathname: string) =>
+  pathname === "/settings" || pathname.startsWith("/settings/");
+
+export function OwnerPages() {
   const { pathname } = useLocation();
-  const found = webGifts(Pages, useOwnerWebPlugins()).find(({ paths }) =>
-    paths.some((path) => matchPath(path, pathname)),
-  );
-  return found ? <found.page /> : <Navigate to="/" replace />;
+  const owned = useOwnerWebPlugins();
+  const found = isSettings(pathname)
+    ? undefined
+    : webGifts(Pages, owned).find(({ paths }) => paths.some((path) => matchPath(path, pathname)));
+  return found ? <found.page /> : <Outlet />;
 }
 
 export const appRoutes: RouteObject[] = [
@@ -132,28 +136,33 @@ export const appRoutes: RouteObject[] = [
               {
                 element: <AppShell />,
                 children: [
-                  { path: "/", element: <HomeRedirect /> },
-                  { path: "/chats", element: <ChatWorkspace /> },
-                  { path: "/chats/:botId", element: <ChatWorkspace /> },
-                  { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },
-                  { path: "/terminal", element: <TerminalPage /> },
                   {
-                    path: "/routines",
-                    element: <Navigate to={SCHEDULED_PATH} replace />,
+                    element: <OwnerPages />,
+                    children: [
+                      { path: "/", element: <HomeRedirect /> },
+                      { path: "/chats", element: <ChatWorkspace /> },
+                      { path: "/chats/:botId", element: <ChatWorkspace /> },
+                      { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },
+                      { path: "/terminal", element: <TerminalPage /> },
+                      {
+                        path: "/routines",
+                        element: <Navigate to={SCHEDULED_PATH} replace />,
+                      },
+                      { path: "/traces", element: <Navigate to="/tasks" replace /> },
+                      { path: "/traces/:id", element: <Navigate to="/tasks" replace /> },
+                      ...pluginRoutes(),
+                      { path: "/vault", element: <VaultPage /> },
+                      { path: "/vault/new/:kind", element: <VaultPage /> },
+                      { path: "/vault/items/:handle", element: <VaultPage /> },
+                      { path: "/vault/requests/:taskId", element: <VaultPage /> },
+                      { path: "/storage", element: <Storage /> },
+                      { path: "/jobs", element: <Jobs /> },
+                      { path: "/jobs/:jobId", element: <JobDetail /> },
+                      { path: "/jobs/:queueName/:jobId", element: <JobDetail /> },
+                      { path: "/settings/*", element: <SettingsPage /> },
+                      { path: "*", element: <Navigate to="/" replace /> },
+                    ],
                   },
-                  { path: "/traces", element: <Navigate to="/tasks" replace /> },
-                  { path: "/traces/:id", element: <Navigate to="/tasks" replace /> },
-                  ...pluginRoutes(),
-                  { path: "/vault", element: <VaultPage /> },
-                  { path: "/vault/new/:kind", element: <VaultPage /> },
-                  { path: "/vault/items/:handle", element: <VaultPage /> },
-                  { path: "/vault/requests/:taskId", element: <VaultPage /> },
-                  { path: "/storage", element: <Storage /> },
-                  { path: "/jobs", element: <Jobs /> },
-                  { path: "/jobs/:jobId", element: <JobDetail /> },
-                  { path: "/jobs/:queueName/:jobId", element: <JobDetail /> },
-                  { path: "/settings/*", element: <SettingsPage /> },
-                  { path: "*", element: <OwnerPluginPage /> },
                 ],
               },
             ],

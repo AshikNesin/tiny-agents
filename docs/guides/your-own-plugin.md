@@ -169,6 +169,23 @@ ComposerActions.give({
 [ADR 0131](../adr/0131-plugins-plug-into-the-chat-and-a-bots-settings.md) has
 the reasons.
 
+## Replacing something built in
+
+A page you give at an address the app already has takes that page's place.
+Give a page for `/tasks` and your page is the home screen; give one for
+`/chats` and it is the chat list. A link you give to an address that already
+has a link in the same group replaces that link, so the sidebar shows yours.
+
+```tsx
+Pages.give({ paths: ["/tasks"], page: MyHome });
+Nav.give({ group: "primary", label: "My home", icon: Wave, to: "/tasks" });
+```
+
+Switch the plugin off and the built-in page is back. Addresses under
+`/settings` cannot be replaced, so you can always reach Settings, Plugins to
+do that. [ADR 0132](../adr/0132-an-owner-page-takes-the-place-of-a-built-in-one.md)
+has the reasons.
+
 ## Have a bot write it
 
 Ask a bot in your own chat, for example "write a plugin that lists my
