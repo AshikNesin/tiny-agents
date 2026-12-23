@@ -61,20 +61,6 @@ jobs:
           # wrapper (.vite-hooks/_/h) exits early when VITE_GIT_HOOKS=0.
           VITE_GIT_HOOKS: "0"
 
-      # The step above opens no pull request when only the Android app has notes
-      # waiting (mobile/.changeset/). This one opens the same pull request for them.
-      - name: Create Release Pull Request for the Android app alone
-        if: steps.changesets.outputs.hasChangesets == 'false'
-        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
-        with:
-          cwd: mobile
-          title: "chore: version packages"
-          commit: "chore: version packages"
-          version: pnpm --dir .. changeset:version
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VITE_GIT_HOOKS: "0"
-
       - name: Create git tag
         if: steps.changesets.outputs.hasChangesets == 'false'
         run: |
@@ -119,3 +105,18 @@ jobs:
           fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The first changesets step opens no pull request when only the Android app has
+      # notes waiting (mobile/.changeset/). This one opens the same pull request for them.
+      # It stays last: it leaves the checkout on the release branch, off main.
+      - name: Create Release Pull Request for the Android app alone
+        if: steps.changesets.outputs.hasChangesets == 'false'
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        with:
+          cwd: mobile
+          title: "chore: version packages"
+          commit: "chore: version packages"
+          version: pnpm --dir .. changeset:version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_GIT_HOOKS: "0"

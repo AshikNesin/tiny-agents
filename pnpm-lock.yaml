@@ -152,6 +152,9 @@ importers:
       '@changesets/cli':
         specifier: ^3.0.3
         version: 3.0.3
+      '@changesets/read':
+        specifier: ^1.0.1
+        version: 1.0.1
       '@codemirror/autocomplete':
         specifier: 6.20.4
         version: 6.20.4

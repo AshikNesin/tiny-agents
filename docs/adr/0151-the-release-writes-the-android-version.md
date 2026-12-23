@@ -16,8 +16,10 @@ and "Merges with main" failed for that more than for any other reason.
 **An Android pull request adds one note file in `mobile/.changeset/`.** It is a
 changeset, as on the web side, for the one package there, `groot-mobile`. A
 change that leaves the app as it was adds an empty one (`---` twice).
-`pnpm check:merge-main` fails without a note, and on a note the release could
-not read, because one bad note would stop the web release too.
+`pnpm check:merge-main` fails without a note. It reads the whole folder with
+`@changesets/read`, the reader `changeset version` uses, and fails when that
+throws or a note names another package, because one bad note would stop the web
+release too. A note in a subfolder, which that reader skips, fails as well.
 
 **The "chore: version packages" pull request writes the numbers.** Its command,
 `scripts/version-packages.mjs`, runs `changeset version` for the web and then in
@@ -26,9 +28,18 @@ The branch is rebuilt from main on every push, so the next code always follows
 the one main has. Merging it changes `version.properties` on main, which
 publishes as before.
 
+**`VERSION_CODE` still only goes up.** `pnpm check:merge-main` looks at the
+version file as it would be after the merge. It fails when the code is missing
+or below main's, which a revert of a release causes, and when the version or
+code differs from main's on a branch that uses up no note. The same code as
+main's passes, so two Android branches never compete for a number. To release
+by hand, run `pnpm changeset:version` on a branch from main (the web changelog
+needs `GITHUB_TOKEN`): it uses up the waiting notes, so the gate passes it.
+
 **`release.yml` opens that pull request for Android notes alone too.** The
 changesets action looks for notes in one folder, so a second step looks in
-`mobile/`. Both steps write the same branch.
+`mobile/`. Both steps write the same branch. The second runs last, after the
+web tag, because it leaves the checkout on the release branch.
 
 ## Alternatives that lost
 
@@ -46,4 +57,6 @@ changesets action looks for notes in one folder, so a second step looks in
 
 - A merged Android change waits for the release pull request before it reaches
   phones. For an urgent fix, merge that pull request straight after.
+- A revert of the release pull request keeps main's version lines. The notes it
+  brings back make the next release, with a higher code.
 - Several Android changes ship as one version and one changelog entry each.
