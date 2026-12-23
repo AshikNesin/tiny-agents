@@ -10,7 +10,7 @@ import {
   createComputerSessions,
   type ComputerSessions,
 } from "../../../packages/agent/src/toolkits/computer";
-import { fakeComputer, type FakeComputer } from "../app/agent/computer-fakes";
+import { fakeComputer, type FakeComputer } from "../computer-sdk/computer-fakes";
 
 const token = await authToken("computer-test@example.com");
 

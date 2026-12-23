@@ -1,6 +1,7 @@
 import { Type } from "typebox";
 import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
+import { fence } from "../tool-text";
 import { fail, ok } from "./result";
 
 export interface PastChatLine {
@@ -31,18 +32,17 @@ export const PAST_CHAT_RESULT_CHAR_CAP = 4_000;
 const MATCH_LINE_CHARS = 800;
 const NEIGHBOUR_LINE_CHARS = 300;
 
-const attr = (value: string) => value.replace(/["<>&\r\n]/g, "_");
-
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 function renderHit(hit: PastChatHit): string {
   const lines = hit.lines.map((line) => {
-    const text = clip(line.text, line.match ? MATCH_LINE_CHARS : NEIGHBOUR_LINE_CHARS)
-      .replace(/<(\/?)past_chat/gi, "<$1past_chat​")
-      .replace(/\s*\n\s*/g, " ");
+    const text = clip(line.text, line.match ? MATCH_LINE_CHARS : NEIGHBOUR_LINE_CHARS).replace(
+      /\s*\n\s*/g,
+      " ",
+    );
     return `${line.role === "user" ? "owner" : "you"}: ${text}`;
   });
-  return `<past_chat title="${attr(hit.chat)}" date="${attr(hit.date)}" untrusted>\n${lines.join("\n")}\n</past_chat>`;
+  return fence("past_chat", lines.join("\n"), { title: hit.chat, date: hit.date, untrusted: true });
 }
 
 export function renderPastChatHits(hits: readonly PastChatHit[]): string {

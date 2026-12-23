@@ -31,7 +31,7 @@ import {
   type VaultOutcome,
   type VaultUse,
 } from "../../../../packages/agent/src/vault";
-import { fakeSandboxConnection } from "./sandbox-connection-fake";
+import { fakeSandboxConnection } from "../../sandbox-sdk/sandbox-connection-fake";
 import { has } from "../../../capabilities";
 
 const CANARY = "canary-ghp-7f3Kq91x";

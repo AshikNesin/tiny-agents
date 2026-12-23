@@ -10,13 +10,13 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { GrootUIProvider } from "@groot/ui";
 import { AssistantsSettings } from "../../../apps/web/src/core-plugins/assistants/web/AssistantsSettings";
-import { BrowserSettings } from "@/components/BrowserSettings";
-import { FeatureSettings } from "@/components/FeatureSettings";
+import { BrowserSettings } from "@/pages/settings/BrowserSettings";
+import { FeatureSettings } from "@/pages/settings/FeatureSettings";
 import { ObservabilitySettings } from "../../../apps/web/src/core-plugins/observability/web/ObservabilitySettings";
 import { OptionFields } from "@/components/OptionFields";
-import { PeopleSettings } from "@/components/PeopleSettings";
-import { SandboxSettings } from "@/components/SandboxSettings";
-import { UpdatesSettings } from "@/components/UpdatesSettings";
+import { PeopleSettings } from "@/pages/settings/PeopleSettings";
+import { SandboxSettings } from "@/pages/settings/SandboxSettings";
+import { UpdatesSettings } from "@/pages/settings/UpdatesSettings";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 

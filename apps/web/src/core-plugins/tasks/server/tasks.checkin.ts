@@ -2,6 +2,7 @@ import { clip } from "@tiny-agents/std";
 import { eq, isNotNull } from "drizzle-orm";
 import { createNamespaceKv } from "@groot/core/kv";
 import { logger } from "@groot/core/logger";
+import { notificationService } from "@groot/core/notification/notification.service";
 import { registerJobHandler } from "@groot/jobs/server/worker";
 import { scheduleJob } from "@groot/jobs/server/queue";
 import type { ChatMessage } from "@tiny-agents/agent";
@@ -25,7 +26,6 @@ import {
 import { startsItsWork, type Autonomy } from "../../../shared/autonomy";
 import { briefOf } from "../../../shared/brief";
 import { conversationRef } from "../../../server/api/bots/bots.conversation";
-import { notifyMorningBrief } from "../../../server/api/notifications/notifications.wiring";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";
 import {
   dismissTask,
@@ -38,6 +38,7 @@ import {
   suggestionsSince,
   type TaskRow,
 } from "./tasks.service";
+import { morningBrief } from "./tasks.notifications";
 import { viewTasks } from "./tasks.view";
 import type { TasksHost } from "./tasks.host";
 import { tickWatches } from "./tasks.watch";
@@ -286,7 +287,8 @@ export async function tickMorning(
   host: TasksHost,
   now: Date = new Date(),
   timeZone: string = ownerTimeZone(),
-  notify: (text: string, day: string) => void = notifyMorningBrief,
+  notify: (text: string, day: string) => void = (text, day) =>
+    notificationService.notify(morningBrief(text, day)),
 ): Promise<string | undefined> {
   if (latestSlot(now, timeZone) === null) return undefined;
   const dayStart = startOfLocalDay(now, timeZone);

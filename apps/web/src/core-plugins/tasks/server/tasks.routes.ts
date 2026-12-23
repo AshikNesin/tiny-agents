@@ -2,7 +2,7 @@ import { Boom } from "@groot/core/errors";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import { reply, routes } from "../../../server/api/routes";
 import { answerQuestionsSchema, chatHistorySchema } from "../../../server/api/bots/bots.schema";
-import { openSse } from "../../../server/api/bots/bots.sse";
+import { openSse } from "../../../server/api/streams/streams.sse";
 import { getAgentRuntime } from "../../../server/api/bots/bots.runtime";
 import * as taskService from "./tasks.service";
 import {

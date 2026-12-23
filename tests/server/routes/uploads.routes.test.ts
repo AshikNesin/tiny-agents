@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { bots, db, uploads } from "../../../apps/web/src/server/db";
-import { endAllSse } from "../../../apps/web/src/server/api/bots/bots.sse";
+import { endAllSse } from "../../../apps/web/src/server/api/streams/streams.sse";
 import { storageService } from "@groot/core/storage";
 import {
   extractionIdle,

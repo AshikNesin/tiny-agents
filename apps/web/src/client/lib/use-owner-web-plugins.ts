@@ -1,7 +1,13 @@
-import { useRef, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { WebPlugin } from "@tiny-agents/plugin/web";
-import { ownerWebPlugins, setOwnerWebPlugins, watchOwnerWebPlugins } from "../plugins";
+import type { Slot, WebPlugin } from "@tiny-agents/plugin/web";
+import {
+  ownerWebPlugins,
+  setOwnerWebPlugins,
+  watchOwnerWebPlugins,
+  webGifts,
+  webPlugins,
+} from "../plugins";
 import { ownerPluginsApi } from "./owner-plugins-api";
 import { loadOwnerWebPlugins, type ImportPage } from "./owner-web-plugins";
 
@@ -9,6 +15,11 @@ const POLL_MS = 5_000;
 
 export function useOwnerWebPlugins(): readonly WebPlugin[] {
   return useSyncExternalStore(watchOwnerWebPlugins, ownerWebPlugins);
+}
+
+export function useSlot<Value>(slot: Slot<Value>): Value[] {
+  const owned = useOwnerWebPlugins();
+  return useMemo(() => webGifts(slot, webPlugins(owned)), [slot, owned]);
 }
 
 export function useLiveOwnerWebPlugins(owner: boolean, load?: ImportPage): void {

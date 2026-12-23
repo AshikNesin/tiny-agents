@@ -9,7 +9,7 @@ import React from "react";
 import { render as renderBare, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { FeatureSettings } from "@/components/FeatureSettings";
+import { FeatureSettings } from "@/pages/settings/FeatureSettings";
 import { fakeApi } from "../fakes/api";
 import {
   type CoreField,

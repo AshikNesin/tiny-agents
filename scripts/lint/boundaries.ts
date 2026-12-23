@@ -681,7 +681,13 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     kind: "plugin",
     scope: "tests/client/**",
     rule: "repo/no-first-party-mock",
-    options: { allow: ["@/lib/sse", "@/lib/xterm", "@/lib/terminal-ws"] },
+    options: {
+      allow: [
+        "@/lib/sse",
+        "../../../apps/web/src/core-plugins/terminal/web/xterm",
+        "@/lib/terminal-ws",
+      ],
+    },
     enabled: true,
   },
 ];

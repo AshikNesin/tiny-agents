@@ -7,11 +7,12 @@ import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/contr
 import { Boom } from "@groot/core/errors";
 import { getAgentRuntime } from "./bots.runtime";
 import { getConnectionManager } from "../../../core-plugins/connections/server/public";
+import { listBots } from "./bots.list";
 import * as botsService from "./bots.service";
 import * as toolPermissions from "./tool-permissions";
 import * as chatsService from "./chats.service";
 import * as pastChats from "./chats.history";
-import { openSse } from "./bots.sse";
+import { openSse } from "../streams/streams.sse";
 import { followBotChat } from "./bots.stream";
 import {
   countsAsWatching,
@@ -118,7 +119,7 @@ router.on(E.create, "signedIn", async (c) => {
 });
 
 router.on(E.list, async (c) => {
-  return reply(c, await botsService.listBots(undefined, c.get("viewer")));
+  return reply(c, await listBots(getAgentRuntime(), c.get("viewer")));
 });
 
 router.on(E.get, async (c) => {
@@ -154,7 +155,7 @@ router.on(E.send, "signedIn", async (c) => {
   const payload = await parseBody(c, sendMessageSchema);
   const viewer = c.get("viewer");
   await requireAttachable(viewer, payload.attachments ?? []);
-  await chatsService.sendMessage(id, payload, undefined, viewer);
+  await chatsService.sendMessage(id, payload, viewer);
   return reply(c, { submitted: true });
 });
 

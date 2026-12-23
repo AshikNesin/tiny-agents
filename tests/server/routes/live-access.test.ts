@@ -14,7 +14,7 @@ import {
 } from "../../../apps/web/src/core-plugins/browser/server/browser.vnc";
 import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import { holdLiveAccess } from "../../../apps/web/src/server/api/people/live-access";
-import { openSse } from "../../../apps/web/src/server/api/bots/bots.sse";
+import { openSse } from "../../../apps/web/src/server/api/streams/streams.sse";
 import {
   createBrowserSessions,
   type BrowserSession,

@@ -17,7 +17,7 @@ import {
   type TerminalConnection,
   type TerminalConnectionState,
 } from "../../../client/lib/terminal-ws";
-import { createTerminal, type TerminalHandle, type TerminalSize } from "../../../client/lib/xterm";
+import { createTerminal, type TerminalHandle, type TerminalSize } from "./xterm";
 import { pasteShortcut, readClipboardText } from "../../../client/lib/clipboard";
 import { isMac } from "../../../client/lib/platform";
 

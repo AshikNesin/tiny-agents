@@ -10,7 +10,8 @@ import { Boom } from "@groot/core/errors";
 import { checkBaseUrl, guardedGet } from "./models.fetch";
 import type { DiscoverDTO } from "./models.schema";
 import type { DiscoveredModels } from "../../../shared/api/models";
-import { accountOrThrow, parseObject, storedKey } from "./models.records";
+import { parseObject } from "./models.config";
+import { accountOrThrow, storedKey } from "./models.records";
 import { canonicalEndpoint, outbound, refuseClaudeToken, type Endpoint } from "./models.endpoint";
 import type { Kind } from "./models.kinds";
 

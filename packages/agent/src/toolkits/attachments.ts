@@ -5,6 +5,7 @@ import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import { ambiguousAlternation } from "./attachments-regex";
 import { shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
+import { fence as fenceText } from "../tool-text";
 import { fail, ok } from "./result";
 import { errorText } from "@tiny-agents/std";
 
@@ -70,11 +71,12 @@ const READ_CHARS = 64_000;
 const MAX_HITS = 50;
 const SNIPPET = 160;
 
-const attr = (value: string) => value.replace(/["<>&\r\n]/g, "_");
-
 export function fence(summary: Pick<AttachmentSummary, "uploadId" | "name">, body: string): string {
-  const safe = body.replace(/<(\/?)attachment/gi, "<$1attachment​");
-  return `<attachment id="${attr(summary.uploadId)}" name="${attr(summary.name)}" untrusted>\n${safe}\n</attachment>`;
+  return fenceText("attachment", body, {
+    id: summary.uploadId,
+    name: summary.name,
+    untrusted: true,
+  });
 }
 
 const FENCED = /<attachment id="[^"]*" name="[^"]*" untrusted>\n[\s\S]*?\n<\/attachment>/g;

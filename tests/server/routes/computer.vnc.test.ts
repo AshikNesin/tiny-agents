@@ -13,7 +13,7 @@ import {
   createComputerSessions,
   type ComputerSessions,
 } from "../../../packages/agent/src/toolkits/computer";
-import { fakeComputer } from "../app/agent/computer-fakes";
+import { fakeComputer } from "../computer-sdk/computer-fakes";
 import { authToken } from "../fixtures";
 
 await authToken("ticket-owner-1@example.com", 1);

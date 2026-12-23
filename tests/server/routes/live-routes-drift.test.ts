@@ -20,7 +20,7 @@ import {
   createComputerSessions,
   type ComputerSessions,
 } from "../../../packages/agent/src/toolkits/computer";
-import { fakeComputer, type FakeComputer } from "../app/agent/computer-fakes";
+import { fakeComputer, type FakeComputer } from "../computer-sdk/computer-fakes";
 
 const OWNER_ID = 990_401;
 const token = await authToken("live-drift-owner@example.com", OWNER_ID);

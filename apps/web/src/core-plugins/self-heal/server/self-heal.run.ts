@@ -5,11 +5,6 @@ import { startOfLocalDay } from "../../../shared/checkin";
 import { fixIsActive, fixWaitsForOwner } from "../../../shared/machines/self-heal";
 import type { ProblemFixRow, ProblemRow } from "../../../server/db";
 import type { SideCaller } from "../../../server/api/bots/side-call";
-import {
-  selfHealBlocked,
-  selfHealFixed,
-  selfHealNeedsYou,
-} from "../../../server/api/notifications/notifications.events";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";
 import { isT3CodeDown, t3code } from "../../t3code/server/public";
 import { followRun } from "../../t3code/server/public";
@@ -18,6 +13,7 @@ import { fixBrief } from "./self-heal.brief";
 import type { Capture } from "./self-heal.capture";
 import { OWN_COMPONENT } from "./self-heal.catch";
 import { judge } from "./self-heal.judge";
+import { selfHealBlocked, selfHealFixed, selfHealNeedsYou } from "./self-heal.notifications";
 import { noteBuild, readStatus, selfHealSettings, updateStatus } from "./self-heal.settings";
 import {
   claimFix,

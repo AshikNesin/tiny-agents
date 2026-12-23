@@ -13,7 +13,7 @@ import { emptyOwnChromeState, type OwnChromeState } from "../core-plugins/own-ch
 import type { UpdateStatus } from "../shared/local-updates";
 import type { TurnBudget } from "./api/bots/bots.messaging";
 import type { BotChatEvent, PluginChange, RoutineHealth } from "./api/bots/bots.events";
-import type { SseStream } from "./api/bots/bots.sse";
+import type { SseStream } from "./api/streams/streams.sse";
 import type { SideCaller } from "./api/bots/side-call";
 import type { T3Code } from "@tiny-agents/t3code";
 import type { T3CodeHealth } from "../core-plugins/t3code/server/public";

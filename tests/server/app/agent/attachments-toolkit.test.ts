@@ -12,7 +12,7 @@ import {
   type AttachmentStore,
   type AttachmentSummary,
 } from "../../../../packages/agent/src/toolkits/attachments";
-import { fakeSandboxConnection } from "./sandbox-connection-fake";
+import { fakeSandboxConnection } from "../../sandbox-sdk/sandbox-connection-fake";
 
 const CONVERSATION = 42;
 

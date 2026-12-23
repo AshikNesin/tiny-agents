@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { createElement, type ReactNode, useRef, useState } from "react";
 import {
   Ban,
   Clock,
@@ -21,11 +21,12 @@ import { gatedCall } from "@tiny-agents/agent/wire";
 import { parseJson } from "@tiny-agents/std";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { viewOf } from "../../lib/tool-call-view";
-import { hasPluginToolCard, pluginToolCard } from "../../lib/tool-cards";
+import { usePluginToolCard } from "../../lib/tool-cards";
 import { codeArg } from "../../lib/tool-intent";
 import {
   approvalNote,
   durationText,
+  META_TOOLS,
   stepParts,
   type StepParts,
   type ToolLabelCatalog,
@@ -49,7 +50,12 @@ import {
   TraceTitle,
 } from "../ui/trace";
 import { AskedQuestions, QuestionCard } from "../QuestionCard";
-import { ApprovalCard, CredentialRequestCard, TakeoverCard, VaultApprovalCard } from "./tool-cards";
+import {
+  ApprovalCard,
+  CredentialRequestCard,
+  TakeoverCard,
+  VaultApprovalCard,
+} from "./decision-cards";
 
 const STATUS_ICONS = { clock: <Clock />, ban: <Ban /> };
 
@@ -72,15 +78,13 @@ const STEP_ICONS: [RegExp, ReactNode][] = [
   [/file|attachment|note|artifact|memory/, <FileText key="file" />],
 ];
 
-const GROUP_SKIP_TOOLS = new Set(["find_tools", "call_tool", "codemode"]);
-
 export function stepIcon(name: string): ReactNode {
   return STEP_ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? <Wrench />;
 }
 
 export function groupIcon(calls: readonly ChatToolCall[]): ReactNode {
   const effective = calls.map((call) => gatedCall(call).name);
-  const primary = effective.find((name) => !GROUP_SKIP_TOOLS.has(name)) ?? effective[0] ?? "";
+  const primary = effective.find((name) => !META_TOOLS.has(name)) ?? effective[0] ?? "";
   return stepIcon(primary);
 }
 
@@ -215,7 +219,8 @@ export function ToolRow({
   variant?: "card" | "inline";
 }) {
   const actions = useOwnerActions();
-  const view = viewOf(call, { readOnly: !actions, pluginCard: hasPluginToolCard(call) });
+  const pluginCard = usePluginToolCard()(call);
+  const view = viewOf(call, { readOnly: !actions, pluginCard: pluginCard !== undefined });
   const contentRef = useRef<HTMLDivElement | null>(null);
   const effective = gatedCall(call);
   const argEntries = Object.entries(effective.args).filter(([, value]) => value !== undefined);
@@ -339,7 +344,7 @@ export function ToolRow({
     case "artifact":
       return <ArtifactCard call={{ ...call, artifact: call.artifact! }} />;
     case "plugin":
-      return pluginToolCard(call);
+      return pluginCard ? createElement(pluginCard.card, { call }) : null;
   }
 
   const step = stepParts(call, labels);

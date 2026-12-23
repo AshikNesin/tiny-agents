@@ -8,7 +8,7 @@ import React from "react";
 import { render as renderBare, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { SandboxSettings } from "@/components/SandboxSettings";
+import { SandboxSettings } from "@/pages/settings/SandboxSettings";
 import { fakeApi } from "../fakes/api";
 import {
   type CoreField,

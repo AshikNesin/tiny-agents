@@ -15,7 +15,7 @@ import { resolveProviderSecret } from "../vault/vault.service";
 import { app } from "../../app-root";
 import { PROVIDER_SPECS } from "./models.kinds";
 
-const parseObject = (raw: string | null | undefined): Record<string, unknown> => {
+export const parseObject = (raw: string | null | undefined): Record<string, unknown> => {
   if (!raw) return {};
   try {
     return parseJson("A provider's stored options", raw, z.record(z.string(), z.unknown()));

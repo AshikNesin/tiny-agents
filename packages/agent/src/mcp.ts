@@ -7,6 +7,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Tool as McpTool } from "@modelcontextprotocol/sdk/types.js";
 import type { Capability } from "./capabilities";
+import { fence } from "./tool-text";
 import { errorText } from "@tiny-agents/std";
 
 export { auth as mcpAuth } from "@modelcontextprotocol/sdk/client/auth.js";
@@ -211,8 +212,9 @@ function truncateMiddle(text: string, maxChars: number): string {
 }
 
 function fenceMcpText(toolName: string, text: string): string {
-  const safe = truncateMiddle(text, MCP_OUTPUT_MAX_CHARS);
-  return `<untrusted_tool_output tool="${toolName}">\n${safe}\n</untrusted_tool_output>`;
+  return fence("untrusted_tool_output", truncateMiddle(text, MCP_OUTPUT_MAX_CHARS), {
+    tool: toolName,
+  });
 }
 
 function resultOf(toolName: string, result: McpCallResult): ToolExecutionResult {

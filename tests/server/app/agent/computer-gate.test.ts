@@ -25,7 +25,7 @@ import {
   type VaultItemMeta,
   type VaultUse,
 } from "../../../../packages/agent/src/vault";
-import { fakeComputer } from "./computer-fakes";
+import { fakeComputer } from "../../computer-sdk/computer-fakes";
 
 const CANARY = "canary-pw-77c1d0e2";
 

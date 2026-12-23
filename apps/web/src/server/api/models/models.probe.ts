@@ -13,7 +13,8 @@ import { db, providers } from "../../db";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import { checkResolvesPublic, guardedFetch } from "./models.fetch";
 import type { CreateAccountDTO, TestDTO } from "./models.schema";
-import { accountOrThrow, parseObject, storedKey } from "./models.records";
+import { parseObject } from "./models.config";
+import { accountOrThrow, storedKey } from "./models.records";
 import { canonicalEndpoint, outbound, refuseClaudeToken, settingsFor } from "./models.endpoint";
 
 const redacted = (result: TestResult, upstreamId?: string): TestResult =>

@@ -58,6 +58,7 @@ export interface PluginBotSection {
 export interface PluginSettingsCard {
   section: SettingsSectionId;
   card: ComponentType;
+  browserPlace?: string;
 }
 
 export const Nav = slot<PluginNavItem>("shell.nav");

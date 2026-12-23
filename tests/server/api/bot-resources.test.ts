@@ -43,7 +43,7 @@ import {
   type ComputerSessions,
 } from "../../../packages/agent/src/toolkits/computer";
 import type { AgentRuntime } from "../../../packages/agent/src/index";
-import { fakeComputer, type FakeComputer } from "../app/agent/computer-fakes";
+import { fakeComputer, type FakeComputer } from "../computer-sdk/computer-fakes";
 import { api, createTestApp } from "../helpers";
 import {
   authToken,

@@ -1,19 +1,12 @@
-import { createElement, type ReactNode } from "react";
 import { gatedCall } from "@tiny-agents/agent/wire";
-import { webGifts } from "../plugins";
 import type { ChatToolCall } from "./chat-types";
-import { ToolCards } from "./web-slots";
+import { useSlot } from "./use-owner-web-plugins";
+import { ToolCards, type PluginToolCard } from "./web-slots";
 
-const given = (call: ChatToolCall) => {
-  const { name } = gatedCall(call);
-  return webGifts(ToolCards).find((card) => card.tool === name);
-};
-
-export function hasPluginToolCard(call: ChatToolCall): boolean {
-  return given(call) !== undefined;
-}
-
-export function pluginToolCard(call: ChatToolCall): ReactNode {
-  const found = given(call);
-  return found ? createElement(found.card, { call }) : null;
+export function usePluginToolCard(): (call: ChatToolCall) => PluginToolCard | undefined {
+  const cards = useSlot(ToolCards);
+  return (call) => {
+    const { name } = gatedCall(call);
+    return cards.find((card) => card.tool === name);
+  };
 }

@@ -1,11 +1,8 @@
-import { chatPath, taskPath, waitFocus, workPath } from "../../../shared/app-links";
-import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
-import type {
-  Notification,
-  NotificationActions,
-  NotificationEventDef,
-} from "@groot/core/notification/notifier";
+import { waitFocus, workPath } from "../../../shared/app-links";
+import type { Notification, NotificationActions } from "@groot/core/notification/notifier";
 import { scrubText } from "@groot/core/notification/scrub";
+import type { VaultAlertKind } from "../vault/vault.alerts";
+import { eventPicker, type PlacedEvent } from "./notifications.slot";
 
 export const NOTIFICATION_EVENTS = [
   {
@@ -14,6 +11,7 @@ export const NOTIFICATION_EVENTS = [
     description: "A bot wants to run a tool that asks first.",
     category: "needs_input",
     defaultEnabled: true,
+    order: 10,
   },
   {
     event: "question.asked",
@@ -21,6 +19,7 @@ export const NOTIFICATION_EVENTS = [
     description: "A bot asked you clarifying questions and is waiting.",
     category: "needs_input",
     defaultEnabled: true,
+    order: 20,
   },
   {
     event: "credential.requested",
@@ -28,6 +27,7 @@ export const NOTIFICATION_EVENTS = [
     description: "A bot asked you to fill in a login it does not have.",
     category: "needs_input",
     defaultEnabled: true,
+    order: 30,
   },
   {
     event: "input.reminder",
@@ -35,6 +35,7 @@ export const NOTIFICATION_EVENTS = [
     description: "One reminder when an approval or question is still unanswered.",
     category: "needs_input",
     defaultEnabled: true,
+    order: 40,
   },
   {
     event: "bot.message",
@@ -42,28 +43,7 @@ export const NOTIFICATION_EVENTS = [
     description: "A bot messaged you while you were away, after work you didn't start yourself.",
     category: "notify",
     defaultEnabled: false,
-  },
-  {
-    event: "routine.succeeded",
-    label: "Schedule messages",
-    description: "A quiet push with what a schedule sent you. Runs with nothing new send none.",
-    category: "notify",
-    defaultEnabled: false,
-  },
-  {
-    event: "brief.morning",
-    label: "Morning brief",
-    description:
-      "One quiet push each morning with what needs you, what finished and what is suggested.",
-    category: "notify",
-    defaultEnabled: true,
-  },
-  {
-    event: "routine.failed",
-    label: "Schedule went wrong",
-    description: "A schedule started going wrong, needs you, or was paused.",
-    category: "notify",
-    defaultEnabled: true,
+    order: 50,
   },
   {
     event: "run.failed",
@@ -71,6 +51,7 @@ export const NOTIFICATION_EVENTS = [
     description: "A bot's reply ended in a model error while you were away.",
     category: "notify",
     defaultEnabled: true,
+    order: 90,
   },
   {
     event: "run.long_done",
@@ -78,48 +59,7 @@ export const NOTIFICATION_EVENTS = [
     description: "A long-running reply finished while you were away.",
     category: "notify",
     defaultEnabled: false,
-  },
-  {
-    event: "task.failed",
-    label: "Task went wrong",
-    description: "A task a bot was working on hit a problem while its page was closed.",
-    category: "notify",
-    defaultEnabled: true,
-  },
-  {
-    event: "task.ready",
-    label: "Task ready for review",
-    description: "A bot finished a task and it waits for your review, while its page was closed.",
-    category: "notify",
-    defaultEnabled: false,
-  },
-  {
-    event: "code.update",
-    label: "Code updates",
-    description: "Coding work handed to T3 Code finished or failed.",
-    category: "notify",
-    defaultEnabled: false,
-  },
-  {
-    event: "code.needs_you",
-    label: "T3 Code needs you",
-    description: "Coding work is waiting for your answer, or T3 Code needs a new sign-in.",
-    category: "needs_input",
-    defaultEnabled: true,
-  },
-  {
-    event: "self_heal.needs_you",
-    label: "Self-heal needs you",
-    description: "An error needs a setting changed, your decision, or your answer on its fix.",
-    category: "needs_input",
-    defaultEnabled: true,
-  },
-  {
-    event: "self_heal.fixed",
-    label: "Self-heal fixed something",
-    description: "A fix is live and the error stayed away for a day.",
-    category: "notify",
-    defaultEnabled: true,
+    order: 100,
   },
   {
     event: "vault.alert",
@@ -128,15 +68,11 @@ export const NOTIFICATION_EVENTS = [
     category: "security",
     defaultEnabled: true,
     locked: true,
+    order: 170,
   },
-] as const satisfies readonly NotificationEventDef[];
+] as const satisfies readonly PlacedEvent[];
 
-type EventName = (typeof NOTIFICATION_EVENTS)[number]["event"];
-
-function eventOf(name: EventName): Pick<Notification, "event" | "category"> {
-  const { event, category } = NOTIFICATION_EVENTS.find((def) => def.event === name)!;
-  return { event, category };
-}
+const eventOf = eventPicker(NOTIFICATION_EVENTS);
 
 export interface BotRef {
   id: string;
@@ -277,95 +213,6 @@ export function inputReminder(
   };
 }
 
-export interface RoutineRunRef {
-  runId: string;
-  routineName: string;
-  bot: { id: string; name: string };
-}
-
-export function routineMessage(run: RoutineRunRef, text?: string | null): Notification {
-  const preview = scrubText(text);
-  return {
-    ...eventOf("routine.succeeded"),
-    title: run.routineName,
-    message: preview ? `${run.bot.name}: ${preview}` : `${run.bot.name} sent you a message.`,
-    path: chatPath(run.bot.id),
-    urlTitle: "Open chat",
-    priority: -1,
-    ttlSeconds: 24 * 60 * 60,
-    dedupeKey: `routine:${run.runId}:delivered`,
-    botId: run.bot.id,
-  };
-}
-
-export function morningBrief(text: string, day: string): Notification {
-  return {
-    ...eventOf("brief.morning"),
-    title: "Morning brief",
-    message: text,
-    path: "/tasks",
-    urlTitle: "Open Home",
-    priority: -1,
-    ttlSeconds: 12 * 60 * 60,
-    dedupeKey: `brief:${day}`,
-  };
-}
-
-export interface TaskUpdateRef {
-  id: string;
-  title: string;
-  botId: string;
-  botName: string;
-}
-
-export function taskUpdate(
-  task: TaskUpdateRef,
-  outcome: { kind: "ready" | "trouble"; text: string; key: string },
-): Notification {
-  const ready = outcome.kind === "ready";
-  return {
-    ...eventOf(ready ? "task.ready" : "task.failed"),
-    title: ready ? `✅ ${task.botName}: ${task.title}` : `⚠️ ${task.botName}: ${task.title}`,
-    message: scrubText(outcome.text) ?? (ready ? "Ready for review." : "It went wrong."),
-    path: taskPath(task.id),
-    urlTitle: "Open task",
-    priority: ready ? -1 : 0,
-    dedupeKey: `task:${task.id}:${outcome.kind}:${outcome.key}`,
-    botId: task.botId,
-  };
-}
-
-export type RoutineTrouble = "failed" | "needs_you" | "paused";
-
-export function routineTrouble(
-  run: RoutineRunRef,
-  trouble: RoutineTrouble,
-  reason?: string | null,
-): Notification {
-  const title =
-    trouble === "paused"
-      ? `⏸️ ${run.routineName} paused`
-      : trouble === "needs_you"
-        ? `✋ ${run.routineName} needs you`
-        : `❌ ${run.routineName} failed`;
-  const fallback =
-    trouble === "paused"
-      ? "It went wrong several runs in a row. Fix what it needs, then resume it."
-      : trouble === "needs_you"
-        ? "It could not go on without you."
-        : "The schedule's run failed.";
-  return {
-    ...eventOf("routine.failed"),
-    title,
-    message: scrubText(reason) ?? fallback,
-    path: SCHEDULED_PATH,
-    urlTitle: "Open schedules",
-    priority: 0,
-    dedupeKey: `routine:${run.runId}:${trouble}`,
-    botId: run.bot.id,
-  };
-}
-
 export function runFailed(bot: BotRef, replyAt: number, error?: string): Notification {
   return {
     ...eventOf("run.failed"),
@@ -409,96 +256,6 @@ export function botMessage(bot: BotRef, replyAt: number, sent: readonly string[]
     botId: bot.id,
   };
 }
-
-export type CodeUpdateKind = "done" | "failed" | "needs_user";
-
-export function codeUpdate(
-  handoff: { id: string; title: string; path: string; from: string },
-  kind: CodeUpdateKind,
-  text: string | undefined,
-  at: number | string,
-): Notification {
-  const from = handoff.from.charAt(0).toUpperCase() + handoff.from.slice(1);
-  const title = {
-    done: `✅ ${from} finished ${handoff.title}`,
-    failed: `⚠️ ${from} could not finish ${handoff.title}`,
-    needs_user: `✋ ${from} needs you on ${handoff.title}`,
-  }[kind];
-  return {
-    ...eventOf(kind === "needs_user" ? "code.needs_you" : "code.update"),
-    title,
-    message: scrubText(text) ?? "Open it to see more.",
-    path: handoff.path,
-    urlTitle: "Open",
-    priority: kind === "needs_user" ? 0 : -1,
-    dedupeKey: `code:${handoff.id}:${kind}:${at}`,
-  };
-}
-
-export function t3codeSignIn(detail: string, at: number): Notification {
-  return {
-    ...eventOf("code.needs_you"),
-    title: "✋ Sign in to T3 Code again",
-    message: detail,
-    path: "/settings/mcp",
-    urlTitle: "Open Settings",
-    priority: 0,
-    dedupeKey: `t3code:sign-in:${at}`,
-  };
-}
-
-const SELF_HEAL_PATH = "/settings/self-heal";
-
-export interface SelfHealNeed {
-  id: string;
-  state: string;
-  title: string;
-  text: string;
-}
-
-export function selfHealNeedsYou(needs: readonly SelfHealNeed[]): Notification {
-  const [first] = needs;
-  const one = needs.length === 1 && first;
-  return {
-    ...eventOf("self_heal.needs_you"),
-    title: one ? `🩹 ${scrubText(first.title, 80)}` : `🩹 ${needs.length} errors need you`,
-    message: one
-      ? (scrubText(first.text) ?? "Open it to decide.")
-      : needs.map((need) => `• ${scrubText(need.title, 80)}`).join("\n"),
-    path: SELF_HEAL_PATH,
-    urlTitle: "Open self-heal",
-    priority: 0,
-    dedupeKey: `self-heal:${needs.map((need) => `${need.id}:${need.state}`).join(",")}`,
-  };
-}
-
-export function selfHealFixed(id: string, title: string, proven: boolean): Notification {
-  return {
-    ...eventOf("self_heal.fixed"),
-    title: `✅ Fixed: ${scrubText(title, 80)}`,
-    message: proven
-      ? "It has not come back in a day. Open it to see the chats it broke."
-      : "It has not come back in a day, but it was rare, so that is not proof.",
-    path: SELF_HEAL_PATH,
-    urlTitle: "Open self-heal",
-    priority: -1,
-    dedupeKey: `self-heal:${id}:fixed`,
-  };
-}
-
-export function selfHealBlocked(message: string, at: number): Notification {
-  return {
-    ...eventOf("self_heal.needs_you"),
-    title: "🩹 Self-heal is stuck",
-    message: scrubText(message) ?? message,
-    path: SELF_HEAL_PATH,
-    urlTitle: "Open self-heal",
-    priority: 0,
-    dedupeKey: `self-heal:blocked:${at}`,
-  };
-}
-
-export type VaultAlertKind = "revealed" | "deleted" | "refused";
 
 export function vaultAlert(kind: VaultAlertKind, title: string, message: string): Notification {
   return {

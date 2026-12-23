@@ -7,9 +7,9 @@ import type { TimelineMessage, TimelineRound } from "../../lib/chat-timeline";
 import { formatDuration } from "../../lib/format";
 import { useOwnerActions } from "../../lib/owner-actions";
 import { isActive, viewOf } from "../../lib/tool-call-view";
-import { hasPluginToolCard } from "../../lib/tool-cards";
+import { usePluginToolCard } from "../../lib/tool-cards";
 import type { ChatToolCall } from "../../lib/chat-types";
-import { workLine, type ToolLabelCatalog, type WorkLine } from "../../lib/tool-call-text";
+import { workedMs, workLine, type ToolLabelCatalog, type WorkLine } from "../../lib/tool-call-text";
 import {
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -219,14 +219,15 @@ function buildRunSegments(
   rounds: readonly TimelineRound[],
   options: {
     readOnly: boolean;
+    pluginCard: ReturnType<typeof usePluginToolCard>;
     streaming: boolean;
     turnStartedAt: number;
     markLastProseAsCard: boolean;
   },
 ): RunSegment[] {
-  const { readOnly, streaming, turnStartedAt, markLastProseAsCard } = options;
+  const { readOnly, pluginCard, streaming, turnStartedAt, markLastProseAsCard } = options;
   const isStep = (call: ChatToolCall) =>
-    !viewOf(call, { readOnly, pluginCard: hasPluginToolCard(call) }).card;
+    !viewOf(call, { readOnly, pluginCard: pluginCard(call) !== undefined }).card;
   const isWaitingCard = (call: ChatToolCall) => viewOf(call, { readOnly }).waitingOn !== undefined;
   const isExecuting = (call: ChatToolCall) => {
     const { phase } = viewOf(call, { readOnly });
@@ -302,9 +303,7 @@ function runDurationLabel(
     return `Working for ${formatDuration(Math.max(0, now - startedAt), { precision: "seconds" })}`;
   }
   const allCalls = rounds.flatMap((round) => round.toolCalls ?? []);
-  const toolTime = allCalls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
-  const waited = allCalls.reduce((sum, call) => sum + (call.waitedMs ?? 0), 0);
-  const elapsed = Math.max(toolTime, Math.max(0, createdAt - startedAt - waited));
+  const elapsed = workedMs(allCalls, startedAt, createdAt);
   return elapsed > 0 ? `Worked for ${formatDuration(elapsed)}` : "Worked";
 }
 
@@ -321,6 +320,7 @@ function NarratedRunMessage({
   labels: ToolLabelCatalog;
   readOnly: boolean;
 }) {
+  const pluginCard = usePluginToolCard();
   const streaming = message.status === "streaming";
   const allCalls = rounds.flatMap((round) => round.toolCalls ?? []);
   const executing = allCalls.some((call) => {
@@ -343,6 +343,7 @@ function NarratedRunMessage({
   const foldedRounds = hasConcludingAnswer ? rounds.slice(0, -1) : rounds;
   const segments = buildRunSegments(foldedRounds, {
     readOnly,
+    pluginCard,
     streaming,
     turnStartedAt: startedAt,
     markLastProseAsCard: !hasConcludingAnswer,
@@ -492,10 +493,11 @@ function SingleTurnAssistantMessage({
   labels: ToolLabelCatalog;
 }) {
   const readOnly = !useOwnerActions();
+  const pluginCard = usePluginToolCard();
   const streaming = message.status === "streaming";
   const calls = message.toolCalls ?? [];
   const isStep = (call: ChatToolCall) =>
-    !viewOf(call, { readOnly, pluginCard: hasPluginToolCard(call) }).card;
+    !viewOf(call, { readOnly, pluginCard: pluginCard(call) !== undefined }).card;
   const hasText = message.text.trim().length > 0;
   const lead = hasText ? (message.leadCalls ?? 0) : calls.length;
   const before = calls.slice(0, lead).filter(isStep);

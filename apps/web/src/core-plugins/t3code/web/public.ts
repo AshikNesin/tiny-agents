@@ -7,4 +7,3 @@ export {
   resolveT3ThreadHref,
 } from "../../../shared/handoff-link";
 export { useHandoffs, useT3CodeStatus } from "./queries";
-export { T3CodeSettings } from "./T3CodeSettings";

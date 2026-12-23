@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { isBusy, pollOutcome } from "@/store/use-updates";
+import { isBusy, pollOutcome } from "@/pages/settings/updates";
 import type { UpdateStatus } from "../../../apps/web/src/shared/local-updates";
 
 const OLD = "1".repeat(40);

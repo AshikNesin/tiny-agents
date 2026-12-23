@@ -1,6 +1,6 @@
 # ADR 0079: Ambient vault manifest, hardened proxy custody, and risk-tiered approvals
 
-- Status: **accepted** (builds on [0015](0015-one-secrets-subsystem.md), [0058](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md), [0078](0078-tiered-sandbox-proxy-secrets-and-event-driven-tools.md)); decisions 4 and 5 (proxy custody, the local CA, the SSH agent proxy) and the `bind` action of decision 6 are removed: the proxy was never wired into the app, so `vault(action: "bind")` always failed. The `vault` tool keeps `search`, `fill`, `request` and `capture`.
+- Status: **accepted** (builds on [0015](0015-one-secrets-subsystem.md), [0058](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md), [0078](0078-tiered-sandbox-proxy-secrets-and-event-driven-tools.md)); decisions 4 and 5 (proxy custody, the local CA, the SSH agent proxy) and the `bind` action of decision 6 are removed: the proxy was never wired into the app, so `vault(action: "bind")` always failed. The rest of decision 6 followed: the app never gave the `vault` tool its fill, request and capture sinks, so those actions always failed too, and `search` repeated `vault_list`. The `vault` tool is removed; `vault_list`, `browser_fill_secret`, `computer_fill_secret`, `request_credentials` and `browser_save_secret` do each job.
 - Date: 2026-12-10
 
 ## Context

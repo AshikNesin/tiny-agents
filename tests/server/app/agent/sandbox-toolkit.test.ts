@@ -10,7 +10,7 @@ import {
 import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import { startFakeSandboxServer } from "../../../../packages/sandbox/src/testing-ssh-server";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
-import { fakeSandboxConnection } from "./sandbox-connection-fake";
+import { fakeSandboxConnection } from "../../sandbox-sdk/sandbox-connection-fake";
 
 async function run(capability: Capability, name: string, args: Record<string, unknown>) {
   const tool = capability.extension.tools!.find((t) => t.name === name)!;

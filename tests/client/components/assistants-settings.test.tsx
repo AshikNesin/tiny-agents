@@ -8,9 +8,13 @@ import React from "react";
 import { render as renderBare, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { GrootUIProvider } from "@groot/ui";
+import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { AssistantsSettings } from "../../../apps/web/src/core-plugins/assistants/web/AssistantsSettings";
 import type { Assistant } from "../../../apps/web/src/core-plugins/assistants/contract";
 import { fakeApi } from "../fakes/api";
+import { signedInAs } from "../fakes/viewer";
 import { AppQueryProvider } from "../query-provider";
 
 const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: AppQueryProvider });
@@ -41,6 +45,28 @@ beforeEach(() => {
 });
 
 describe("AssistantsSettings", () => {
+  it("is a card on the Settings page, under Use from other apps", async () => {
+    serve([grok]);
+    signedInAs(api, "owner");
+    api.get("/mcp/server", () => ({ url: "https://app.test/mcp" }));
+    api.get("/t3code", () => new Promise<never>(() => {}));
+    api.get("/options", () => ({ options: [] }));
+    render(
+      <GrootUIProvider>
+        <MemoryRouter initialEntries={["/settings/mcp"]}>
+          <Routes>
+            <Route path="/settings/*" element={<SettingsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </GrootUIProvider>,
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Use from other apps" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Grok (API key)")).toBeInTheDocument();
+    expect(screen.getByText("No bot: it can only see who you are")).toBeInTheDocument();
+  });
+
   it("names a connection after its API key and says it has no bot yet", async () => {
     serve([grok]);
     render(<AssistantsSettings />);

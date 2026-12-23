@@ -5,7 +5,7 @@
  * approved page half joins the shell's slots.
  */
 import React from "react";
-import { render as renderBare, screen, waitFor, within } from "@testing-library/react";
+import { act, render as renderBare, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Star } from "lucide-react";
 import { Toaster } from "sonner";
@@ -467,6 +467,35 @@ describe("an owner plugin's page half", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save for later" }));
     expect(got).toEqual(["Read this tomorrow."]);
     expect(screen.getByRole("button", { name: "Copy message" })).toBeTruthy();
+  });
+
+  it("shows a plugin's card on a finished tool call once the plugin arrives", () => {
+    const added: ChatToolCall = {
+      id: "t1",
+      name: "reading_add",
+      args: {},
+      status: "done",
+      output: "",
+    };
+    render(
+      <OwnerActionsProvider actions={{ decideApproval: vi.fn(), answerQuestions: vi.fn() }}>
+        <ToolRow call={added} labels={NO_TOOL_LABELS} botName="Bot" />
+      </OwnerActionsProvider>,
+    );
+    expect(screen.queryByText("Added to your reading list")).toBeNull();
+
+    act(() => {
+      setOwnerWebPlugins([
+        defineWebPlugin({
+          id: "reading",
+          give: [
+            ToolCards.give({ tool: "reading_add", card: () => <p>Added to your reading list</p> }),
+          ],
+        }),
+      ]);
+    });
+
+    expect(screen.getByText("Added to your reading list")).toBeTruthy();
   });
 
   it("opens every slot of the shell and the chat to a page half through the door", async () => {

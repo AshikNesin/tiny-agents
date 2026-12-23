@@ -283,6 +283,93 @@ describe("Tasks page", () => {
     expect(screen.getByRole("combobox", { name: "Who takes it" })).toHaveTextContent("Chief");
   });
 
+  it("picks a bot in the hand-over box with the arrow keys and Enter", async () => {
+    useBotsStore.setState({
+      bots: [bot("b1", "Travel"), bot("b2", "Chief", { isDefault: true }), bot("b3", "Money")],
+    });
+    tasksAre([]);
+    const user = userEvent.setup();
+    mount();
+    const box = await screen.findByLabelText("What do you want done?");
+
+    await user.type(box, "@");
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["Travel", "Chief", "Money"]);
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowDown}");
+    expect((await screen.findAllByRole("option"))[1]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+    expect((await screen.findAllByRole("option"))[2]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+
+    expect(box).toHaveValue("@Chief ");
+    expect(box).toHaveProperty("selectionStart", 7);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Who takes it" })).toHaveTextContent("Chief");
+    expect(api.sent("POST", "/tasks/hand-over")).toEqual([]);
+  });
+
+  it("offers bots only for an @ that leads the hand-over box, and Escape closes the list", async () => {
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Chief", { isDefault: true })] });
+    tasksAre([]);
+    const user = userEvent.setup();
+    mount();
+    const box = await screen.findByLabelText("What do you want done?");
+
+    await user.type(box, "Ask @");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await user.clear(box);
+    await user.type(box, "@");
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(box).toHaveValue("@");
+  });
+
+  it("replaces the bot picked in the hand-over box when a second one is picked before it", async () => {
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Chief", { isDefault: true })] });
+    tasksAre([]);
+    api.post("/tasks/hand-over", () => ({
+      task: handed({}),
+      routed: "chosen",
+      alternative: null,
+    }));
+    const user = userEvent.setup();
+    mount();
+    const box = await screen.findByLabelText<HTMLTextAreaElement>("What do you want done?");
+
+    await user.type(box, "@Tr{Enter}");
+    expect(box).toHaveValue("@Travel ");
+    expect(screen.getByRole("combobox", { name: "Who takes it" })).toHaveTextContent("Travel");
+    await user.type(box, "@Ch", { initialSelectionStart: 0, initialSelectionEnd: 0 });
+    await user.keyboard("{Enter}");
+
+    expect(box).toHaveValue("@Chief @Travel ");
+    expect(screen.getByRole("combobox", { name: "Who takes it" })).toHaveTextContent("Chief");
+    await user.type(box, "pack{Enter}");
+    await waitFor(() =>
+      expect(
+        api.sent<TaskHandOverBody>("POST", "/tasks/hand-over").map((request) => request.body),
+      ).toEqual([{ text: "@Travel pack", botId: "b2" }]),
+    );
+  });
+
+  it("leaves the keys alone in the hand-over box while an input method composes", async () => {
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Chief", { isDefault: true })] });
+    tasksAre([]);
+    const user = userEvent.setup();
+    mount();
+    const box = await screen.findByLabelText("What do you want done?");
+
+    await user.type(box, "@");
+    await screen.findByRole("listbox");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+
+    expect(box).toHaveValue("@");
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
+    expect(api.sent("POST", "/tasks/hand-over")).toEqual([]);
+  });
+
   it("goes back to the default bot after handing to the one picked in the menu", async () => {
     useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Chief", { isDefault: true })] });
     tasksAre([]);

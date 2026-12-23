@@ -978,7 +978,7 @@ const FIXTURES: Record<string, Fixture> = {
   },
   "tests/client/pages/r21-transport-pass.test.tsx": {
     source:
-      'import { vi } from "vite-plus/test";\nvi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);\nvi.mock("../../../apps/web/src/client/lib/sse");\nvi.mock("@/lib/xterm");\nvi.mock("@/lib/terminal-ws");\n',
+      'import { vi } from "vite-plus/test";\nvi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);\nvi.mock("../../../apps/web/src/client/lib/sse");\nvi.mock("../../../apps/web/src/core-plugins/terminal/web/xterm");\nvi.mock("@/lib/terminal-ws");\n',
     rules: [],
   },
   "tests/client/r21-third-party-pass.test.tsx": {
@@ -1019,7 +1019,7 @@ const FIXTURES: Record<string, Fixture> = {
       'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/bots/today", handle);\n}\n',
     rules: [],
   },
-  "apps/web/src/server/api/bots/r26-listed-pass.ts": {
+  "apps/web/src/server/api/streams/r26-listed-pass.ts": {
     source:
       'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/streams", handle);\n  router.get("/bots/today", handle);\n}\n',
     rules: ["R26"],

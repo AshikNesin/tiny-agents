@@ -1,6 +1,5 @@
-import { useOwnerWebPlugins } from "../../lib/use-owner-web-plugins";
+import { useSlot } from "../../lib/use-owner-web-plugins";
 import { SettingsCards } from "../../lib/web-slots";
-import { webGifts } from "../../plugins";
 import { Suspense, type ReactNode } from "react";
 import { AppSettings } from "@groot/shell/components/AppSettings";
 import { McpSettings } from "@groot/shell/components/McpSettings";
@@ -13,20 +12,18 @@ import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 import { MoreOptions } from "../../components/MoreOptions";
 import { rowClass, rowsClass, sectionLabelClass } from "../../components/library";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
-import { AccountSection } from "../../components/AccountSection";
-import { AssistantsSettings } from "../../../core-plugins/assistants/web/public";
-import { T3CodeSettings } from "../../../core-plugins/t3code/web/public";
-import { BrowserSettings } from "../../components/BrowserSettings";
-import { CommandLineSettings } from "../../components/CommandLineSettings";
-import { PeopleSettings } from "../../components/PeopleSettings";
-import { PhoneNotificationSettings } from "../../components/PhoneNotificationSettings";
-import { FeatureSettings } from "../../components/FeatureSettings";
+import { AccountSection } from "./AccountSection";
+import { BrowserSettings } from "./BrowserSettings";
+import { CommandLineSettings } from "./CommandLineSettings";
+import { PeopleSettings } from "./PeopleSettings";
+import { PhoneNotificationSettings } from "./PhoneNotificationSettings";
+import { FeatureSettings } from "./FeatureSettings";
 import { OptionFields } from "../../components/OptionFields";
-import { PushoverKeys } from "../../components/PushoverKeys";
+import { PushoverKeys } from "./PushoverKeys";
 import { OwnerPluginsSettings } from "../../components/OwnerPluginsSettings";
-import { SandboxSettings } from "../../components/SandboxSettings";
+import { SandboxSettings } from "./SandboxSettings";
 import { SETTINGS_ROW, SettingsGroup } from "../../components/SettingsRows";
-import { UpdatesSettings } from "../../components/UpdatesSettings";
+import { UpdatesSettings } from "./UpdatesSettings";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { ModelsSettings } from "./models/ModelsSettings";
 import {
@@ -58,10 +55,8 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   ),
   mcp: (
     <div className="space-y-6">
-      <AssistantsSettings />
       <CommandLineSettings />
       <McpSettings />
-      <T3CodeSettings />
     </div>
   ),
   models: <ModelsSettings />,
@@ -117,7 +112,7 @@ export function SettingsPage() {
   const splat = (useParams()["*"] ?? "").split("/").filter(Boolean);
   const { search, hash } = useLocation();
   const desktop = useMediaQuery(DESKTOP_QUERY);
-  useOwnerWebPlugins();
+  const cards = useSlot(SettingsCards);
   if (role === "loading" || role === "unknown") return null;
   const sections = settingsSectionsFor(restricted);
   const first = sections[0];
@@ -138,7 +133,7 @@ export function SettingsPage() {
         </Suspense>
       ) : (
         <div className="space-y-8">
-          {webGifts(SettingsCards)
+          {cards
             .filter((given) => given.section === active.id)
             .map(({ card: Card }, index) => (
               <Suspense key={index} fallback={null}>

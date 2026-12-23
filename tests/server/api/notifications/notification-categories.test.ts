@@ -2,24 +2,32 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   approvalRequested,
   botMessage,
-  codeUpdate,
   credentialRequested,
   inputReminder,
-  morningBrief,
   questionAsked,
-  routineMessage,
-  routineTrouble,
   runFailed,
   runLongDone,
+  systemStarted,
+  takeoverRequested,
+  vaultAlert,
+} from "../../../../apps/web/src/server/api/notifications/notifications.events";
+import {
+  routineMessage,
+  routineTrouble,
+} from "../../../../apps/web/src/core-plugins/routines/server/routines.notifications";
+import {
   selfHealBlocked,
   selfHealFixed,
   selfHealNeedsYou,
-  systemStarted,
+} from "../../../../apps/web/src/core-plugins/self-heal/server/self-heal.notifications";
+import {
+  codeUpdate,
   t3codeSignIn,
-  takeoverRequested,
+} from "../../../../apps/web/src/core-plugins/t3code/server/t3code.notifications";
+import {
+  morningBrief,
   taskUpdate,
-  vaultAlert,
-} from "../../../../apps/web/src/server/api/notifications/notifications.events";
+} from "../../../../apps/web/src/core-plugins/tasks/server/tasks.notifications";
 
 const bot = { id: "b1", name: "Scout", conversationId: 7 };
 const task = { id: "t1", title: "Book a table", botId: "b1", botName: "Scout" };

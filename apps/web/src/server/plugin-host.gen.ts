@@ -12,6 +12,7 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
     import("@groot/core/middlewares/rate-limit.middleware"),
   "@groot/core/notification/notification.service": () =>
     import("@groot/core/notification/notification.service"),
+  "@groot/core/notification/scrub": () => import("@groot/core/notification/scrub"),
   "@groot/core/passkey/passkey.service": () => import("@groot/core/passkey/passkey.service"),
   "@groot/core/session": () => import("@groot/core/session"),
   "@groot/core/session/cookie": () => import("@groot/core/session/cookie"),
@@ -63,7 +64,6 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
   "~/server/api/bots/bots.owner": () => import("./api/bots/bots.owner"),
   "~/server/api/bots/bots.runtime": () => import("./api/bots/bots.runtime"),
   "~/server/api/bots/bots.schema": () => import("./api/bots/bots.schema"),
-  "~/server/api/bots/bots.sse": () => import("./api/bots/bots.sse"),
   "~/server/api/bots/bots.viewers": () => import("./api/bots/bots.viewers"),
   "~/server/api/bots/browser-place": () => import("./api/bots/browser-place"),
   "~/server/api/bots/browser.sessions": () => import("./api/bots/browser.sessions"),
@@ -71,10 +71,8 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
   "~/server/api/bots/chats.service": () => import("./api/bots/chats.service"),
   "~/server/api/bots/computer.sessions": () => import("./api/bots/computer.sessions"),
   "~/server/api/live/desktop.vnc": () => import("./api/live/desktop.vnc"),
-  "~/server/api/notifications/notifications.events": () =>
-    import("./api/notifications/notifications.events"),
-  "~/server/api/notifications/notifications.wiring": () =>
-    import("./api/notifications/notifications.wiring"),
+  "~/server/api/notifications/notifications.slot": () =>
+    import("./api/notifications/notifications.slot"),
   "~/server/api/observability/log-export": () => import("./api/observability/log-export"),
   "~/server/api/observability/observability.settings": () =>
     import("./api/observability/observability.settings"),
@@ -97,6 +95,7 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
   "~/server/api/routes": () => import("./api/routes"),
   "~/server/api/sandbox/sandbox-host": () => import("./api/sandbox/sandbox-host"),
   "~/server/api/sandbox/sandbox-place": () => import("./api/sandbox/sandbox-place"),
+  "~/server/api/streams/streams.sse": () => import("./api/streams/streams.sse"),
   "~/server/api/system/oidc": () => import("./api/system/oidc"),
   "~/server/api/uploads/uploads.prepare": () => import("./api/uploads/uploads.prepare"),
   "~/server/api/uploads/uploads.store": () => import("./api/uploads/uploads.store"),

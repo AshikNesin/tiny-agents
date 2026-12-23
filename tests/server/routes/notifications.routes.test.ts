@@ -3,7 +3,7 @@ import { createNamespaceKv } from "@groot/core/kv";
 import { createDbLogStore } from "@groot/core/notification/notification.log";
 import { NOTIFICATION_SETTINGS_KEY } from "@groot/core/notification/notification.settings";
 import { notificationService } from "@groot/core/notification/notification.service";
-import { NOTIFICATION_EVENTS } from "../../../apps/web/src/server/api/notifications/notifications.events";
+import { allNotificationEvents } from "../../../apps/web/src/server/api/notifications/notifications.list";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 
@@ -20,7 +20,7 @@ interface SettingsBody {
 
 beforeAll(async () => {
   token = await authToken("notifications-test@example.com");
-  notificationService.defineEvents(NOTIFICATION_EVENTS);
+  notificationService.defineEvents(allNotificationEvents());
 });
 beforeEach(async () => {
   await kv.delete(NOTIFICATION_SETTINGS_KEY);

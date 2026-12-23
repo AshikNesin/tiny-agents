@@ -1,6 +1,5 @@
-import { parseEach, parseJson } from "@tiny-agents/std";
-import { z } from "zod";
 import { logger } from "@groot/core/logger";
+import { storedList } from "./vault.policy";
 import type { VaultApproval, VaultKind } from "@tiny-agents/agent";
 import { app } from "../../app-root";
 import { readBackends, writeBackends } from "./backends";
@@ -55,19 +54,6 @@ export async function candidates(force = false) {
   return items;
 }
 
-function parseList(raw: string | null): string[] {
-  try {
-    return parseEach(
-      parseJson("A vault item's list", raw ?? "[]", z.array(z.unknown())),
-      z.string(),
-      (_value, problem) =>
-        logger.warn({ problem }, "Skipped a vault list entry that does not fit its shape"),
-    );
-  } catch {
-    return [];
-  }
-}
-
 export function itemView(row: VaultItemRow): VaultItemData {
   const meta = toMeta(row);
   return {
@@ -81,9 +67,9 @@ export function itemView(row: VaultItemRow): VaultItemData {
     origins: meta.origins,
     hosts: meta.allowedHosts,
     inject: meta.inject ?? null,
-    tools: parseList(row.toolsJson),
+    tools: storedList(row.toolsJson),
     effectiveTools: effectiveTools(row),
-    bots: row.botsJson === null ? null : parseList(row.botsJson),
+    bots: row.botsJson === null ? null : storedList(row.botsJson),
     approval: row.approval as VaultApproval,
     effectiveApproval: effectiveApproval(row),
     allowUnattended: row.allowUnattended,

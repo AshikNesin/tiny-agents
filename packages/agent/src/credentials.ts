@@ -8,7 +8,7 @@ import type { ChatCredentialRequest } from "./types";
 import { pendingToolTask, sealedAsNotPending, settleOwnerWait, type HostTx } from "./waiting";
 import { record } from "@tiny-agents/std";
 
-const CREDENTIAL_FIELD_TYPES = [
+export const CREDENTIAL_FIELD_TYPES = [
   "text",
   "email",
   "password",

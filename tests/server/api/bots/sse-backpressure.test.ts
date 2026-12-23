@@ -4,7 +4,7 @@ import { nodeRequestListener } from "../../../../apps/web/src/server/node-listen
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { app } from "../../../../apps/web/src/server/app-root";
 import { publishBotChatEvent } from "../../../../apps/web/src/server/api/bots/bots.events";
-import { endAllSse } from "../../../../apps/web/src/server/api/bots/bots.sse";
+import { endAllSse } from "../../../../apps/web/src/server/api/streams/streams.sse";
 import { installFakeRuntime, resetAppTables, seedBot } from "../../fixtures";
 import { createTestApp, signIn, type TestApp } from "../../helpers";
 

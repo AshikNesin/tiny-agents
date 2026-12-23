@@ -43,13 +43,14 @@
       "apps/web/src/client/lib/vault-api.ts"
     ],
     "bots": ["apps/web/src/server/api/bots/**", "apps/web/src/client/lib/bots-api.ts"],
+    "streams": ["apps/web/src/server/api/streams/**"],
     "t3code": [
       "apps/web/src/core-plugins/t3code/**",
       "apps/web/src/core-plugins/t3code/web/t3code-api.ts"
     ]
   },
   "exceptions": {
-    "apps/web/src/server/api/bots/bots.streams.ts": {
+    "apps/web/src/server/api/streams/streams.multiplex.ts": {
       "GET \"/streams\"": "A tab's streams over one connection is an SSE stream: it answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply (ADR 0061)."
     }
   },

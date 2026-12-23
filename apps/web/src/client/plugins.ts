@@ -12,6 +12,9 @@ import { observabilityWeb } from "../core-plugins/observability/web";
 import { dictationWeb } from "../core-plugins/dictation/web";
 import { vaultWeb } from "../core-plugins/vault/web";
 import { terminalWeb } from "../core-plugins/terminal/web";
+import { assistantsWeb } from "../core-plugins/assistants/web";
+import { t3codeWeb } from "../core-plugins/t3code/web";
+import { ownChromeWeb } from "../core-plugins/own-chrome/web";
 import { tasksWeb } from "../core-plugins/tasks/web";
 
 const builtIn: readonly WebPlugin[] = checkWebPlugins([
@@ -29,6 +32,9 @@ const builtIn: readonly WebPlugin[] = checkWebPlugins([
   backupWeb,
   observabilityWeb,
   dictationWeb,
+  assistantsWeb,
+  t3codeWeb,
+  ownChromeWeb,
 ]);
 
 const owner = { plugins: [] as readonly WebPlugin[], listeners: new Set<() => void>() };

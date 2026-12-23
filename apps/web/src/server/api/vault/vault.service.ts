@@ -2,6 +2,7 @@ import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 import { and, asc, eq } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
+import { storedList } from "./vault.policy";
 import {
   secretRedactor,
   VaultError,
@@ -32,17 +33,6 @@ export type VaultItemRow = VaultItem;
 
 const UNKNOWN_HANDLE = (handle: string) => `No vault item \`${handle}\`. Call vault_list.`;
 
-const parseList = (raw: string | null | undefined): string[] => {
-  if (!raw) return [];
-  try {
-    return parseJson("A vault item's list", raw, z.array(z.unknown())).filter(
-      (v): v is string => typeof v === "string",
-    );
-  } catch {
-    return [];
-  }
-};
-
 const cardMetaSchema = z.object({ brand: z.string(), last4: z.string(), expiry: z.string() });
 const cardNameSchema = cardMetaSchema.omit({ expiry: true });
 const injectSchema = z.object({ as: z.literal("header"), name: z.string(), format: z.string() });
@@ -70,7 +60,7 @@ export function effectiveApproval(row: Pick<VaultItemRow, "kind" | "approval">):
 }
 
 export function effectiveTools(row: Pick<VaultItemRow, "kind" | "toolsJson">): string[] {
-  const tools = parseList(row.toolsJson);
+  const tools = storedList(row.toolsJson);
   return tools.length > 0 ? tools : (KIND_DEFAULT_TOOLS[row.kind as VaultKind] ?? []);
 }
 
@@ -82,8 +72,8 @@ export function toMeta(row: VaultItemRow): VaultItemMeta {
     kind: row.kind as VaultKind,
     label: row.label,
     ...(row.username ? { username: row.username } : {}),
-    origins: parseList(row.originsJson),
-    allowedHosts: parseList(row.hostsJson),
+    origins: storedList(row.originsJson),
+    allowedHosts: storedList(row.hostsJson),
     ...(inject ? { inject } : {}),
     hasTotp: row.hasTotp,
     ...(card ? { card } : {}),
@@ -95,7 +85,7 @@ export function toMeta(row: VaultItemRow): VaultItemMeta {
 
 function botAllowed(row: VaultItemRow, botId: string | undefined): boolean {
   if (row.botsJson === null) return true;
-  return botId !== undefined && parseList(row.botsJson).includes(botId);
+  return botId !== undefined && storedList(row.botsJson).includes(botId);
 }
 
 export function normalizeOrigin(raw: string): string | undefined {
@@ -196,12 +186,12 @@ export async function listFor(scope: {
   return rows
     .filter((row) => botAllowed(row, scope.botId))
     .filter((row) => !scope.tool || effectiveTools(row).includes(scope.tool))
-    .filter((row) => !origin || parseList(row.originsJson).includes(origin))
+    .filter((row) => !origin || storedList(row.originsJson).includes(origin))
     .map(toMeta);
 }
 
 function hostAllowed(row: VaultItemRow, host: string): boolean {
-  return parseList(row.hostsJson)
+  return storedList(row.hostsJson)
     .map((h) => h.toLowerCase())
     .includes(host.toLowerCase());
 }
@@ -210,14 +200,14 @@ function targetAllowed(row: VaultItemRow, kind: VaultTargetKind, target: string)
   switch (kind) {
     case "origin": {
       const origin = normalizeOrigin(target);
-      return origin !== undefined && parseList(row.originsJson).includes(origin);
+      return origin !== undefined && storedList(row.originsJson).includes(origin);
     }
     case "host":
       return hostAllowed(row, target);
     case "provider":
       return row.audience === "app" && hostAllowed(row, target);
     case "command":
-      return parseList(row.hostsJson).length > 0;
+      return storedList(row.hostsJson).length > 0;
     case "connection":
       return true;
     case "window":
@@ -230,7 +220,7 @@ function targetAllowed(row: VaultItemRow, kind: VaultTargetKind, target: string)
 function targetRefusal(row: VaultItemRow, use: Pick<VaultUse, "handle" | "targetKind" | "target">) {
   switch (use.targetKind) {
     case "origin":
-      return `Vault item \`${use.handle}\` only fills on ${parseList(row.originsJson).join(", ") || "no origin yet"}, not ${use.target}.`;
+      return `Vault item \`${use.handle}\` only fills on ${storedList(row.originsJson).join(", ") || "no origin yet"}, not ${use.target}.`;
     case "command":
       return `Vault item \`${use.handle}\` names no hosts a command may reach; the owner must add them on the Vault page.`;
     default:

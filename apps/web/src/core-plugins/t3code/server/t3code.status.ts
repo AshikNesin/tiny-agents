@@ -2,9 +2,9 @@ import { logger } from "@groot/core/logger";
 import { notificationService } from "@groot/core/notification/notification.service";
 import type { T3CodeStatusData } from "../contract";
 import { app } from "../../../server/app-root";
-import { t3codeSignIn } from "../../../server/api/notifications/notifications.events";
 import { option } from "../../../server/api/options/options";
 import { problemOf, t3code } from "./t3code.client";
+import { t3codeSignIn } from "./t3code.notifications";
 import { renewalDue, renewSignIn, SIGN_IN_WARNING_MS, signInState } from "./t3code.sign-in";
 import { errorText } from "@tiny-agents/std";
 

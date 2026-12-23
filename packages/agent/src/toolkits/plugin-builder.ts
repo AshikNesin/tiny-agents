@@ -1,6 +1,7 @@
 import { Type } from "typebox";
 import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
+import { fence } from "../tool-text";
 import { fail, ok } from "./result";
 
 interface OwnedPluginFile {
@@ -59,8 +60,7 @@ const PLUGIN_GUIDE = [
   "To get rid of one of the owner's own plugins, use delete_plugin; do not empty its files. A built-in plugin cannot be deleted.",
 ].join("\n");
 
-const fenced = (file: OwnedPluginFile) =>
-  `<file path="${file.path}">\n${file.text.replace(/<(\/?)file/gi, "<$1file\u200b")}\n</file>`;
+const fenced = (file: OwnedPluginFile) => fence("file", file.text, { path: file.path });
 
 const MAX_READ_CHARS = 60_000;
 

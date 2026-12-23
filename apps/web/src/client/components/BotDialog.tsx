@@ -1,5 +1,5 @@
 import { BotSections } from "../lib/web-slots";
-import { webGifts } from "../plugins";
+import { useSlot } from "../lib/use-owner-web-plugins";
 import { useState, type ReactNode } from "react";
 import {
   Dialog,
@@ -66,6 +66,7 @@ export function BotDialog({
   bot,
   onSaved,
 }: BotDialogProps) {
+  const sections = useSlot(BotSections);
   const modelId = draftModelId(bot, models, fallbackModelId(defaultModelId, models));
   const [draft, setDraft] = useState<BotDraft>(() => draftFrom(bot, modelId));
   const [start, setStart] = useState<BotDraft>(draft);
@@ -254,7 +255,7 @@ export function BotDialog({
             </Part>
           )}
           {bot &&
-            webGifts(BotSections).map((section) => (
+            sections.map((section) => (
               <Part key={section.title} title={section.title}>
                 <section.card botId={bot.id} />
               </Part>
