@@ -6,14 +6,15 @@ import type {
   Model,
 } from "@earendil-works/pi-ai";
 import type { Models } from "@earendil-works/pi-ai/models";
+import { ANTHROPIC_MODELS } from "@earendil-works/pi-ai/providers/anthropic.models";
 import type { ModelCatalog } from "@tiny-agents/models";
 import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 
 export type { ClassifierAnswer, ClassifierQuestion } from "@earendil-works/pi-ai";
 
-const CHAT_CLASSIFIER_TIMEOUT_MS = 10_000;
-const CHAT_CLASSIFIER_MAX_TOKENS = 200;
+const CHAT_CLASSIFIER_TIMEOUT_MS = 20_000;
+const CHAT_CLASSIFIER_THINKING_AND_ANSWER_TOKENS = 4_096;
 
 const CHAT_CLASSIFIER_SYSTEM =
   "You are an automated safety reviewer deciding whether a pending tool call can run without asking the owner.\n" +
@@ -68,14 +69,35 @@ function extractJsonPayload(message: AssistantMessage): string {
   return fenced ? fenced[1]!.trim() : text;
 }
 
+const CLAUDE_BY_NAME = new Map(
+  (Object.values(ANTHROPIC_MODELS) as Model<Api>[]).map((model) => [model.id, model]),
+);
+
+const temperatureFlag = (model: Model<Api> | undefined) =>
+  (model?.compat as { supportsTemperature?: boolean } | undefined)?.supportsTemperature;
+
+function chatReviewCall(model: Model<Api>) {
+  const claude = CLAUDE_BY_NAME.get(model.id.slice(model.id.lastIndexOf("/") + 1));
+  const refusesTemperature = (temperatureFlag(model) ?? temperatureFlag(claude)) === false;
+  const thinkingLevelMap = { ...claude?.thinkingLevelMap, ...model.thinkingLevelMap };
+  return {
+    model: model.api === "anthropic-messages" ? { ...model, thinkingLevelMap } : model,
+    options: {
+      ...(refusesTemperature ? {} : { temperature: 0 }),
+      maxTokens: Math.min(CHAT_CLASSIFIER_THINKING_AND_ANSWER_TOKENS, model.maxTokens),
+    },
+  };
+}
+
 async function classifyWithChat(
   models: Pick<Models, "completeSimple">,
   model: Model<Api>,
   context: ClassifierContext,
   signal?: AbortSignal,
 ): Promise<Record<string, ClassifierAnswer>> {
+  const call = chatReviewCall(model);
   const reply = await models.completeSimple(
-    model,
+    call.model,
     {
       systemPrompt: CHAT_CLASSIFIER_SYSTEM,
       messages: [
@@ -86,11 +108,7 @@ async function classifyWithChat(
         },
       ],
     },
-    {
-      temperature: 0,
-      maxTokens: CHAT_CLASSIFIER_MAX_TOKENS,
-      ...(signal ? { signal } : {}),
-    },
+    { ...call.options, ...(signal ? { signal } : {}) },
   );
   if (reply.stopReason !== "stop") {
     throw new Error(reply.errorMessage ?? `Classifier ${reply.stopReason}`);
