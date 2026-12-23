@@ -5,7 +5,7 @@ import {
   type SandboxFile,
 } from "@tiny-agents/sandbox";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
-import { truncated } from "../tool-text";
+import { fence, truncated } from "../tool-text";
 import { unifiedDiff } from "./coding-diff";
 import { fail } from "./result";
 
@@ -50,7 +50,7 @@ export function middleOutTruncate(text: string, maxChars: number, logPath?: stri
 
 export function fenceOutput(text: string): string {
   if (!text) return "";
-  return `<sandbox_output>\n${text}\n</sandbox_output>`;
+  return fence("sandbox_output", text);
 }
 
 const SIGNAL_NAMES: Readonly<Record<number, string>> = {
