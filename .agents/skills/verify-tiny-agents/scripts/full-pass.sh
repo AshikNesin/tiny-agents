@@ -34,7 +34,7 @@ OUT=data/verify-evidence/full-pass-$TAG
 GROUP_A="auth account-shell app-phone command-palette settings notifications passkeys tasks"
 GROUP_B="chats past-chats chat-search chat-attachments artifacts message-steering questions bot-settings memory message-paging"
 GROUP_C="tool-permissions self-improve bot-builder bot-to-bot shared-bots routines layout"
-GROUP_D="skills connections assistants vault models storage jobs jobs-admin"
+GROUP_D="skills connections assistants vault models storage jobs jobs-admin crash-screen owner-plugins plugin-builder"
 # The two scheduled-routine journeys each wait ~2 min for a fire: their own group.
 GROUP_E="vault-passkey routine-schedule workflow-e2e"
 GROUP_SBX="terminal computer browser bot-profiles bot-delete"
@@ -44,7 +44,7 @@ GROUP_KEYS="models-gateway models-gateway-custom dictation"
 GROUP_EMPTY="setup"
 # Also driven against the production build (--prod). Not part of the
 # exactly-once check below: these journeys run twice, dev server and bundle.
-PROD_SMOKE="auth chats tasks settings storage"
+PROD_SMOKE="auth chats tasks settings storage crash-screen"
 
 # Every journey must be in exactly one group: a new journey not listed here fails loudly.
 listed=$(echo $GROUP_A $GROUP_B $GROUP_C $GROUP_D $GROUP_E $GROUP_SBX $GROUP_KEYS $GROUP_EMPTY | tr ' ' '\n' | sort)

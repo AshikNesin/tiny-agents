@@ -4,6 +4,7 @@ import {
   RouterProvider,
   useLocation,
   createBrowserRouter,
+  matchRoutes,
   type RouteObject,
 } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, type ComponentType } from "react";
@@ -22,6 +23,7 @@ import { BrandMark } from "./components/shell/BrandMark";
 import { APP_NAV, guestNav } from "./components/shell/nav";
 import { isGuestPage } from "../shared/guest-access";
 import { SCHEDULED_PATH } from "../shared/routines-schedule";
+import { setRouteFinder } from "./lib/crash";
 import { AppError, PageError } from "./components/shell/RouteError";
 import { ShellSkeleton } from "./components/shell/PageSkeleton";
 import { openSidebar } from "./store/ui";
@@ -176,6 +178,8 @@ export const appRoutes: RouteObject[] = [
     ],
   },
 ];
+
+setRouteFinder((path) => matchRoutes(appRoutes, path)?.at(-1)?.route.path);
 
 const router = createBrowserRouter(appRoutes);
 

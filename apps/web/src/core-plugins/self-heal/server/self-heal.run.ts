@@ -125,14 +125,19 @@ async function noteT3(deps: HealDeps, now: Date, down: boolean): Promise<void> {
   }
 }
 
-async function deliver(fix: ProblemFixRow, repo: string, now: Date): Promise<void> {
+export async function deliver(fix: ProblemFixRow, repo: string, now: Date): Promise<void> {
   const sent = await t3code().start({
     requestId: fix.id,
     brief: fix.brief,
     repo,
     requester: "Self-heal",
   });
-  await moveFix(fix.id, "running", { ...sent, runStartedAt: now });
+  await moveFix(fix.id, "running", {
+    threadId: sent.threadId,
+    threadLink: sent.link ?? null,
+    runId: sent.runId,
+    runStartedAt: now,
+  });
 }
 
 async function sendNext(deps: HealDeps, now: Date): Promise<void> {

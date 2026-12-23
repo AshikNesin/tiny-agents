@@ -1,53 +1,29 @@
-import { Component, Suspense, type ComponentType, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Suspense, type ComponentType, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { Puzzle, type LucideIcon, type LucideProps } from "lucide-react";
-import { Button } from "@groot/ui/button";
-import { ErrorState } from "@groot/ui/empty-state";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
+import { CrashScreen } from "./CrashScreen";
+import { ErrorBoundary } from "./ErrorBoundary";
 
-interface PluginBoundaryProps {
+function PluginBoundary({
+  plugin,
+  fallback,
+  resetKey,
+  children,
+}: {
   plugin: string;
-  fallback: ReactNode;
+  fallback: (error: unknown) => ReactNode;
   resetKey?: string;
   children: ReactNode;
-}
-
-interface PluginBoundaryState {
-  failed: boolean;
-  resetKey: string | undefined;
-}
-
-class PluginBoundary extends Component<PluginBoundaryProps, PluginBoundaryState> {
-  override state: PluginBoundaryState = { failed: false, resetKey: this.props.resetKey };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  static getDerivedStateFromProps({ resetKey }: PluginBoundaryProps, state: PluginBoundaryState) {
-    return resetKey === state.resetKey ? null : { failed: false, resetKey };
-  }
-
-  override componentDidCatch(error: unknown) {
-    console.error(`The plugin "${this.props.plugin}" failed while it was drawn.`, error);
-  }
-
-  override render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
-function PluginStopped({ plugin }: { plugin: string }) {
+}) {
   return (
-    <ErrorState
-      title={`The plugin "${plugin}" stopped working`}
-      description="The rest of the app still works. You can switch the plugin off in Settings."
-      action={
-        <Button variant="outline" render={<Link to="/settings/plugins" />}>
-          Open plugin settings
-        </Button>
-      }
-    />
+    <ErrorBoundary
+      fallback={fallback}
+      resetKey={resetKey}
+      onError={(error) => console.error(`The plugin "${plugin}" failed while it was drawn.`, error)}
+    >
+      {children}
+    </ErrorBoundary>
   );
 }
 
@@ -58,11 +34,11 @@ export function containedPage(plugin: string, Page: ComponentType): ComponentTyp
       <PluginBoundary
         plugin={plugin}
         resetKey={pathname}
-        fallback={
+        fallback={(error) => (
           <PageLayout title={plugin}>
-            <PluginStopped plugin={plugin} />
+            <CrashScreen error={error} plugin={plugin} contained />
           </PageLayout>
-        }
+        )}
       >
         <Page />
       </PluginBoundary>
@@ -73,7 +49,10 @@ export function containedPage(plugin: string, Page: ComponentType): ComponentTyp
 export function containedCard(plugin: string, Card: ComponentType): ComponentType {
   return function PluginCard() {
     return (
-      <PluginBoundary plugin={plugin} fallback={<PluginStopped plugin={plugin} />}>
+      <PluginBoundary
+        plugin={plugin}
+        fallback={(error) => <CrashScreen error={error} plugin={plugin} contained />}
+      >
         <Card />
       </PluginBoundary>
     );
@@ -88,7 +67,7 @@ export function containedIcon(
   function PluginIcon(props: LucideProps) {
     const standIn = <Puzzle {...props} />;
     return (
-      <PluginBoundary plugin={plugin} fallback={standIn}>
+      <PluginBoundary plugin={plugin} fallback={() => standIn}>
         <Suspense fallback={standIn}>{Icon && <Icon {...props} />}</Suspense>
       </PluginBoundary>
     );

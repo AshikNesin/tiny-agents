@@ -29,6 +29,14 @@ enough.
 
 You can overrule any verdict on the page. Your decisions teach the model.
 
+## When the app itself crashes
+
+The error screen has **Fix in T3 Code** when T3 Code is connected. It sends the
+crash the same way, even with self-heal switched off, and links to the thread.
+The same crash is sent once. Otherwise the screen offers **Copy details**.
+Query strings, tokens and quoted text are removed first
+([ADR 0130](../adr/0130-one-error-screen-can-hand-a-crash-to-t3-code.md)).
+
 Self-heal needs a build name to know that a fix is live (see
 [Sentry source maps](sentry-source-maps.md)). It reads pull requests with `gh`
 in the sandbox, as other coding work does.

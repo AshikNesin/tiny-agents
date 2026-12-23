@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
 import {
@@ -26,6 +26,7 @@ const SETUP_QUIET_MS = 7 * DAY_MS;
 const KEEP_CLOSED_MS = 30 * DAY_MS;
 const EXAMPLES = 10;
 const LISTED = 100;
+const NEARBY = 5;
 
 export const TRIES = 2;
 
@@ -159,6 +160,19 @@ export async function fileVerdict(
 
 export async function problemById(id: string): Promise<ProblemRow | undefined> {
   return db.query.problems.findFirst({ where: eq(problems.id, id) });
+}
+
+export async function problemByFingerprint(fingerprint: string): Promise<ProblemRow | undefined> {
+  return db.query.problems.findFirst({ where: eq(problems.fingerprint, fingerprint) });
+}
+
+export async function seenSince(since: Date, except: string): Promise<ProblemRow[]> {
+  return db
+    .select()
+    .from(problems)
+    .where(and(gte(problems.lastSeenAt, since), ne(problems.fingerprint, except)))
+    .orderBy(desc(problems.lastSeenAt))
+    .limit(NEARBY);
 }
 
 export async function unjudged(limit: number): Promise<ProblemRow[]> {

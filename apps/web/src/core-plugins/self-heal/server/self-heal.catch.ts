@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { STOPPED_BEFORE_REPLY } from "@tiny-agents/agent";
 import type { LogRecord } from "@groot/core/logger";
 import { record as objectOf } from "@tiny-agents/std";
+import { masked } from "../../../shared/crash-report";
 
 export const OWN_COMPONENT = "self-heal";
 export const JUDGE_LABEL = "self-heal judge";
@@ -12,7 +13,16 @@ const MESSAGE_MAX = 600;
 const STACK_LINES = 10;
 const KEY_MAX = 400;
 
-const PLACE_KEYS = ["tool", "plugin", "step", "event", "jobName", "provider"] as const;
+const PLACE_KEYS = [
+  "tool",
+  "plugin",
+  "step",
+  "event",
+  "jobName",
+  "provider",
+  "webPage",
+  "webSource",
+] as const;
 const SAMPLE_KEYS = [
   ...PLACE_KEYS,
   "connection",
@@ -48,13 +58,6 @@ export interface Caught {
 }
 
 export type Sorted = { kind: "own" | "ignored" } | { kind: "caught"; caught: Caught };
-
-function masked(text: string): string {
-  return text
-    .replace(/\b[\w.+-]+@[\w-]+(\.[\w-]+)+\b/g, "<email>")
-    .replace(/\b(https?:\/\/[^\s/"'<>)]+)[^\s"'<>)]*/g, "$1/…")
-    .replace(/\+?\d[\d -]{5,}\d/g, "<number>");
-}
 
 function normalized(text: string): string {
   return text

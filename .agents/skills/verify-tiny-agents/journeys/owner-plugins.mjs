@@ -111,10 +111,8 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }
     await expect(page.getByRole("heading", { name: "Broken card", level: 1 })).toBeVisible();
     await expect(page.getByText('The plugin "broken" stopped working')).toBeVisible();
     await proof("broken-card");
-    await page.getByRole("link", { name: "Open plugin settings" }).click();
-    await settings.getByRole("button", { name: "Switch off" }).click();
-    await expect(settings.getByRole("button", { name: "Switch off" })).toHaveCount(0);
-    await page.reload();
+    await page.getByRole("button", { name: "Switch off plugin" }).click();
+    await expect(page).toHaveURL(/\/settings\/plugins$/);
     await expect(settings.getByText("broken", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Broken", exact: true })).toHaveCount(0);
   });

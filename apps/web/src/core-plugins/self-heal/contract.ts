@@ -1,5 +1,6 @@
 import type { Jsonified } from "../../shared/json";
 import type { FixStatus, ProblemState } from "../../shared/machines/self-heal";
+import type { CrashReport } from "../../shared/crash-report";
 import { endpoint } from "../../shared/api/endpoint";
 import type { HandoffThread, PullClaim } from "../../shared/api/handoff-result";
 
@@ -72,10 +73,19 @@ export interface FixReplyBody {
   text: string;
 }
 
+export interface CrashFix {
+  id: string;
+  status: FixStatus;
+  existing: boolean;
+  href: string | null;
+}
+
 export const selfHealEndpoints = {
   get: endpoint<SelfHeal>()("get", "/self-heal"),
   save: endpoint<SelfHeal, SelfHealSettings>()("put", "/self-heal"),
   run: endpoint<SelfHeal>()("post", "/self-heal/run"),
   verdict: endpoint<SelfHeal, VerdictBody>()("post", "/self-heal/problems/:id/verdict"),
   reply: endpoint<SelfHeal, FixReplyBody>()("post", "/self-heal/fixes/:id/reply"),
+  report: endpoint<CrashFix, CrashReport>()("post", "/self-heal/reports"),
+  reported: endpoint<CrashFix>()("get", "/self-heal/reports/:id"),
 };
