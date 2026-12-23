@@ -102,4 +102,13 @@ describe("the ADR index", () => {
       ],
     });
   });
+
+  it("lets only the three files numbered by the kit share a number", () => {
+    const list = /const NUMBERED_BY_GROOT = \[([^\]]*)\]/.exec(readFileSync(SCRIPT, "utf8"))?.[1];
+    expect(list?.match(/"[^"]+"/g)).toEqual([
+      '"0004-hono-drizzle-sqlite-workers.md"',
+      '"0005-base-ui-replaces-radix.md"',
+      '"0006-one-ai-provider-layer.md"',
+    ]);
+  });
 });
