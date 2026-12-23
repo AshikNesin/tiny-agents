@@ -19,6 +19,7 @@ export interface OwnerPlugin {
   files: OwnerPluginFile[];
   tools: string[];
   approved: OwnerPluginFile[] | null;
+  undoable: boolean;
 }
 
 export interface OwnerPlugins {
@@ -59,6 +60,7 @@ export const ownerPluginEndpoints = {
   pages: endpoint<OwnerPluginPage[]>()("get", "/owner-plugins/pages"),
   approve: endpoint<OwnerPlugins, ApproveOwnerPluginBody>()("post", "/owner-plugins/:id/approve"),
   switchOff: endpoint<OwnerPlugins>()("delete", "/owner-plugins/:id/approval"),
+  undo: endpoint<OwnerPlugins>()("post", "/owner-plugins/:id/undo"),
   remove: endpoint<OwnerPlugins>()("delete", "/owner-plugins/:id"),
   pageScript: page("/owner-plugins/:id/page.js"),
 };

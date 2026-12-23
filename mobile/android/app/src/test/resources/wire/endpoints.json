@@ -873,6 +873,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/owner-plugins/:id/undo"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/p/:id/*"
   },
   {

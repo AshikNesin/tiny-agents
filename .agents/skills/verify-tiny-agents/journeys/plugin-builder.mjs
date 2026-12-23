@@ -58,6 +58,17 @@ await journey("plugin-builder", async ({ page, step, proof, cleanup, api, stamp 
     expect(await greet()).toEqual({ message: "second" });
   });
 
+  await step(
+    "the owner undoes that change from the chat, and the first version runs again",
+    async () => {
+      await card.getByRole("button", { name: "Undo last change" }).click();
+      await expect(page.getByText("Went back one version.")).toBeVisible();
+      expect(await greet()).toEqual({ message: "first" });
+      await expect(card.getByRole("button", { name: "Undo last change" })).toHaveCount(0);
+      await proof("undone");
+    },
+  );
+
   await step("the owner switches it off from the chat", async () => {
     await card.getByRole("button", { name: "Switch off" }).click();
     await expect(card.getByText("Waiting for you")).toBeVisible();

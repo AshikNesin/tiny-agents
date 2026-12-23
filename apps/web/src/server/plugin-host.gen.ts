@@ -88,6 +88,8 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
     import("./api/owner-plugins/owner-plugins.load"),
   "~/server/api/owner-plugins/owner-plugins.service": () =>
     import("./api/owner-plugins/owner-plugins.service"),
+  "~/server/api/owner-plugins/owner-plugins.undo": () =>
+    import("./api/owner-plugins/owner-plugins.undo"),
   "~/server/api/owner-plugins/owner-plugins.write": () =>
     import("./api/owner-plugins/owner-plugins.write"),
   "~/server/api/people/live-access": () => import("./api/people/live-access"),

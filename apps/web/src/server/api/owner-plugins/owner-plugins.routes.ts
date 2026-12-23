@@ -6,6 +6,7 @@ import { parseBody } from "@groot/core/utils/controller.utils";
 import { ownerPluginEndpoints as E } from "../../../shared/api/owner-plugins";
 import { reply, routes } from "../routes";
 import { deleteOwnerPlugin } from "./owner-plugins.delete";
+import { undoOwnerPlugin } from "./owner-plugins.undo";
 import {
   approve,
   ownerPluginHost,
@@ -46,6 +47,13 @@ router.on(E.approve, "signedIn", async (c) => {
 router.on(E.switchOff, "signedIn", async (c) =>
   reply(c, await switchOff(ownerPluginHost(), c.req.param("id"))),
 );
+
+router.on(E.undo, "signedIn", async (c) => {
+  const host = ownerPluginHost();
+  const undone = await undoOwnerPlugin(host, c.req.param("id"));
+  if (undone.status === "refused") throw Boom.conflict(undone.reason);
+  return reply(c, await viewOwnerPlugins(host));
+});
 
 router.on(E.remove, "signedIn", async (c) => {
   const host = ownerPluginHost();

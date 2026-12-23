@@ -95,7 +95,7 @@ describe("tools a run-time plugin gives to bots", () => {
   beforeEach(async () => {
     await openAppRuntime();
     await resetAppTables();
-    db.delete(kv).where(like(kv.key, "OWNER_PLUGIN:%")).run();
+    db.delete(kv).where(like(kv.key, "OWNER_PLUGIN%")).run();
     dir = mkdtempSync(path.join(tmpdir(), "plugin-tools-test-"));
     installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
     app = createTestApp();

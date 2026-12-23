@@ -24,6 +24,7 @@ import {
   type OwnerPluginPorts,
   type RunningOwnerPlugin,
 } from "./owner-plugins.load";
+import { earlierVersions, keepVersion } from "./owner-plugins.history";
 import { scanOwnerPlugins, type ScannedPlugin } from "./owner-plugins.scan";
 import {
   approvedOwnerPlugins,
@@ -134,6 +135,18 @@ function statusOf(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefine
   return running.error ? "failed" : "running";
 }
 
+const unrun = (scanned: ScannedPlugin, approval: OwnerPluginApproval | undefined) =>
+  approval !== undefined && approval.files !== null && approval.hash !== scanned.hash;
+
+function keepRunningVersion(id: string, next: string): void {
+  const approval = approvedOwnerPlugins()[id];
+  if (!approval) {
+    if (pluginIds().includes(id)) keepVersion(id, []);
+    return;
+  }
+  if (approval.files && approval.hash !== next) keepVersion(id, approval.files);
+}
+
 function view(
   scanned: ScannedPlugin,
   running: RunningOwnerPlugin | undefined,
@@ -153,6 +166,7 @@ function view(
     files: scanned.files,
     tools: (running?.tools ?? []).map((tool) => pluginToolName(tool.plugin, tool.name)),
     approved: approval && approval.hash !== scanned.hash ? approval.files : null,
+    undoable: unrun(scanned, approval) || earlierVersions(scanned.id).length > 0,
   };
 }
 
@@ -172,13 +186,18 @@ export async function approve(host: OwnerPluginHost, id: string, hash: string) {
   if (found.hash !== hash) {
     throw Boom.conflict("The plugin's files changed after you opened them. Read them again.");
   }
+  keepRunningVersion(id, hash);
   approveOwnerPlugin(id, hash, found.files);
   return viewOwnerPlugins(host);
 }
 
 const FOLDER_GONE = "its folder is no longer there";
 
-export async function runIfItLoads(host: OwnerPluginHost, id: string): Promise<string | null> {
+export async function runIfItLoads(
+  host: OwnerPluginHost,
+  id: string,
+  earlier: "keep" | "drop",
+): Promise<string | null> {
   const found = scanOwnerPlugins(host.dir).find((plugin) => plugin.id === id);
   if (!found) return FOLDER_GONE;
   const running = app().ownerPlugins;
@@ -203,6 +222,7 @@ export async function runIfItLoads(host: OwnerPluginHost, id: string): Promise<s
     await replaceBuiltIns();
     return error;
   }
+  if (earlier === "keep") keepRunningVersion(id, found.hash);
   approveOwnerPlugin(id, found.hash, found.files);
   giveToolsToBots();
   return null;
