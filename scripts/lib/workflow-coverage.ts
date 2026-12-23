@@ -5,6 +5,9 @@ export interface WorkflowStep {
 }
 
 export interface WorkflowJob {
+  name?: string;
+  if?: string;
+  uses?: string;
   needs?: string | string[];
   strategy?: { matrix?: Record<string, unknown> };
   steps?: WorkflowStep[];
@@ -21,6 +24,9 @@ export interface CoverageInputs {
   gateJobs: readonly string[];
   runBudgets: Record<string, number>;
 }
+
+export const SUMMARY_JOB = "all-checks";
+export const SUMMARY_CHECK = "All checks";
 
 export const POST_BUILD_CHECKS: readonly string[] = ["check:closure"];
 
@@ -84,8 +90,23 @@ export function workflowProblems({
     }
   }
 
+  const summary = workflow.jobs[SUMMARY_JOB];
+  if (summary?.name !== SUMMARY_CHECK || summary.if !== "always()") {
+    problems.push(
+      `${file} needs a job "${SUMMARY_JOB}" with \`name: ${SUMMARY_CHECK}\` and \`if: always()\`. The ruleset on main requires that check by name, and GitHub counts a skipped one as passed.`,
+    );
+  }
+  const awaited = [summary?.needs ?? []].flat();
+  for (const [id] of jobs) {
+    if (id === SUMMARY_JOB || awaited.includes(id)) continue;
+    problems.push(
+      `${file} job "${id}" is not in the \`needs\` of "${SUMMARY_JOB}", so a pull request could merge while it fails. Add it there.`,
+    );
+  }
+
   const checked: string[] = [];
   for (const [id, job] of jobs) {
+    if (id === SUMMARY_JOB || job.uses) continue;
     const steps = job.steps ?? [];
     const runs = steps.map((step) => step.run?.trim() ?? "");
     if (runs[0] !== START_STEP) {
