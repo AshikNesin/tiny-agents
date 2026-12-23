@@ -28,6 +28,7 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
   "@tiny-agents/sandbox": () => import("@tiny-agents/sandbox"),
   "@tiny-agents/sandbox/browser": () => import("@tiny-agents/sandbox/browser"),
   "@tiny-agents/sandbox/computer": () => import("@tiny-agents/sandbox/computer"),
+  "@tiny-agents/sandbox/terminal": () => import("@tiny-agents/sandbox/terminal"),
   "@tiny-agents/std": () => import("@tiny-agents/std"),
   "@tiny-agents/t3code": () => import("@tiny-agents/t3code"),
   dayjs: () => import("dayjs"),

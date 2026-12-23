@@ -272,7 +272,7 @@
       "step": "1.2"
     },
     {
-      "file": "apps/web/src/server/api/terminal/terminal.instance.ts",
+      "file": "apps/web/src/core-plugins/terminal/server/terminal.instance.ts",
       "names": ["instance"],
       "replacedBy": "apps/web/src/server/app-root.ts",
       "note": "App.terminalService",

@@ -34,7 +34,7 @@
       "apps/web/src/client/lib/dictation-api.ts"
     ],
     "system": ["apps/web/src/server/api/system/**", "apps/web/src/client/lib/updates-api.ts"],
-    "terminal": ["apps/web/src/server/api/terminal/**", "apps/web/src/client/lib/terminal-api.ts"],
+    "terminal": ["apps/web/src/core-plugins/terminal/**"],
     "live": ["apps/web/src/server/api/live/**", "apps/web/src/client/lib/live-api.ts"],
     "connections": [
       "apps/web/src/core-plugins/connections/**",

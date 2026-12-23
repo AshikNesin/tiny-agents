@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   resetTerminalTicketsForTests,
   redeemTerminalTicket,
-} from "../../../apps/web/src/server/api/terminal/terminal.ws";
-import { setTerminalServiceForTests } from "../../../apps/web/src/server/api/terminal/terminal.instance";
+} from "../../../apps/web/src/core-plugins/terminal/server/terminal.ws";
+import { setTerminalServiceForTests } from "../../../apps/web/src/core-plugins/terminal/server/terminal.instance";
 import {
   SessionBusyError,
   SessionLimitError,

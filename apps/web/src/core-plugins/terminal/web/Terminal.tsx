@@ -15,25 +15,21 @@ import {
 import { Button, EmptyState, ErrorState, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { useConfirm } from "@groot/ui/primitives";
-import { closeBlockedReason } from "../../lib/terminal-api";
-import {
-  useDropTerminalTab,
-  useTerminalTabMutations,
-  useTerminalTabs,
-} from "../../queries/terminal";
-import type { TerminalConnectionState } from "../../lib/terminal-ws";
+import { closeBlockedReason } from "./terminal-api";
+import { useDropTerminalTab, useTerminalTabMutations, useTerminalTabs } from "./queries";
+import type { TerminalConnectionState } from "../../../client/lib/terminal-ws";
 import { TerminalView, type TerminalControls } from "./TerminalView";
 import { TerminalKeysPanel } from "./TerminalKeysPanel";
-import { errorMessage } from "../../lib/errors";
-import { SettingsSectionLink } from "../../components/SettingsSectionLink";
-import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "../../lib/xterm";
-import { isMac } from "../../lib/platform";
-import { useFullScreen } from "../../lib/live-view";
-import { TAB_STRIP, TabDot } from "../../components/live/LivePageTabs";
-import { SURFACE_STATE, SurfaceLoading } from "../../components/live/LivePageOffState";
-import { PaneTabs } from "../../components/PaneTabs";
+import { errorMessage } from "../../../client/lib/errors";
+import { SettingsSectionLink } from "../../../client/components/SettingsSectionLink";
+import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "../../../client/lib/xterm";
+import { isMac } from "../../../client/lib/platform";
+import { useFullScreen } from "../../../client/lib/live-view";
+import { TAB_STRIP, TabDot } from "../../../client/components/live/LivePageTabs";
+import { SURFACE_STATE, SurfaceLoading } from "../../../client/components/live/LivePageOffState";
+import { PaneTabs } from "../../../client/components/PaneTabs";
 import { PageHeader } from "@groot/shell/components/layout/PageHeader";
-import { readStored, writeStored } from "../../lib/browser-storage";
+import { readStored, writeStored } from "../../../client/lib/browser-storage";
 
 const MOD = isMac() ? "⌘" : "Ctrl";
 

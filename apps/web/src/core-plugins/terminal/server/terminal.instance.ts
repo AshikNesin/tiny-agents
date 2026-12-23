@@ -1,6 +1,6 @@
 import { createTerminalService, type TerminalService } from "@tiny-agents/sandbox/terminal";
-import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
-import { app } from "../../app-root";
+import { sandboxConnection, sandboxSetupHint } from "../../../server/api/sandbox/sandbox-host";
+import { app } from "../../../server/app-root";
 
 export function getTerminalService(): TerminalService {
   const existing = app().terminalService;

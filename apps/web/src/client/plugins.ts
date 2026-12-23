@@ -7,10 +7,12 @@ import { connectionsWeb } from "../core-plugins/connections/web";
 import { memoryWeb } from "../core-plugins/memory/web";
 import { pluginBuilderWeb } from "../core-plugins/plugin-builder/web";
 import { skillsWeb } from "../core-plugins/skills/web";
+import { terminalWeb } from "../core-plugins/terminal/web";
 import { tasksWeb } from "../core-plugins/tasks/web";
 
 const builtIn: readonly WebPlugin[] = checkWebPlugins([
   tasksWeb,
+  terminalWeb,
   skillsWeb,
   memoryWeb,
   artifactsWeb,

@@ -1,4 +1,4 @@
-import { reply, routes } from "../routes";
+import { reply, routes } from "../../../server/api/routes";
 import { z } from "zod";
 import { Boom } from "@groot/core/errors";
 import { parseBody, parseStringParam, requireUser } from "@groot/core/utils/controller.utils";
@@ -20,7 +20,7 @@ import {
   type TerminalCreateBody,
   type TerminalSession,
   type TerminalStatusWire,
-} from "../../../shared/api/terminal";
+} from "../contract";
 
 const router = routes();
 

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { TerminalList } from "../../shared/api/terminal";
-import { terminalApi } from "../lib/terminal-api";
-import { RESOURCE_MUTATION, useResource } from "./resource";
+import type { TerminalList } from "../contract";
+import { terminalApi } from "./terminal-api";
+import { RESOURCE_MUTATION, useResource } from "../../../client/queries/resource";
 
 const TERMINAL_TABS_KEY = ["terminal", "tabs"] as const;
 const TABS_POLL_MS = 5000;

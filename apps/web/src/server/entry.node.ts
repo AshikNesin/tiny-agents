@@ -46,7 +46,6 @@ import { importStoredSecrets } from "./api/vault/vault.import";
 import { createSideCaller, type SideCaller } from "./api/bots/side-call";
 import { attachPlugins, pluginHooks, startPlugins, type StartedPlugins } from "./plugins";
 import { closeSandboxConnections, prepareSandboxPlaces } from "./api/sandbox/sandbox-host";
-import { attachTerminalWs } from "./api/terminal/terminal.ws";
 import { attachDictationWs } from "./api/dictation/dictation.ws";
 import { seedFeatures } from "./api/options/features";
 import { isAssetRequest } from "./static-assets";
@@ -240,7 +239,6 @@ async function main(): Promise<void> {
 
   let server!: http.Server;
   let pluginSockets!: ReturnType<typeof attachPlugins>;
-  let terminalWs!: ReturnType<typeof attachTerminalWs>;
   let dictationWs!: ReturnType<typeof attachDictationWs>;
   add({
     name: "http server",
@@ -248,7 +246,6 @@ async function main(): Promise<void> {
     start: async () => {
       server = isProduction ? await createProductionServer() : await createDevServer();
       pluginSockets = attachPlugins(server);
-      terminalWs = attachTerminalWs(server);
       dictationWs = attachDictationWs(server);
       await new Promise<void>((resolve, reject) => {
         server.once("error", reject);
@@ -264,7 +261,6 @@ async function main(): Promise<void> {
       server.closeIdleConnections();
       endAllSse();
       pluginSockets.close();
-      terminalWs.close();
       dictationWs.close();
       await closed;
     },

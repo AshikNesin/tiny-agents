@@ -45,7 +45,6 @@ const Jobs = page(() => import("@groot/jobs/client"), "Jobs");
 const JobDetail = page(() => import("@groot/jobs/client"), "JobDetail");
 const SettingsPage = page(() => import("./pages/settings/SettingsPage"), "SettingsPage");
 const VaultPage = page(() => import("./pages/vault/Vault"), "VaultPage");
-const TerminalPage = page(() => import("./pages/terminal"), "TerminalPage");
 const SETTINGS_NAV = {
   label: "Settings",
   icon: SettingsIcon,
@@ -144,7 +143,6 @@ export const appRoutes: RouteObject[] = [
                       { path: "/chats", element: <ChatWorkspace /> },
                       { path: "/chats/:botId", element: <ChatWorkspace /> },
                       { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },
-                      { path: "/terminal", element: <TerminalPage /> },
                       {
                         path: "/routines",
                         element: <Navigate to={SCHEDULED_PATH} replace />,

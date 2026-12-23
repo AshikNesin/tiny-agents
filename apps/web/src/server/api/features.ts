@@ -7,7 +7,6 @@ import { jobRoutes } from "@groot/jobs/server/routes";
 import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
 import botsRoutes from "./bots/bots.routes";
 import liveRoutes from "./live/live.routes";
-import terminalRoutes from "./terminal/terminal.routes";
 import dictationRoutes from "./dictation/dictation.routes";
 import uploadsRoutes from "./uploads/uploads.routes";
 import vaultRoutes from "./vault/vault.routes";
@@ -46,7 +45,6 @@ export const FEATURES: readonly Feature[] = [
   { name: "people", routes: peopleRoutes },
   { name: "bots", routes: botsRoutes },
   { name: "live", routes: liveRoutes },
-  { name: "terminal", routes: terminalRoutes },
   { name: "dictation", routes: dictationRoutes },
   { name: "uploads", routes: uploadsRoutes },
   { name: "models", routes: modelsRoutes },

@@ -2,7 +2,12 @@ import type { IncomingMessage, Server } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
 import { logger } from "@groot/core/logger";
 import { parseSessionName, type PtyStream, type SessionName } from "@tiny-agents/sandbox/terminal";
-import { createTicketStore, isOriginAllowed, onUpgrade, rejectUpgrade } from "../ws/upgrade";
+import {
+  createTicketStore,
+  isOriginAllowed,
+  onUpgrade,
+  rejectUpgrade,
+} from "../../../server/api/ws/upgrade";
 import { getTerminalService } from "./terminal.instance";
 
 const PING_INTERVAL_MS = 30_000;

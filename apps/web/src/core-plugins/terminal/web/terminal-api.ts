@@ -1,7 +1,7 @@
 import { ApiError } from "@groot/shell/lib/api";
-import { terminalEndpoints, type TerminalCloseBlocked } from "../../shared/api/terminal";
-import { client } from "./endpoint-client";
-import { serverMessage } from "./errors";
+import { terminalEndpoints, type TerminalCloseBlocked } from "../contract";
+import { client } from "../../../client/lib/endpoint-client";
+import { serverMessage } from "../../../client/lib/errors";
 
 export const terminalApi = client(terminalEndpoints);
 

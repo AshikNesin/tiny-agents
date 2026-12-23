@@ -16,10 +16,10 @@ import {
   connectTerminal,
   type TerminalConnection,
   type TerminalConnectionState,
-} from "../../lib/terminal-ws";
-import { createTerminal, type TerminalHandle, type TerminalSize } from "../../lib/xterm";
-import { pasteShortcut, readClipboardText } from "../../lib/clipboard";
-import { isMac } from "../../lib/platform";
+} from "../../../client/lib/terminal-ws";
+import { createTerminal, type TerminalHandle, type TerminalSize } from "../../../client/lib/xterm";
+import { pasteShortcut, readClipboardText } from "../../../client/lib/clipboard";
+import { isMac } from "../../../client/lib/platform";
 
 export interface TerminalControls {
   send: (bytes: Uint8Array<ArrayBuffer>) => void;

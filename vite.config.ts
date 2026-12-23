@@ -245,7 +245,7 @@ export default defineConfig({
           "apps/web/src/client/components/ui/code-block.tsx",
           "apps/web/src/client/components/vault/PolicyForm.tsx",
           "apps/web/src/core-plugins/skills/web/Skills.tsx",
-          "apps/web/src/client/pages/terminal/TerminalView.tsx",
+          "apps/web/src/core-plugins/terminal/web/TerminalView.tsx",
           "packages/shell/src/pages/settings/SettingsSearch.tsx",
           "packages/ui/src/card.tsx",
           "packages/ui/src/command-menu.tsx",
