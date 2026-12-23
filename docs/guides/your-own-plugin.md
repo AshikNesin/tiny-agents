@@ -172,6 +172,7 @@ slots in the chat and in a bot's settings:
 | `ComposerActions` | An item in the plus menu of the composer. `run` gets the bot, the text typed so far and `setText`. |
 | `MessageActions`  | A button beside Copy on every message. `run` gets the message's text.                              |
 | `BotSections`     | A section in a bot's settings. The component gets the bot's id.                                    |
+| `SettingsCards`   | A card inside a Settings section the app already has, above that section's own cards.              |
 | `ToolCards`       | A card in the chat under a finished call of one tool. The component gets the call.                 |
 
 ```tsx

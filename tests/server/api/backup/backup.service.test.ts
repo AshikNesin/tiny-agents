@@ -4,7 +4,7 @@ import { unzipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { env } from "@groot/core/env";
 import { uploadsRoot } from "@groot/core/storage/node";
-import { backupArchive } from "../../../../apps/web/src/server/api/backup/backup.service";
+import { backupArchive } from "../../../../apps/web/src/core-plugins/backup/server/backup.service";
 
 const folder = path.join(uploadsRoot(env), "chat", "backup-test");
 

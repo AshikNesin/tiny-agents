@@ -109,6 +109,7 @@ export const PAGE_HOST_KEYS = [
   "~/core-plugins/t3code/contract",
   "~/core-plugins/t3code/web/public",
   "~/shared/api/endpoint",
+  "~/shared/api/observability",
   "~/shared/checkin",
   "~/shared/machines/routine",
   "~/shared/machines/routine-run",

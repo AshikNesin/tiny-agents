@@ -117,6 +117,7 @@ export const PAGE_HOST: Readonly<Record<(typeof PAGE_HOST_KEYS)[number], () => P
     "~/core-plugins/t3code/contract": () => import("../core-plugins/t3code/contract"),
     "~/core-plugins/t3code/web/public": () => import("../core-plugins/t3code/web/public"),
     "~/shared/api/endpoint": () => import("../shared/api/endpoint"),
+    "~/shared/api/observability": () => import("../shared/api/observability"),
     "~/shared/checkin": () => import("../shared/checkin"),
     "~/shared/machines/routine": () => import("../shared/machines/routine"),
     "~/shared/machines/routine-run": () => import("../shared/machines/routine-run"),

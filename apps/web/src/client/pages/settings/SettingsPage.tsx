@@ -1,4 +1,6 @@
 import { useOwnerWebPlugins } from "../../lib/use-owner-web-plugins";
+import { SettingsCards } from "../../lib/web-slots";
+import { webGifts } from "../../plugins";
 import { Suspense, type ReactNode } from "react";
 import { AppSettings } from "@groot/shell/components/AppSettings";
 import { McpSettings } from "@groot/shell/components/McpSettings";
@@ -25,8 +27,6 @@ import { OwnerPluginsSettings } from "../../components/OwnerPluginsSettings";
 import { SandboxSettings } from "../../components/SandboxSettings";
 import { SETTINGS_ROW, SettingsGroup } from "../../components/SettingsRows";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
-import { BackupSettings } from "../../components/BackupSettings";
-import { ObservabilitySettings } from "../../components/ObservabilitySettings";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { ModelsSettings } from "./models/ModelsSettings";
 import {
@@ -78,9 +78,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   plugins: <OwnerPluginsSettings />,
   server: (
     <div className="space-y-8">
-      <BackupSettings />
       <UpdatesSettings />
-      <ObservabilitySettings />
       <MoreOptions label="Advanced: app-wide configuration">
         <AppSettings />
       </MoreOptions>
@@ -139,7 +137,16 @@ export function SettingsPage() {
           <active.card />
         </Suspense>
       ) : (
-        ELEMENTS[active.id as SettingsSectionId]
+        <div className="space-y-8">
+          {webGifts(SettingsCards)
+            .filter((given) => given.section === active.id)
+            .map(({ card: Card }, index) => (
+              <Suspense key={index} fallback={null}>
+                <Card />
+              </Suspense>
+            ))}
+          {ELEMENTS[active.id as SettingsSectionId]}
+        </div>
       )}
     </PageLayout>
   );

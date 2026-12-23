@@ -12,7 +12,7 @@ import { GrootUIProvider } from "@groot/ui";
 import { AssistantsSettings } from "../../../apps/web/src/core-plugins/assistants/web/AssistantsSettings";
 import { BrowserSettings } from "@/components/BrowserSettings";
 import { FeatureSettings } from "@/components/FeatureSettings";
-import { ObservabilitySettings } from "@/components/ObservabilitySettings";
+import { ObservabilitySettings } from "../../../apps/web/src/core-plugins/observability/web/ObservabilitySettings";
 import { OptionFields } from "@/components/OptionFields";
 import { PeopleSettings } from "@/components/PeopleSettings";
 import { SandboxSettings } from "@/components/SandboxSettings";

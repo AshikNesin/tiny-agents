@@ -1,5 +1,5 @@
-import { backupEndpoints as E } from "../../../shared/api/backup";
-import { routes } from "../routes";
+import { backupEndpoints as E } from "../contract";
+import { routes } from "../../../server/api/routes";
 import { backupArchive } from "./backup.service";
 
 const router = routes();

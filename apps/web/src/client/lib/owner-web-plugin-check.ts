@@ -8,6 +8,7 @@ import {
   MessageActions,
   Nav,
   Pages,
+  SettingsCards,
   SettingsSections,
   ToolCards,
 } from "./web-slots";
@@ -91,6 +92,15 @@ function checkedSection(plugin: string, value: unknown): Fields {
   };
 }
 
+function checkedSettingsCard(plugin: string, value: unknown): Fields {
+  const { section, card } = fieldsOf(value, "What SettingsCards.give gets");
+  if (!isComponent(card)) throw new Error("SettingsCards.give: card must be a component.");
+  return {
+    section: textOf(section, "SettingsCards.give: section"),
+    card: containedCard(plugin, card),
+  };
+}
+
 function checkedToolCard(plugin: string, value: unknown): Fields {
   const { tool, card } = fieldsOf(value, "What ToolCards.give gets");
   if (!isComponent<object>(card)) throw new Error("ToolCards.give: card must be a component.");
@@ -129,6 +139,7 @@ const CHECKS: Readonly<Record<string, (plugin: string, value: unknown) => Fields
   [Nav.id]: checkedNav,
   [Pages.id]: checkedPage,
   [SettingsSections.id]: checkedSection,
+  [SettingsCards.id]: checkedSettingsCard,
   [ToolCards.id]: checkedToolCard,
   [BotSections.id]: checkedBotSection,
   [ComposerActions.id]: checkedAction("ComposerActions"),

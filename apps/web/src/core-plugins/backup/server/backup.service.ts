@@ -5,8 +5,8 @@ import path from "node:path";
 import { Zip, ZipPassThrough } from "fflate";
 import { env } from "@groot/core/env";
 import { uploadsRoot } from "@groot/core/storage/node";
-import { db } from "../../db";
-import { agentDbPath, secretsFile } from "../../env";
+import { db } from "../../../server/db";
+import { agentDbPath, secretsFile } from "../../../server/env";
 
 interface Entry {
   name: string;

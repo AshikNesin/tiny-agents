@@ -8,7 +8,7 @@ import React from "react";
 import { render as renderBare, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { BackupSettings } from "@/components/BackupSettings";
+import { BackupSettings } from "../../../apps/web/src/core-plugins/backup/web/BackupSettings";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 

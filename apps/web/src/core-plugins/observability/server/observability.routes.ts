@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { observabilityEndpoints as E, OTLP_PROTOCOLS } from "../../../shared/api/observability";
-import { reply, routes } from "../routes";
-import { applyLogExport, sendTestLog } from "./log-export";
+import { reply, routes } from "../../../server/api/routes";
+import { applyLogExport, sendTestLog } from "../../../server/api/observability/log-export";
 import {
   draftFrom,
   environmentExport,
   observabilityData,
   planFor,
   saveLogExportSettings,
-} from "./observability.settings";
+} from "../../../server/api/observability/observability.settings";
 
 const router = routes();
 

@@ -16,10 +16,16 @@ import {
   type ObservabilityData,
   type SaveObservabilityBody,
   type TestLogResult,
-} from "../../shared/api/observability";
-import { errorMessage } from "../lib/errors";
-import { useObservability, useObservabilityActions } from "../queries/observability";
-import { SETTINGS_ROW, SettingsGroup, SettingsRow, StatusDot, SwitchRow } from "./SettingsRows";
+} from "../../../shared/api/observability";
+import { errorMessage } from "../../../client/lib/errors";
+import { useObservability, useObservabilityActions } from "./queries";
+import {
+  SETTINGS_ROW,
+  SettingsGroup,
+  SettingsRow,
+  StatusDot,
+  SwitchRow,
+} from "../../../client/components/SettingsRows";
 
 const PROTOCOL_LABELS: Record<(typeof OTLP_PROTOCOLS)[number], string> = {
   "http/protobuf": "http/protobuf (default)",

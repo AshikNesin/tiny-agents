@@ -44,9 +44,15 @@ export interface PluginBotSection {
   card: ComponentType<{ botId: string }>;
 }
 
+export interface PluginSettingsCard {
+  section: SettingsSectionId;
+  card: ComponentType;
+}
+
 export const Nav = slot<PluginNavItem>("shell.nav");
 export const Pages = slot<PluginPage>("shell.pages");
 export const SettingsSections = slot<PluginSettingsSection>("shell.settings");
+export const SettingsCards = slot<PluginSettingsCard>("shell.settings-card");
 export const ToolCards = slot<PluginToolCard>("chat.tool-card");
 export const ComposerActions = slot<PluginComposerAction>("chat.composer-action");
 export const MessageActions = slot<PluginMessageAction>("chat.message-action");

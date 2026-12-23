@@ -7,6 +7,8 @@ import { connectionsWeb } from "../core-plugins/connections/web";
 import { memoryWeb } from "../core-plugins/memory/web";
 import { pluginBuilderWeb } from "../core-plugins/plugin-builder/web";
 import { skillsWeb } from "../core-plugins/skills/web";
+import { backupWeb } from "../core-plugins/backup/web";
+import { observabilityWeb } from "../core-plugins/observability/web";
 import { vaultWeb } from "../core-plugins/vault/web";
 import { terminalWeb } from "../core-plugins/terminal/web";
 import { tasksWeb } from "../core-plugins/tasks/web";
@@ -23,6 +25,8 @@ const builtIn: readonly WebPlugin[] = checkWebPlugins([
   selfHealWeb,
   pluginBuilderWeb,
   vaultWeb,
+  backupWeb,
+  observabilityWeb,
 ]);
 
 const owner = { plugins: [] as readonly WebPlugin[], listeners: new Set<() => void>() };

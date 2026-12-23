@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
-import { downloadBackup } from "../lib/backup-api";
-import { errorMessage } from "../lib/errors";
-import { SETTINGS_ROWS, SettingsRow } from "./SettingsRows";
-import { StepUpProvider, useStepUp } from "./vault/StepUp";
+import { downloadBackup } from "./backup-api";
+import { errorMessage } from "../../../client/lib/errors";
+import { SETTINGS_ROWS, SettingsRow } from "../../../client/components/SettingsRows";
+import { StepUpProvider, useStepUp } from "../../../client/components/vault/StepUp";
 
 function saveFile(blob: Blob, name: string) {
   const link = document.createElement("a");

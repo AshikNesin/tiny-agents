@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ObservabilityData, SaveObservabilityBody } from "../../shared/api/observability";
-import { observabilityApi } from "../lib/observability-api";
-import { RESOURCE_MUTATION, useResource } from "./resource";
+import type { ObservabilityData, SaveObservabilityBody } from "../../../shared/api/observability";
+import { observabilityApi } from "./observability-api";
+import { RESOURCE_MUTATION, useResource } from "../../../client/queries/resource";
 
 const OBSERVABILITY_KEY = ["observability"] as const;
 
