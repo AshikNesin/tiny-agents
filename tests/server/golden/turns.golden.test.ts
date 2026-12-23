@@ -124,7 +124,7 @@ describe("golden: turns that wait on the owner", () => {
   goldenFlow("approval-approved", setup, async (r) => {
     const bot = await r.http("create", "/api/v1/bots", {
       method: "POST",
-      json: { ...BOT, name: "Improver" },
+      json: { ...BOT, name: "Improver", autonomy: "look" },
     });
     await r.http("send", `/api/v1/bots/${bot.id}/messages`, {
       method: "POST",
@@ -154,7 +154,7 @@ describe("golden: turns that wait on the owner", () => {
   goldenFlow("approval-denied", setup, async (r) => {
     const bot = await r.http("create", "/api/v1/bots", {
       method: "POST",
-      json: { ...BOT, name: "Denied" },
+      json: { ...BOT, name: "Denied", autonomy: "look" },
     });
     await r.http("send", `/api/v1/bots/${bot.id}/messages`, {
       method: "POST",
@@ -266,7 +266,7 @@ describe("golden: turns that wait on the owner", () => {
   goldenFlow("queue-steer-and-withdraw-while-waiting", setup, async (r) => {
     const bot = await r.http("create", "/api/v1/bots", {
       method: "POST",
-      json: { ...BOT, name: "Busy" },
+      json: { ...BOT, name: "Busy", autonomy: "look" },
     });
     await r.http("send", `/api/v1/bots/${bot.id}/messages`, {
       method: "POST",

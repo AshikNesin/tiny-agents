@@ -1,4 +1,4 @@
-import type { Autonomy } from "../../../shared/autonomy";
+import { trustOf, type Autonomy } from "../../../shared/autonomy";
 import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
@@ -119,6 +119,7 @@ export interface BotDraft {
   systemPrompt: string;
   toolPermissions: Record<string, ToolPermission>;
   autoReview?: boolean;
+  autonomy?: Autonomy;
   yoloByDefault?: boolean;
 }
 
@@ -198,10 +199,12 @@ function agentConfig(
   rt: ConfigRuntime,
   unattended: Unattended = false,
   participants: string[] = [],
-  options: { autoReview?: boolean } = {},
+  options: { autoReview?: boolean; trusted?: boolean } = {},
 ): BotAgentConfig {
   const run = unattendedRun(unattended);
   const autoReview = options.autoReview ?? unattended !== "bot-message";
+  const trust =
+    !run && options.trusted !== false && bot.autonomy ? trustOf(bot.autonomy) : undefined;
   const enabled = botToolkits(
     {
       modelId: bot.modelId,
@@ -224,6 +227,7 @@ function agentConfig(
       enabled,
       permissions,
       ...(autoReview ? { autoReview: true } : {}),
+      ...(trust ? { trust } : {}),
       ...(run ? { unattended: true, budgetTokens: run.budgetTokens } : {}),
     },
   };
@@ -255,7 +259,7 @@ export async function outsideCallerConfig(id: string, rt: ConfigRuntime): Promis
     rt,
     false,
     [],
-    { autoReview: false },
+    { autoReview: false, trusted: false },
   );
   const capabilities = config.capabilities!;
   return {

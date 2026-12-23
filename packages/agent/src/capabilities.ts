@@ -57,6 +57,7 @@ export interface CapabilitySelection {
   enabled: string[];
   permissions: Record<string, ToolPermission>;
   autoReview?: boolean;
+  trust?: TrustedClass;
   unattended?: boolean;
   budgetTokens?: number;
 }

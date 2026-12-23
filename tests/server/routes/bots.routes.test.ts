@@ -170,7 +170,7 @@ describe("Bots API routes", () => {
     expect(agentRuntime.createConversation).toHaveBeenCalledWith({
       modelId: createPayload.modelId,
       systemPrompt: createPayload.systemPrompt,
-      capabilities: { enabled, permissions: {}, autoReview: true },
+      capabilities: { enabled, permissions: {}, autoReview: true, trust: "prepare" },
     });
 
     const bot = await findBot(response.body.data.id);
@@ -260,7 +260,7 @@ describe("Bots API routes", () => {
     expect(agentRuntime.configure).toHaveBeenCalledWith(conv(bot), {
       modelId: TEST_MODEL,
       systemPrompt: "Use bullet points.",
-      capabilities: { enabled, permissions: {}, autoReview: true },
+      capabilities: { enabled, permissions: {}, autoReview: true, trust: "prepare" },
     });
     await expect(findBot(bot.id)).resolves.toMatchObject({
       name: "Edited helper",
@@ -550,6 +550,7 @@ describe("Bots API routes", () => {
           enabled: enabled,
           permissions: { web_fetch: "ask" },
           autoReview: true,
+          trust: "prepare",
         },
       }),
     );
@@ -567,6 +568,7 @@ describe("Bots API routes", () => {
         enabled: enabled,
         permissions: { web_fetch: "off" },
         autoReview: true,
+        trust: "prepare",
       },
     });
   });
@@ -575,7 +577,7 @@ describe("Bots API routes", () => {
     const created = await call("/api/v1/bots", { method: "POST", json: createPayload });
     expect(created.status).toBe(201);
     expect(created.body.data.autoReview).toBe(false);
-    const expected = { enabled: enabled, permissions: {}, autoReview: true };
+    const expected = { enabled: enabled, permissions: {}, autoReview: true, trust: "prepare" };
     expect(agentRuntime.createConversation).toHaveBeenLastCalledWith(
       expect.objectContaining({ capabilities: expected }),
     );
@@ -603,6 +605,28 @@ describe("Bots API routes", () => {
 
     const outside = await outsideCallerConfig(created.body.data.id, rt);
     expect(outside.capabilities?.autoReview).toBe(false);
+    expect(outside.capabilities).not.toHaveProperty("trust");
+  });
+
+  it("gives the bot's own chat the dial's trust ceiling, and follows the dial when it moves", async () => {
+    const created = await call("/api/v1/bots", {
+      method: "POST",
+      json: { name: "Trusty", systemPrompt: "Be precise.", modelId: "test-model", autonomy: "act" },
+    });
+    expect(created.status).toBe(201);
+    expect(agentRuntime.createConversation.mock.lastCall?.[0].capabilities?.trust).toBe("commit");
+
+    const trustAfter = async (autonomy: string) => {
+      const updated = await call(`/api/v1/bots/${created.body.data.id}`, {
+        method: "PATCH",
+        json: { autonomy },
+      });
+      expect(updated.status).toBe(200);
+      return agentRuntime.configure.mock.lastCall?.[1].capabilities?.trust;
+    };
+    expect(await trustAfter("prepare")).toBe("prepare");
+    expect(await trustAfter("look")).toBeUndefined();
+    expect(await trustAfter("ask")).toBeUndefined();
   });
 
   const waitingCard = (name: string, extra: Record<string, unknown> = {}) =>
@@ -650,6 +674,7 @@ describe("Bots API routes", () => {
           enabled: enabled,
           permissions: { send_email: "allow" },
           autoReview: true,
+          trust: "prepare",
         },
       }),
     );
@@ -1185,6 +1210,7 @@ it("leaves the vision side-call out for a model with native vision", async () =>
       enabled: botToolkits({ modelId: "vision-model" }, fake.catalog),
       permissions: {},
       autoReview: true,
+      trust: "prepare",
     },
   });
   const created = await call("/api/v1/bots", {
@@ -1198,6 +1224,7 @@ it("leaves the vision side-call out for a model with native vision", async () =>
         enabled: botToolkits({ modelId: "vision-model" }, fake.catalog),
         permissions: {},
         autoReview: true,
+        trust: "prepare",
       },
     }),
   );
