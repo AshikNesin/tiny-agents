@@ -25,6 +25,7 @@ const FIT_IMAGES = "fit-images";
 export const PermissionsDoc = defineDoc<{
   allow: string[];
   review?: string[];
+  trust?: TrustedClass;
   unattended?: boolean;
   budgetTokens?: number;
 }>({
@@ -55,6 +56,7 @@ export const YoloDoc = defineDoc<{
 export interface Permissions {
   allow: string[];
   review?: string[];
+  trust?: TrustedClass;
   unattended?: boolean;
   budgetTokens?: number;
 }
@@ -137,6 +139,7 @@ export function compilePolicy(
     permissions: {
       allow,
       ...(review.length > 0 ? { review } : {}),
+      ...(selection.trust && !selection.unattended ? { trust: selection.trust } : {}),
       ...(selection.unattended ? { unattended: true } : {}),
       ...(selection.budgetTokens !== undefined && selection.budgetTokens > 0
         ? { budgetTokens: selection.budgetTokens }
@@ -149,6 +152,8 @@ export function applyPermissions(doc: Permissions, permissions: Permissions): vo
   doc.allow = permissions.allow;
   if (permissions.review) doc.review = permissions.review;
   else delete doc.review;
+  if (permissions.trust) doc.trust = permissions.trust;
+  else delete doc.trust;
   if (permissions.unattended) doc.unattended = true;
   else delete doc.unattended;
   if (permissions.budgetTokens !== undefined) doc.budgetTokens = permissions.budgetTokens;
@@ -212,6 +217,14 @@ export async function yoloOf(
         ...(yolo.upTo !== undefined ? { upTo: yolo.upTo } : {}),
       }
     : { on: false };
+}
+
+export async function chatTrust(
+  api: ToolExecutionApi,
+  context: Context,
+): Promise<TrustedClass | undefined> {
+  const permissions = await api.snapshot(PermissionsDoc, api.conversationId, context);
+  return permissions?.unattended === true ? undefined : permissions?.trust;
 }
 
 export interface GateUserMessage {

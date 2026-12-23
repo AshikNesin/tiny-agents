@@ -11,11 +11,11 @@ export const autonomyLabels: Record<Autonomy, { label: string; hint: string }> =
   },
   prepare: {
     label: "Do the safe part",
-    hint: "It starts the work it suggests. In its tasks it reads, and makes changes that are easy to undo (files, drafts, branches) without asking. Anything others see or that is hard to undo waits for you.",
+    hint: "It starts the work it suggests. In its chat and its tasks it reads, and makes changes that are easy to undo (files, drafts, branches) without asking. Anything others see or that is hard to undo waits for you.",
   },
   act: {
     label: "Do it, tell me",
-    hint: "In its tasks it also does what others see or is hard to undo (sending, running commands, posting) without asking, then reports. Deleting, new credentials and vault use still wait for you.",
+    hint: "In its chat and its tasks it also does what others see or is hard to undo (sending, running commands, posting) without asking, then reports. Deleting, new credentials and vault use still wait for you.",
   },
 };
 

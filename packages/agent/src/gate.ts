@@ -19,6 +19,7 @@ import {
 } from "./approvals";
 import { durableMemo, toJson } from "./durable-json";
 import {
+  chatTrust,
   mayAutoReview,
   mustAsk,
   ownerTurn,
@@ -209,7 +210,8 @@ export class ToolGate {
     );
     const personal = Boolean(plan?.details?.vault) || plan?.personal === true;
     const unattended = ask ? await unattendedOnce(api, context) : false;
-    const yoloed = ask && !personal && !unattended ? await yoloOnce(call) : false;
+    const yoloed =
+      ask && !personal && !unattended ? await yoloOnce(call, this.#ownerUserId) : false;
     const verdict =
       ask && !yoloed && this.#reviewer && !personal
         ? await reviewOnce(call, this.#reviewer, this.#ownerUserId)
@@ -488,16 +490,34 @@ async function planOnce(call: GateCall, hooks: GateHooks<unknown>): Promise<Gate
   return planMemo.keep(api, await hooks.plan(call.args, api, context, toolAsks), context);
 }
 
-async function yoloOnce(call: GateCall): Promise<boolean> {
+async function yoloOnce(
+  call: GateCall,
+  ownerUserId: () => Promise<number | undefined>,
+): Promise<boolean> {
   const { api, context } = call;
   const stored = await api.memo<boolean>("gate:yolo", context);
   if (stored !== undefined) return stored;
   const state = await yoloOf(api, context);
-  const decided =
+  const switchedOn =
     state.on &&
     (state.upTo === undefined || withinTrust(call.actionClass, state.upTo)) &&
     ownerTurn(await call.userMessages(), state.by);
-  return api.memo("gate:yolo", decided, context);
+  return api.memo("gate:yolo", switchedOn || (await trusted(call, ownerUserId)), context);
+}
+
+async function trusted(
+  call: GateCall,
+  ownerUserId: () => Promise<number | undefined>,
+): Promise<boolean> {
+  const upTo = await chatTrust(call.api, call.context);
+  if (!upTo || !withinTrust(call.actionClass, upTo)) return false;
+  let owner: number | undefined;
+  try {
+    owner = await ownerUserId();
+  } catch {
+    return false;
+  }
+  return ownerTurn(await call.userMessages(), owner);
 }
 
 const reviewMemo = durableMemo<ReviewVerdict | null>(

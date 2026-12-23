@@ -21,7 +21,7 @@
         "memoryEnabled": true,
         "autoReview": false,
         "yoloByDefault": false,
-        "autonomy": "prepare",
+        "autonomy": "look",
         "isDefault": false,
         "memoryCapturedThrough": null,
         "memoryTidiedAt": null,

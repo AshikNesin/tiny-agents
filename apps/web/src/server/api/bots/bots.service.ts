@@ -1,6 +1,7 @@
 import { eq, ne } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { AgentRuntime, type AttachmentRef } from "@tiny-agents/agent";
+import { DEFAULT_AUTONOMY } from "../../../shared/autonomy";
 import { db, bots, promptRevisions } from "../../db";
 import { reachBot, setBotReach } from "./bot-reach";
 import { assertBotNameFree, requireBot } from "./bots.identity";
@@ -66,6 +67,7 @@ export async function createBot(data: CreateBotDTO, rt: BotAgentRuntime = runtim
       systemPrompt: data.systemPrompt,
       toolPermissions,
       autoReview: data.autoReview,
+      autonomy: data.autonomy ?? DEFAULT_AUTONOMY,
       yoloByDefault: data.yoloByDefault,
     },
     rt,

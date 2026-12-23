@@ -52,6 +52,7 @@ interface SetupOptions {
   reviewer?: Reviewer;
   ownerUserId?: () => Promise<number | undefined>;
   autoReview?: boolean;
+  trust?: "prepare" | "commit";
   unattended?: boolean;
   budgetTokens?: number;
   storePath?: string;
@@ -72,6 +73,7 @@ async function open(sent: string[], options: SetupOptions = {}) {
       enabled: ["mail"],
       permissions: {},
       ...(autoReview ? { autoReview: true } : {}),
+      ...(options.trust ? { trust: options.trust } : {}),
       ...(options.unattended ? { unattended: true } : {}),
       ...(options.budgetTokens ? { budgetTokens: options.budgetTokens } : {}),
     },
@@ -782,6 +784,74 @@ describe("Tool gate", () => {
     it("still refuses in a conversation nobody watches", async () => {
       const { runtime, ref, chat, send, sent } = await setup([], { unattended: true });
       await runtime.setYolo(ref, true, OWNER);
+      await send(ref, { requestId: "r1", text: "send_email hy@x.dev" });
+      await until(() => chat.results()[0], "reply");
+      expect(chat.toolCall("send_email")).toMatchObject({ approval: "refused" });
+      expect(sent).toEqual([]);
+    }, 15_000);
+  });
+
+  describe("a chat's trust ceiling", () => {
+    it("runs the classes under it without a card, with no YOLO switch, and asks for the rest", async () => {
+      const { runtime, ref, chat, send, sent } = await setup([], { trust: "commit" });
+      expect(await runtime.yolo(ref)).toBe(false);
+
+      await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
+      expect(await until(() => chat.results()[0], "first reply")).toBe("Sent to ana@x.dev");
+      await send(ref, { requestId: "r2", text: "save_rule spam" });
+      await awaitingApproval(chat, "save_rule");
+
+      expect(sent).toEqual(["ana@x.dev"]);
+      expect(chat.toolCall("send_email")).toMatchObject({ status: "done", approval: "yolo" });
+      expect(runtime.pendingApprovals(ref)).toBe(1);
+    }, 15_000);
+
+    it("at prepare, still asks before a call others would see", async () => {
+      const { chat, ref, send, sent } = await setup([], { trust: "prepare" });
+      await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
+      await awaitingApproval(chat, "send_email");
+      expect(sent).toEqual([]);
+    }, 15_000);
+
+    it("follows the config: taking the ceiling away makes the next call ask", async () => {
+      const { runtime, ref, chat, send, sent, config } = await setup([], { trust: "commit" });
+      await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
+      await until(() => chat.results()[0], "first reply");
+      const { trust: _trust, ...without } = config().capabilities;
+      await runtime.configure(ref, { ...config(), capabilities: without });
+
+      await send(ref, { requestId: "r2", text: "send_email bo@x.dev" });
+      await awaitingApproval(chat, "send_email");
+      expect(sent).toEqual(["ana@x.dev"]);
+    }, 15_000);
+
+    it("leaves turns another bot started to the owner", async () => {
+      const { ref, chat, send, sent } = await setup([], { trust: "commit" });
+      await send(ref, {
+        requestId: "r1",
+        text: "send_email eve@x.dev",
+        peer: { kind: "message", name: "Scout" },
+      });
+      await awaitingApproval(chat, "send_email");
+      expect(sent).toEqual([]);
+    }, 15_000);
+
+    it("leaves a guest's turn in a shared chat to the owner", async () => {
+      const { ref, chat, send, sent } = await setup([], {
+        trust: "commit",
+        ownerUserId: async () => OWNER,
+      });
+      await send(ref, {
+        requestId: "r1",
+        text: "Gus: send_email gus@x.dev",
+        author: { id: 7, name: "Gus" },
+      });
+      await awaitingApproval(chat, "send_email");
+      expect(sent).toEqual([]);
+    }, 15_000);
+
+    it("never applies to a run nobody watches", async () => {
+      const { ref, chat, send, sent } = await setup([], { trust: "commit", unattended: true });
       await send(ref, { requestId: "r1", text: "send_email hy@x.dev" });
       await until(() => chat.results()[0], "reply");
       expect(chat.toolCall("send_email")).toMatchObject({ approval: "refused" });
