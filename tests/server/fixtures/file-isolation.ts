@@ -32,11 +32,21 @@ const READABLE: Record<string, string> = {
 
 type Opened = Map<number, { type: string; resource: WeakRef<object> }>;
 
+export function setByTestRunner(stack: string): boolean {
+  const setter = stack
+    .split("\n")
+    .slice(1)
+    .find((frame) => !frame.includes("(node:") && !frame.includes(import.meta.filename));
+  return setter?.includes("/node_modules/vitest/") ?? false;
+}
+
 export function trackOpenedResources(): { open: Opened; stop(): void } {
   const open: Opened = new Map();
   const hook = createHook({
     init(id, type, _trigger, resource) {
-      if (TRACKED.has(type)) open.set(id, { type, resource: new WeakRef(resource) });
+      if (!TRACKED.has(type)) return;
+      if (type === "Timeout" && setByTestRunner(new Error("set").stack ?? "")) return;
+      open.set(id, { type, resource: new WeakRef(resource) });
     },
     destroy(id) {
       open.delete(id);

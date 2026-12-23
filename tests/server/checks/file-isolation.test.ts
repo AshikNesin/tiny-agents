@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, stat } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path, { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { settle, trackOpenedResources } from "../fixtures/file-isolation";
+import { setByTestRunner, settle, trackOpenedResources } from "../fixtures/file-isolation";
 
 type Report = {
   testResults: { name: string; status: string; message: string }[];
@@ -108,5 +108,22 @@ describe("the end-of-file timer check", () => {
       clearTimeout(timer);
       opened.stop();
     }
+  });
+
+  it("does not count the test runner's own timer, which reports progress every 100 ms", () => {
+    const fixture = path.join(import.meta.dirname, "../fixtures/file-isolation.ts");
+    const hook = [
+      "Error: set",
+      `    at AsyncHook.init (${fixture}:39:91)`,
+      "    at emitInitNative (node:internal/async_hooks:206:43)",
+      "    at new Timeout (node:internal/timers:200:5)",
+      "    at setTimeout (node:timers:135:19)",
+    ];
+    const runner =
+      "    at call (file:///repo/node_modules/.pnpm/vitest@5.1.0/node_modules/vitest/dist/chunks/run.CjdgFZiW.js:3817:19)";
+    const test = "    at /repo/tests/server/checks/some.test.ts:12:5";
+
+    expect(setByTestRunner([...hook, runner].join("\n"))).toBe(true);
+    expect(setByTestRunner([...hook, test, runner].join("\n"))).toBe(false);
   });
 });
