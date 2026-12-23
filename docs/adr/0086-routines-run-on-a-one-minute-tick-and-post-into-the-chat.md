@@ -23,8 +23,8 @@ more, and ask more of the owner, than it had to:
 
 Times were IST only (0031), which fits one owner in India and no one else.
 
-The research is in `research_notes/Routine primitive redesign/` and the
-design in `reports/Routine primitive redesign.md`.
+The research is in `docs/research-notes/routines/notes/` and the
+design in `docs/research-notes/routines/rebuild-design.md`.
 
 ## Decision
 

@@ -66,8 +66,10 @@ const scanned = files.filter(
     (isRootDoc(f) || f.startsWith("docs/") || f.startsWith(".agents/skills/")) &&
     !syncedFromGroot(f),
 );
+const RECORDS = ["docs/adr/", "docs/research-notes/"];
 const checksLinksOnly = (md) =>
-  md.startsWith("docs/adr/") || (isRootDoc(md) && !FULLY_CHECKED_ROOT_DOCS.includes(md));
+  RECORDS.some((folder) => md.startsWith(folder)) ||
+  (isRootDoc(md) && !FULLY_CHECKED_ROOT_DOCS.includes(md));
 
 const EXT = /\.(tsx?|m?js|cjs|jsonc?|md|ya?ml|sql|sh|css|html|toml)$/;
 const SKIP = /[*<>{}$|\s…]|\.\.\.|NNNN|slug|^https?:|^@|^-|^\.\w+$|:$/;
