@@ -23,7 +23,7 @@ import { eq } from "drizzle-orm";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import { resetVncTicketsForTests } from "../../../apps/web/src/core-plugins/browser/server/browser.vnc";
-import { setTerminalServiceForTests } from "../../../apps/web/src/server/api/terminal/terminal.instance";
+import { setTerminalServiceForTests } from "../../../apps/web/src/core-plugins/terminal/server/terminal.instance";
 import {
   createBrowserSessions,
   type BrowserSession,

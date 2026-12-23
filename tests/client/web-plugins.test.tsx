@@ -5,6 +5,8 @@ import { pluginRoutes } from "@/App";
 import { appNav, libraryNav, primaryNav, toolNav } from "@/components/shell/nav";
 import { Nav, Pages, SettingsSections } from "@/lib/web-slots";
 import { ownerSections, settingsSectionsFor } from "@/pages/settings/sections";
+import { terminalWeb } from "../../apps/web/src/core-plugins/terminal/web";
+import { vaultWeb } from "../../apps/web/src/core-plugins/vault/web";
 
 function ReadingList() {
   return <p>Reading list</p>;
@@ -19,10 +21,10 @@ const readingList = defineWebPlugin({
 });
 
 describe("a plugin's page half", () => {
-  it("puts its link in the library ahead of the core's own", () => {
-    expect(libraryNav([readingList]).map((item) => [item.label, item.to])).toEqual([
-      ["Reading list", "/reading"],
+  it("puts its link in the library after the links of the plugins before it", () => {
+    expect(libraryNav([vaultWeb, readingList]).map((item) => [item.label, item.to])).toEqual([
       ["Vault", "/vault"],
+      ["Reading list", "/reading"],
     ]);
   });
 
@@ -34,11 +36,11 @@ describe("a plugin's page half", () => {
 
   it("offers nothing from a plugin that gives nothing", () => {
     const quiet = defineWebPlugin({ id: "quiet" });
-    expect(libraryNav([quiet]).map((item) => item.label)).toEqual(["Vault"]);
+    expect(libraryNav([quiet])).toEqual([]);
     expect(pluginRoutes([quiet])).toEqual([]);
   });
 
-  it("puts a link in the group it names, after the core's own there", () => {
+  it("puts a link in the group it names, after the links of the plugins before it", () => {
     const sketch = defineWebPlugin({
       id: "sketch",
       give: [
@@ -52,12 +54,12 @@ describe("a plugin's page half", () => {
         Nav.give({ group: "primary", label: "Board", icon: Star, to: "/board" }),
       ],
     });
-    expect(toolNav([sketch])).toEqual([
-      expect.objectContaining({ label: "Terminal", to: "/terminal" }),
+    expect(toolNav([terminalWeb, sketch])).toEqual([
+      expect.objectContaining({ label: "Terminal", to: "/terminal", feature: "sandbox" }),
       { label: "Sketch", icon: Star, to: "/sketch", feature: "computer" },
     ]);
     expect(primaryNav([sketch]).map((item) => item.label)).toEqual(["Home", "Board"]);
-    expect(libraryNav([sketch]).map((item) => item.label)).toEqual(["Vault"]);
+    expect(libraryNav([sketch])).toEqual([]);
   });
 
   it("keeps the links in the order the app ships", () => {

@@ -8,7 +8,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { CredentialRequestForm } from "@/components/vault/CredentialRequestForm";
+import { CredentialRequestForm } from "../../../apps/web/src/core-plugins/vault/web/CredentialRequestForm";
 import { StepUpProvider } from "@/components/vault/StepUp";
 import { vaultApi } from "@/lib/vault-api";
 import type {

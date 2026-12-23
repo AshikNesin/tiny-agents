@@ -4,12 +4,12 @@ import type { Duplex } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { WebSocket } from "ws";
 import type { PtyStream } from "@tiny-agents/sandbox/terminal";
-import { setTerminalServiceForTests } from "../../../../apps/web/src/server/api/terminal/terminal.instance";
+import { setTerminalServiceForTests } from "../../../../apps/web/src/core-plugins/terminal/server/terminal.instance";
 import {
   issueTerminalTicket,
   resetTerminalTicketsForTests,
   attachTerminalWs,
-} from "../../../../apps/web/src/server/api/terminal/terminal.ws";
+} from "../../../../apps/web/src/core-plugins/terminal/server/terminal.ws";
 import { resetAppTables } from "../../fixtures";
 import { createTestApp, signIn } from "../../helpers";
 

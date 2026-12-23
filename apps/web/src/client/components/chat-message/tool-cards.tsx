@@ -15,11 +15,11 @@ import {
   type ToolLabelCatalog,
 } from "../../lib/tool-call-text";
 import { type OwnerActions, showLivePanel, useOwnerDecision } from "../../lib/owner-actions";
-import { useCredentialRequest } from "../../queries/vault";
+import { useCredentialRequest } from "../../../core-plugins/vault/web/public";
 import { useWrittenIntent } from "../../lib/use-written-intent";
 import { HighlightedCode } from "./HighlightedCode";
 import { useApprovalCardKeys } from "../../lib/approval-keys";
-import { CredentialRequestForm } from "../vault/CredentialRequestForm";
+import { CredentialRequestForm } from "../../../core-plugins/vault/web/public";
 
 function DecisionCard({
   className,

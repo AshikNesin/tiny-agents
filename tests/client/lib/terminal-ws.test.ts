@@ -10,7 +10,7 @@ import {
   PONG_TIMEOUT_MS,
   type TerminalConnectionState,
 } from "@/lib/terminal-ws";
-import type { TerminalTicket } from "../../../apps/web/src/shared/api/terminal";
+import type { TerminalTicket } from "../../../apps/web/src/core-plugins/terminal/contract";
 import { ApiFailure, fakeApi } from "../fakes/api";
 
 interface FakeCloseEvent {

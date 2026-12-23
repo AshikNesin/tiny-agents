@@ -25,6 +25,7 @@ import { OwnerPages } from "@/App";
 import { libraryNav, primaryNav } from "@/components/shell/nav";
 import {
   BotSections,
+  SettingsCards,
   ComposerActions,
   MessageActions,
   Nav,
@@ -407,17 +408,17 @@ describe("an owner plugin's page half", () => {
       });
       render(<Shell load={load} />);
       expect(screen.getByText("Reading page")).toBeTruthy();
-      expect(screen.getByRole("navigation").textContent).toBe("Reading, Vault");
+      expect(screen.getByRole("navigation").textContent).toBe("Reading");
 
       pages = [{ id: "reading", hash: "b".repeat(64) }];
       await vi.advanceTimersByTimeAsync(5_100);
       expect(await screen.findByText("Library page")).toBeTruthy();
-      expect(screen.getByRole("navigation").textContent).toBe("Library, Vault");
+      expect(screen.getByRole("navigation").textContent).toBe("Library");
 
       pages = [];
       await vi.advanceTimersByTimeAsync(5_100);
       expect(await screen.findByText("Home")).toBeTruthy();
-      expect(screen.getByRole("navigation").textContent).toBe("Vault");
+      expect(screen.getByRole("navigation").textContent).toBe("");
     } finally {
       vi.useRealTimers();
     }
@@ -456,6 +457,7 @@ describe("an owner plugin's page half", () => {
       "Nav",
       "PageLayout",
       "Pages",
+      "SettingsCards",
       "SettingsSections",
       "ToolCards",
       "defineWebPlugin",
@@ -519,6 +521,14 @@ describe("a page half that gives something broken to the chat or a bot's setting
     expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
   });
 
+  it("shows a message in place of a settings card that throws", async () => {
+    const loaded = await load([SettingsCards.give({ section: "server", card: Broken })]);
+    const [{ section, card: Card }] = webGifts(SettingsCards, loaded);
+    expect(section).toBe("server");
+    renderBare(<Card />);
+    expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
+  });
+
   it("shows a message in place of a tool card that throws", async () => {
     const loaded = await load([ToolCards.give({ tool: "reading_add", card: Broken })]);
     const [{ card: Card }] = webGifts(ToolCards, loaded);
@@ -538,6 +548,7 @@ describe("a page half that gives something broken to the chat or a bot's setting
     ["a message button with no label", MessageActions.give({ icon: Star, run() {} } as never)],
     ["a bot section with no card", BotSections.give({ title: "Reading" } as never)],
     ["a tool card with no tool", ToolCards.give({ card: Broken } as never)],
+    ["a settings card with no section", SettingsCards.give({ card: Broken } as never)],
   ])("leaves out a plugin that gives %s", async (_name, gift) => {
     expect(
       await load([Nav.give({ group: "library", label: "R", icon: Star, to: "/r" }), gift]),

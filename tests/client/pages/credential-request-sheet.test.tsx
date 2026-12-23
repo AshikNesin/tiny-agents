@@ -9,7 +9,7 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it } from "vite-plus/test";
-import { CredentialRequestSheet } from "@/pages/vault/CredentialRequestSheet";
+import { CredentialRequestSheet } from "../../../apps/web/src/core-plugins/vault/web/CredentialRequestSheet";
 import type { CredentialRequestView } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";

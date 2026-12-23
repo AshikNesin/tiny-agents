@@ -6,6 +6,7 @@ export {
   MessageActions,
   Nav,
   Pages,
+  SettingsCards,
   SettingsSections,
   ToolCards,
 } from "./web-slots";

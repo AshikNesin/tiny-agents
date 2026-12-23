@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
-import { NewVaultItem } from "@/pages/vault/NewVaultItem";
-import { VaultList } from "@/pages/vault/VaultList";
-import { VaultItemDetail } from "@/pages/vault/VaultItemDetail";
+import { NewVaultItem } from "../../../apps/web/src/core-plugins/vault/web/NewVaultItem";
+import { VaultList } from "../../../apps/web/src/core-plugins/vault/web/VaultList";
+import { VaultItemDetail } from "../../../apps/web/src/core-plugins/vault/web/VaultItemDetail";
 import { StepUpProvider } from "@/components/vault/StepUp";
 import type {
   VaultItem,

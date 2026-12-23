@@ -1,6 +1,6 @@
 import { ApiError } from "@groot/shell/lib/api";
 import { reconnectingSocket, type SocketState } from "@tiny-agents/live-view";
-import { terminalApi } from "./terminal-api";
+import { terminalApi } from "../../core-plugins/terminal/web/public";
 
 export type TerminalConnectionState = SocketState;
 

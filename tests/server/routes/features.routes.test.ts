@@ -24,7 +24,7 @@ import {
   generateSshKeyPair,
   sshPublicKey,
 } from "../../../packages/sandbox-sdk/src/ssh/keys";
-import { getTerminalService } from "../../../apps/web/src/server/api/terminal/terminal.instance";
+import { getTerminalService } from "../../../apps/web/src/core-plugins/terminal/server/terminal.instance";
 import {
   browserLiveViewHint,
   setBrowserSessionsForTests,

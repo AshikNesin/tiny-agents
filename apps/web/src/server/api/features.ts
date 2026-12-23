@@ -7,18 +7,14 @@ import { jobRoutes } from "@groot/jobs/server/routes";
 import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
 import botsRoutes from "./bots/bots.routes";
 import liveRoutes from "./live/live.routes";
-import terminalRoutes from "./terminal/terminal.routes";
 import dictationRoutes from "./dictation/dictation.routes";
 import uploadsRoutes from "./uploads/uploads.routes";
-import vaultRoutes from "./vault/vault.routes";
 import modelsRoutes from "./models/models.routes";
 import peopleRoutes from "./people/people.routes";
 import updatesRoutes from "./system/updates.routes";
-import backupRoutes from "./backup/backup.routes";
 import pushRoutes from "./notifications/push.routes";
 import optionsRoutes from "./options/options.routes";
 import ownerPluginsRoutes from "./owner-plugins/owner-plugins.routes";
-import observabilityRoutes from "./observability/observability.routes";
 import { kitRoutes, type Routes } from "./routes";
 import { learnOriginOnSetup } from "./system/setup-origin";
 import {
@@ -46,13 +42,10 @@ export const FEATURES: readonly Feature[] = [
   { name: "people", routes: peopleRoutes },
   { name: "bots", routes: botsRoutes },
   { name: "live", routes: liveRoutes },
-  { name: "terminal", routes: terminalRoutes },
   { name: "dictation", routes: dictationRoutes },
   { name: "uploads", routes: uploadsRoutes },
   { name: "models", routes: modelsRoutes },
   { name: "updates", routes: updatesRoutes },
-  { name: "backup", routes: backupRoutes },
-  { name: "vault", routes: vaultRoutes },
   { name: "jobs", routes: kitRoutes(jobRoutes, JOBS_ACCESS), at: "/jobs" },
   { name: "storage", routes: kitRoutes(storageRoutes, STORAGE_ACCESS), at: "/storage" },
   { name: "settings", routes: kitRoutes(appSettingsRoutes, SETTINGS_ACCESS), at: "/settings" },
@@ -60,7 +53,6 @@ export const FEATURES: readonly Feature[] = [
   { name: "push", routes: pushRoutes },
   { name: "options", routes: optionsRoutes },
   { name: "owner-plugins", routes: ownerPluginsRoutes },
-  { name: "observability", routes: observabilityRoutes },
   {
     name: "notifications",
     routes: kitRoutes(notificationRoutes, NOTIFICATIONS_ACCESS),

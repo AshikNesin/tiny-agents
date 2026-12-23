@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vite-plus/test";
 import { useSecretMutation } from "@/queries/resource";
-import { useVaultOverview } from "@/queries/vault";
+import { useVaultOverview } from "../../../apps/web/src/core-plugins/vault/web/queries";
 import type { VaultOverview } from "../../../apps/web/src/shared/api/vault";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";

@@ -7,8 +7,8 @@ import {
   attachTerminalWs,
   issueTerminalTicket,
   resetTerminalTicketsForTests,
-} from "../../../apps/web/src/server/api/terminal/terminal.ws";
-import { setTerminalServiceForTests } from "../../../apps/web/src/server/api/terminal/terminal.instance";
+} from "../../../apps/web/src/core-plugins/terminal/server/terminal.ws";
+import { setTerminalServiceForTests } from "../../../apps/web/src/core-plugins/terminal/server/terminal.instance";
 import type { PtyStream, TerminalService } from "../../../packages/sandbox/src/terminal/terminal";
 import { authToken } from "../fixtures";
 

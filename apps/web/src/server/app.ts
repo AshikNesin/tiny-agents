@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import { createApp, type CreateAppOptions } from "@groot/core/app";
 import type { AppEnv } from "@groot/core/types";
 import { requireSession } from "@groot/core/session";
-import { vaultNoStore } from "./api/vault/vault.routes";
 import appLinksRouter from "./api/system/app-links";
 import oidcRouter from "./api/system/oidc";
 import { guestGuard } from "./api/people/guest.guard";
@@ -32,7 +31,6 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
       const api = new Hono<AppEnv>();
       api.use(requireSession);
       api.use(guestGuard());
-      api.use("/vault/*", vaultNoStore);
       api.route(
         "/",
         streamsRoutes((request, env) => app.fetch(request, env as AppEnv["Bindings"])),

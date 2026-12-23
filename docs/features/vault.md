@@ -14,7 +14,7 @@ Code: `packages/agent/src/vault.ts` (the port), `packages/agent/src/redact.ts`,
 `packages/agent/src/toolkits/{vault,browser,web}.ts`,
 `packages/browser-sdk/src/fill.ts` (the browser sink) and
 `packages/browser-sdk/src/secret.ts` (`SecretValue`), and
-`apps/web/src/server/api/vault/`. UI: `apps/web/src/client/pages/vault/`.
+`apps/web/src/server/api/vault/`. Routes and UI: `apps/web/src/core-plugins/vault/`.
 Decision records: [ADR 0005](../adr/0005-secrets-live-outside-the-app.md),
 amended by [ADR 0017](../adr/0017-local-is-the-only-vault-backend.md),
 [ADR 0019](../adr/0019-vault-values-table.md),

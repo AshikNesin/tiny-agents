@@ -48,6 +48,10 @@ import { cliPlugin } from "../core-plugins/cli/plugin";
 import { ownChromePlugin } from "../core-plugins/own-chrome/plugin";
 import { skillsPlugin } from "../core-plugins/skills/plugin";
 import { selfHealPlugin } from "../core-plugins/self-heal/plugin";
+import { backupPlugin } from "../core-plugins/backup/plugin";
+import { observabilityPlugin } from "../core-plugins/observability/plugin";
+import { vaultPlugin } from "../core-plugins/vault/plugin";
+import { terminalPlugin } from "../core-plugins/terminal/plugin";
 import { tasksPlugin } from "../core-plugins/tasks/plugin";
 import { webPlugin } from "../core-plugins/web/plugin";
 
@@ -118,6 +122,10 @@ function builtInPlugins(): readonly AppPlugin[] {
     assistantsPlugin,
     cliPlugin,
     selfHealPlugin,
+    terminalPlugin,
+    vaultPlugin,
+    backupPlugin,
+    observabilityPlugin,
   ];
 }
 

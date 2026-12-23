@@ -7,7 +7,7 @@ import { GrootUIProvider } from "@groot/ui";
 import { AddConnectionDialog } from "../../../apps/web/src/core-plugins/connections/web/AddConnectionDialog";
 import { StepUpProvider } from "@/components/vault/StepUp";
 import { vaultApi } from "@/lib/vault-api";
-import { NewVaultItem } from "@/pages/vault/NewVaultItem";
+import { NewVaultItem } from "../../../apps/web/src/core-plugins/vault/web/NewVaultItem";
 import type { StepUpToken } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";

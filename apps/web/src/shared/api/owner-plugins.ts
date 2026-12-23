@@ -42,6 +42,7 @@ export const PAGE_DOOR_APP_EXPORTS = [
   "Nav",
   "Pages",
   "SettingsSections",
+  "SettingsCards",
   "ToolCards",
   "ComposerActions",
   "MessageActions",
