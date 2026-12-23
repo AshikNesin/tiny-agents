@@ -27,5 +27,9 @@ export function useOwnerPluginActions() {
     mutationFn: (id: string) => show(ownerPluginsApi.switchOff({ params: { id } })),
     ...RESOURCE_MUTATION,
   });
-  return { approve, switchOff };
+  const remove = useMutation({
+    mutationFn: (id: string) => show(ownerPluginsApi.remove({ params: { id } })),
+    ...RESOURCE_MUTATION,
+  });
+  return { approve, switchOff, remove };
 }

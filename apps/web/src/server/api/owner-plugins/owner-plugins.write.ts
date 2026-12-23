@@ -22,7 +22,7 @@ export type OwnerPluginWrite =
   | { status: "saved"; problems: string[] }
   | { status: "refused"; reason: string };
 
-function isLink(target: string): boolean {
+export function isLink(target: string): boolean {
   return lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
 }
 

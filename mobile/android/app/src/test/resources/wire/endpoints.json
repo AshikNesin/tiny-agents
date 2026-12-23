@@ -77,6 +77,10 @@
   },
   {
     "method": "DELETE",
+    "path": "/api/v1/owner-plugins/:id"
+  },
+  {
+    "method": "DELETE",
     "path": "/api/v1/owner-plugins/:id/approval"
   },
   {

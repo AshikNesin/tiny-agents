@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.7
+
+### Patch Changes
+
+- Nothing changes in the app: the list of server routes its tests read has the one that deletes a plugin of your own
+
 ## 0.36.6
 
 ### Patch Changes

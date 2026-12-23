@@ -5,6 +5,7 @@ import { Boom } from "@groot/core/errors";
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { ownerPluginEndpoints as E } from "../../../shared/api/owner-plugins";
 import { reply, routes } from "../routes";
+import { deleteOwnerPlugin } from "./owner-plugins.delete";
 import {
   approve,
   ownerPluginHost,
@@ -45,6 +46,12 @@ router.on(E.approve, "signedIn", async (c) => {
 router.on(E.switchOff, "signedIn", async (c) =>
   reply(c, await switchOff(ownerPluginHost(), c.req.param("id"))),
 );
+
+router.on(E.remove, "signedIn", async (c) => {
+  const host = ownerPluginHost();
+  await deleteOwnerPlugin(host, c.req.param("id"));
+  return reply(c, await viewOwnerPlugins(host));
+});
 
 router.on(E.pageScript, (c) => {
   const { page } = runningOwnerPlugin(c.req.param("id"));

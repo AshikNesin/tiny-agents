@@ -358,6 +358,7 @@ export interface SyncInput {
   builtIn: readonly string[];
   running: Map<string, RunningOwnerPlugin>;
   ports: OwnerPluginPorts;
+  folderExists(id: string): boolean;
 }
 
 function approvedVersion(
@@ -382,6 +383,8 @@ export async function syncOwnerPlugins(input: SyncInput): Promise<void> {
   for (const folder of scanned) {
     const plugin = approvedVersion(folder, approved[folder.id]);
     if (!plugin || running.get(plugin.id)?.hash === plugin.hash) continue;
-    running.set(plugin.id, await loadOwnerPlugin(plugin, builtIn.includes(plugin.id), ports));
+    const loaded = await loadOwnerPlugin(plugin, builtIn.includes(plugin.id), ports);
+    if (input.folderExists(plugin.id)) running.set(plugin.id, loaded);
+    else loaded.stop();
   }
 }
