@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { connectBrowser, openLocalBrowser } from "../../../../packages/browser-sdk/src/index";
+import { connectBrowser, openLocalBrowser } from "../../../packages/browser-sdk/src/index";
 
 const chromiumPath = [
   chromium.executablePath(),

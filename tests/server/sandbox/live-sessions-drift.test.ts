@@ -2,20 +2,17 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createBrowserSessions,
   type BrowserClock,
-} from "../../../../packages/sandbox/src/browser-sessions";
-import type {
-  BrowserSession,
-  BrowserTransport,
-} from "../../../../packages/browser-sdk/src/session";
+} from "../../../packages/sandbox/src/browser-sessions";
+import type { BrowserSession, BrowserTransport } from "../../../packages/browser-sdk/src/session";
 import {
   createComputerSessions,
   OwnerDrivingError,
-} from "../../../../packages/sandbox/src/computer-sessions";
+} from "../../../packages/sandbox/src/computer-sessions";
 import {
   type ComputerDesktop,
   type ComputerTransport,
-} from "../../../../packages/computer-sdk/src/desktop";
-import { fakeComputer } from "./computer-fakes";
+} from "../../../packages/computer-sdk/src/desktop";
+import { fakeComputer } from "../computer-sdk/computer-fakes";
 
 const TARGET = { profile: "p1", tab: "t1" };
 

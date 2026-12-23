@@ -11,20 +11,20 @@ import {
   hostKeyHash,
   SandboxTimeoutError,
   type SshEndpoint,
-} from "../../../../packages/sandbox-sdk/src/ssh/connection";
+} from "../../../packages/sandbox-sdk/src/ssh/connection";
 import {
   createSandboxConnection,
   type SandboxConnection,
   type SandboxConnectionOptions,
-} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
-import { sshMachine, type SandboxMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
+} from "../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import { sshMachine, type SandboxMachine } from "../../../packages/sandbox-sdk/src/ssh/machine";
 import {
   fakePty,
   startFakeSandboxServer,
   type ExecHandler,
   type FakePty,
   type FakeSandboxServer,
-} from "../../../../packages/sandbox/src/testing-ssh-server";
+} from "../../../packages/sandbox/src/testing-ssh-server";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {

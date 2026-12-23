@@ -4,16 +4,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { DesktopRefusedError } from "../../../../packages/computer-sdk/src/desktop";
-import { createDesktopHelper } from "../../../../packages/computer-sdk/src/helper";
-import { DESKTOP_HELPER_SOURCE } from "../../../../packages/computer-sdk/src/helper-script";
+import { DesktopRefusedError } from "../../../packages/computer-sdk/src/desktop";
+import { createDesktopHelper } from "../../../packages/computer-sdk/src/helper";
+import { DESKTOP_HELPER_SOURCE } from "../../../packages/computer-sdk/src/helper-script";
 import {
   computerStackReadyCommand,
   installComputerStackCommand,
-} from "../../../../packages/computer-sdk/src/vm-setup";
-import { createX11ComputerTransport } from "../../../../packages/computer-sdk/src/x11";
-import { until } from "../../fixtures/until";
-import { fakeSandboxConnection, type FakeExecReply } from "./sandbox-connection-fake";
+} from "../../../packages/computer-sdk/src/vm-setup";
+import { createX11ComputerTransport } from "../../../packages/computer-sdk/src/x11";
+import { until } from "../fixtures/until";
+import { fakeSandboxConnection, type FakeExecReply } from "../sandbox-sdk/sandbox-connection-fake";
 
 describe("the desktop helper over the sandbox connection", () => {
   function sandbox(helper: (request: Record<string, unknown>) => FakeExecReply) {

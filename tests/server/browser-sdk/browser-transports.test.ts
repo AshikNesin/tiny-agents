@@ -5,23 +5,23 @@ import { join } from "node:path";
 import net from "node:net";
 import type { BrowserContext, Page } from "playwright-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { pageSession } from "../../../../packages/browser-sdk/src/local";
-import { createChromiumTransport } from "../../../../packages/browser-sdk/src/chromium-transport";
+import { pageSession } from "../../../packages/browser-sdk/src/local";
+import { createChromiumTransport } from "../../../packages/browser-sdk/src/chromium-transport";
 import {
   createRemoteCdpTransport,
   createWindowResizer,
-} from "../../../../packages/browser-sdk/src/sandbox/remote-cdp";
-import { createForwardingServer } from "../../../../packages/sandbox-sdk/src/ssh/forwarding-server";
+} from "../../../packages/browser-sdk/src/sandbox/remote-cdp";
+import { createForwardingServer } from "../../../packages/sandbox-sdk/src/ssh/forwarding-server";
 import {
   installStackCommand,
   stackReadyCommand,
   launchStackCommand,
   teardownStackCommand,
   wipeProfileCommand,
-} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
-import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
-import { fakeSandboxConnection } from "./sandbox-connection-fake";
-import { until } from "../../fixtures/until";
+} from "../../../packages/browser-sdk/src/sandbox/vm-setup";
+import { SandboxTimeoutError } from "../../../packages/sandbox-sdk/src/ssh/connection";
+import { fakeSandboxConnection } from "../sandbox-sdk/sandbox-connection-fake";
+import { until } from "../fixtures/until";
 
 describe("CDP forwarder", () => {
   const TOKEN = "cdp-token-0123456789abcdef";

@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { until } from "../../fixtures/until";
+import { until } from "../fixtures/until";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { connect, type AddressInfo } from "node:net";
@@ -11,7 +11,7 @@ import {
   launchStackCommand,
   parseLaunchOutput,
   teardownStackCommand,
-} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
+} from "../../../packages/browser-sdk/src/sandbox/vm-setup";
 
 const hasPython = (() => {
   try {

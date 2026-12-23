@@ -19,16 +19,16 @@ import {
   sandbox,
   SandboxError,
   type Sandbox,
-} from "../../../../packages/sandbox-sdk/src/index";
-import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
-import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
-import { pollUntil, singleFlight } from "../../../../packages/sandbox-sdk/src/ready";
+} from "../../../packages/sandbox-sdk/src/index";
+import { SandboxTimeoutError } from "../../../packages/sandbox-sdk/src/ssh/connection";
+import { sshMachine } from "../../../packages/sandbox-sdk/src/ssh/machine";
+import { pollUntil, singleFlight } from "../../../packages/sandbox-sdk/src/ready";
 import type {
   SandboxConnection,
   SandboxExecResult,
-} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
-import { startFakeSandboxServer } from "../../../../packages/sandbox/src/testing-ssh-server";
-import { has } from "../../../capabilities";
+} from "../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import { startFakeSandboxServer } from "../../../packages/sandbox/src/testing-ssh-server";
+import { has } from "../../capabilities";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {

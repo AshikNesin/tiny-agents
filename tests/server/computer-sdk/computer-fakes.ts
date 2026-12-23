@@ -4,11 +4,8 @@ import type {
   ComputerTransport,
   ComputerWindow,
   WindowBinding,
-} from "../../../../packages/computer-sdk/src/desktop";
-import {
-  DesktopGoneError,
-  WindowMismatchError,
-} from "../../../../packages/computer-sdk/src/desktop";
+} from "../../../packages/computer-sdk/src/desktop";
+import { DesktopGoneError, WindowMismatchError } from "../../../packages/computer-sdk/src/desktop";
 
 export const FAKE_JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 

@@ -2,11 +2,8 @@ import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import {
   createBrowserSessions,
   type BrowserClock,
-} from "../../../../packages/sandbox/src/browser-sessions";
-import type {
-  BrowserSession,
-  BrowserTransport,
-} from "../../../../packages/browser-sdk/src/session";
+} from "../../../packages/sandbox/src/browser-sessions";
+import type { BrowserSession, BrowserTransport } from "../../../packages/browser-sdk/src/session";
 
 const TARGET = { profile: "p1", tab: "t1" };
 

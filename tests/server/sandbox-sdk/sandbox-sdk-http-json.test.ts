@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
-import { fetchJson } from "../../../../packages/sandbox-sdk/src/http-json";
+import { fetchJson } from "../../../packages/sandbox-sdk/src/http-json";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {

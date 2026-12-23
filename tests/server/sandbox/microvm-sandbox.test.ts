@@ -4,13 +4,10 @@ import { connect, createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
-import { parseJson } from "../../../../packages/std/src/index";
+import { parseJson } from "../../../packages/std/src/index";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
-import {
-  createMicrovmBridge,
-  HOOK_PREFIX,
-} from "../../../../packages/sandbox-sdk/src/microvm/bridge";
+import { createMicrovmBridge, HOOK_PREFIX } from "../../../packages/sandbox-sdk/src/microvm/bridge";
 import {
   microvmMachine,
   type MicrovmApi,
@@ -18,16 +15,16 @@ import {
   type MicrovmRecord,
   type MicrovmState,
   type OpenStream,
-} from "../../../../packages/sandbox-sdk/src/microvm/machine";
-import { openWebSocketStream } from "../../../../packages/sandbox-sdk/src/microvm/websocket";
-import { createSandboxConnection } from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
-import type { SandboxMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
+} from "../../../packages/sandbox-sdk/src/microvm/machine";
+import { openWebSocketStream } from "../../../packages/sandbox-sdk/src/microvm/websocket";
+import { createSandboxConnection } from "../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import type { SandboxMachine } from "../../../packages/sandbox-sdk/src/ssh/machine";
 import {
   startFakeSandboxServer,
   type ExecHandler,
   type FakeSandboxServer,
-} from "../../../../packages/sandbox/src/testing-ssh-server";
-import { FIXED_NOW } from "../../../test-clock";
+} from "../../../packages/sandbox/src/testing-ssh-server";
+import { FIXED_NOW } from "../../test-clock";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {

@@ -4,7 +4,7 @@ import {
   type ComputerSessions,
 } from "../../../packages/sandbox/src/computer-sessions";
 import type { BrowserClock } from "../../../packages/sandbox/src/browser-sessions";
-import { fakeComputer } from "../app/agent/computer-fakes";
+import { fakeComputer } from "../computer-sdk/computer-fakes";
 
 function manualClock() {
   let now = 0;

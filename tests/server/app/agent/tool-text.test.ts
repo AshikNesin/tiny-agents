@@ -5,7 +5,7 @@ import type { Capability } from "../../../../packages/agent/src/capabilities";
 import { createMcpCapability } from "../../../../packages/agent/src/mcp";
 import { fence } from "../../../../packages/agent/src/tool-text";
 import { createSandboxToolkit } from "../../../../packages/agent/src/toolkits/sandbox";
-import { fakeSandboxConnection } from "./sandbox-connection-fake";
+import { fakeSandboxConnection } from "../../sandbox-sdk/sandbox-connection-fake";
 
 async function run(capability: Capability, name: string, args: Record<string, unknown>) {
   const tool = capability.extension.tools!.find((t) => t.name === name)!;

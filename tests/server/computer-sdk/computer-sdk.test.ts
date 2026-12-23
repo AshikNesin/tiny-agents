@@ -1,13 +1,13 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vite-plus/test";
-import { sandbox } from "../../../../packages/sandbox-sdk/src/sandbox";
-import { openComputer } from "../../../../packages/computer-sdk/src/computer";
+import { sandbox } from "../../../packages/sandbox-sdk/src/sandbox";
+import { openComputer } from "../../../packages/computer-sdk/src/computer";
 import {
   computerStackReadyCommand,
   teardownDesktopCommand,
   wipeDesktopCommand,
-} from "../../../../packages/computer-sdk/src/vm-setup";
-import { fakeSandboxConnection, type FakeExecReply } from "./sandbox-connection-fake";
+} from "../../../packages/computer-sdk/src/vm-setup";
+import { fakeSandboxConnection, type FakeExecReply } from "../sandbox-sdk/sandbox-connection-fake";
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 

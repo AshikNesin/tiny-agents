@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { createMemoryHostKeyStore } from "../../../../packages/sandbox-sdk/src/ssh/connection";
+import { createMemoryHostKeyStore } from "../../../packages/sandbox-sdk/src/ssh/connection";
 import {
   createSandboxConnection,
   type SandboxConnection,
-} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
-import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
+} from "../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import { sshMachine } from "../../../packages/sandbox-sdk/src/ssh/machine";
 import {
   fakePty,
   startFakeSandboxServer,
   type FakePty,
   type FakeSandboxServer,
-} from "../../../../packages/sandbox/src/testing-ssh-server";
+} from "../../../packages/sandbox/src/testing-ssh-server";
 import {
   createTerminalService,
   SessionLimitError,
@@ -18,15 +18,15 @@ import {
   SessionBusyError,
   TerminalUnreachableError,
   TmuxMissingError,
-} from "../../../../packages/sandbox/src/terminal/terminal";
-import { fakeSandboxConnection } from "./sandbox-connection-fake";
+} from "../../../packages/sandbox/src/terminal/terminal";
+import { fakeSandboxConnection } from "../sandbox-sdk/sandbox-connection-fake";
 import {
   attachCommand,
   listCommand,
   loginShellCommand,
   newSessionCommand,
   type SessionName,
-} from "../../../../packages/sandbox/src/terminal/tmux";
+} from "../../../packages/sandbox/src/terminal/tmux";
 
 const name = (n: number) => `ta-term-${n}` as SessionName;
 

@@ -9,10 +9,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import {
   connectExtension,
   type ExtensionChrome,
-} from "../../../../packages/browser-sdk/src/extension/index";
-import type { BrowserSession } from "../../../../packages/browser-sdk/src/session";
-import { has } from "../../../capabilities";
-import { refusal } from "../../../../packages/chrome-extension/extension/cdp-rules.js";
+} from "../../../packages/browser-sdk/src/extension/index";
+import type { BrowserSession } from "../../../packages/browser-sdk/src/session";
+import { has } from "../../capabilities";
+import { refusal } from "../../../packages/chrome-extension/extension/cdp-rules.js";
 
 const EXTENSION = resolve("packages/chrome-extension/extension");
 const chromiumPath = [chromium.executablePath(), "/usr/bin/chromium"].find(

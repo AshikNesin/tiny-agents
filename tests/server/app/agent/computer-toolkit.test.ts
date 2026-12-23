@@ -13,7 +13,12 @@ import { normalizeKeys } from "../../../../packages/agent/src/toolkits/computer-
 import { windowTarget } from "../../../../packages/agent/src/toolkits/computer-secret";
 import { takeoverOf } from "../../../../packages/sandbox/src/computer-sessions";
 import { WaitTracker } from "../../../../packages/agent/src/waiting";
-import { FAKE_JPEG, FAKE_TREE, fakeComputer, type FakeComputer } from "./computer-fakes";
+import {
+  FAKE_JPEG,
+  FAKE_TREE,
+  fakeComputer,
+  type FakeComputer,
+} from "../../computer-sdk/computer-fakes";
 
 const sessionsList: ComputerSessions[] = [];
 let unattended = false;

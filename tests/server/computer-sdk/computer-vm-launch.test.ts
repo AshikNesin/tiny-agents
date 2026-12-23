@@ -1,10 +1,10 @@
 import { execFileSync, spawn } from "node:child_process";
-import { until } from "../../fixtures/until";
+import { until } from "../fixtures/until";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
-import { LAUNCH_LOCK_FILE } from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
+import { LAUNCH_LOCK_FILE } from "../../../packages/browser-sdk/src/sandbox/vm-setup";
 import {
   DESKTOP_ENV_FILE,
   DESKTOP_PID_FILE,
@@ -12,15 +12,15 @@ import {
   parseDesktopLaunch,
   teardownDesktopCommand,
   wipeDesktopCommand,
-} from "../../../../packages/computer-sdk/src/vm-setup";
+} from "../../../packages/computer-sdk/src/vm-setup";
 import {
   desktopCommand,
   typeBody,
   typeSecretBody,
   WINDOW_MISMATCH_EXIT,
   DESKTOP_GONE_EXIT,
-} from "../../../../packages/computer-sdk/src/x11";
-import { has } from "../../../capabilities";
+} from "../../../packages/computer-sdk/src/x11";
+import { has } from "../../capabilities";
 
 const FAKES: Record<string, string> = {
   Xtigervnc: `#!/usr/bin/env python3

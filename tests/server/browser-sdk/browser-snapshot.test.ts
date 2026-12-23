@@ -5,7 +5,7 @@ import {
   pageWindow,
   snapshotDiff,
   tidyText,
-} from "../../../../packages/browser-sdk/src/snapshot";
+} from "../../../packages/browser-sdk/src/snapshot";
 
 const HACKER_NEWS = `- table [ref=e30]:
   - rowgroup [ref=e31]:

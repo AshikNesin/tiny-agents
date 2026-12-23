@@ -29,7 +29,10 @@ import {
 } from "../../../../packages/computer-sdk/src/vm-setup";
 import { createX11ComputerTransport } from "../../../../packages/computer-sdk/src/x11";
 import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
-import { fakeSandboxConnection, type FakeExecReply } from "./sandbox-connection-fake";
+import {
+  fakeSandboxConnection,
+  type FakeExecReply,
+} from "../../sandbox-sdk/sandbox-connection-fake";
 
 const DESKTOP_DIR = ".tiny-agents/computer-profiles/bot-1";
 
