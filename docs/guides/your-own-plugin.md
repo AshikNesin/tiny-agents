@@ -11,8 +11,8 @@ plugin is a folder. The reasons behind the design are in
 2. Copy `docs/examples/plugins/hello/` into that folder.
 3. Settings now lists `hello` as waiting. Open "Read its 2 files", read them,
    and choose "Approve and run".
-4. Reload the page. A "Hello" link is in the sidebar, and its page shows a
-   line the server half sent.
+4. Within a few seconds a "Hello" link is in the sidebar, without a reload,
+   and its page shows a line the server half sent.
 5. Ask a bot to greet someone. It finds the plugin's `hello_greet` tool and
    asks you before it calls it.
 
@@ -118,18 +118,35 @@ offers. An icon is any component that takes a `className`.
 
 Ask a bot in your own chat, for example "write a plugin that lists my
 bookmarks". It has two tools for this: `read_plugin`, which also tells it the
-rules above, and `write_plugin`. Writing only saves files. The plugin shows up
-in Settings, Plugins as waiting, exactly as if you had copied the folder
-yourself.
+rules above, and `write_plugin`.
 
-When a bot changes a plugin you have approved, Settings shows the change as a
-diff: removed lines in red, added lines in green. The version you approved
-keeps running until you approve the change, also across a server restart.
+The first time a bot wants to write, the chat asks you, and shows what it
+wants to write. Choose "Always allow" and it will not ask again. From then on
+what the bot writes runs at once: its routes and tools switch over
+immediately, and a page shows in your open app within a few seconds. If the
+bot writes something that does not load, it is told why and fixes it; files
+that do not even parse leave the version before running.
 
-A guest's chat and a routine cannot use these tools. To take them away from
-one bot, switch them off in that bot's tool permissions.
-[ADR 0126](../adr/0126-a-bot-can-write-a-plugin-and-the-owner-reads-the-diff.md)
-has the reasons.
+Under the step the chat shows the plugin itself: its status, its files, and
+Switch off. The same row is in Settings, Plugins.
+
+This is powerful, so know what it means: the plugin runs inside your server,
+and after "Always allow" nobody reads it first. A bot that reads web pages or
+mail can be talked into writing something you did not ask for. For such a
+bot, leave `write_plugin` on "ask" in its tool permissions.
+
+A guest's chat and a routine cannot use these tools.
+[ADR 0129](../adr/0129-a-plugin-a-bot-writes-runs-at-once.md) has the reasons.
+
+A folder you copy in or edit by hand still waits for you in Settings, where a
+change shows as a diff against what you approved.
+
+## Tools that ask in the chat
+
+A tool your plugin gives a bot asks you before each call, in the chat, with
+Approve and Deny. The same card offers to always allow that tool, for this bot
+or for every bot, so you decide once. You can take that back in the bot's tool
+permissions.
 
 ## When it does not load
 

@@ -40,12 +40,21 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }
   await step("approving it starts the server half", async () => {
     await settings.getByRole("button", { name: "Approve and run" }).click();
     await expect(settings.getByText("Running")).toBeVisible();
+    await expect(settings.getByText("hello_greet")).toBeVisible();
     const greeted = await page.request.get("/api/v1/p/hello/greet");
     expect(await greeted.json()).toEqual({ message: "Hello from your own plugin." });
   });
 
+  await step("its link and page join the app without a reload", async () => {
+    await page.getByRole("link", { name: "Hello", exact: true }).click({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Hello", level: 1 })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText("Hello from your own plugin.")).toBeVisible();
+    await proof("page");
+  });
+
   await step("a bot can use the tool it gives, after the owner allows the call", async () => {
-    await expect(settings.getByText("hello_greet")).toBeVisible();
     const name = `Plugin Tool Bot ${stamp}`;
     const { defaultModelId } = await api.get("/models");
     const bot = await api.post("/bots", { name, modelId: defaultModelId });
@@ -54,6 +63,9 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }
     const composer = page.getByPlaceholder(`Message ${name}`);
     await composer.fill('/use hello_greet {"name":"Ada"}');
     await composer.press("Enter");
+    await expect(page.getByRole("button", { name: "Always allow" })).toBeVisible({
+      timeout: 30_000,
+    });
     await page.getByRole("button", { name: "Approve", exact: true }).click({ timeout: 30_000 });
     await expect(
       page
@@ -63,20 +75,13 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }
     await proof("tool");
   });
 
-  await step("after a reload its link and page are part of the app", async () => {
-    await page.goto("/settings/plugins");
-    await page.getByRole("link", { name: "Hello", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Hello", level: 1 })).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(page.getByText("Hello from your own plugin.")).toBeVisible();
-    await proof("page");
-  });
-
   await step("switching it off stops the server half", async () => {
     await page.goto("/settings/plugins");
     await settings.getByRole("button", { name: "Switch off" }).click();
     await expect(settings.getByText("Waiting for you")).toBeVisible();
     expect((await page.request.get("/api/v1/p/hello/greet")).status()).toBe(404);
+    await expect(page.getByRole("link", { name: "Hello", exact: true })).toHaveCount(0, {
+      timeout: 20_000,
+    });
   });
 });

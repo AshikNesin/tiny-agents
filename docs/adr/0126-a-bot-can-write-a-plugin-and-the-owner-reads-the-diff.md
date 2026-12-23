@@ -1,6 +1,6 @@
 # ADR 0126: A bot can write a plugin, and the owner reads the diff
 
-- Status: **accepted** (builds on [0125](0125-the-owner-can-add-plugins-at-run-time.md) and [0067](0067-owner-only-tools-are-checked-in-the-gate.md))
+- Status: **accepted**, changed by [0129](0129-a-plugin-a-bot-writes-runs-at-once.md): what a bot writes now runs at once, and the diff is for a folder changed by hand (builds on [0125](0125-the-owner-can-add-plugins-at-run-time.md) and [0067](0067-owner-only-tools-are-checked-in-the-gate.md))
 - Date: 2026-12-23
 
 ## Context

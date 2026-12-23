@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 import { describe, expect, it } from "vite-plus/test";
 import { checkWebPlugins, defineWebPlugin } from "@tiny-agents/plugin/web";
 import { pluginRoutes } from "@/App";
-import { APP_NAV, libraryNav, primaryNav, toolNav } from "@/components/shell/nav";
+import { appNav, libraryNav, primaryNav, toolNav } from "@/components/shell/nav";
 import { Nav, Pages, SettingsSections } from "@/lib/web-slots";
 import { ownerSections, settingsSectionsFor } from "@/pages/settings/sections";
 
@@ -61,7 +61,7 @@ describe("a plugin's page half", () => {
   });
 
   it("keeps the links in the order the app ships", () => {
-    expect(APP_NAV.map((item) => item.label)).toEqual([
+    expect(appNav().map((item) => item.label)).toEqual([
       "Home",
       "Artifacts",
       "Terminal",

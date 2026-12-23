@@ -14,7 +14,8 @@ type ToolCard =
   | "asked-questions"
   | "bot-handoff"
   | "code-handoff"
-  | "artifact";
+  | "artifact"
+  | "plugin";
 
 export interface ToolCallView {
   phase: ToolPhase;
@@ -69,7 +70,7 @@ const TRACE: Record<ToolPhase, ToolCallView["trace"]> = {
   failed: "error",
 };
 
-function cardOf(call: ChatToolCall, readOnly: boolean): ToolCard | undefined {
+function cardOf(call: ChatToolCall, readOnly: boolean, pluginCard: boolean): ToolCard | undefined {
   const askable = !readOnly && call.taskId !== undefined;
   if (askable && call.status === "awaiting_approval") {
     return call.vault ? "vault-approval" : "approval";
@@ -82,6 +83,7 @@ function cardOf(call: ChatToolCall, readOnly: boolean): ToolCard | undefined {
   if (call.name === "message_bot") return "bot-handoff";
   if (call.code) return "code-handoff";
   if (call.artifact) return "artifact";
+  if (!readOnly && pluginCard && call.status === "done") return "plugin";
   return undefined;
 }
 
@@ -94,9 +96,12 @@ function anchorOf(card: ToolCard | undefined, taskId: number | undefined): strin
   return undefined;
 }
 
-export function viewOf(call: ChatToolCall, { readOnly = false } = {}): ToolCallView {
+export function viewOf(
+  call: ChatToolCall,
+  { readOnly = false, pluginCard = false } = {},
+): ToolCallView {
   const phase = PHASE[call.status];
-  const card = cardOf(call, readOnly);
+  const card = cardOf(call, readOnly, pluginCard);
   const waitingOn = WAITING_ON[call.status];
   const anchor = anchorOf(card, call.taskId);
   let note = readOnly && phase === "waiting" ? "not answered" : NOTE[call.status];

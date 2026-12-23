@@ -23,7 +23,8 @@ import { isTheme, THEME_OPTIONS, useTheme } from "@groot/shell/lib/theme";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
-import { PRIMARY_NAV, TOOL_NAV, featureNav, guestNav } from "./nav";
+import { featureNav, guestNav, primaryNav, toolNav } from "./nav";
+import { useOwnerWebPlugins } from "../../lib/use-owner-web-plugins";
 import { useNavFeatures } from "../../queries/options";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BotsSection } from "./BotsSection";
@@ -61,10 +62,9 @@ export function AppSidebar() {
   const { theme, setTheme } = useTheme();
   const mac = useIsMac();
   const features = useNavFeatures();
-  const nav = featureNav(
-    owner ? [...PRIMARY_NAV, ...TOOL_NAV] : guestNav([...PRIMARY_NAV, ...TOOL_NAV]),
-    features,
-  );
+  useOwnerWebPlugins();
+  const mainNav = [...primaryNav(), ...toolNav()];
+  const nav = featureNav(owner ? mainNav : guestNav(mainNav), features);
   const { needsYou } = useTaskInbox(owner);
 
   const feedbackRequested = useRef(false);

@@ -5,6 +5,7 @@ import { browserWeb } from "../core-plugins/browser/web";
 import { computerWeb } from "../core-plugins/computer/web";
 import { connectionsWeb } from "../core-plugins/connections/web";
 import { memoryWeb } from "../core-plugins/memory/web";
+import { pluginBuilderWeb } from "../core-plugins/plugin-builder/web";
 import { skillsWeb } from "../core-plugins/skills/web";
 import { tasksWeb } from "../core-plugins/tasks/web";
 
@@ -17,12 +18,13 @@ const builtIn: readonly WebPlugin[] = checkWebPlugins([
   browserWeb,
   connectionsWeb,
   selfHealWeb,
+  pluginBuilderWeb,
 ]);
 
-const added: WebPlugin[] = [];
+const owner = { plugins: [] as readonly WebPlugin[], listeners: new Set<() => void>() };
 
 export function setOwnerWebPlugins(list: readonly WebPlugin[]): string[] {
-  added.length = 0;
+  const added: WebPlugin[] = [];
   const refused: string[] = [];
   for (const plugin of list) {
     try {
@@ -32,12 +34,27 @@ export function setOwnerWebPlugins(list: readonly WebPlugin[]): string[] {
       refused.push(plugin.id);
     }
   }
+  owner.plugins = added;
+  for (const changed of owner.listeners) changed();
   return refused;
+}
+
+export function ownerWebPlugins(): readonly WebPlugin[] {
+  return owner.plugins;
+}
+
+export function builtInWebPlugins(): readonly WebPlugin[] {
+  return builtIn;
+}
+
+export function watchOwnerWebPlugins(changed: () => void): () => void {
+  owner.listeners.add(changed);
+  return () => void owner.listeners.delete(changed);
 }
 
 export function webGifts<Value>(
   from: Slot<Value>,
-  list: readonly WebPlugin[] = [...builtIn, ...added],
+  list: readonly WebPlugin[] = [...builtIn, ...owner.plugins],
 ): Value[] {
   return readSlot(list, from).map((given) => given.value);
 }

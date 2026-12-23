@@ -48,11 +48,9 @@ export function libraryNav(list?: readonly WebPlugin[]): AppNavItem[] {
   return [...given("library", list), VAULT_NAV];
 }
 
-export const PRIMARY_NAV: AppNavItem[] = primaryNav();
-export const TOOL_NAV: AppNavItem[] = toolNav();
-export const LIBRARY_NAV: AppNavItem[] = libraryNav();
-
-export const APP_NAV: AppNavItem[] = [...PRIMARY_NAV, ...TOOL_NAV, ...LIBRARY_NAV];
+export function appNav(list?: readonly WebPlugin[]): AppNavItem[] {
+  return [...primaryNav(list), ...toolNav(list), ...libraryNav(list)];
+}
 
 export function featureNav(
   items: readonly AppNavItem[],

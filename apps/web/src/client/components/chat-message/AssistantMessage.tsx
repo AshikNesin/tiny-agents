@@ -7,6 +7,7 @@ import type { TimelineMessage, TimelineRound } from "../../lib/chat-timeline";
 import { formatDuration } from "../../lib/format";
 import { useOwnerActions } from "../../lib/owner-actions";
 import { isActive, viewOf } from "../../lib/tool-call-view";
+import { hasPluginToolCard } from "../../lib/tool-cards";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { workLine, type ToolLabelCatalog, type WorkLine } from "../../lib/tool-call-text";
 import {
@@ -224,7 +225,8 @@ function buildRunSegments(
   },
 ): RunSegment[] {
   const { readOnly, streaming, turnStartedAt, markLastProseAsCard } = options;
-  const isStep = (call: ChatToolCall) => !viewOf(call, { readOnly }).card;
+  const isStep = (call: ChatToolCall) =>
+    !viewOf(call, { readOnly, pluginCard: hasPluginToolCard(call) }).card;
   const isWaitingCard = (call: ChatToolCall) => viewOf(call, { readOnly }).waitingOn !== undefined;
   const isExecuting = (call: ChatToolCall) => {
     const { phase } = viewOf(call, { readOnly });
@@ -492,7 +494,8 @@ function SingleTurnAssistantMessage({
   const readOnly = !useOwnerActions();
   const streaming = message.status === "streaming";
   const calls = message.toolCalls ?? [];
-  const isStep = (call: ChatToolCall) => !viewOf(call, { readOnly }).card;
+  const isStep = (call: ChatToolCall) =>
+    !viewOf(call, { readOnly, pluginCard: hasPluginToolCard(call) }).card;
   const hasText = message.text.trim().length > 0;
   const lead = hasText ? (message.leadCalls ?? 0) : calls.length;
   const before = calls.slice(0, lead).filter(isStep);

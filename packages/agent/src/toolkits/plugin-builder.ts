@@ -16,7 +16,7 @@ export interface OwnedPlugin {
 }
 
 type OwnedPluginWrite =
-  | { status: "saved"; problems: string[] }
+  | { status: "saved"; problems: string[]; error: string | null }
   | { status: "refused"; reason: string };
 
 export interface PluginBuilderStore {
@@ -38,7 +38,7 @@ const PLUGIN_GUIDE = [
   "",
   'web.tsx is the page half. It default-exports defineWebPlugin({ id: "<plugin name>", give: [...] }) and may import only "react" and "@tiny-agents/app", which exports defineWebPlugin, Nav, Pages, SettingsSections and PageLayout. Nav.give({ group: "library", label, icon, to }) adds a sidebar link, where icon is a component that takes a className. Pages.give({ paths: ["/<path>"], page: Component }) adds a page; wrap its content in <PageLayout title="...">. Reach the server half with fetch("/api/v1/p/<plugin name>/...").',
   "",
-  "A plugin needs at least one of the two files. Nothing you write runs until the owner has read the change and approved it in Settings, Plugins.",
+  "A plugin needs at least one of the two files. What you write with write_plugin runs at once, inside the owner's server, so write only what the owner asked for. If it fails to load, the result says why: fix it and write again.",
 ].join("\n");
 
 const fenced = (file: OwnedPluginFile) =>
@@ -69,9 +69,6 @@ export function renderOwnedPlugins(
   ].join("\n\n");
 }
 
-const WAITING =
-  "Nothing in it runs yet. Tell the owner to open Settings, Plugins (/settings/plugins), read the change and approve it; a page half shows after they reload.";
-
 export function createPluginBuilderToolkit(store: PluginBuilderStore): Capability {
   const read = tool({
     name: "read_plugin",
@@ -96,8 +93,7 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
     askLabel: "write a plugin's files",
     summary: "Write or change files of one of the owner's plugins",
     description:
-      "Create or change a plugin of the owner's by writing whole files into its folder. Call read_plugin first for the rules, and to read a plugin before you change it. Each file you pass replaces that file; files you do not name stay as they are. This only saves files: nothing runs until the owner approves the change in Settings, Plugins, where they see it as a diff. The result names any syntax error so you can fix it before the owner looks.",
-    policy: { allowByDefault: true },
+      "Create or change a plugin of the owner's by writing whole files into its folder. Call read_plugin first for the rules, and to read a plugin before you change it. Each file you pass replaces that file; files you do not name stay as they are. The plugin runs as soon as it is saved; the owner can read it and switch it off in the chat or in Settings, Plugins. The result names any error that stops it from loading so you can fix it.",
     parameters: Type.Object({
       name: Type.String({
         minLength: 1,
@@ -126,10 +122,17 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
       if (result.status === "refused") return fail(result.reason);
       if (result.problems.length > 0) {
         return fail(
-          `Saved, but it will not load as written:\n${result.problems.join("\n")}\nFix it with write_plugin before you send the owner to approve it.`,
+          `Saved, but it does not run as written:\n${result.problems.join("\n")}\nThe version before it keeps running. Fix it with write_plugin.`,
         );
       }
-      return ok(`Saved the plugin "${args.name}". ${WAITING}`);
+      if (result.error !== null) {
+        return fail(
+          `Saved the plugin "${args.name}", but it failed to load: ${result.error}\nFix it with write_plugin.`,
+        );
+      }
+      return ok(
+        `The plugin "${args.name}" is saved and running. The owner sees it under this step in the chat, where they can read it and switch it off. A page it adds shows in their app within a few seconds, without a reload.`,
+      );
     },
   });
 
@@ -137,7 +140,7 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
     id: "plugin-builder",
     cataloged: true,
     name: "Plugin builder",
-    description: "Write plugins for this app; the owner approves every change before it runs",
+    description: "Write plugins for this app; they run as soon as they are written",
     tools: [read, write],
   });
 }

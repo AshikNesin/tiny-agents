@@ -1,6 +1,6 @@
 import { matchPath } from "react-router-dom";
 import type { BotListEntry } from "../../shared/api/bots";
-import { APP_NAV } from "../components/shell/nav";
+import { appNav } from "../components/shell/nav";
 
 const APP_NAME = "tiny-agents";
 
@@ -43,7 +43,7 @@ export function pageLabel(pathname: string, bots: readonly BotListEntry[]): stri
   if (botId) return bots.find((bot) => bot.id === botId)?.name;
   if (pathname === "/chats" || pathname === "/") return "Chats";
   if (pathname === "/settings" || pathname.startsWith("/settings/")) return "Settings";
-  return APP_NAV.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))?.label;
+  return appNav().find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))?.label;
 }
 
 export function documentTitle(pathname: string, bots: readonly BotListEntry[]): string {

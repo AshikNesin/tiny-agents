@@ -21,6 +21,7 @@ import { gatedCall } from "@tiny-agents/agent/wire";
 import { parseJson } from "@tiny-agents/std";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { viewOf } from "../../lib/tool-call-view";
+import { hasPluginToolCard, pluginToolCard } from "../../lib/tool-cards";
 import { codeArg } from "../../lib/tool-intent";
 import {
   approvalNote,
@@ -214,7 +215,7 @@ export function ToolRow({
   variant?: "card" | "inline";
 }) {
   const actions = useOwnerActions();
-  const view = viewOf(call, { readOnly: !actions });
+  const view = viewOf(call, { readOnly: !actions, pluginCard: hasPluginToolCard(call) });
   const contentRef = useRef<HTMLDivElement | null>(null);
   const effective = gatedCall(call);
   const argEntries = Object.entries(effective.args).filter(([, value]) => value !== undefined);
@@ -337,6 +338,8 @@ export function ToolRow({
       return <CodeHandoffCard handoff={call.code!} />;
     case "artifact":
       return <ArtifactCard call={{ ...call, artifact: call.artifact! }} />;
+    case "plugin":
+      return pluginToolCard(call);
   }
 
   const step = stepParts(call, labels);
