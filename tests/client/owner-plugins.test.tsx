@@ -32,6 +32,7 @@ const hello: OwnerPlugin = {
   server: true,
   page: false,
   files: [{ path: "plugin.ts", text: "export default { fetch() {} };" }],
+  tools: [],
   approved: null,
 };
 
@@ -122,6 +123,19 @@ describe("OwnerPluginsSettings", () => {
       "same line 13",
       "same …",
     ]);
+  });
+
+  it("names the tools a running plugin gives to bots", async () => {
+    api.get("/owner-plugins", () =>
+      listOf({
+        ...hello,
+        status: "running",
+        runningHash: HASH,
+        tools: ["hello_greet", "hello_wave"],
+      }),
+    );
+    render(<OwnerPluginsSettings />);
+    expect(await screen.findByText("hello_greet, hello_wave")).toBeTruthy();
   });
 
   it("shows why a plugin failed", async () => {

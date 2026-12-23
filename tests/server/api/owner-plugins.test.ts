@@ -79,6 +79,7 @@ describe("owner plugins", () => {
         server: true,
         page: false,
         files: [{ path: "plugin.ts", text: HELLO }],
+        tools: [],
         approved: null,
       },
     ]);
@@ -162,7 +163,8 @@ describe("owner plugins", () => {
     const approved = await approve("broken", (await list()).plugins[0]!.hash);
     expect(approved.body.data!.plugins[0]).toMatchObject({
       status: "failed",
-      error: "broken/plugin.ts must default-export an object with a fetch(request) function.",
+      error:
+        "broken/plugin.ts must default-export an object with a fetch(request) function, a tools list, or both.",
     });
     expect((await call("broken/")).status).toBe(404);
   });

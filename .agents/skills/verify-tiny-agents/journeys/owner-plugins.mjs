@@ -11,7 +11,7 @@ const EXAMPLE = path.resolve(
   "../../../../docs/examples/plugins/hello",
 );
 
-await journey("owner-plugins", async ({ page, step, proof, cleanup, api }) => {
+await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }) => {
   const settings = page.getByRole("region", { name: "Your plugins" });
   let folder;
 
@@ -44,8 +44,25 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api }) => {
     expect(await greeted.json()).toEqual({ message: "Hello from your own plugin." });
   });
 
+  await step("a bot can use the tool it gives, after the owner allows the call", async () => {
+    await expect(settings.getByText("hello_greet")).toBeVisible();
+    const name = `Plugin Tool Bot ${stamp}`;
+    const { defaultModelId } = await api.get("/models");
+    const bot = await api.post("/bots", { name, modelId: defaultModelId });
+    cleanup(() => api.delete(`/bots/${bot.id}`));
+    await page.goto(`/chats/${bot.id}`);
+    const composer = page.getByPlaceholder(`Message ${name}`);
+    await composer.fill('/use hello_greet {"name":"Ada"}');
+    await composer.press("Enter");
+    await page.getByRole("button", { name: "Approve", exact: true }).click({ timeout: 30_000 });
+    await expect(
+      page.locator("main").getByText("Echo: Hello, Ada, from your own plugin."),
+    ).toBeVisible({ timeout: 45_000 });
+    await proof("tool");
+  });
+
   await step("after a reload its link and page are part of the app", async () => {
-    await page.reload();
+    await page.goto("/settings/plugins");
     await page.getByRole("link", { name: "Hello", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Hello", level: 1 })).toBeVisible({
       timeout: 15_000,

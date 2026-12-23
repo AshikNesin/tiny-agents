@@ -121,6 +121,11 @@ function PluginRow({ plugin }: { plugin: OwnerPlugin }) {
           </div>
         </div>
         {plugin.error && <p className="text-destructive text-sm">{plugin.error}</p>}
+        {plugin.tools.length > 0 && (
+          <p className="text-muted-foreground text-sm">
+            Gives your bots: <code>{plugin.tools.join(", ")}</code>
+          </p>
+        )}
         {plugin.approved && <PluginChanges approved={plugin.approved} files={plugin.files} />}
         <details>
           <summary className="text-muted-foreground cursor-pointer text-sm">

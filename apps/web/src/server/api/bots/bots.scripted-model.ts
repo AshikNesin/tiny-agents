@@ -1,3 +1,5 @@
+import { parseJson } from "@tiny-agents/std";
+import { z } from "zod";
 import type { Context as PiContext, ToolCall } from "@earendil-works/pi-ai";
 import {
   fauxAssistantMessage,
@@ -173,6 +175,13 @@ export async function createScriptedModels(env: AppEnv) {
     if (recall && toolResults === 0) {
       const call = fauxAssistantMessage(reach("search_past_chats", { query: recall[1]! }));
       return { ...call, stopReason: "toolUse" as const };
+    }
+    const use = /^\/use\s+(\S+)\s+(\{.*\})/.exec(text);
+    if (use && toolResults === 0) {
+      return cataloged(
+        use[1]!,
+        parseJson("The /use command's arguments", use[2]!, z.record(z.string(), z.string())),
+      );
     }
     const plugin = /^\/plugin\s+(\S+)\s+(.+)/.exec(text);
     if (plugin && toolResults === 0) {

@@ -13,6 +13,8 @@ plugin is a folder. The reasons behind the design are in
    and choose "Approve and run".
 4. Reload the page. A "Hello" link is in the sidebar, and its page shows a
    line the server half sent.
+5. Ask a bot to greet someone. It finds the plugin's `hello_greet` tool and
+   asks you before it calls it.
 
 Now change the message in `plugin.ts`. Settings shows the plugin as changed,
 with the changed line as a diff. The old version keeps answering until you
@@ -32,6 +34,42 @@ It is served at `/api/v1/p/<folder name>/` for you, signed in, and nobody
 else. The request's path is what comes after the folder name. It may import
 other files in its folder by relative path with the `.ts` ending, and Node's
 own modules. It cannot import npm packages.
+
+## Tools for your bots
+
+The same file can give your bots new tools. Add a `tools` list beside
+`fetch`, or instead of it:
+
+```ts
+export default {
+  tools: [
+    {
+      name: "greet",
+      description: "Greet someone by name.",
+      parameters: {
+        type: "object",
+        properties: { name: { type: "string" } },
+        required: ["name"],
+      },
+      run({ name }: { name: string }) {
+        return `Hello, ${name}.`;
+      },
+    },
+  ],
+};
+```
+
+`parameters` is a JSON Schema for the arguments. `run` may be async and
+returns a string or any JSON value; throw an `Error` to fail the call. Write a
+description that says when to use the tool, because that is all a bot knows
+about it.
+
+Once you approve the plugin, Settings lists the tools it gives, named
+`<folder name>_<tool name>`, here `hello_greet`. Every bot can find them. A
+bot asks you in chat before each call until you allow that tool for that bot,
+and a guest's chat or a routine cannot call them.
+[ADR 0127](../adr/0127-an-owner-plugin-can-give-bots-tools.md) has the
+reasons.
 
 ## The page half: `web.tsx`
 

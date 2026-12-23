@@ -1,5 +1,6 @@
 import path from "node:path";
 import { Boom } from "@groot/core/errors";
+import { createPluginToolsToolkit, pluginToolName, type PluginTool } from "@tiny-agents/agent";
 import {
   OWNER_PLUGIN_PAGE_FILE,
   OWNER_PLUGIN_SERVER_FILE,
@@ -43,7 +44,21 @@ export async function refreshOwnerPlugins(host: OwnerPluginHost): Promise<Scanne
     running: app().ownerPlugins,
     ports: host.ports,
   });
+  giveToolsToBots();
   return scanned;
+}
+
+export function ownerPluginTools(): PluginTool[] {
+  return [...app().ownerPlugins.values()].flatMap((plugin) => plugin.tools);
+}
+
+function giveToolsToBots(): void {
+  const { runtime, ownerPlugins, ownerPluginToolsGiven: given } = app();
+  if (!runtime) return;
+  const key = [...ownerPlugins.values()].map((plugin) => `${plugin.id}:${plugin.hash}`).join(",");
+  if (given?.runtime === runtime && given.key === key) return;
+  runtime.installCapability(createPluginToolsToolkit(ownerPluginTools()));
+  app().ownerPluginToolsGiven = { runtime, key };
 }
 
 function statusOf(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefined) {
@@ -67,6 +82,7 @@ function view(
     server: has(OWNER_PLUGIN_SERVER_FILE),
     page: has(OWNER_PLUGIN_PAGE_FILE),
     files: scanned.files,
+    tools: (running?.tools ?? []).map((tool) => pluginToolName(tool.plugin, tool.name)),
     approved: approval && approval.hash !== scanned.hash ? approval.files : null,
   };
 }
