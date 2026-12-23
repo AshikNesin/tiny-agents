@@ -57,6 +57,9 @@ function conflictProblems() {
 
 const property = (text, key) => new RegExp(`^${key}=(.*)$`, "m").exec(text)?.[1]?.trim();
 
+const linesNaming = (text, key) =>
+  text.split(/[\r\n]+/).filter((line) => !/^\s*#/.test(line) && line.includes(key)).length;
+
 const changedFiles = (...args) =>
   git("diff", "--name-only", "--no-renames", "-z", ...args)
     .stdout.split("\0")
@@ -68,6 +71,9 @@ function versionsAt(tree) {
   return {
     name: property(file.stdout, "VERSION_NAME"),
     code: /^VERSION_CODE=(\d+)\s*$/m.exec(file.stdout)?.[1],
+    repeated: ["VERSION_NAME", "VERSION_CODE"]
+      .map((key) => ({ key, count: linesNaming(file.stdout, key) }))
+      .filter(({ count }) => count > 1),
   };
 }
 
@@ -80,6 +86,12 @@ function versionProblems() {
     return [
       `Merging this branch leaves ${VERSIONS} without a whole-number VERSION_CODE, so the release would stop. ${putBack}`,
     ];
+  }
+  if (merged.repeated.length > 0) {
+    return merged.repeated.map(
+      ({ key, count }) =>
+        `Merging this branch leaves ${count} lines that set ${key} in ${VERSIONS}. The build uses the last one and this check reads the first, so keep exactly one. ${putBack}`,
+    );
   }
   if (Number(merged.code) < Number(onMain.code)) {
     return [

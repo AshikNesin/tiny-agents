@@ -178,6 +178,16 @@ describe("check-merge-main", () => {
       versions("0.9.0", 17),
       "from 0.9.0 (16) to 0.9.0 (17) without using up",
     ],
+    [
+      "adds a second VERSION_CODE line, which the build would use",
+      `${versions("0.9.0", 16)}VERSION_CODE=50\n`,
+      "leaves 2 lines that set VERSION_CODE",
+    ],
+    [
+      "adds a second VERSION_NAME line in the spaced form Gradle also reads",
+      `${versions("0.9.0", 16)}VERSION_NAME = 0.9.5\n`,
+      "leaves 2 lines that set VERSION_NAME",
+    ],
   ])("fails an Android branch that has its note but %s", (_, body, reason) => {
     const { status, out } = runGate({
       branch: {

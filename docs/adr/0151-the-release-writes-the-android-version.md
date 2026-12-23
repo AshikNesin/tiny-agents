@@ -30,8 +30,9 @@ publishes as before.
 
 **`VERSION_CODE` still only goes up.** `pnpm check:merge-main` looks at the
 version file as it would be after the merge. It fails when the code is missing
-or below main's, which a revert of a release causes, and when the version or
-code differs from main's on a branch that uses up no note. The same code as
+or below main's, which a revert of a release causes, when a second line sets
+the version or code, because the build reads the last one, and when either
+differs from main's on a branch that uses up no note. The same code as
 main's passes, so two Android branches never compete for a number. To release
 by hand, run `pnpm changeset:version` on a branch from main (the web changelog
 needs `GITHUB_TOKEN`): it uses up the waiting notes, so the gate passes it.
