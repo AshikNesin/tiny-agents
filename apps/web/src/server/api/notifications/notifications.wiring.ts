@@ -14,25 +14,19 @@ import { ownerOrNone } from "../bots/bots.owner";
 import type { SettledStep } from "../bots/bots.settled";
 import {
   approvalActions,
-  morningBrief,
   approvalRequested,
   credentialRequested,
   inputReminder,
-  NOTIFICATION_EVENTS,
   questionAsked,
-  routineMessage,
-  routineTrouble,
   botMessage,
   takeoverRequested,
-  taskUpdate,
-  type TaskUpdateRef,
   runFailed,
   runLongDone,
   waitKey,
   type BotRef,
-  type RoutineRunRef,
   vaultAlert,
 } from "./notifications.events";
+import { allNotificationEvents } from "./notifications.list";
 import type { VaultAlertKind } from "../vault/vault.alerts";
 
 export type Notifier = Pick<
@@ -66,7 +60,7 @@ export function startNotifications(
   runtime: NotificationsRuntime,
   notifier: Notifier = notificationService,
 ): NotificationsWiring {
-  notifier.defineEvents(NOTIFICATION_EVENTS);
+  notifier.defineEvents(allNotificationEvents());
   const offRedactor = registerRedactor((text) => secretRedactor.scrub(text));
   const reminders = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -176,47 +170,6 @@ export function runNotificationsStep(notifier: Notifier = notificationService): 
       }
     },
   };
-}
-
-export function notifyRoutineRun(
-  run: RoutineRunRef,
-  outcome: RoutineOutcome,
-  notifier: Pick<Notifier, "notify"> = notificationService,
-): void {
-  if (outcome.status === "delivered") {
-    notifier.notify(routineMessage(run, outcome.text));
-    return;
-  }
-  if (outcome.pausedReason) {
-    notifier.notify(routineTrouble(run, "paused", outcome.pausedReason));
-    return;
-  }
-  if (outcome.first) notifier.notify(routineTrouble(run, outcome.status, outcome.reason));
-}
-
-export type RoutineOutcome =
-  | { status: "delivered"; text: string }
-  | {
-      status: "failed" | "needs_you";
-      reason: string;
-      first: boolean;
-      pausedReason: string | null;
-    };
-
-export function notifyMorningBrief(
-  text: string,
-  day: string,
-  notifier: Pick<Notifier, "notify"> = notificationService,
-): void {
-  notifier.notify(morningBrief(text, day));
-}
-
-export function notifyTaskUpdate(
-  task: TaskUpdateRef,
-  outcome: Parameters<typeof taskUpdate>[1],
-  notifier: Pick<Notifier, "notify"> = notificationService,
-): void {
-  notifier.notify(taskUpdate(task, outcome));
 }
 
 export function notifyVaultAlert(

@@ -252,11 +252,11 @@ describe("owner plugins", () => {
   });
 
   it("says why a built-in plugin's change does not load, and serves no page for it", async () => {
-    write("memory", "web.tsx", 'import "../../server/db";\nexport const memoryWeb = {};\n');
+    write("memory", "web.tsx", 'import "../db";\nexport const memoryWeb = {};\n');
     await approve("memory", (await list()).plugins[0]!.hash);
     expect((await list()).plugins[0]).toMatchObject({
       status: "failed",
-      error: expect.stringContaining('Cannot import "../../server/db"'),
+      error: expect.stringContaining('Cannot import "../db"'),
     });
     const pages = await api<unknown[]>(app, "/api/v1/owner-plugins/pages", { token: ownerToken });
     expect(pages.body.data).toEqual([]);

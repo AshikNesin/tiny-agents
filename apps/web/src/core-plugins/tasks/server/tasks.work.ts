@@ -2,6 +2,7 @@ import { clip, errorText } from "@tiny-agents/std";
 import { desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
+import { notificationService } from "@groot/core/notification/notification.service";
 import { createId } from "@groot/core/utils/id.utils";
 import {
   CHAT_WINDOW,
@@ -35,9 +36,9 @@ import { isBotWatched, watchBot } from "../../../server/api/bots/bots.viewers";
 import type { ApprovalIntent } from "../../../shared/api/bots";
 import type { RoutineHealth } from "../../../server/api/bots/bots.events";
 import { withPickedTools } from "../../../server/api/bots/chats.service";
-import { notifyTaskUpdate } from "../../../server/api/notifications/notifications.wiring";
 import type { Viewer } from "../../../server/api/people/access";
 import { ownerUserId } from "../../../server/api/people/people.service";
+import { taskUpdate } from "./tasks.notifications";
 import { routeRequest, type RecentTask, type RouteCandidate } from "./tasks.router";
 import {
   DESCRIPTION_CHARS,
@@ -477,9 +478,8 @@ async function tellOwner(
     columns: { name: true },
   });
   if (!bot) return;
-  notifyTaskUpdate(
-    { id: task.id, title: task.title, botId: task.botId, botName: bot.name },
-    outcome,
+  notificationService.notify(
+    taskUpdate({ id: task.id, title: task.title, botId: task.botId, botName: bot.name }, outcome),
   );
 }
 

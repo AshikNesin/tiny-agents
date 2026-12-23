@@ -12,6 +12,7 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
     import("@groot/core/middlewares/rate-limit.middleware"),
   "@groot/core/notification/notification.service": () =>
     import("@groot/core/notification/notification.service"),
+  "@groot/core/notification/scrub": () => import("@groot/core/notification/scrub"),
   "@groot/core/passkey/passkey.service": () => import("@groot/core/passkey/passkey.service"),
   "@groot/core/session": () => import("@groot/core/session"),
   "@groot/core/session/cookie": () => import("@groot/core/session/cookie"),
@@ -70,10 +71,8 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
   "~/server/api/bots/chats.service": () => import("./api/bots/chats.service"),
   "~/server/api/bots/computer.sessions": () => import("./api/bots/computer.sessions"),
   "~/server/api/live/desktop.vnc": () => import("./api/live/desktop.vnc"),
-  "~/server/api/notifications/notifications.events": () =>
-    import("./api/notifications/notifications.events"),
-  "~/server/api/notifications/notifications.wiring": () =>
-    import("./api/notifications/notifications.wiring"),
+  "~/server/api/notifications/notifications.slot": () =>
+    import("./api/notifications/notifications.slot"),
   "~/server/api/observability/log-export": () => import("./api/observability/log-export"),
   "~/server/api/observability/observability.settings": () =>
     import("./api/observability/observability.settings"),

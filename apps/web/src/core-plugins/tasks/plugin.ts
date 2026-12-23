@@ -2,9 +2,11 @@ import { logger } from "@groot/core/logger";
 import { createTasksToolkit } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
 import { onRoutineHealth } from "../../server/api/bots/bots.events";
+import { NotificationEvents } from "../../server/api/notifications/notifications.slot";
 import type { AppPlugin } from "../../server/plugins";
 import { registerCheckinJobs, scheduleCheckins } from "./server/tasks.checkin";
 import { setTasksHost } from "./server/tasks.host";
+import { TASK_EVENTS } from "./server/tasks.notifications";
 import tasksRoutes from "./server/tasks.routes";
 import { taskStore } from "./server/tasks.store";
 import { watchHookRouter } from "./server/tasks.watch";
@@ -26,6 +28,7 @@ export const tasksPlugin: AppPlugin = definePlugin({
   defaults: { bots: ["tasks"] },
   toolsets: () => [createTasksToolkit(taskStore)],
   context: ({ conversationId }) => taskContext(conversationId),
+  give: [NotificationEvents.give(TASK_EVENTS)],
   surface: {
     routes: tasksRoutes,
     open: watchHookRouter.hono,

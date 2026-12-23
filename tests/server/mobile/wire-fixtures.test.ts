@@ -7,7 +7,7 @@ import { api, createTestApp, type TestApp } from "../helpers";
 import { bots, connections, db, users } from "../../../apps/web/src/server/db";
 import { artifactStore } from "../../../apps/web/src/core-plugins/artifacts/server/artifacts.store";
 import { registerRoutineJobs } from "../../../apps/web/src/core-plugins/routines/server/routines.tick";
-import { NOTIFICATION_EVENTS } from "../../../apps/web/src/server/api/notifications/notifications.events";
+import { allNotificationEvents } from "../../../apps/web/src/server/api/notifications/notifications.list";
 import {
   authToken,
   closeAppRuntime,
@@ -50,7 +50,7 @@ beforeEach(async () => {
   const runtime = await openAppRuntime();
   stopSettled = startTestSettled(runtime);
   registerRoutineJobs();
-  notificationService.defineEvents(NOTIFICATION_EVENTS);
+  notificationService.defineEvents(allNotificationEvents());
   await resetAppTables();
 });
 afterEach(async () => {
