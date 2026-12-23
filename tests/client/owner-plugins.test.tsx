@@ -167,7 +167,7 @@ describe("an owner plugin's page half", () => {
       },
     );
     expect(seen).toEqual([`/api/v1/owner-plugins/reading/page.js?v=${HASH}`]);
-    expect(loaded).toEqual([reading]);
+    expect(loaded.map((plugin) => plugin.id)).toEqual(["reading"]);
   });
 
   it("skips a page that fails to load or names another id, and loads the rest", async () => {
@@ -183,7 +183,7 @@ describe("an owner plugin's page half", () => {
         return { default: reading };
       },
     );
-    expect(loaded).toEqual([reading]);
+    expect(loaded.map((plugin) => plugin.id)).toEqual(["reading"]);
     expect(quiet).toHaveBeenCalledTimes(2);
     quiet.mockRestore();
   });

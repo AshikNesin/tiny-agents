@@ -10,6 +10,7 @@ A plugin the owner adds as a folder in the server's data directory. Nothing in i
 - `owner-plugins-diff` a plugin changed after approval shows region `Changes since you approved it`: each file as `<path> · changed|new file|removed`, removed lines in `<del>` starting `-`, added lines in `<ins>` starting `+`; `Approve the change` runs the new version, and until then the approved one answers.
 - `owner-plugins-bot` a bot writes or changes a plugin with `write_plugin` (scripted model: `/plugin <name> <message>` writes a `plugin.ts` that answers `{ message }`); the reply starts `Saved the plugin "<name>". Nothing in it runs yet.`
 - `owner-plugins-tools` a running plugin's row reads `Gives your bots: <plugin>_<tool>, …`; a bot calls one (scripted model: `/use <tool> <json arguments>`), the chat shows an approval card, and `Approve` runs it (ADR 0127). The hello example gives `hello_greet`, which answers `Hello, <name>, from your own plugin. That is greeting number <n>.`, counting in its store (ADR 0128)
+- `owner-plugins-broken` an approved page half that is broken leaves the app up: a link without an icon gets a default one, and a crashing page or settings card reads `The plugin "<name>" stopped working` with link `Open plugin settings` (ADR 0129).
 - `owner-plugins-off` `Switch off` → `Waiting for you`; the server half is 404 again.
 
 ## How to get to it (user POV)
