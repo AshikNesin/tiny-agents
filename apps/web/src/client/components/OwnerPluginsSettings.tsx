@@ -1,9 +1,15 @@
 import { toast } from "sonner";
 import { Badge } from "@groot/ui/badge";
 import { Button } from "@groot/ui/button";
+import { cn } from "@groot/ui/lib/utils";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import type { OwnerPlugin, OwnerPluginStatus } from "../../shared/api/owner-plugins";
+import type {
+  OwnerPlugin,
+  OwnerPluginFile,
+  OwnerPluginStatus,
+} from "../../shared/api/owner-plugins";
 import { errorMessage } from "../lib/errors";
+import { ownerPluginChanges, type DiffLine, type FileChange } from "../lib/owner-plugin-diff";
 import { useOwnerPluginActions, useOwnerPlugins } from "../queries/owner-plugins";
 import { SETTINGS_ROW, SettingsGroup } from "./SettingsRows";
 
@@ -18,6 +24,57 @@ function halves(plugin: OwnerPlugin): string {
   if (plugin.server && plugin.page) return "Server and page";
   if (plugin.server) return "Server only";
   return plugin.page ? "Page only" : "No plugin.ts or web.tsx";
+}
+
+const CHANGE_LABELS: Readonly<Record<FileChange["kind"], string>> = {
+  added: "new file",
+  removed: "removed",
+  changed: "changed",
+};
+
+const LINE_STYLES: Readonly<Record<DiffLine["kind"], string>> = {
+  added: "bg-success/15",
+  removed: "bg-destructive/15",
+  same: "text-muted-foreground",
+};
+
+const LINE_MARKS: Readonly<Record<DiffLine["kind"], string>> = {
+  added: "+",
+  removed: "-",
+  same: " ",
+};
+
+const LINE_TAGS = { added: "ins", removed: "del", same: "div" } as const;
+
+function PluginChanges({
+  approved,
+  files,
+}: Pick<OwnerPlugin, "files"> & { approved: OwnerPluginFile[] }) {
+  const changes = ownerPluginChanges(approved, files);
+  return (
+    <section aria-label="Changes since you approved it" className="space-y-3">
+      <p className="text-sm">
+        Changes since you approved it. The approved version keeps running until you approve these.
+      </p>
+      {changes.map((change) => (
+        <figure key={change.path}>
+          <figcaption className="text-muted-foreground text-xs">
+            {change.path} · {CHANGE_LABELS[change.kind]}
+          </figcaption>
+          <pre className="bg-muted mt-1 max-h-96 overflow-auto rounded-md py-3 text-xs">
+            {change.lines.map((line, index) => {
+              const Line = LINE_TAGS[line.kind];
+              return (
+                <Line key={index} className={cn("block px-3 no-underline", LINE_STYLES[line.kind])}>
+                  {LINE_MARKS[line.kind]} {line.text}
+                </Line>
+              );
+            })}
+          </pre>
+        </figure>
+      ))}
+    </section>
+  );
 }
 
 function PluginRow({ plugin }: { plugin: OwnerPlugin }) {
@@ -64,6 +121,7 @@ function PluginRow({ plugin }: { plugin: OwnerPlugin }) {
           </div>
         </div>
         {plugin.error && <p className="text-destructive text-sm">{plugin.error}</p>}
+        {plugin.approved && <PluginChanges approved={plugin.approved} files={plugin.files} />}
         <details>
           <summary className="text-muted-foreground cursor-pointer text-sm">
             Read its {plugin.files.length === 1 ? "file" : `${plugin.files.length} files`}

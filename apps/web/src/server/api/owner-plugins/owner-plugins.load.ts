@@ -6,8 +6,10 @@ import { errorText } from "@tiny-agents/std";
 import {
   OWNER_PLUGIN_PAGE_FILE,
   OWNER_PLUGIN_SERVER_FILE,
+  type OwnerPluginFile,
 } from "../../../shared/api/owner-plugins";
-import { compileOwnerPluginPage } from "./owner-plugins.compile";
+import { compileOwnerPluginPage, ownerPluginSyntaxProblem } from "./owner-plugins.compile";
+import type { OwnerPluginApproval } from "./owner-plugins.store";
 import type { ScannedPlugin } from "./owner-plugins.scan";
 
 type OwnerPluginFetch = (request: Request) => Response | Promise<Response>;
@@ -23,11 +25,13 @@ export interface RunningOwnerPlugin {
 export interface OwnerPluginPorts {
   importModule(file: string): Promise<unknown>;
   compilePage(file: string): Promise<string>;
+  syntaxProblem(file: OwnerPluginFile): Promise<string | null>;
 }
 
 export const NODE_PORTS: OwnerPluginPorts = {
   importModule: (file) => import(pathToFileURL(file).href),
   compilePage: compileOwnerPluginPage,
+  syntaxProblem: ownerPluginSyntaxProblem,
 };
 
 function serverHalf(id: string, loaded: unknown): OwnerPluginFetch {
@@ -82,31 +86,40 @@ async function loadOwnerPlugin(
 
 export interface SyncInput {
   scanned: readonly ScannedPlugin[];
-  approved: Readonly<Record<string, string>>;
+  approved: Readonly<Record<string, OwnerPluginApproval>>;
   builtIn: readonly string[];
   running: Map<string, RunningOwnerPlugin>;
   ports: OwnerPluginPorts;
 }
 
+function approvedVersion(
+  plugin: ScannedPlugin,
+  approval: OwnerPluginApproval | undefined,
+): ScannedPlugin | undefined {
+  if (!approval) return undefined;
+  if (approval.hash === plugin.hash) return plugin;
+  if (!approval.files) return undefined;
+  return { id: plugin.id, hash: approval.hash, files: approval.files, problem: null };
+}
+
 export async function syncOwnerPlugins(input: SyncInput): Promise<void> {
   const { scanned, approved, builtIn, running, ports } = input;
-  const wanted = new Map(
-    scanned.filter((plugin) => approved[plugin.id] === plugin.hash).map((p) => [p.id, p]),
-  );
+  const folders = new Set(scanned.map((plugin) => plugin.id));
   for (const id of [...running.keys()]) {
-    if (approved[id] !== running.get(id)!.hash) running.delete(id);
+    if (!folders.has(id) || approved[id]?.hash !== running.get(id)!.hash) running.delete(id);
   }
-  for (const [id, plugin] of wanted) {
-    if (running.get(id)?.hash === plugin.hash) continue;
+  for (const folder of scanned) {
+    const plugin = approvedVersion(folder, approved[folder.id]);
+    if (!plugin || running.get(plugin.id)?.hash === plugin.hash) continue;
     running.set(
-      id,
-      builtIn.includes(id)
+      plugin.id,
+      builtIn.includes(plugin.id)
         ? {
-            id,
+            id: plugin.id,
             hash: plugin.hash,
             handle: null,
             page: null,
-            error: `A built-in plugin is already called "${id}". Rename the folder.`,
+            error: `A built-in plugin is already called "${plugin.id}". Rename the folder.`,
           }
         : await loadOwnerPlugin(plugin, ports),
     );

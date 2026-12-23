@@ -4,8 +4,8 @@ import path from "node:path";
 import type { OwnerPluginFile } from "../../../shared/api/owner-plugins";
 
 const PLUGIN_ID = /^[a-z][a-z0-9-]*$/;
-const MAX_FILES = 200;
-const MAX_BYTES = 1_000_000;
+export const MAX_OWNER_PLUGIN_FILES = 200;
+export const MAX_OWNER_PLUGIN_BYTES = 1_000_000;
 const SKIPPED = /(^|\/)(\.|node_modules(\/|$))/;
 
 export interface ScannedPlugin {
@@ -15,7 +15,7 @@ export interface ScannedPlugin {
   problem: string | null;
 }
 
-function isOwnerPluginId(id: string): boolean {
+export function isOwnerPluginId(id: string): boolean {
   return PLUGIN_ID.test(id);
 }
 
@@ -33,10 +33,10 @@ function readFiles(folder: string): { files: OwnerPluginFile[]; problem: string 
     )
     .filter((file) => !SKIPPED.test(file))
     .toSorted();
-  if (paths.length > MAX_FILES) {
+  if (paths.length > MAX_OWNER_PLUGIN_FILES) {
     return {
       files: [],
-      problem: `It has ${paths.length} files; a plugin holds at most ${MAX_FILES}.`,
+      problem: `It has ${paths.length} files; a plugin holds at most ${MAX_OWNER_PLUGIN_FILES}.`,
     };
   }
   const files: OwnerPluginFile[] = [];
@@ -44,8 +44,8 @@ function readFiles(folder: string): { files: OwnerPluginFile[]; problem: string 
   for (const file of paths) {
     const text = readFileSync(path.join(folder, file), "utf8");
     bytes += Buffer.byteLength(text);
-    if (bytes > MAX_BYTES) {
-      return { files: [], problem: `It is larger than ${MAX_BYTES} bytes.` };
+    if (bytes > MAX_OWNER_PLUGIN_BYTES) {
+      return { files: [], problem: `It is larger than ${MAX_OWNER_PLUGIN_BYTES} bytes.` };
     }
     files.push({ path: file, text });
   }

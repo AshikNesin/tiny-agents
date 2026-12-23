@@ -79,6 +79,7 @@ describe("owner plugins", () => {
         server: true,
         page: false,
         files: [{ path: "plugin.ts", text: HELLO }],
+        approved: null,
       },
     ]);
     expect((await call("hello/greet")).status).toBe(404);
@@ -107,8 +108,31 @@ describe("owner plugins", () => {
     expect(changed.hash).not.toBe(first);
     expect(await (await call("hello/")).json()).toMatchObject({ message: "hello" });
 
-    await approve("hello", changed.hash);
+    expect(changed.approved).toEqual([{ path: "plugin.ts", text: HELLO }]);
+
+    const after = await approve("hello", changed.hash);
+    expect(after.body.data!.plugins[0]!.approved).toBeNull();
     expect(await (await call("hello/")).json()).toMatchObject({ message: "hello again" });
+  });
+
+  it("runs the approved files after a restart, even when the folder has changed since", async () => {
+    write("hello", "plugin.ts", HELLO);
+    await approve("hello", (await list()).plugins[0]!.hash);
+    write("hello", "plugin.ts", HELLO_V2);
+
+    installAppForTests({ ownerPluginHost: { dir, ports: NODE_PORTS }, ownerPlugins: new Map() });
+
+    expect((await list()).plugins[0]).toMatchObject({ status: "changed" });
+    expect(await (await call("hello/")).json()).toMatchObject({ message: "hello" });
+  });
+
+  it("stops a plugin whose folder is gone", async () => {
+    write("hello", "plugin.ts", HELLO);
+    await approve("hello", (await list()).plugins[0]!.hash);
+    rmSync(path.join(dir, "hello"), { recursive: true });
+
+    expect((await list()).plugins).toEqual([]);
+    expect((await call("hello/")).status).toBe(404);
   });
 
   it("refuses an approval for files that are no longer on disk", async () => {

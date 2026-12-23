@@ -22,6 +22,7 @@ import {
   approvedOwnerPlugins,
   approveOwnerPlugin,
   switchOffOwnerPlugin,
+  type OwnerPluginApproval,
 } from "./owner-plugins.store";
 
 export interface OwnerPluginHost {
@@ -51,7 +52,11 @@ function statusOf(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefine
   return running.error ? "failed" : "running";
 }
 
-function view(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefined): OwnerPlugin {
+function view(
+  scanned: ScannedPlugin,
+  running: RunningOwnerPlugin | undefined,
+  approval: OwnerPluginApproval | undefined,
+): OwnerPlugin {
   const has = (name: string) => scanned.files.some((file) => file.path === name);
   return {
     id: scanned.id,
@@ -62,15 +67,17 @@ function view(scanned: ScannedPlugin, running: RunningOwnerPlugin | undefined): 
     server: has(OWNER_PLUGIN_SERVER_FILE),
     page: has(OWNER_PLUGIN_PAGE_FILE),
     files: scanned.files,
+    approved: approval && approval.hash !== scanned.hash ? approval.files : null,
   };
 }
 
 export async function viewOwnerPlugins(host: OwnerPluginHost): Promise<OwnerPlugins> {
   const scanned = await refreshOwnerPlugins(host);
   const running = app().ownerPlugins;
+  const approved = approvedOwnerPlugins();
   return {
     folder: host.dir,
-    plugins: scanned.map((plugin) => view(plugin, running.get(plugin.id))),
+    plugins: scanned.map((plugin) => view(plugin, running.get(plugin.id), approved[plugin.id])),
   };
 }
 
@@ -80,7 +87,7 @@ export async function approve(host: OwnerPluginHost, id: string, hash: string) {
   if (found.hash !== hash) {
     throw Boom.conflict("The plugin's files changed after you opened them. Read them again.");
   }
-  approveOwnerPlugin(id, hash);
+  approveOwnerPlugin(id, hash, found.files);
   return viewOwnerPlugins(host);
 }
 

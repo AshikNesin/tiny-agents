@@ -14,8 +14,9 @@ plugin is a folder. The reasons behind the design are in
 4. Reload the page. A "Hello" link is in the sidebar, and its page shows a
    line the server half sent.
 
-Now change the message in `plugin.ts`. Settings shows the plugin as changed.
-The old version keeps answering until you approve the new one.
+Now change the message in `plugin.ts`. Settings shows the plugin as changed,
+with the changed line as a diff. The old version keeps answering until you
+approve the new one.
 
 ## The server half: `plugin.ts`
 
@@ -53,6 +54,23 @@ export default defineWebPlugin({
 The `id` is the folder's name. It may import `react` and `@tiny-agents/app`;
 `apps/web/src/client/lib/owner-web-plugins.ts` holds what the second one
 offers. An icon is any component that takes a `className`.
+
+## Have a bot write it
+
+Ask a bot in your own chat, for example "write a plugin that lists my
+bookmarks". It has two tools for this: `read_plugin`, which also tells it the
+rules above, and `write_plugin`. Writing only saves files. The plugin shows up
+in Settings, Plugins as waiting, exactly as if you had copied the folder
+yourself.
+
+When a bot changes a plugin you have approved, Settings shows the change as a
+diff: removed lines in red, added lines in green. The version you approved
+keeps running until you approve the change, also across a server restart.
+
+A guest's chat and a routine cannot use these tools. To take them away from
+one bot, switch them off in that bot's tool permissions.
+[ADR 0126](../adr/0126-a-bot-can-write-a-plugin-and-the-owner-reads-the-diff.md)
+has the reasons.
 
 ## When it does not load
 

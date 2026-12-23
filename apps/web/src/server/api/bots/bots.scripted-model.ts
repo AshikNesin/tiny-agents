@@ -174,6 +174,21 @@ export async function createScriptedModels(env: AppEnv) {
       const call = fauxAssistantMessage(reach("search_past_chats", { query: recall[1]! }));
       return { ...call, stopReason: "toolUse" as const };
     }
+    const plugin = /^\/plugin\s+(\S+)\s+(.+)/.exec(text);
+    if (plugin && toolResults === 0) {
+      const call = fauxAssistantMessage(
+        reach("write_plugin", {
+          name: plugin[1]!,
+          files: [
+            {
+              path: "plugin.ts",
+              text: `export default {\n  fetch(): Response {\n    return Response.json({ message: ${JSON.stringify(plugin[2])} });\n  },\n};\n`,
+            },
+          ],
+        }),
+      );
+      return { ...call, stopReason: "toolUse" as const };
+    }
     const code = /^\/code\s+(?:repo=(\S+)\s+)?([\s\S]+)/.exec(text);
     if (code && toolResults === 0) {
       const call = fauxAssistantMessage(
