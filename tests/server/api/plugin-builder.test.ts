@@ -19,7 +19,10 @@ import { pluginBuilderStore } from "../../../apps/web/src/core-plugins/plugin-bu
 import { NODE_PORTS } from "../../../apps/web/src/server/api/owner-plugins/owner-plugins.load";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";
 import { db, kv } from "../../../apps/web/src/server/db";
-import type { OwnerPlugins } from "../../../apps/web/src/shared/api/owner-plugins";
+import {
+  PAGE_DOOR_APP_EXPORTS,
+  type OwnerPlugins,
+} from "../../../apps/web/src/shared/api/owner-plugins";
 import { api, createTestApp, type TestApp } from "../helpers";
 import { authToken, closeAppRuntime, openAppRuntime, resetAppTables } from "../fixtures";
 import { until } from "../fixtures/until";
@@ -166,6 +169,74 @@ describe("a bot writing a plugin", () => {
     expect(await (await greet()).json()).toEqual({ message: "written by a bot" });
   });
 
+  const GOOD_PAGE = `import { defineWebPlugin, Nav } from "@tiny-agents/app";
+import { Icon } from "./icon";
+export default defineWebPlugin({
+  id: "greeter",
+  give: [Nav.give({ group: "library", label: "Greeter", icon: Icon, to: "/greeter" })],
+});
+`;
+  const ICON = `export const Icon = () => <svg />;\n`;
+
+  it("accepts a page half that imports only what exists", async () => {
+    expect(
+      await pluginBuilderStore.write("greeter", {
+        files: [
+          { path: "web.tsx", text: GOOD_PAGE },
+          { path: "icon.tsx", text: ICON },
+        ],
+        remove: [],
+      }),
+    ).toEqual({ status: "saved", problems: [], error: null });
+  });
+
+  it.each([
+    [
+      "an icon the app does not export",
+      `import { defineWebPlugin, Globe } from "@tiny-agents/app";\nexport default defineWebPlugin({ id: "greeter", give: [Globe] });\n`,
+      /^web\.tsx:1: No matching export in "door:@tiny-agents\/app" for import "Globe"$/,
+    ],
+    [
+      "an icon read off the whole module",
+      `import * as app from "@tiny-agents/app";\nexport default app.defineWebPlugin({ id: "greeter", give: [app.Globe] });\n`,
+      /^web\.tsx:2: Import "Globe" will always be undefined/,
+    ],
+    [
+      "an icon library",
+      `import { Globe } from "lucide-react";\nexport default Globe;\n`,
+      /^web\.tsx:1: Cannot import "lucide-react": a page half may import only react, @tiny-agents\/app and the plugin's own files\.$/,
+    ],
+    [
+      "a file outside its folder",
+      `import secret from "../../secret.json";\nexport default secret;\n`,
+      /^web\.tsx:1: Cannot import "\.\.\/\.\.\/secret\.json"/,
+    ],
+    [
+      "no default export",
+      `export const page = 1;\n`,
+      /^web\.tsx: it must default-export defineWebPlugin/,
+    ],
+  ])("tells the bot about a page half with %s", async (_name, text, problem) => {
+    expect(
+      await pluginBuilderStore.write("greeter", { files: [{ path: "web.tsx", text }], remove: [] }),
+    ).toEqual({ status: "saved", problems: [expect.stringMatching(problem)], error: null });
+  });
+
+  it("tells the bot when a file its page half needs is gone", async () => {
+    await pluginBuilderStore.write("greeter", {
+      files: [
+        { path: "web.tsx", text: GOOD_PAGE },
+        { path: "icon.tsx", text: ICON },
+      ],
+      remove: [],
+    });
+    expect(await pluginBuilderStore.write("greeter", { files: [], remove: ["icon.tsx"] })).toEqual({
+      status: "saved",
+      problems: [expect.stringMatching(/^web\.tsx:2: Could not resolve "\.\/icon"$/)],
+      error: null,
+    });
+  });
+
   it("removes a file the bot names", async () => {
     await pluginBuilderStore.write("greeter", {
       files: [
@@ -244,6 +315,8 @@ describe("a bot writing a plugin", () => {
     const none = renderOwnedPlugins([], undefined);
     expect(none).toContain("plugin.ts is the server half.");
     expect(none).toContain("web.tsx is the page half.");
+    for (const name of PAGE_DOOR_APP_EXPORTS) expect(none).toContain(name);
+    expect(none).toContain("icon: Icon, not <Icon />");
     expect(none.endsWith("The owner has no plugins yet.")).toBe(true);
     expect(renderOwnedPlugins([], "greeter")).toBe(
       'No plugin is called "greeter". Write its files with write_plugin to create it.',

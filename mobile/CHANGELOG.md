@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.6
+
+### Patch Changes
+
+- Endpoint inventory lists the crash report routes; no change in the app.
+
 ## 0.36.5
 
 ### Patch Changes

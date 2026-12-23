@@ -1,6 +1,6 @@
-# ADR 0132: An owner page takes the place of a built-in one
+# ADR 0134: An owner page takes the place of a built-in one
 
-- Status: **accepted** (builds on [0125](0125-the-owner-can-add-plugins-at-run-time.md) and [0129](0129-a-plugin-a-bot-writes-runs-at-once.md))
+- Status: **accepted** (builds on [0125](0125-the-owner-can-add-plugins-at-run-time.md) and [0131](0131-a-plugin-a-bot-writes-runs-at-once.md))
 - Date: 2026-12-23
 
 ## Context
@@ -19,9 +19,11 @@ the owner's plugins first.
 **A link follows the same rule.** A link an owner plugin gives to an address
 that already has a link in the same sidebar group replaces it.
 
-**Settings cannot be replaced.** Addresses under `/settings` always show the
-built-in page. That is where a plugin is switched off, so a broken or
-unwanted replacement can always be undone.
+**Settings cannot be replaced.** A page half that names an address under
+`/settings`, `/login`, `/setup` or `/connect` is refused whole when it loads
+(`checkOwnerWebPlugin`, [ADR 0129](0129-an-owner-plugin-cannot-take-the-app-down.md)).
+Settings is where a plugin is switched off, so a broken or unwanted
+replacement can always be undone.
 
 **Switching the plugin off undoes it.** Nothing built in is removed or
 edited; the built-in page is still there underneath.

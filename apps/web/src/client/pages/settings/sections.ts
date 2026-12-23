@@ -228,6 +228,7 @@ export type SettingsSectionEntry = SettingsSectionInfo & { card?: ComponentType 
 export function ownerSections(list?: readonly WebPlugin[]): SettingsSectionEntry[] {
   const sections: SettingsSectionEntry[] = [...CORE_SECTIONS];
   for (const { before, ...section } of webGifts(SettingsSections, list)) {
+    if (sections.some((placed) => placed.id === section.id)) continue;
     const at = before ? sections.findIndex((placed) => placed.id === before) : -1;
     sections.splice(at === -1 ? sections.length : at, 0, section);
   }

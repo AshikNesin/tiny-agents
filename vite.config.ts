@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { serverClientMaps } from "./scripts/lib/server-client-maps";
 import { boundaryOverrides } from "./scripts/lint/boundaries";
 import { outtrueOverrides, outtrueSettings } from "./scripts/lint/outtrue";
 import { MODULE_MOCK_OR_FAKE_TIMERS, suitesMatching } from "./tests/isolated-suites";
@@ -80,6 +81,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    serverClientMaps(path.resolve(rootDir, "dist/server/client-maps")),
     ...(release && authToken && process.env.SENTRY_ORG
       ? [
           sentryVitePlugin({

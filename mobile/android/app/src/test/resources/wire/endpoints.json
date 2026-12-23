@@ -441,6 +441,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/self-heal/reports/:id"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/settings"
   },
   {
@@ -918,6 +922,10 @@
   {
     "method": "POST",
     "path": "/api/v1/self-heal/problems/:id/verdict"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/self-heal/reports"
   },
   {
     "method": "POST",

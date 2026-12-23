@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,11 @@ import {
   type OwnerPluginFile,
 } from "../../../shared/api/owner-plugins";
 import { ownerPluginStore, type OwnerPluginStore } from "./owner-plugins.data";
-import { compileOwnerPluginPage, ownerPluginSyntaxProblem } from "./owner-plugins.compile";
+import {
+  compileOwnerPluginPage,
+  ownerPluginPageProblems,
+  ownerPluginSyntaxProblem,
+} from "./owner-plugins.compile";
 import type { OwnerPluginApproval } from "./owner-plugins.store";
 import type { ScannedPlugin } from "./owner-plugins.scan";
 
@@ -47,6 +51,7 @@ export interface OwnerPluginPorts {
   compilePage(file: string): Promise<string>;
   syntaxProblem(file: OwnerPluginFile): Promise<string | null>;
   every(ms: number, run: () => void): () => void;
+  pageProblems(root: string): Promise<string[]>;
 }
 
 export const NODE_PORTS: OwnerPluginPorts = {
@@ -58,6 +63,7 @@ export const NODE_PORTS: OwnerPluginPorts = {
     timer.unref();
     return () => clearInterval(timer);
   },
+  pageProblems: ownerPluginPageProblems,
 };
 
 const TOOL_NAME = /^[a-z][a-z0-9_]*$/;
@@ -202,6 +208,19 @@ function copyOut(scanned: ScannedPlugin): string {
     writeFileSync(target, file.text);
   }
   return root;
+}
+
+export async function pageHalfProblems(
+  scanned: ScannedPlugin | undefined,
+  ports: OwnerPluginPorts,
+): Promise<string[]> {
+  if (!scanned?.files.some((file) => file.path === OWNER_PLUGIN_PAGE_FILE)) return [];
+  const root = realpathSync(copyOut(scanned));
+  try {
+    return await ports.pageProblems(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 }
 
 export async function loadOwnerPlugin(

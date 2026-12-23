@@ -21,7 +21,14 @@ import { loadOwnerWebPlugins, type ImportPage } from "@/lib/owner-web-plugins";
 import { useLiveOwnerWebPlugins, useOwnerWebPlugins } from "@/lib/use-owner-web-plugins";
 import { OwnerPages } from "@/App";
 import { libraryNav, primaryNav } from "@/components/shell/nav";
-import { MessageActions, Nav, Pages } from "@/lib/web-slots";
+import {
+  BotSections,
+  ComposerActions,
+  MessageActions,
+  Nav,
+  Pages,
+  ToolCards,
+} from "@/lib/web-slots";
 import { MessageMeta } from "@/components/chat-message/message-chrome";
 import { ownerWebPlugins, setOwnerWebPlugins, webGifts } from "@/plugins";
 import type { OwnerPlugin, OwnerPlugins } from "../../apps/web/src/shared/api/owner-plugins";
@@ -229,7 +236,7 @@ describe("an owner plugin's page half", () => {
       },
     );
     expect(seen).toEqual([`/api/v1/owner-plugins/reading/page.js?v=${HASH}`]);
-    expect(loaded).toEqual([reading]);
+    expect(loaded.map((plugin) => plugin.id)).toEqual(["reading"]);
   });
 
   it("skips a page that fails to load or names another id, and loads the rest", async () => {
@@ -245,7 +252,7 @@ describe("an owner plugin's page half", () => {
         return { default: reading };
       },
     );
-    expect(loaded).toEqual([reading]);
+    expect(loaded.map((plugin) => plugin.id)).toEqual(["reading"]);
     expect(quiet).toHaveBeenCalledTimes(2);
     quiet.mockRestore();
   });
@@ -384,7 +391,6 @@ describe("an owner plugin's page half", () => {
           <Route element={<OwnerPages />}>
             <Route path="/tasks" element={<p>Built-in home</p>} />
             <Route path="/chats/:botId" element={<p>Built-in chat</p>} />
-            <Route path="/settings/*" element={<p>Built-in settings</p>} />
           </Route>
         </Routes>
       </MemoryRouter>,
@@ -394,7 +400,7 @@ describe("an owner plugin's page half", () => {
     id: "reading",
     give: [
       Nav.give({ group: "primary", label: "My home", icon: Star, to: "/tasks" }),
-      Pages.give({ paths: ["/tasks", "/settings/*"], page: () => <p>My own home</p> }),
+      Pages.give({ paths: ["/tasks"], page: () => <p>My own home</p> }),
     ],
   });
 
@@ -407,15 +413,56 @@ describe("an owner plugin's page half", () => {
     expect(screen.getByText("Built-in chat")).toBeTruthy();
   });
 
-  it("never replaces Settings, where the owner switches a plugin off", () => {
-    setOwnerWebPlugins([takeover]);
-    shell("/settings/plugins");
-    expect(screen.getByText("Built-in settings")).toBeTruthy();
-    expect(screen.queryByText("My own home")).toBeNull();
-  });
-
   it("puts a plugin's link in place of the built-in link to the same address", () => {
     expect(primaryNav([]).map((item) => item.label)).toEqual(["Home"]);
     expect(primaryNav([takeover]).map((item) => item.label)).toEqual(["My home"]);
+  });
+});
+
+describe("a page half that gives something broken to the chat or a bot's settings", () => {
+  const Broken = (): React.ReactNode => {
+    throw new Error("boom");
+  };
+  const load = (give: unknown[]) =>
+    loadOwnerWebPlugins(
+      async () => [{ id: "reading", hash: "a".repeat(64) }],
+      async () => ({ default: { id: "reading", give } }),
+    );
+
+  beforeEach(() => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    return () => logged.mockRestore();
+  });
+
+  it("shows a message in place of a bot section that throws", async () => {
+    const loaded = await load([BotSections.give({ title: "Reading", card: Broken })]);
+    const [{ card: Card }] = webGifts(BotSections, loaded);
+    renderBare(<Card botId="b1" />);
+    expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
+  });
+
+  it("shows a message in place of a tool card that throws", async () => {
+    const loaded = await load([ToolCards.give({ tool: "reading_add", card: Broken })]);
+    const [{ card: Card }] = webGifts(ToolCards, loaded);
+    const done: ChatToolCall = {
+      id: "t1",
+      name: "reading_add",
+      args: {},
+      status: "done",
+      output: "",
+    };
+    renderBare(<Card call={done} />);
+    expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
+  });
+
+  it.each([
+    ["a composer item with no run", ComposerActions.give({ label: "Add", icon: Star } as never)],
+    ["a message button with no label", MessageActions.give({ icon: Star, run() {} } as never)],
+    ["a bot section with no card", BotSections.give({ title: "Reading" } as never)],
+    ["a tool card with no tool", ToolCards.give({ card: Broken } as never)],
+  ])("leaves out a plugin that gives %s", async (_name, gift) => {
+    expect(
+      await load([Nav.give({ group: "library", label: "R", icon: Star, to: "/r" }), gift]),
+    ).toEqual([]);
   });
 });

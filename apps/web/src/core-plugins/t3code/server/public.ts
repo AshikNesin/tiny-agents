@@ -9,4 +9,4 @@ export { sandboxWorker } from "./handoffs.worker";
 export { isT3CodeDown, t3code } from "./t3code.client";
 export type { T3CodeHealth } from "./t3code.client";
 export type { SignInAttempt } from "./t3code.sign-in";
-export { checkT3Code } from "./t3code.status";
+export { checkT3Code, t3codeStatus } from "./t3code.status";

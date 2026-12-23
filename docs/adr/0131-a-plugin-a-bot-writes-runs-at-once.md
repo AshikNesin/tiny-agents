@@ -1,4 +1,4 @@
-# ADR 0129: A plugin a bot writes runs at once
+# ADR 0131: A plugin a bot writes runs at once
 
 - Status: **accepted** (changes [0126](0126-a-bot-can-write-a-plugin-and-the-owner-reads-the-diff.md); builds on [0125](0125-the-owner-can-add-plugins-at-run-time.md))
 - Date: 2026-12-23

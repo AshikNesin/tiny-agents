@@ -5,6 +5,7 @@ import {
   matchPath,
   useLocation,
   createBrowserRouter,
+  matchRoutes,
   type RouteObject,
 } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, type ComponentType } from "react";
@@ -23,6 +24,8 @@ import { BrandMark } from "./components/shell/BrandMark";
 import { appNav, guestNav } from "./components/shell/nav";
 import { isGuestPage } from "../shared/guest-access";
 import { SCHEDULED_PATH } from "../shared/routines-schedule";
+import { setRouteFinder } from "./lib/crash";
+import { AppError, PageError } from "./components/shell/RouteError";
 import { ShellSkeleton } from "./components/shell/PageSkeleton";
 import { openSidebar } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
@@ -103,21 +106,18 @@ export function pluginRoutes(list: readonly WebPlugin[] = builtInWebPlugins()): 
   );
 }
 
-const isSettings = (pathname: string) =>
-  pathname === "/settings" || pathname.startsWith("/settings/");
-
 export function OwnerPages() {
   const { pathname } = useLocation();
-  const owned = useOwnerWebPlugins();
-  const found = isSettings(pathname)
-    ? undefined
-    : webGifts(Pages, owned).find(({ paths }) => paths.some((path) => matchPath(path, pathname)));
+  const found = webGifts(Pages, useOwnerWebPlugins()).find(({ paths }) =>
+    paths.some((path) => matchPath(path, pathname)),
+  );
   return found ? <found.page /> : <Outlet />;
 }
 
 export const appRoutes: RouteObject[] = [
   {
     element: <Root />,
+    errorElement: <AppError />,
     children: [
       { path: "/login", element: <Login /> },
       { path: "/setup", element: <Setup /> },
@@ -138,6 +138,7 @@ export const appRoutes: RouteObject[] = [
                 children: [
                   {
                     element: <OwnerPages />,
+                    errorElement: <PageError />,
                     children: [
                       { path: "/", element: <HomeRedirect /> },
                       { path: "/chats", element: <ChatWorkspace /> },
@@ -173,6 +174,8 @@ export const appRoutes: RouteObject[] = [
     ],
   },
 ];
+
+setRouteFinder((path) => matchRoutes(appRoutes, path)?.at(-1)?.route.path);
 
 const router = createBrowserRouter(appRoutes);
 

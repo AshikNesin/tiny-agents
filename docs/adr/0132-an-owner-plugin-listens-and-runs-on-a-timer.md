@@ -1,4 +1,4 @@
-# ADR 0130: An owner plugin listens and runs on a timer
+# ADR 0132: An owner plugin listens and runs on a timer
 
 - Status: **accepted** (builds on [0125](0125-the-owner-can-add-plugins-at-run-time.md) and [0128](0128-an-owner-plugin-has-a-small-store.md))
 - Date: 2026-12-23

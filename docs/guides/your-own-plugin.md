@@ -99,7 +99,7 @@ stop the message. `OWNER_PLUGIN_EVENTS` in
 still going when the next is due is skipped, and the timer stops when the
 plugin changes or is switched off. A failure in a listener or a timer is
 written to the server's log and does not stop the app.
-[ADR 0130](../adr/0130-an-owner-plugin-listens-and-runs-on-a-timer.md) has the
+[ADR 0132](../adr/0132-an-owner-plugin-listens-and-runs-on-a-timer.md) has the
 reasons.
 
 ## Remembering things
@@ -128,6 +128,20 @@ It is meant for small things; `owner-plugins.data.ts` in
 ```tsx
 import { defineWebPlugin, Nav, PageLayout, Pages } from "@tiny-agents/app";
 
+function Icon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className={className}
+    >
+      <path d="M5 4h14v16l-7-4-7 4z" />
+    </svg>
+  );
+}
+
 function Page() {
   return <PageLayout title="Hello">Hi.</PageLayout>;
 }
@@ -143,7 +157,10 @@ export default defineWebPlugin({
 
 The `id` is the folder's name. It may import `react` and `@tiny-agents/app`;
 `apps/web/src/client/lib/owner-web-plugins.ts` holds what the second one
-offers. An icon is any component that takes a `className`.
+offers. That is all: an icon library cannot be imported, so draw the icon as an
+`<svg>` in a component that takes a `className`, as above, and pass the
+component itself (`icon: Icon`, not `<Icon />`). A link without a usable icon
+gets a default one.
 
 ## More places to plug in
 
@@ -166,7 +183,7 @@ ComposerActions.give({
 ```
 
 `apps/web/src/client/lib/web-slots.ts` holds every slot and what it takes.
-[ADR 0131](../adr/0131-plugins-plug-into-the-chat-and-a-bots-settings.md) has
+[ADR 0133](../adr/0133-plugins-plug-into-the-chat-and-a-bots-settings.md) has
 the reasons.
 
 ## Replacing something built in
@@ -183,7 +200,7 @@ Nav.give({ group: "primary", label: "My home", icon: Wave, to: "/tasks" });
 
 Switch the plugin off and the built-in page is back. Addresses under
 `/settings` cannot be replaced, so you can always reach Settings, Plugins to
-do that. [ADR 0132](../adr/0132-an-owner-page-takes-the-place-of-a-built-in-one.md)
+do that. [ADR 0134](../adr/0134-an-owner-page-takes-the-place-of-a-built-in-one.md)
 has the reasons.
 
 ## Have a bot write it
@@ -208,7 +225,7 @@ mail can be talked into writing something you did not ask for. For such a
 bot, leave `write_plugin` on "ask" in its tool permissions.
 
 A guest's chat and a routine cannot use these tools.
-[ADR 0129](../adr/0129-a-plugin-a-bot-writes-runs-at-once.md) has the reasons.
+[ADR 0131](../adr/0131-a-plugin-a-bot-writes-runs-at-once.md) has the reasons.
 
 A folder you copy in or edit by hand still waits for you in Settings, where a
 change shows as a diff against what you approved.
@@ -223,5 +240,12 @@ permissions.
 ## When it does not load
 
 Settings shows "Failed to load" with the reason. A broken plugin never stops
-the server or the app: it is skipped. For a page half, the browser's console
-has the error too.
+the server or the app: it is skipped.
+
+The browser checks a page half again when it loads it. If a label, path, page
+or card is missing or wrong, that page half is left out and the browser's
+console says why. If a page or a settings card crashes while it is open, a
+message naming the plugin takes its place, and you can still switch the plugin
+off in Settings, Plugins.
+[ADR 0129](../adr/0129-an-owner-plugin-cannot-take-the-app-down.md) has the
+reasons.

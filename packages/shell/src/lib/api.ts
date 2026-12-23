@@ -55,6 +55,12 @@ export interface UnauthorizedEvent {
   sentAt: number;
 }
 
+export interface FailedCall {
+  method: string;
+  path: string;
+  status: number;
+}
+
 const SESSION_INVALID = "SESSION_INVALID";
 
 type Params = Record<string, unknown>;
@@ -96,11 +102,24 @@ async function readEnvelope<T>(response: Response): Promise<ApiResponse<T> | und
 class ApiClient {
   private readonly unauthorizedHandlers = new Set<(event: UnauthorizedEvent) => void>();
 
+  private readonly failureHandlers = new Set<(call: FailedCall) => void>();
+
   onUnauthorized(handler: (event: UnauthorizedEvent) => void): () => void {
     this.unauthorizedHandlers.add(handler);
     return () => {
       this.unauthorizedHandlers.delete(handler);
     };
+  }
+
+  onFailure(handler: (call: FailedCall) => void): () => void {
+    this.failureHandlers.add(handler);
+    return () => {
+      this.failureHandlers.delete(handler);
+    };
+  }
+
+  private failed(call: FailedCall): void {
+    for (const handler of this.failureHandlers) handler(call);
   }
 
   private async send(
@@ -128,10 +147,12 @@ class ApiClient {
         ...(options.keepalive ? { keepalive: true } : {}),
       });
     } catch (error) {
+      this.failed({ method, path, status: 0 });
       if (error instanceof TypeError) throw new NetworkError(path, { cause: error });
       throw error;
     }
     if (response.ok) return response;
+    this.failed({ method, path, status: response.status });
     const parsed = await readEnvelope(response);
     const error = new ApiError({
       status: response.status,

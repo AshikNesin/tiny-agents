@@ -1,4 +1,4 @@
-# ADR 0131: Plugins plug into the chat and a bot's settings
+# ADR 0133: Plugins plug into the chat and a bot's settings
 
 - Status: **accepted** (builds on [0125](0125-the-owner-can-add-plugins-at-run-time.md))
 - Date: 2026-12-23
@@ -17,7 +17,7 @@ settings.
 - `ComposerActions`: an item in the composer's plus menu.
 - `MessageActions`: a button beside Copy on a message.
 - `BotSections`: a section in a bot's settings.
-- `ToolCards`: a card under a finished tool call (from ADR 0129, now open
+- `ToolCards`: a card under a finished tool call (from ADR 0131, now open
   to owner plugins).
 
 **A slot hands over plain values.** A composer action gets the bot's id,
@@ -26,7 +26,7 @@ gets the composer's or the chat's own state objects, so those can change
 without breaking a plugin.
 
 **Each slot is read where it is drawn**, with `webGifts`, and follows the
-live list of owner plugins (ADR 0129). The door,
+live list of owner plugins (ADR 0131). The door,
 `DOOR` in `owner-web-plugins.ts`, names what a run-time page half may
 import.
 

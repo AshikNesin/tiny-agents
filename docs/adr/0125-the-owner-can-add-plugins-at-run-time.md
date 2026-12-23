@@ -41,7 +41,7 @@ esbuild bundles `web.tsx` with three imports left out: `react`,
 running app (`apps/web/src/client/lib/owner-web-plugins.ts`), so a plugin uses
 the app's own React and gives to the same slots a built-in plugin does: `Nav`,
 `Pages` and `SettingsSections`. A page change showed after a reload until
-[ADR 0129](0129-a-plugin-a-bot-writes-runs-at-once.md).
+[ADR 0131](0131-a-plugin-a-bot-writes-runs-at-once.md).
 
 **The built-in plugins stay compiled in.** This adds a second, smaller kind of
 plugin. It does not replace the first.
@@ -59,7 +59,7 @@ plugin. It does not replace the first.
 - **Compile the page in the browser.** No esbuild in the image, at the cost of
   shipping a compiler to every visitor.
 - **Hot-swap pages without a reload.** Lost here; done later, without
-  rebuilding the routes, in [ADR 0129](0129-a-plugin-a-bot-writes-runs-at-once.md).
+  rebuilding the routes, in [ADR 0131](0131-a-plugin-a-bot-writes-runs-at-once.md).
 
 ## Consequences
 
