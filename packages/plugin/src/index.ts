@@ -5,10 +5,10 @@ import type {
   IncomingMessage,
   MessageAnswer,
   ModelMessage,
-  ModelProvider,
   ModelRequest,
   ToolHooks,
 } from "@tiny-agents/agent";
+import type { ModelProvider } from "@groot/ai";
 
 import type { Gift } from "./slot";
 

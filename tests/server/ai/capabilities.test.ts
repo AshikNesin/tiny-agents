@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vite-plus/test";
+import { clampReasoningEffort, getModelCapabilities, maxReasoningEffort } from "@groot/ai";
+
+describe("getModelCapabilities", () => {
+  it("treats gemini (incl. on vertex) and claude models as document+image capable", () => {
+    for (const id of [
+      "google-vertex-ai/google/gemini-3-flash-preview",
+      "anthropic/claude-sonnet-4-6",
+    ]) {
+      expect(getModelCapabilities(id)).toEqual({ nativeDocuments: true, nativeImages: true });
+    }
+  });
+
+  it("reports images only for gpt models, which no route here can send a PDF", () => {
+    for (const id of ["openai/gpt-5", "gpt-4o", "openai/o4-mini"]) {
+      expect(getModelCapabilities(id)).toEqual({ nativeDocuments: false, nativeImages: true });
+    }
+  });
+
+  it("treats known text-only models as incapable even behind a gateway prefix", () => {
+    expect(getModelCapabilities("cline-pass/deepseek-v4-pro")).toEqual({
+      nativeDocuments: false,
+      nativeImages: false,
+    });
+  });
+
+  it("does not treat Vertex-hosted open models or gpt-oss as document capable", () => {
+    const none = { nativeDocuments: false, nativeImages: false };
+    expect(getModelCapabilities("google-vertex-ai/deepseek/deepseek-v3.2")).toEqual(none);
+    expect(getModelCapabilities("google-vertex-ai/qwen/qwen3-coder")).toEqual(none);
+    expect(getModelCapabilities("openai/gpt-oss-120b")).toEqual(none);
+  });
+
+  it("treats vision variants of text-only families as image-only", () => {
+    const imagesOnly = { nativeDocuments: false, nativeImages: true };
+    expect(getModelCapabilities("qwen/qwen3-vl-plus")).toEqual(imagesOnly);
+    expect(getModelCapabilities("zai/glm-4.5v")).toEqual(imagesOnly);
+    expect(getModelCapabilities("zai/glm-5.2").nativeImages).toBe(false);
+  });
+
+  it("treats cline-pass/kimi models as image-only", () => {
+    expect(getModelCapabilities("custom-clinepass/cline-pass/kimi-k3")).toEqual({
+      nativeDocuments: false,
+      nativeImages: true,
+    });
+  });
+
+  it("defaults unknown models to image-only", () => {
+    expect(getModelCapabilities("some-brand-new-model")).toEqual({
+      nativeDocuments: false,
+      nativeImages: true,
+    });
+  });
+
+  it("lets callers prepend custom rules", () => {
+    const caps = getModelCapabilities("acme/doc-pro", [
+      { test: /acme/, capabilities: { nativeDocuments: true, nativeImages: true } },
+    ]);
+    expect(caps.nativeDocuments).toBe(true);
+  });
+});
+
+describe("maxReasoningEffort", () => {
+  it('returns "max" for ClinePass kimi-k3 (its catalog lists low/high/max)', () => {
+    expect(maxReasoningEffort("custom-clinepass/cline-pass/kimi-k3")).toBe("max");
+  });
+
+  it('returns "xhigh" for models whose catalog tops out at xhigh', () => {
+    expect(maxReasoningEffort("cline-pass/glm-5.2")).toBe("xhigh");
+    expect(maxReasoningEffort("cline-pass/deepseek-v4-pro")).toBe("xhigh");
+    expect(maxReasoningEffort("cline-pass/qwen3.8-max")).toBe("xhigh");
+  });
+
+  it("returns undefined for models without effort control", () => {
+    // kimi-k2.6 catalog: reasoningOptions: [] (always-thinking, no effort param)
+    expect(maxReasoningEffort("custom-clinepass/cline-pass/kimi-k2.6")).toBeUndefined();
+    expect(maxReasoningEffort("cline-pass/qwen3.7-max")).toBeUndefined();
+    expect(maxReasoningEffort("cline-pass/minimax-m3")).toBeUndefined();
+  });
+
+  it('defaults to "high" for unknown models', () => {
+    expect(maxReasoningEffort("google-vertex-ai/google/gemini-3-flash-preview")).toBe("high");
+    expect(maxReasoningEffort("some-brand-new-model")).toBe("high");
+  });
+
+  it("prefers kimi-k3 over the kimi-k2 rule (first-match wins)", () => {
+    expect(maxReasoningEffort("cline-pass/kimi-k3-fast")).toBe("max");
+  });
+});
+
+describe("clampReasoningEffort", () => {
+  it("keeps a level at or below the model's highest", () => {
+    expect(clampReasoningEffort("cline-pass/glm-5.2", "low")).toBe("low");
+    expect(clampReasoningEffort("cline-pass/glm-5.2", "xhigh")).toBe("xhigh");
+  });
+
+  it("caps a level above it", () => {
+    expect(clampReasoningEffort("cline-pass/glm-5.2", "max")).toBe("xhigh");
+    expect(clampReasoningEffort("some-brand-new-model", "xhigh")).toBe("high");
+  });
+
+  it("drops the level for a model without effort control", () => {
+    expect(clampReasoningEffort("cline-pass/minimax-m3", "high")).toBeUndefined();
+  });
+});

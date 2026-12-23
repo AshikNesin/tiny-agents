@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { describe, expectTypeOf, it } from "vite-plus/test";
+import type { ModelRole } from "@tiny-agents/agent";
 import type { createUserSchema } from "@groot/core/auth/auth.schema";
 import type * as Bots from "../../../apps/web/src/shared/api/bots";
 import type * as Connections from "../../../apps/web/src/core-plugins/connections/contract";
@@ -105,5 +106,6 @@ describe("shared/api request bodies", () => {
     expectTypeOf<Routines.Schedule>().toEqualTypeOf<z.output<typeof scheduleSchema>>();
     expectTypeOf<Models.Overrides>().toEqualTypeOf<modelsSchema.Overrides>();
     expectTypeOf<Models.ModelRole>().toEqualTypeOf<(typeof modelsSchema.ROLES)[number]>();
+    expectTypeOf<Models.ModelRole>().toEqualTypeOf<ModelRole>();
   });
 });

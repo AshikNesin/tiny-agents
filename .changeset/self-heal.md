@@ -1,5 +1,4 @@
 ---
-"@tiny-agents/models": minor
 "tiny-agents": minor
 ---
 

@@ -1,19 +1,9 @@
 import { Boom } from "@groot/core/errors";
-import {
-  DiscoveryError,
-  type GatewayCustomProvider,
-  PROVIDER_KINDS,
-  type ProviderKind,
-} from "@tiny-agents/models";
+import { PROVIDER_KINDS, type GatewayCustomProvider } from "@groot/ai";
+import { DiscoveryError } from "@groot/ai/discovery";
 import { checkBaseUrl, OutboundRefusedError } from "./models.fetch";
 import type { CreateAccountDTO } from "./models.schema";
-
-export type Kind = Exclude<ProviderKind, "faux" | "plugin">;
-
-const kindSpec = (kind: string) =>
-  (PROVIDER_KINDS as Partial<Record<string, (typeof PROVIDER_KINDS)[ProviderKind]>>)[kind];
-
-export const kindLabel = (kind: string): string => kindSpec(kind)?.label ?? kind;
+import type { Kind } from "./models.kinds";
 
 export function refuseClaudeToken(key: string | undefined): void {
   if (key?.includes("sk-ant-oat")) {

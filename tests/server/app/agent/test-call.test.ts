@@ -1,6 +1,6 @@
 import type { ClassifierApi, ClassifierModel } from "@earendil-works/pi-ai";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { testClassifierCall } from "../../../../packages/models/src/test-call";
+import { testClassifierCall } from "@groot/ai";
 
 const jev = { id: "typesafe/jev" } as ClassifierModel<ClassifierApi>;
 

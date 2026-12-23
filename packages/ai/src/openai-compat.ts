@@ -9,7 +9,7 @@ import type {
   TranscriptContext,
 } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import { errorText } from "@tiny-agents/std";
+import { errorText } from "./util";
 
 const ASSISTANT_REASONING_FIELDS = ["reasoning_content", "reasoning", "reasoning_text"] as const;
 const MAX_TOOL_VALIDATION_RETRIES = 2;
@@ -197,7 +197,7 @@ export function sanitizeOpenAICompletionsPayload(
   return changed ? { ...record, messages } : payload;
 }
 
-export function extractUndeclaredToolName(errorMessage: string | undefined): string | undefined {
+function extractUndeclaredToolName(errorMessage: string | undefined): string | undefined {
   if (!errorMessage) return undefined;
   for (const pattern of UNDECLARED_TOOL_PATTERNS) {
     const match = pattern.exec(errorMessage);
@@ -206,7 +206,7 @@ export function extractUndeclaredToolName(errorMessage: string | undefined): str
   return undefined;
 }
 
-export function isUnsupportedReasoningFieldError(errorMessage: string | undefined): boolean {
+function isUnsupportedReasoningFieldError(errorMessage: string | undefined): boolean {
   return Boolean(errorMessage && UNSUPPORTED_REASONING_PROPERTY_PATTERN.test(errorMessage));
 }
 

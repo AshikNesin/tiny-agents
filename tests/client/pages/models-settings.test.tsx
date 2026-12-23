@@ -450,6 +450,7 @@ describe("Settings → Models · Add models kinds", () => {
       "OpenAI Responses",
       "Gemini",
       "Cloudflare AI Gateway",
+      "tiny-ai-gateway",
     ]);
   });
 });

@@ -20,9 +20,8 @@ import {
   TEST_PROVIDER,
 } from "../../../../packages/agent/src/testing";
 import { fauxProvider } from "@earendil-works/pi-ai/providers/faux";
-import { createModelCatalog } from "../../../../packages/models/src/model-catalog";
-import type { ModelConfig } from "../../../../packages/models/src/config";
-import { buildProviders } from "../../../../packages/models/src/kinds";
+import { buildProviders, createModelCatalog, type ModelConfig } from "@groot/ai";
+import { MODEL_ROLES } from "../../../../packages/agent/src/model-roles";
 import { secretRedactor } from "../../../../packages/agent/src/redact";
 import {
   createReviewer,
@@ -273,7 +272,7 @@ describe("createClassifier (the classifier role, on Workers AI through the AI Ga
     const models = createModels();
     const credentials = { resolve: async () => "gateway-key" };
     for (const provider of buildProviders(config, credentials)) models.setProvider(provider);
-    const catalog = createModelCatalog(config, models);
+    const catalog = createModelCatalog(config, models, MODEL_ROLES);
     return createClassifier({ catalog: () => catalog, models });
   }
 
@@ -287,7 +286,11 @@ describe("createClassifier (the classifier role, on Workers AI through the AI Ga
     expect(fallback.configured).toBe(true);
 
     const emptyModels = createModels();
-    const emptyCatalog = createModelCatalog({ providers: [], models: [], roles: {} }, emptyModels);
+    const emptyCatalog = createModelCatalog(
+      { providers: [], models: [], roles: {} },
+      emptyModels,
+      MODEL_ROLES,
+    );
     const unset = createClassifier({ catalog: () => emptyCatalog, models: emptyModels });
     expect(unset.id).toBe("none");
     expect(unset.configured).toBe(false);
@@ -431,7 +434,7 @@ describe("createClassifier with a chat model", () => {
       models: [{ id: TEST_MODEL, name: "Test Model" }],
     });
     models.setProvider(faux.provider);
-    const catalog = createModelCatalog(config, models);
+    const catalog = createModelCatalog(config, models, MODEL_ROLES);
     const seen: { context: PiContext; options?: SimpleStreamOptions }[] = [];
     const classifySpy = vi.fn(models.classify.bind(models));
     const classifier = createClassifier({
@@ -593,7 +596,7 @@ describe("createClassifier with a chat model, on the wire", () => {
       { id: "c", choices: [{ index: 0, delta: {}, finish_reason: stop }] },
     ]);
 
-  type Kind = "anthropic" | "openai-chat";
+  type Kind = "anthropic" | "openai-chat" | "tiny-ai-gateway";
 
   async function reviewOver(kind: Kind, model: string, answer = VERDICT, stop?: string) {
     const config: ModelConfig = {
@@ -628,7 +631,7 @@ describe("createClassifier with a chat model, on the wire", () => {
     }
     const sent: Record<string, unknown>[] = [];
     const classifier = createClassifier({
-      catalog: () => createModelCatalog(config, models),
+      catalog: () => createModelCatalog(config, models, MODEL_ROLES),
       models: {
         classify: models.classify.bind(models),
         completeSimple: (target, context, options) =>
@@ -636,8 +639,9 @@ describe("createClassifier with a chat model, on the wire", () => {
             ...options,
             maxRetries: 0,
             fetch: async (url, init) => {
-              sent.push(await new Request(url, init).json());
-              return kind === "anthropic"
+              const request = new Request(url, init);
+              sent.push(await request.json());
+              return new URL(request.url).pathname.endsWith("/messages")
                 ? anthropicAnswer(answer, stop ?? "end_turn")
                 : openAiAnswer(answer, stop ?? "stop");
             },
@@ -652,6 +656,7 @@ describe("createClassifier with a chat model, on the wire", () => {
     ["anthropic", "claude-haiku-5-5"],
     ["anthropic", "anthropic/claude-haiku-5-5"],
     ["openai-chat", "claude-haiku-5-5"],
+    ["tiny-ai-gateway", "claude-haiku-5-5"],
   ])("sends no temperature over %s to %s, which refuses one", async (kind, model) => {
     const { verdict, body } = await reviewOver(kind, model);
     expect(body).not.toHaveProperty("temperature");
@@ -662,6 +667,8 @@ describe("createClassifier with a chat model, on the wire", () => {
     ["anthropic", "claude-haiku-4-5"],
     ["openai-chat", "claude-haiku-4-5"],
     ["openai-chat", "glm-5.3-flash"],
+    ["tiny-ai-gateway", "claude-haiku-4-5"],
+    ["tiny-ai-gateway", "glm-5.3-flash"],
   ])("keeps temperature 0 over %s for %s", async (kind, model) => {
     const { body } = await reviewOver(kind, model);
     expect(body.temperature).toBe(0);
@@ -671,6 +678,8 @@ describe("createClassifier with a chat model, on the wire", () => {
     ["anthropic", "claude-haiku-5-5", "max_tokens"],
     ["openai-chat", "claude-haiku-5-5", "max_completion_tokens"],
     ["openai-chat", "glm-5.3-flash", "max_completion_tokens"],
+    ["tiny-ai-gateway", "claude-haiku-5-5", "max_tokens"],
+    ["tiny-ai-gateway", "glm-5.3-flash", "max_tokens"],
   ])("leaves room to think over %s for %s", async (kind, model, limit) => {
     const { body } = await reviewOver(kind, model);
     expect(body[limit]).toBe(4_096);
@@ -688,6 +697,9 @@ describe("createClassifier with a chat model, on the wire", () => {
     ["openai-chat", "cut off with a complete verdict", VERDICT, "length"],
     ["anthropic", "cut off before any answer", "", "max_tokens"],
     ["openai-chat", "cut off before any answer", "", "length"],
+    ["tiny-ai-gateway", "cut off with a complete verdict", VERDICT, "max_tokens"],
+    ["tiny-ai-gateway", "cut off before any answer", "", "max_tokens"],
+    ["tiny-ai-gateway", "empty", "", "end_turn"],
     ["anthropic", "empty", "", "end_turn"],
     ["openai-chat", "empty", "", "stop"],
   ])("never approves over %s when the answer is %s", async (kind, _why, answer, stop) => {

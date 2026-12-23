@@ -1,4 +1,4 @@
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
 import {
@@ -67,6 +67,31 @@ const SSE_CHUNKS = [
     choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
     usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
   },
+];
+
+const ANTHROPIC_EVENTS = [
+  {
+    type: "message_start",
+    message: {
+      id: "msg_1",
+      type: "message",
+      role: "assistant",
+      model: "claude",
+      content: [],
+      stop_reason: null,
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    },
+  },
+  { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+  { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "OK" } },
+  { type: "content_block_stop", index: 0 },
+  {
+    type: "message_delta",
+    delta: { stop_reason: "end_turn", stop_sequence: null },
+    usage: { output_tokens: 1 },
+  },
+  { type: "message_stop" },
 ];
 
 beforeAll(async () => {
@@ -434,6 +459,88 @@ describe("models routes", () => {
     ]);
     expect(refreshed.body.data.available).toEqual([]);
     await assertNoSentinel();
+  });
+
+  it("connects tiny-ai-gateway without a key, and calls an alias of Claude on the Messages API", async () => {
+    const calls: { path: string; headers: IncomingHttpHeaders; model?: string }[] = [];
+    const entry = (id: string, upstream: string, format: string) => ({
+      id,
+      object: "model",
+      owned_by: id === upstream ? upstream.split("/")[0] : "tiny-ai-gateway",
+      format,
+      upstream,
+    });
+    const gateway = createServer(async (req, res) => {
+      const call: (typeof calls)[number] = { path: req.url ?? "", headers: req.headers };
+      calls.push(call);
+      if (req.url === "/v1/models") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            data: [
+              entry("smart", "anthropic/claude-haiku-4-5", "anthropic"),
+              entry("wise", "anthropic/claude-haiku-4-5", "anthropic"),
+              entry("openai/gpt-5", "openai/gpt-5", "openai"),
+            ],
+          }),
+        );
+        return;
+      }
+      if (req.method !== "POST") {
+        res.writeHead(404).end();
+        return;
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      call.model = String(JSON.parse(Buffer.concat(chunks).toString("utf8")).model);
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      for (const event of ANTHROPIC_EVENTS) {
+        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+      }
+      res.end();
+    });
+    await new Promise<void>((resolve) => gateway.listen(0, "127.0.0.1", resolve));
+    try {
+      const root = `http://127.0.0.1:${(gateway.address() as AddressInfo).port}`;
+      const created = await call("/models/providers", {
+        method: "POST",
+        json: {
+          kind: "auto",
+          baseUrl: root,
+          allowPrivateNetwork: true,
+          name: "Gateway",
+          models: ["smart"],
+        },
+      });
+      expect(created.status).toBe(201);
+      expect(created.body.data).toMatchObject({
+        kind: "tiny-ai-gateway",
+        baseUrl: root,
+        credential: null,
+        models: [{ upstreamId: "smart", compat: { api: "anthropic-messages" } }],
+      });
+
+      const added = await call(`/models/providers/${created.body.data.id}/models`, {
+        method: "POST",
+        json: { upstreamId: "wise" },
+      });
+      expect(added.body.data.compat).toMatchObject({ api: "anthropic-messages" });
+
+      calls.length = 0;
+      const tested = await call("/models/test", {
+        method: "POST",
+        json: { modelId: added.body.data.id },
+      });
+      expect(tested.body.data).toMatchObject({ ok: true });
+      expect(calls.map(({ path, model }) => [path.split("?")[0], model])).toEqual([
+        ["/v1/messages", "wise"],
+      ]);
+      expect(calls[0]!.headers["x-app-name"]).toBe("tiny-agents");
+      expect(calls[0]!.headers.authorization).toBeUndefined();
+      expect(calls[0]!.headers["x-api-key"]).toBeUndefined();
+    } finally {
+      await new Promise<void>((resolve) => gateway.close(() => resolve()));
+    }
   });
 
   it("says when no model list answers at a URL given without its kind", async () => {

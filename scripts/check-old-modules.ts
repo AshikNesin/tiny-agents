@@ -451,7 +451,7 @@ export function oldModuleProblems(root: string, list: OldModules): string[] {
               const imported = (element.propertyName ?? element.name).text;
               if (names.has(imported)) {
                 problems.push(
-                  `${file}:${line} imports ${imported} from "${name}", a deprecated re-export. Import it from the package that owns it (@tiny-agents/models or @tiny-agents/sandbox).`,
+                  `${file}:${line} imports ${imported} from "${name}", a deprecated re-export. Import it from the package that owns it (@tiny-agents/sandbox).`,
                 );
               }
             }

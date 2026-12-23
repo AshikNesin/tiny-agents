@@ -1,51 +1,47 @@
-import { createModels } from "@earendil-works/pi-ai/models";
 import { describe, expect, it } from "vite-plus/test";
-import { createModelCatalog } from "../../../../packages/models/src/model-catalog";
-import { discoverModels, resolveCapabilities } from "../../../../packages/models/src/discovery";
-import type {
-  ModelConfig,
-  ModelRow,
-  ProviderAccount,
-} from "../../../../packages/models/src/config";
-import { buildProviders, classifierProviderId } from "../../../../packages/models/src/kinds";
-import { testUnsavedModel } from "../../../../packages/models/src/test-call";
+import {
+  buildProviders,
+  createModels,
+  classifierProviderId,
+  createModelCatalog,
+  testUnsavedModel,
+  type ExtraKinds,
+  type ModelConfig,
+  type RoleSpecs,
+} from "@groot/ai";
+import { discoverModels, resolveCapabilities } from "@groot/ai/discovery";
+import { account, row } from "./fixtures";
 
-const account = (overrides: Partial<ProviderAccount> & Pick<ProviderAccount, "id" | "kind">) =>
-  ({
-    name: overrides.id,
-    baseUrl: null,
-    hasCredential: true,
-    viaProviderId: null,
-    settings: {},
-    enabled: true,
-    status: "ok",
-    statusDetail: null,
-    ...overrides,
-  }) satisfies ProviderAccount;
+type Role = "bot_default" | "memory_capture" | "chat_title" | "vision" | "classifier" | "self_heal";
 
-const row = (overrides: Partial<ModelRow> & Pick<ModelRow, "id" | "providerId">): ModelRow => ({
-  upstreamId: overrides.id,
-  name: overrides.id,
-  type: "chat",
-  enabled: true,
-  contextWindow: 100_000,
-  maxOutputTokens: 8_000,
-  imageInput: false,
-  reasoning: false,
-  compat: null,
-  missing: false,
-  ...overrides,
-});
+/** tiny-agents' roles, as an app declares them. */
+const ROLES: RoleSpecs<Role> = {
+  bot_default: { fallback: [{ first: "chat" }] },
+  memory_capture: { fallback: [{ context: "bot" }, { role: "bot_default" }] },
+  chat_title: { fallback: [{ context: "bot" }, { role: "bot_default" }] },
+  self_heal: { fallback: [{ context: "bot" }, { role: "bot_default" }] },
+  vision: { fallback: [{ first: "vision" }] },
+  classifier: {
+    accepts: ["classifier", "chat"],
+    fallback: [
+      { first: "classifier" },
+      { setting: "self_heal" },
+      { setting: "chat_title" },
+      { context: "bot" },
+      { role: "bot_default" },
+    ],
+  },
+};
 
 const credentials = { resolve: async (id: string) => `key-${id}` };
 
-function catalogOf(config: ModelConfig) {
+function catalogOf(config: ModelConfig<Role>) {
   const models = createModels();
   for (const provider of buildProviders(config, credentials)) models.setProvider(provider);
-  return { catalog: createModelCatalog(config, models), models };
+  return { catalog: createModelCatalog(config, models, ROLES), models };
 }
 
-const base: ModelConfig = {
+const base: ModelConfig<Role> = {
   providers: [
     account({ id: "anth", name: "Anthropic · Work", kind: "anthropic" }),
     account({ id: "oai", name: "OpenAI", kind: "openai-responses" }),
@@ -118,7 +114,7 @@ describe("Model catalog", () => {
     expect(empty.forRole("classifier")).toBeUndefined();
     expect(empty.roleIsSet("classifier")).toBe(false);
 
-    const withClassifier: ModelConfig = {
+    const withClassifier: ModelConfig<Role> = {
       ...base,
       providers: [
         ...base.providers,
@@ -174,6 +170,91 @@ describe("Model catalog", () => {
     expect(missingExplicit.forRole("classifier")?.id).toBe("sonnet");
   });
 
+  /** The six roles as tiny-agents' catalog hardcoded them, over the same models. */
+  function hardcoded(config: ModelConfig<Role>, role: Role, bot?: string): string | undefined {
+    const { catalog } = catalogOf(config);
+    const usable = (id: string | undefined, type = "chat") => {
+      const model = id ? catalog.get(id) : undefined;
+      return model?.available && model.type === type ? id : undefined;
+    };
+    const first = (type: string, vision = false) =>
+      catalog
+        .list()
+        .find((m) => m.type === type && m.enabled && m.available && (!vision || m.vision))?.id;
+    const set = config.roles[role];
+    const botDefault = () => usable(config.roles.bot_default) ?? first("chat");
+    if (role === "bot_default") return botDefault();
+    if (role === "vision") return usable(set) ?? first("chat", true);
+    if (role !== "classifier") return usable(set) ?? usable(bot) ?? botDefault();
+    return (
+      usable(set, "classifier") ??
+      usable(set) ??
+      first("classifier") ??
+      usable(config.roles.self_heal) ??
+      usable(config.roles.chat_title) ??
+      usable(bot) ??
+      botDefault()
+    );
+  }
+
+  it("falls back exactly as the hardcoded roles did, whatever is chosen", () => {
+    const names = Object.keys(ROLES) as Role[];
+    const picks = [undefined, "gpt", "off", "gone", "jev"];
+    const providers = [
+      ...base.providers,
+      account({
+        id: "gw",
+        kind: "cloudflare-ai-gateway",
+        settings: { accountId: "acc", gatewayId: "gate" },
+      }),
+    ];
+    for (const classifierEnabled of [true, false]) {
+      const models = [
+        ...base.models.filter((m) => m.id !== "gpt-old"),
+        row({ id: "off", providerId: "oai", enabled: false, imageInput: true }),
+        row({ id: "gone", providerId: "oai", missing: true }),
+        row({
+          id: "jev",
+          providerId: "gw",
+          upstreamId: "typesafe/jev",
+          type: "classifier",
+          enabled: classifierEnabled,
+        }),
+      ];
+      for (const role of names) {
+        // The settings any fallback of the role reads, in every combination.
+        for (const own of picks) {
+          for (const other of picks) {
+            for (const title of picks) {
+              for (const bot of picks) {
+                const roles = {
+                  bot_default: other,
+                  self_heal: other,
+                  chat_title: title,
+                  [role]: own,
+                };
+                const config = { providers, models, roles };
+                expect(
+                  catalogOf(config).catalog.forRole(role, { bot })?.id,
+                  JSON.stringify({ role, roles, bot, classifierEnabled }),
+                ).toBe(hardcoded(config, role, bot));
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("answers with nothing when roles only fall back on each other", () => {
+    const { models } = catalogOf(base);
+    const catalog = createModelCatalog({ ...base, roles: {} }, models, {
+      a: { fallback: [{ role: "b" }] },
+      b: { fallback: [{ role: "a" }] },
+    });
+    expect(catalog.forRole("a")).toBeUndefined();
+  });
+
   it("skips a role whose model can't run", () => {
     const { catalog } = catalogOf({ ...base, roles: { bot_default: "gpt-old" } });
     expect(catalog.forRole("bot_default")?.id).toBe("sonnet");
@@ -208,6 +289,40 @@ describe("Provider kinds", () => {
       credentials,
     ).map((p) => p.id);
     expect(ids).toEqual(["anth"]);
+  });
+
+  it("leaves a kind without an API to the app, and builds one with it", () => {
+    const kinds: ExtraKinds = {
+      plugin: {
+        label: "Plugin",
+        defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
+      },
+      house: {
+        label: "House",
+        api: "openai-completions",
+        defaultBaseUrl: "https://llm.example.com/v1",
+        defaults: { contextWindow: 64_000, maxOutputTokens: 4_096 },
+      },
+    };
+    const providers = buildProviders(
+      {
+        providers: [account({ id: "p", kind: "plugin" }), account({ id: "h", kind: "house" })],
+        models: [row({ id: "m", providerId: "h" })],
+        roles: {},
+      },
+      credentials,
+      { kinds },
+    );
+    expect(providers.map((p) => p.id)).toEqual(["h"]);
+    expect(providers[0]!.getModels()[0]).toMatchObject({
+      api: "openai-completions",
+      baseUrl: "https://llm.example.com/v1",
+    });
+    expect(resolveCapabilities("house", null, "unheard-of", undefined, kinds)).toMatchObject({
+      contextWindow: 64_000,
+      maxOutputTokens: 4_096,
+      known: false,
+    });
   });
 
   it("resolves an account's key through the resolver, per request", async () => {
@@ -272,7 +387,7 @@ describe("Provider kinds", () => {
   });
 });
 
-describe("Cloudflare AI Gateway accounts (issue #216)", () => {
+describe("Cloudflare AI Gateway accounts", () => {
   const gateway = account({
     id: "gw",
     kind: "cloudflare-ai-gateway",
