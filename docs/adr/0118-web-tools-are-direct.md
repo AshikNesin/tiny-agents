@@ -31,7 +31,7 @@ stays cataloged as ADR 0080 decided.
   validation loop cannot start for web tools.
 - `tools[]` grows by three schemas. It is still frozen for the whole
   conversation, so prompt caching is unchanged.
-- The corrective retry in `packages/models/src/openai-compat.ts` stays
+- The corrective retry in `packages/ai/src/openai-compat.ts` stays
   for the other cataloged tools.
 
 ## Alternatives considered

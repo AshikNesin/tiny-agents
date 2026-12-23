@@ -17,6 +17,7 @@ A plugin the owner adds as a folder in the server's data directory. A folder cop
 - `owner-plugins-tools` a running plugin's row reads `Gives your bots: <plugin>_<tool>, …`; a bot calls one (scripted model: `/use <tool> <json arguments>`), the chat shows an approval card, and `Approve` runs it (ADR 0127). The hello example gives `hello_greet`, which answers `Hello, <name>, from your own plugin. That is greeting number <n>.`, counting in its store (ADR 0128)
 - `owner-plugins-broken` an approved page half that is broken leaves the app up: a link without an icon gets a default one, and a crashing page or settings card reads `The plugin "<name>" stopped working` with button `Switch off plugin`, which opens Settings → `Plugins` with it off (ADR 0129, 0130).
 - `owner-plugins-off` `Switch off` → `Waiting for you`; the server half is 404 again.
+- `owner-plugins-delete` button `Delete <name>` in a plugin's row → dialog `Delete <name>?` → `Delete` removes the row, the folder, its approval and its store; `GET /api/v1/p/<id>/` is 404. A row that reads `Your changes to a built-in plugin` has no such button. A bot does the same with `delete_plugin` (scripted model: `/use delete_plugin {"name":"<name>"}`), which always asks (ADR 0138).
 
 ## How to get to it (user POV)
 

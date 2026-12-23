@@ -134,6 +134,15 @@
             "baseUrl": "https://api.z.ai/api/coding/paas/v4"
           },
           {
+            "id": "tiny-ai-gateway",
+            "label": "tiny-ai-gateway",
+            "kind": "tiny-ai-gateway",
+            "baseUrl": "http://localhost:8080",
+            "aggregator": true,
+            "keyless": true,
+            "privateNetwork": true
+          },
+          {
             "id": "ollama",
             "label": "Ollama",
             "kind": "openai-chat",

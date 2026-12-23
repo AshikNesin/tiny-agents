@@ -78,6 +78,8 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
   "~/server/api/options/option-checks": () => import("./api/options/option-checks"),
   "~/server/api/options/options": () => import("./api/options/options"),
   "~/server/api/options/time-zone": () => import("./api/options/time-zone"),
+  "~/server/api/owner-plugins/owner-plugins.delete": () =>
+    import("./api/owner-plugins/owner-plugins.delete"),
   "~/server/api/owner-plugins/owner-plugins.load": () =>
     import("./api/owner-plugins/owner-plugins.load"),
   "~/server/api/owner-plugins/owner-plugins.service": () =>

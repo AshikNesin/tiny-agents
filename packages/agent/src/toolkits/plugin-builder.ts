@@ -20,6 +20,8 @@ type OwnedPluginWrite =
   | { status: "saved"; problems: string[]; error: string | null }
   | { status: "refused"; reason: string };
 
+type OwnedPluginDelete = { status: "deleted" } | { status: "refused"; reason: string };
+
 export interface PluginBuilderStore {
   offered(): readonly string[];
   list(): Promise<OwnedPlugin[]>;
@@ -27,6 +29,7 @@ export interface PluginBuilderStore {
     id: string,
     change: { files: OwnedPluginFile[]; remove: string[] },
   ): Promise<OwnedPluginWrite>;
+  delete(id: string): Promise<OwnedPluginDelete>;
 }
 
 const PLUGIN_GUIDE = [
@@ -47,6 +50,7 @@ const PLUGIN_GUIDE = [
   "",
   "The app's own features are plugins too, listed below as built in. To change one, read it with read_plugin, then write the changed files with write_plugin under the same name. Your files are laid over the shipped ones; removing a file with remove brings the shipped one back, and the owner switching the plugin off brings all of it back. Both halves can be changed: web.tsx and plugin.ts, and the files they import. A changed server file runs at once: its tools, routes and listeners replace the shipped ones, and a route the change drops keeps answering as shipped. Keep the names of what web.tsx and plugin.ts export. A built-in's files may also import the app's own modules by the relative paths its shipped files already use. Change a built-in only when the owner asks for it.",
   "A plugin needs at least one of the two files. What you write with write_plugin runs at once, inside the owner's server, so write only what the owner asked for. If it fails to load, the result says why: fix it and write again.",
+  "To get rid of one of the owner's own plugins, use delete_plugin; do not empty its files. A built-in plugin cannot be deleted.",
 ].join("\n");
 
 const fenced = (file: OwnedPluginFile) =>
@@ -170,11 +174,36 @@ export function createPluginBuilderToolkit(store: PluginBuilderStore): Capabilit
     },
   });
 
+  const remove = tool({
+    name: "delete_plugin",
+    ownerOnly: true,
+    label: "Deleted a plugin",
+    askLabel: "delete a plugin, with its files and everything it saved",
+    summary: "Delete one of the owner's plugins",
+    description:
+      "Delete one of the owner's own plugins for good: it is stopped, its folder is removed, and what it saved in its store is erased. This cannot be undone, so do it only when the owner asks for it. The owner is asked every time. A built-in plugin cannot be deleted.",
+    policy: { askOnly: true },
+    parameters: Type.Object({
+      name: Type.String({
+        minLength: 1,
+        maxLength: 64,
+        description: "The plugin's name, as read_plugin lists it",
+      }),
+    }),
+    replay: "unsafe",
+    execute: async (args) => {
+      const result = await store.delete(args.name);
+      if (result.status === "refused") return fail(result.reason);
+      return ok(`The plugin "${args.name}" is deleted, with its files and everything it saved.`);
+    },
+  });
+
   return defineToolkit({
     id: "plugin-builder",
     cataloged: true,
     name: "Plugin builder",
-    description: "Write plugins for this app; they run as soon as they are written",
-    tools: [read, write],
+    description:
+      "Write plugins for this app; they run as soon as they are written, and delete them",
+    tools: [read, write, remove],
   });
 }

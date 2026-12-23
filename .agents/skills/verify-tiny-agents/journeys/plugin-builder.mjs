@@ -13,12 +13,12 @@ await journey("plugin-builder", async ({ page, step, proof, cleanup, api, stamp 
   const greet = async () => (await page.request.get("/api/v1/p/greeter/")).json();
   let botId;
 
-  const say = async (text, reply, allow = false) => {
+  const say = async (text, reply, answer) => {
     await page.goto(`/chats/${botId}`);
     await composer.fill(text);
     await composer.press("Enter");
-    if (allow) {
-      await page.getByRole("button", { name: "Always allow" }).click({ timeout: 30_000 });
+    if (answer) {
+      await page.getByRole("button", { name: answer, exact: true }).click({ timeout: 30_000 });
     }
     await expect(transcript.getByText(reply).last()).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible({
@@ -40,7 +40,11 @@ await journey("plugin-builder", async ({ page, step, proof, cleanup, api, stamp 
   });
 
   await step("the owner allows the tool once; the plugin the bot writes runs at once", async () => {
-    await say("/plugin greeter first", /The plugin "greeter" is saved and running\./, true);
+    await say(
+      "/plugin greeter first",
+      /The plugin "greeter" is saved and running\./,
+      "Always allow",
+    );
     expect(await greet()).toEqual({ message: "first" });
     await expect(card.getByText("Running")).toBeVisible({ timeout: 15_000 });
     await card.getByText("Read its file").click();
@@ -57,6 +61,17 @@ await journey("plugin-builder", async ({ page, step, proof, cleanup, api, stamp 
   await step("the owner switches it off from the chat", async () => {
     await card.getByRole("button", { name: "Switch off" }).click();
     await expect(card.getByText("Waiting for you")).toBeVisible();
+    expect((await page.request.get("/api/v1/p/greeter/")).status()).toBe(404);
+  });
+
+  await step("a bot deletes it, after the owner approves that one call", async () => {
+    await say(
+      '/use delete_plugin {"name":"greeter"}',
+      /The plugin "greeter" is deleted, with its files and everything it saved\./,
+      "Approve",
+    );
+    await proof("deleted");
+    expect((await api.get("/owner-plugins")).plugins.map(({ id }) => id)).not.toContain("greeter");
     expect((await page.request.get("/api/v1/p/greeter/")).status()).toBe(404);
   });
 });

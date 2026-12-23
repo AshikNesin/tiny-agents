@@ -1,17 +1,13 @@
-import type {
-  CatalogModel,
-  DiscoveredModel,
-  ProviderKind,
-  ProviderSummary,
-  ProviderTemplate,
-  TestResult,
-} from "@tiny-agents/models";
+import type { BuiltinProviderKind, CatalogModel, ProviderSummary, TestResult } from "@groot/ai";
+import type { DiscoveredModel, ProviderTemplate } from "@groot/ai/discovery";
 import type { Jsonified } from "../json";
 import type { Deleted } from "./common";
 import { endpoint } from "./endpoint";
 import type { VaultBackendName } from "./vault";
 
-export type { CatalogModel, DiscoveredModel, ProviderKind, ProviderSummary, ProviderTemplate };
+export type { CatalogModel, DiscoveredModel, ProviderSummary, ProviderTemplate };
+
+export type ProviderKind = BuiltinProviderKind | "plugin";
 
 export interface ModelsResponse {
   models: CatalogModel[];

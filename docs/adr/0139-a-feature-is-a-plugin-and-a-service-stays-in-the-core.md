@@ -1,4 +1,4 @@
-# ADR 0137: A feature is a plugin, and a service others depend on stays in the core
+# ADR 0139: A feature is a plugin, and a service others depend on stays in the core
 
 - Status: **accepted** (builds on [0135](0135-a-built-in-plugin-is-rebuilt-at-run-time.md))
 - Date: 2026-12-23

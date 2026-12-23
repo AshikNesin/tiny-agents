@@ -1,5 +1,3 @@
-import { parseJson } from "@tiny-agents/std";
-import { z } from "zod";
 import type { Api, ClassifierApi, ClassifierModel, Model } from "@earendil-works/pi-ai";
 import { ANTHROPIC_MODELS } from "@earendil-works/pi-ai/providers/anthropic.models";
 import { CLOUDFLARE_AI_GATEWAY_MODELS } from "@earendil-works/pi-ai/providers/cloudflare-ai-gateway.models";
@@ -14,8 +12,21 @@ import { OPENROUTER_MODELS } from "@earendil-works/pi-ai/providers/openrouter.mo
 import { TOGETHER_MODELS } from "@earendil-works/pi-ai/providers/together.models";
 import { XAI_MODELS } from "@earendil-works/pi-ai/providers/xai.models";
 import { ZAI_MODELS } from "@earendil-works/pi-ai/providers/zai.models";
-import type { ProviderKind } from "./types";
-import { PROVIDER_KINDS } from "./kinds";
+import type { ProviderKind } from "./config";
+import { kindSpec, type ExtraKinds } from "./kinds";
+import {
+  appNameHeaders,
+  isTinyAiGatewayList,
+  tinyAiGatewayApi,
+  tinyAiGatewayRoot,
+} from "./tiny-ai-gateway";
+import { lastSegment, parseJsonObject, trimSlash } from "./util";
+
+/**
+ * Model discovery and endpoint detection. This module holds the model catalogs
+ * of a dozen providers, so it has its own import path (`@groot/ai/discovery`)
+ * and must never be imported by another module of this package.
+ */
 
 export interface DiscoveredModel {
   upstreamId: string;
@@ -29,6 +40,7 @@ export interface DiscoveredModel {
   known: boolean;
 }
 
+/** The app's own HTTP GET, so it can guard which addresses are asked. */
 export type DiscoveryGet = (
   url: string,
   headers: Record<string, string>,
@@ -40,6 +52,10 @@ export interface DiscoverInput {
   apiKey?: string;
   headers?: Record<string, string>;
   get: DiscoveryGet;
+  /** Names the app to tiny-ai-gateway. */
+  appName?: string;
+  /** Kinds the app adds to the built-in ones. */
+  kinds?: ExtraKinds;
 }
 
 export class DiscoveryError extends Error {
@@ -71,6 +87,12 @@ const CATALOGS_BY_HOST: readonly [string, Model<Api>[]][] = [
   ["api.fireworks.ai", values(FIREWORKS_MODELS)],
 ];
 
+/** Every catalog's models by id; a provider earlier in the list wins. */
+const ANYWHERE = new Map<string, Model<Api>>();
+for (const model of CATALOGS_BY_HOST.flatMap(([, models]) => models)) {
+  if (!ANYWHERE.has(model.id)) ANYWHERE.set(model.id, model);
+}
+
 const GATEWAY_CHAT = values<Model<Api>>(CLOUDFLARE_AI_GATEWAY_MODELS);
 const WORKERS_AI_CLASSIFIERS = values<ClassifierModel<ClassifierApi>>(
   CLOUDFLARE_WORKERS_AI_CLASSIFIER_MODELS,
@@ -95,39 +117,44 @@ const STRICT_GATEWAY_PREFIXES = new Set([
   "google-ai-studio",
 ]);
 
-function catalogEntry(kind: ProviderKind, baseUrl: string | null, upstreamId: string) {
-  const anywhere = (id: string) =>
-    CATALOGS_BY_HOST.flatMap(([, models]) => models).find((m) => m.id === id);
+function catalogEntry(
+  kind: ProviderKind,
+  baseUrl: string | null,
+  upstreamId: string,
+  kinds: ExtraKinds | undefined,
+) {
   if (kind === "cloudflare-ai-gateway") {
     const exact = GATEWAY_CHAT.find((m) => m.id === upstreamId);
     if (exact) return exact;
-    const entry = anywhere(upstreamId.split("/").at(-1)!);
+    const entry = ANYWHERE.get(lastSegment(upstreamId));
     if (!entry) return undefined;
     const prefix = upstreamId.includes("/")
       ? upstreamId.slice(0, upstreamId.indexOf("/")).toLowerCase()
       : "";
     return STRICT_GATEWAY_PREFIXES.has(prefix) ? { ...entry, compat: undefined } : entry;
   }
-  const host = hostOf(baseUrl ?? PROVIDER_KINDS[kind].defaultBaseUrl ?? null);
+  const host = hostOf(baseUrl ?? kindSpec(kind, kinds).defaultBaseUrl ?? null);
   const own = CATALOGS_BY_HOST.find(([h]) => host === h || host.endsWith(`.${h}`))?.[1];
   const bare = upstreamId.replace(/^models\//, "");
   const ownExact = own?.find((m) => m.id === bare);
   if (ownExact) return ownExact;
-  const fallback = anywhere(bare);
+  const fallback = ANYWHERE.get(bare);
   if (fallback) return { ...fallback, compat: undefined };
   if (!bare.includes("/")) return undefined;
-  const entry = anywhere(bare.split("/").at(-1)!);
+  const entry = ANYWHERE.get(lastSegment(bare));
   return entry && { ...entry, name: upstreamId, compat: undefined };
 }
 
+/** What is known of a model from its name alone, or the kind's defaults. */
 export function resolveCapabilities(
   kind: ProviderKind,
   baseUrl: string | null,
   upstreamId: string,
   name?: string,
+  kinds?: ExtraKinds,
 ): DiscoveredModel {
-  const entry = catalogEntry(kind, baseUrl, upstreamId);
-  const defaults = PROVIDER_KINDS[kind].defaults;
+  const entry = catalogEntry(kind, baseUrl, upstreamId, kinds);
+  const { defaults } = kindSpec(kind, kinds);
   return {
     upstreamId,
     name: name ?? entry?.name ?? upstreamId,
@@ -143,7 +170,7 @@ export function resolveCapabilities(
 
 function modelListBody(body: string, what: string): Record<string, unknown> {
   try {
-    return parseJson("A model list", body, z.record(z.string(), z.unknown()));
+    return parseJsonObject(body);
   } catch {
     throw new DiscoveryError("invalid", `${what} did not answer with a model list.`);
   }
@@ -163,8 +190,6 @@ async function getJson(
   }
   return modelListBody(body, "The endpoint");
 }
-
-const trim = (url: string) => url.replace(/\/+$/, "");
 
 async function listAnthropic(input: DiscoverInput, base: string) {
   const ids: { id: string; name?: string }[] = [];
@@ -250,18 +275,53 @@ function listedModel(item: Record<string, unknown>): ListedModel | undefined {
   };
 }
 
-async function listOpenAi(input: DiscoverInput, base: string): Promise<ListedModel[]> {
+async function openAiList(input: DiscoverInput, base: string): Promise<Record<string, unknown>[]> {
   const body = await getJson(
     input,
     `${base}/models`,
     input.headers ?? (input.apiKey ? { Authorization: `Bearer ${input.apiKey}` } : {}),
   );
-  const data = Array.isArray(body.data) ? body.data : [];
-  return (data as Record<string, unknown>[]).flatMap((item) => {
-    const listed = item && typeof item === "object" ? listedModel(item) : undefined;
-    return listed ? [listed] : [];
-  });
+  const data: unknown[] = Array.isArray(body.data) ? body.data : [];
+  return data
+    .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
+    .slice(0, MAX_MODELS);
 }
+
+function openAiModel(
+  { kind, kinds }: Pick<DiscoverInput, "kind" | "kinds">,
+  base: string,
+  item: Record<string, unknown>,
+): DiscoveredModel[] {
+  const listed = listedModel(item);
+  return listed
+    ? [withListed(resolveCapabilities(kind, base, listed.id, listed.name, kinds), listed)]
+    : [];
+}
+
+/**
+ * tiny-ai-gateway names the provider model behind each entry, so an alias or a
+ * route is described by that model, under its own name.
+ */
+function tinyAiGatewayModel(item: Record<string, unknown>): DiscoveredModel[] {
+  const listed = listedModel(item);
+  if (!listed) return [];
+  const { id } = listed;
+  const upstream = typeof item.upstream === "string" && item.upstream ? item.upstream : id;
+  const known = resolveCapabilities("tiny-ai-gateway", null, upstream);
+  const aliasOfClaude =
+    item.format === "anthropic" && tinyAiGatewayApi(id) !== "anthropic-messages";
+  const model: DiscoveredModel = {
+    ...known,
+    upstreamId: id,
+    name: id === upstream ? known.name : id,
+    compat: aliasOfClaude ? { ...anthropicCompat(upstream), api: "anthropic-messages" } : null,
+  };
+  const reasoning = typeof item.reasoning === "boolean" ? { reasoning: item.reasoning } : {};
+  return [withListed(model, { ...listed, ...reasoning })];
+}
+
+const anthropicCompat = (upstream: string) =>
+  values<Model<Api>>(ANTHROPIC_MODELS).find((m) => m.id === lastSegment(upstream))?.compat;
 
 function withListed(model: DiscoveredModel, listed: ListedModel): DiscoveredModel {
   return {
@@ -308,7 +368,7 @@ function gatewayModel(baseUrl: string | null, model: Model<Api>): DiscoveredMode
 }
 
 export async function discoverModels(input: DiscoverInput): Promise<DiscoveredModel[]> {
-  const { kind } = input;
+  const { kind, kinds } = input;
   if (kind === "faux") return [];
   if (kind === "cloudflare-ai-gateway") {
     return [
@@ -326,16 +386,25 @@ export async function discoverModels(input: DiscoverInput): Promise<DiscoveredMo
       })),
     ];
   }
-  const base = trim(input.baseUrl ?? PROVIDER_KINDS[kind].defaultBaseUrl ?? "");
+  const spec = kindSpec(kind, kinds);
+  const base = trimSlash(input.baseUrl ?? spec.defaultBaseUrl ?? "");
   if (!base) throw new DiscoveryError("invalid", "The account has no endpoint.");
-  if (kind === "anthropic") {
+  if (kind === "tiny-ai-gateway") {
+    const auth: Record<string, string> = input.apiKey
+      ? { Authorization: `Bearer ${input.apiKey}` }
+      : {};
+    const headers = { ...(input.headers ?? auth), ...appNameHeaders(input.appName) };
+    const list = await openAiList({ ...input, headers }, `${tinyAiGatewayRoot(base)}/v1`);
+    return list.flatMap(tinyAiGatewayModel);
+  }
+  if (spec.api === "anthropic-messages") {
     return (await listAnthropic(input, base))
       .slice(0, MAX_MODELS)
-      .map((m) => resolveCapabilities(kind, base, m.id, m.name));
+      .map((m) => resolveCapabilities(kind, base, m.id, m.name, kinds));
   }
-  if (kind === "gemini") {
+  if (spec.api === "google-generative-ai") {
     return (await listGemini(input, base)).slice(0, MAX_MODELS).map((m) => {
-      const resolved = resolveCapabilities(kind, base, m.id, m.name);
+      const resolved = resolveCapabilities(kind, base, m.id, m.name, kinds);
       return {
         ...resolved,
         ...(m.context ? { contextWindow: m.context } : {}),
@@ -343,13 +412,11 @@ export async function discoverModels(input: DiscoverInput): Promise<DiscoveredMo
       };
     });
   }
-  return (await listOpenAi(input, base))
-    .slice(0, MAX_MODELS)
-    .map((m) => withListed(resolveCapabilities(kind, base, m.id, m.name), m));
+  return (await openAiList(input, base)).flatMap((item) => openAiModel(input, base, item));
 }
 
 export interface DetectedEndpoint {
-  kind: "openai-chat" | "anthropic";
+  kind: "openai-chat" | "anthropic" | "tiny-ai-gateway";
   baseUrl: string;
   models: DiscoveredModel[];
 }
@@ -360,12 +427,17 @@ const rank: Record<DiscoveryError["code"], number> = {
   unreachable: 2,
 };
 
+/**
+ * Find out what answers at a URL: tiny-ai-gateway, or any server with an
+ * OpenAI- or Anthropic-style model list. A gateway that lists no models yet
+ * cannot be told apart and is reported as `openai-chat`.
+ */
 export async function detectEndpoint(
-  input: Omit<DiscoverInput, "kind" | "headers"> & { baseUrl: string },
+  input: Omit<DiscoverInput, "kind" | "headers" | "kinds"> & { baseUrl: string },
 ): Promise<DetectedEndpoint> {
-  const base = trim(input.baseUrl);
+  const base = trimSlash(input.baseUrl);
   const versioned = /\/v\d+[a-z]*$/i.test(base);
-  const attempts: { kind: DetectedEndpoint["kind"]; baseUrl: string }[] = [
+  const attempts: { kind: "openai-chat" | "anthropic"; baseUrl: string }[] = [
     { kind: "openai-chat", baseUrl: base },
     ...(versioned ? [] : [{ kind: "openai-chat" as const, baseUrl: `${base}/v1` }]),
     { kind: "anthropic", baseUrl: base.replace(/\/v1$/i, "") },
@@ -373,8 +445,20 @@ export async function detectEndpoint(
   let refused: DiscoveryError | undefined;
   for (const attempt of attempts) {
     try {
-      const models = await discoverModels({ ...input, ...attempt });
-      return { ...attempt, models };
+      if (attempt.kind === "anthropic") {
+        return { ...attempt, models: await discoverModels({ ...input, ...attempt }) };
+      }
+      const list = await openAiList({ ...input, ...attempt }, attempt.baseUrl);
+      return isTinyAiGatewayList(list)
+        ? {
+            kind: "tiny-ai-gateway",
+            baseUrl: tinyAiGatewayRoot(attempt.baseUrl),
+            models: list.flatMap(tinyAiGatewayModel),
+          }
+        : {
+            ...attempt,
+            models: list.flatMap((item) => openAiModel(attempt, attempt.baseUrl, item)),
+          };
     } catch (error) {
       if (!(error instanceof DiscoveryError)) throw error;
       if (!refused || rank[error.code] < rank[refused.code]) refused = error;
@@ -435,6 +519,15 @@ export const PROVIDER_TEMPLATES: readonly ProviderTemplate[] = [
     label: "z.ai Coding Plan",
     kind: "openai-chat",
     baseUrl: "https://api.z.ai/api/coding/paas/v4",
+  },
+  {
+    id: "tiny-ai-gateway",
+    label: "tiny-ai-gateway",
+    kind: "tiny-ai-gateway",
+    baseUrl: "http://localhost:8080",
+    aggregator: true,
+    keyless: true,
+    privateNetwork: true,
   },
   {
     id: "ollama",

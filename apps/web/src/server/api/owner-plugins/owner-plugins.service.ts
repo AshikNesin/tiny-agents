@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
@@ -49,6 +50,8 @@ export function shippedPluginFiles(host: OwnerPluginHost): Map<string, OwnerPlug
   );
 }
 
+const folderExists = (host: OwnerPluginHost, id: string) => existsSync(path.join(host.dir, id));
+
 export async function refreshOwnerPlugins(host: OwnerPluginHost): Promise<ScannedPlugin[]> {
   const scanned = scanOwnerPlugins(host.dir);
   await syncOwnerPlugins({
@@ -57,6 +60,7 @@ export async function refreshOwnerPlugins(host: OwnerPluginHost): Promise<Scanne
     builtIn: pluginIds(),
     running: app().ownerPlugins,
     ports: host.ports,
+    folderExists: (id) => folderExists(host, id),
   });
   await replaceBuiltIns();
   giveToolsToBots();
@@ -81,7 +85,7 @@ export function ownerPluginTools(): PluginTool[] {
   return [...app().ownerPlugins.values()].flatMap((plugin) => plugin.tools);
 }
 
-function giveToolsToBots(): void {
+export function giveToolsToBots(): void {
   const { runtime, ownerPlugins, ownerPluginToolsGiven: given } = app();
   if (!runtime) return;
   const key = [...ownerPlugins.values()].map((plugin) => `${plugin.id}:${plugin.hash}`).join(",");
@@ -172,19 +176,26 @@ export async function approve(host: OwnerPluginHost, id: string, hash: string) {
   return viewOwnerPlugins(host);
 }
 
+const FOLDER_GONE = "its folder is no longer there";
+
 export async function runIfItLoads(host: OwnerPluginHost, id: string): Promise<string | null> {
   const found = scanOwnerPlugins(host.dir).find((plugin) => plugin.id === id);
-  if (!found) return "its folder is no longer there";
+  if (!found) return FOLDER_GONE;
   const running = app().ownerPlugins;
   if (running.get(id)?.hash === found.hash && approvedOwnerPlugins()[id]?.hash === found.hash) {
     return running.get(id)!.error;
   }
   const loaded = await loadOwnerPlugin(found, pluginIds().includes(id), host.ports);
+  if (!folderExists(host, id)) {
+    loaded.stop();
+    return FOLDER_GONE;
+  }
   if (loaded.error !== null) return loaded.error;
   const before = running.get(id);
   before?.stop();
   running.set(id, loaded);
   await replaceBuiltIns();
+  if (!running.has(id)) return FOLDER_GONE;
   const error = running.get(id)?.error ?? null;
   if (error !== null) {
     if (before) running.set(id, before);

@@ -1,7 +1,7 @@
 // Feature: owner-plugins (features/owner-plugins.md). A plugin the owner adds as a
 // folder on the server: nothing runs until its files are approved in Settings, then
 // its server half answers and its page half brings a link and a page.
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { journey, expect } from "../scripts/lib.mjs";
@@ -125,5 +125,16 @@ await journey("owner-plugins", async ({ page, step, proof, cleanup, api, stamp }
     await expect(page).toHaveURL(/\/settings\/plugins$/);
     await expect(settings.getByText("broken", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Broken", exact: true })).toHaveCount(0);
+  });
+
+  await step("deleting a plugin asks first, then removes it and its folder", async () => {
+    await settings.getByRole("button", { name: "Delete broken" }).click();
+    const asked = page.getByRole("alertdialog", { name: "Delete broken?" });
+    await expect(asked).toBeVisible();
+    await proof("delete-dialog");
+    await asked.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(settings.getByText("broken", { exact: true })).toHaveCount(0);
+    await expect(settings.getByText("hello", { exact: true })).toBeVisible();
+    expect(existsSync(path.join(folder, "broken"))).toBe(false);
   });
 });

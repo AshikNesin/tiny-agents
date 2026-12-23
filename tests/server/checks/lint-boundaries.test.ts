@@ -287,12 +287,12 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const ping = (probe: () => void) => setInterval(probe, 1000);\n",
     rules: [],
   },
-  "packages/models/src/r24-fail.ts": {
+  "packages/ai/src/r24-fail.ts": {
     source: "void 0;\n".repeat(801),
     rules: ["R24"],
     mentions: "sibling module",
   },
-  "packages/models/src/r24-pass.ts": {
+  "packages/ai/src/r24-pass.ts": {
     source: "void 0;\n".repeat(799),
     rules: [],
   },
@@ -350,7 +350,7 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const f = (x: string) => x as never;\n",
     rules: [],
   },
-  "packages/models/src/r6-elsewhere-pass.ts": {
+  "packages/ai/src/r6-elsewhere-pass.ts": {
     source: "export const f = (x: string) => x as unknown as number;\n",
     rules: [],
   },
@@ -709,37 +709,37 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'import { memoryStore } from "./memories.store";\nexport const s = memoryStore;\n',
     rules: [],
   },
-  "packages/models/src/r11-durable-fail.ts": {
+  "packages/ai/src/r11-durable-fail.ts": {
     source:
       'import { defineTool } from "@earendil-works/pi-durable";\nexport const t = defineTool;\n',
     rules: ["R11"],
-    mentions: "Move the pi-durable-free code it needs into packages/models",
+    mentions: "a generic change goes to groot first",
   },
-  "packages/models/src/r11-durable-subpath-fail.ts": {
+  "packages/ai/src/r11-durable-subpath-fail.ts": {
     source: 'export { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";\n',
     rules: ["R11"],
   },
-  "packages/models/src/r11-agent-type-fail.ts": {
+  "packages/ai/src/r11-agent-type-fail.ts": {
     source:
       'import type { AgentRuntime } from "@tiny-agents/agent";\nexport type R = AgentRuntime;\n',
     rules: ["R11"],
   },
-  "packages/models/src/r11-agent-subpath-fail.ts": {
+  "packages/ai/src/r11-agent-subpath-fail.ts": {
     source: 'export { createSandboxConnection } from "@tiny-agents/agent/sandbox";\n',
     rules: ["R11"],
   },
-  "packages/models/src/r11-agent-relative-fail.ts": {
+  "packages/ai/src/r11-agent-relative-fail.ts": {
     source: 'import type { ChatState } from "../../agent/src/types";\nexport type S = ChatState;\n',
     rules: ["R11"],
   },
-  "packages/models/src/r11-pass.ts": {
+  "packages/ai/src/r11-pass.ts": {
     source:
       'import type { Api, Model } from "@earendil-works/pi-ai";\nimport { parseJson } from "@tiny-agents/std";\nexport type M = Model<Api>;\nexport const p = parseJson;\n',
     rules: [],
   },
   "packages/agent/src/r11-elsewhere-pass.ts": {
     source:
-      'import { defineTool } from "@earendil-works/pi-durable";\nimport type { ModelCatalog } from "@tiny-agents/models";\nexport const t = defineTool;\nexport type C = ModelCatalog;\n',
+      'import { defineTool } from "@earendil-works/pi-durable";\nimport type { ModelCatalog } from "@groot/ai";\nexport const t = defineTool;\nexport type C = ModelCatalog<string>;\n',
     rules: [],
   },
   "packages/sandbox/src/r11-durable-fail.ts": {

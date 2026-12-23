@@ -1,6 +1,6 @@
 # 0028 — Code carries no comments; decisions live in ADRs
 
-- Status: accepted
+- Status: accepted (amended by [0137](0137-the-model-layer-is-groots-ai-package.md) for `packages/ai`)
 - Date: 2026-11-20
 
 ## Context
