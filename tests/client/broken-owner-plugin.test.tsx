@@ -51,6 +51,7 @@ beforeEach(() => {
   api = fakeApi();
   signedInAs(api, "owner");
   api.get("/owner-plugins", () => running);
+  api.get("/t3code", () => ({ ready: false, problem: "not_set_up", detail: null }));
   return () => logged.mockRestore();
 });
 
@@ -200,8 +201,8 @@ describe("an owner plugin whose page half is broken", () => {
     ]);
     expect(await screen.findByText('The plugin "reading" stopped working')).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("link", { name: "Open plugin settings" }));
-    expect(router.state.location.pathname).toBe("/settings/plugins");
+    expect(await screen.findByRole("button", { name: "Switch off plugin" })).toBeInTheDocument();
+    await act(() => router.navigate("/settings/plugins"));
     await canSwitchItOff();
   });
 

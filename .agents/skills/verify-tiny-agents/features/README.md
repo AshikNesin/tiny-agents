@@ -40,6 +40,7 @@ Accounts and shell
 - [First-run setup](./setup.md) [`--empty`]: `/setup` creates the first account, then closes.
 - [Passkeys](./passkeys.md): add, rename, delete, sign in with a passkey (CDP virtual authenticators).
 - [Account and shell](./account-shell.md): account menu, theme, sidebar rail, Settings sections and People, phone layout.
+- [Error screen](./crash-screen.md): a crashed page or app, Reload, Go home, Fix in T3 Code against a local fake.
 - [Command palette](./command-palette.md): ⌘K open/close, search, navigation and actions.
 - [App settings](./settings.md): create, edit, persist and delete a JSON setting.
 - [Notifications](./notifications.md): not-configured state, event settings, attention badges and tab title.

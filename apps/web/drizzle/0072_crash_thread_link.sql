@@ -1,0 +1,1 @@
+ALTER TABLE `self_heal_fixes` ADD `thread_link` text;

@@ -41,6 +41,7 @@ export const problemFixes = sqliteTable(
     status: text("status").$type<FixStatus>().notNull(),
     toldStatus: text("told_status").$type<FixStatus>(),
     threadId: text("thread_id"),
+    threadLink: text("thread_link"),
     runId: text("run_id"),
     runStartedAt: ms("run_started_at"),
     sentBuild: text("sent_build"),
