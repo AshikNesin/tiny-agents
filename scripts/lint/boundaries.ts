@@ -279,7 +279,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/server/api/microvm-sandbox/**"],
+    except: ["apps/web/src/plugins/microvm-sandbox/**"],
     enabled: true,
     restrict: {
       patterns: [
@@ -295,7 +295,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/server/api/instabox-sandbox/**"],
+    except: ["apps/web/src/plugins/instabox-sandbox/**"],
     enabled: true,
     restrict: {
       patterns: [
@@ -311,7 +311,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/server/api/exedev-sandbox/**"],
+    except: ["apps/web/src/plugins/exedev-sandbox/**"],
     enabled: true,
     restrict: {
       patterns: [
@@ -579,12 +579,17 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R27",
     kind: "import",
     scope: "apps/web/src/**",
-    except: ["apps/web/src/server/plugins.ts"],
+    except: ["apps/web/src/server/plugins.ts", "apps/web/src/client/plugins.ts"],
     enabled: true,
     restrict: {
       patterns: [
         {
-          regex: "\\.plugin$",
+          regex: "^\\.{1,2}/(.*[./])?web$",
+          message:
+            "R27: only apps/web/src/client/plugins.ts imports a plugin's page half (ADR 0123), so removing it is removing its line there. Reach what it offers through a slot in apps/web/src/client/lib/web-slots.ts.",
+        },
+        {
+          regex: "^\\.{1,2}/(.*[./])?plugin$",
           message:
             "R27: only apps/web/src/server/plugins.ts imports a plugin (ADR 0060), so removing a plugin is removing its line there. Reach what a plugin offers through the core's sockets, or move the shared code into the core or a package.",
         },
@@ -618,7 +623,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       "packages/browser-sdk/src/sandbox/remote-cdp.ts",
       "packages/browser-sdk/src/egress-proxy.ts",
       "packages/agent/src/toolkits/web.ts",
-      "apps/web/src/server/api/skills/skills.parse.ts",
+      "apps/web/src/plugins/skills/server/skills.parse.ts",
     ],
     enabled: true,
   })),
@@ -683,6 +688,36 @@ const BOUNDARY_RULES: BoundaryRule[] = [
 
 export const enforcedRuleIds = new Set(BOUNDARY_RULES.filter((r) => r.enabled).map((r) => r.id));
 
+const APP = "apps/web/src";
+const PLUGIN_SERVER = `${APP}/plugins/*/{plugin.ts,server/**}`;
+const PLUGIN_WEB = `${APP}/plugins/*/{web.tsx,web/**}`;
+
+function pluginFolderTwin(rule: BoundaryRule): BoundaryRule | undefined {
+  if (rule.id === "R26") return undefined;
+  if (rule.kind === "import") {
+    return rule.scope.startsWith(`${APP}/server/`)
+      ? { ...rule, scope: `${APP}/plugins/**` }
+      : undefined;
+  }
+  if (rule.scope === `${APP}/client/lib/*-api.ts`) {
+    return { ...rule, scope: `${APP}/plugins/*/web/*-api.ts` };
+  }
+  if (rule.scope.startsWith(`${APP}/server/`)) return { ...rule, scope: PLUGIN_SERVER };
+  if (rule.scope.startsWith(`${APP}/client/`)) return { ...rule, scope: PLUGIN_WEB };
+  return undefined;
+}
+
+function withPluginFolders(rules: BoundaryRule[]): BoundaryRule[] {
+  const twins = new Map<string, BoundaryRule>();
+  for (const rule of rules) {
+    const twin = pluginFolderTwin(rule);
+    if (twin) twins.set(JSON.stringify(twin), twin);
+  }
+  return [...rules, ...twins.values()];
+}
+
+const ALL_RULES = withPluginFolders(BOUNDARY_RULES);
+
 const covers = (glob: string, zone: string) =>
   glob === "**" || glob === zone || (glob.endsWith("/**") && zone.startsWith(glob.slice(0, -2)));
 
@@ -696,7 +731,7 @@ type Override = {
 };
 
 export function boundaryOverrides(pluginPath: string): Override[] {
-  const enabled = BOUNDARY_RULES.filter((r) => r.enabled);
+  const enabled = ALL_RULES.filter((r) => r.enabled);
   const importRules = enabled.filter((r) => r.kind === "import");
   const zones = [...new Set(importRules.flatMap((r) => [r.scope, ...(r.except ?? [])]))];
   for (const zone of zones) {

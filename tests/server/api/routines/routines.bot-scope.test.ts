@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { db, routineRuns, routines } from "../../../../apps/web/src/server/db";
-import { createRoutineStore } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
-import { setRoutinesHost } from "../../../../apps/web/src/server/api/routines/routines.tick";
+import { createRoutineStore } from "../../../../apps/web/src/plugins/routines/server/routines.toolkit-store";
+import { setRoutinesHost } from "../../../../apps/web/src/plugins/routines/server/routines.tick";
 import {
   createFakeRuntime,
   installFakeRuntime,

@@ -2,11 +2,15 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { botSelfStarts, db, tasks } from "../../../../apps/web/src/server/db";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
-import { checkIn } from "../../../../apps/web/src/server/api/tasks/tasks.checkin";
-import { tickWatches } from "../../../../apps/web/src/server/api/tasks/tasks.watch";
-import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.host";
+import { checkIn } from "../../../../apps/web/src/plugins/tasks/server/tasks.checkin";
+import { tickWatches } from "../../../../apps/web/src/plugins/tasks/server/tasks.watch";
+import { tasksHost } from "../../../../apps/web/src/plugins/tasks/server/tasks.host";
 import { submitToBot } from "../../../../apps/web/src/server/api/bots/bots.conversation";
-import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
+import type {
+  Task,
+  TaskHandOver,
+  TaskThread,
+} from "../../../../apps/web/src/plugins/tasks/contract";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,

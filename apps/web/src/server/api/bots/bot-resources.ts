@@ -46,9 +46,9 @@ import {
 import { retireConversation } from "./chats.history";
 import { computerProfileForBot, computerSetupHint, getComputerSessions } from "./computer.sessions";
 import { sandboxConfigured } from "../sandbox/sandbox-host";
-import { sandboxWorker } from "../t3code/handoffs.worker";
+import { sandboxWorker } from "../../../plugins/t3code/server/public";
 import { app } from "../../app-root";
-import { pluginBotBrowserPlaces } from "../../plugins";
+import { botBrowserPlaces } from "./browser-places";
 
 interface ReleaseContext {
   rt: Pick<AgentRuntime, "abort">;
@@ -166,7 +166,7 @@ export const BOT_RESOURCES = {
       await Promise.all([
         sessions.closeTab({ profile: SHARED_BROWSER_PROFILE, tab: botId }),
         sessions.close({ profile: ownBrowserProfile(botId), tab: botId }, { wipeProfile: true }),
-        ...pluginBotBrowserPlaces().map((place) =>
+        ...botBrowserPlaces().map((place) =>
           sessions.close({ profile: placedBrowserProfile(place.id, botId), tab: botId }),
         ),
       ]);

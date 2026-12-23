@@ -15,7 +15,7 @@ import { useToolLabels } from "../lib/use-tool-labels";
 import { readingKeeper, useScrollMemory } from "../lib/scroll-memory";
 import { ChatMessageView } from "./ChatMessageView";
 import { TouchMetaContext } from "./chat-message/message-chrome";
-import { RoutineRuns } from "./RoutineRuns";
+import { RoutineRuns } from "../../plugins/routines/web/public";
 import {
   MessageScroller,
   MessageScrollerButton,

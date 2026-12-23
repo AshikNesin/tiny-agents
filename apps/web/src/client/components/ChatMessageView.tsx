@@ -4,7 +4,7 @@ import { ownerText } from "../lib/attachment-notes";
 import { stripPeerEnvelope } from "@tiny-agents/agent/peer-envelope";
 import { AssistantMessage } from "./chat-message/AssistantMessage";
 import { PeerCard } from "./chat-message/PeerCard";
-import { TaskReportMessage, taskReportOf } from "./chat-message/TaskReport";
+import { TaskReportMessage, taskReportOf } from "../../plugins/tasks/web/public";
 import { UserMessage } from "./chat-message/UserMessage";
 import { WatchPromptLine } from "./chat-message/WatchPromptLine";
 import { messageTime } from "./chat-message/message-chrome";

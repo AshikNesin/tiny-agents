@@ -10,6 +10,10 @@ import type {
   ToolHooks,
 } from "@tiny-agents/agent";
 
+import type { Gift } from "./slot";
+
+export { readSlot, slot, type Gift, type Given, type Slot } from "./slot";
+
 export const PLUGIN_CONTRACT = 1;
 
 export interface TurnEnded {
@@ -108,6 +112,7 @@ export interface PluginParts<Host, Surface, Tools = void, Switch extends string 
       | Promise<{ messages: readonly ModelMessage[] } | void>;
   };
   surface?: Surface;
+  give?: readonly Gift[];
   start?(host: Host): Started | void;
 }
 

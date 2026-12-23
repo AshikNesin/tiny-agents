@@ -13,16 +13,19 @@ import {
 } from "../../../apps/web/src/server/db";
 import { app as appRoot } from "../../../apps/web/src/server/app-root";
 import { coreOptionDef, saveSetting } from "../../../apps/web/src/server/api/options/options";
-import { codeStore, viewHandoff } from "../../../apps/web/src/server/api/t3code/handoffs.service";
+import {
+  codeStore,
+  viewHandoff,
+} from "../../../apps/web/src/plugins/t3code/server/handoffs.service";
 import {
   deliverHandoffReply,
   startHandoffWatch,
   type HandoffWatch,
   type WatchDeps,
-} from "../../../apps/web/src/server/api/t3code/handoffs.watch";
-import { requireTask } from "../../../apps/web/src/server/api/tasks/tasks.service";
-import { viewTask } from "../../../apps/web/src/server/api/tasks/tasks.view";
-import type { CodeHandoffData } from "../../../apps/web/src/shared/api/t3code";
+} from "../../../apps/web/src/plugins/t3code/server/handoffs.watch";
+import { requireTask } from "../../../apps/web/src/plugins/tasks/server/tasks.service";
+import { viewTask } from "../../../apps/web/src/plugins/tasks/server/tasks.view";
+import type { CodeHandoffData } from "../../../apps/web/src/plugins/t3code/contract";
 import { api, createTestApp } from "../helpers";
 import {
   authToken,

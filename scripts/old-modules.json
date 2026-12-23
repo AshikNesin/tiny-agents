@@ -244,7 +244,7 @@
       "step": "1.2"
     },
     {
-      "file": "apps/web/src/server/api/connections/connections.manager.ts",
+      "file": "apps/web/src/plugins/connections/server/connections.manager.ts",
       "names": ["manager"],
       "replacedBy": "apps/web/src/server/app-root.ts",
       "note": "App.connectionManager",
@@ -339,7 +339,7 @@
     {
       "pattern": "^export (type|interface)\\b",
       "flags": "m",
-      "files": ["apps/web/src/client/lib/*-api.ts"],
+      "files": ["apps/web/src/client/lib/*-api.ts", "apps/web/src/plugins/*/web/*-api.ts"],
       "what": "a hand-copied wire type in a client API module (also lint R13)",
       "replacedBy": "apps/web/src/shared/api",
       "step": "5.1"
@@ -354,7 +354,7 @@
     },
     {
       "pattern": "\\bbotsApi\\.pastChat(History)?\\(",
-      "files": ["apps/web/src/client/**"],
+      "files": ["apps/web/src/client/**", "apps/web/src/plugins/**"],
       "except": ["apps/web/src/client/store/chats.ts"],
       "what": "a past chat's own fetching state; a past chat is a chat session (openPast)",
       "replacedBy": "apps/web/src/client/store/chats.ts",
@@ -440,13 +440,13 @@
       "forbid": [{ "pattern": "\\buse[A-Z]\\w*\\(", "why": "a panel's state lives in LivePanel" }]
     },
     {
-      "file": "apps/web/src/client/pages/browser/Browser.tsx",
+      "file": "apps/web/src/plugins/browser/web/Browser.tsx",
       "role": "the shared LivePage on the browser's surface (5.5)",
       "require": [{ "pattern": "<LivePage\\b", "why": "the page renders LivePage" }],
       "forbid": [{ "pattern": "\\buse[A-Z]\\w*\\(", "why": "a page's state lives in LivePage" }]
     },
     {
-      "file": "apps/web/src/client/pages/computer/Computer.tsx",
+      "file": "apps/web/src/plugins/computer/web/Computer.tsx",
       "role": "the shared LivePage on the computer's surface (5.5)",
       "require": [{ "pattern": "<LivePage\\b", "why": "the page renders LivePage" }],
       "forbid": [{ "pattern": "\\buse[A-Z]\\w*\\(", "why": "a page's state lives in LivePage" }]

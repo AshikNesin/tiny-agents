@@ -10,15 +10,12 @@ import { restartBrowserSessions } from "../bots/browser.sessions";
 import { restartComputerSessions } from "../bots/computer.sessions";
 import { listOptions, saveSetting, type Restart } from "./options";
 import { placeSettingViews, settingDef } from "./place-settings";
-import { checkT3Code } from "../t3code/t3code.status";
+import { checkT3Code } from "../../../plugins/t3code/server/public";
 import { featureRestarts, features, featureSwitches, isFeatureName, setFeature } from "./features";
-import {
-  pluginBotBrowserPlaces,
-  pluginBrowserPlaces,
-  pluginIds,
-  pluginSandboxPlaces,
-} from "../../plugins";
+import { pluginIds } from "../../plugins";
 import type { AppBrowserPlace } from "../bots/browser-place";
+import { botBrowserPlaces, browserPlaces } from "../bots/browser-places";
+import { sandboxPlaces } from "../sandbox/sandbox-places";
 
 const router = routes();
 
@@ -49,14 +46,14 @@ function featuresData() {
     features: features(),
     switches: featureSwitches(),
     plugins: pluginIds(),
-    sandboxPlaces: pluginSandboxPlaces().map(({ id, label, note, inSettings }) => ({
+    sandboxPlaces: sandboxPlaces().map(({ id, label, note, inSettings }) => ({
       id,
       label,
       note: note ?? null,
       inSettings,
     })),
-    browserPlaces: pluginBrowserPlaces().map(browserPlaceView),
-    botBrowserPlaces: pluginBotBrowserPlaces().map(browserPlaceView),
+    browserPlaces: browserPlaces().map(browserPlaceView),
+    botBrowserPlaces: botBrowserPlaces().map(browserPlaceView),
   };
 }
 

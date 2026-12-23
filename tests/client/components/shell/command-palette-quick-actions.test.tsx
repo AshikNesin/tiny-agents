@@ -9,7 +9,7 @@ import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { AppShell } from "@/components/shell/AppShell";
 import { useBotsStore } from "@/store/bots";
 import type { BotListEntry } from "../../../../apps/web/src/shared/api/bots";
-import type { Task, TaskHandOver } from "../../../../apps/web/src/shared/api/tasks";
+import type { Task, TaskHandOver } from "../../../../apps/web/src/plugins/tasks/contract";
 import { fakeApi } from "../../fakes/api";
 import { signedInAs } from "../../fakes/viewer";
 import { AppQueryProvider } from "../../query-provider";

@@ -8,7 +8,7 @@ import { getAgentRuntime } from "./bots.runtime";
 import { releaseBot } from "./bot-resources";
 import { leaveBrowser } from "./browser.sessions";
 import { browserTargetForBot } from "./browser.targets";
-import { pluginBotBrowserPlaces } from "../../plugins";
+import { botBrowserPlaces } from "./browser-places";
 import {
   findBotRow,
   startBotConversation,
@@ -100,7 +100,7 @@ export async function createBot(data: CreateBotDTO, rt: BotAgentRuntime = runtim
 
 function checkBrowserPlace(place: string | null, guestIds: readonly number[]): void {
   if (place === null) return;
-  const offered = pluginBotBrowserPlaces().find((candidate) => candidate.id === place);
+  const offered = botBrowserPlaces().find((candidate) => candidate.id === place);
   if (!offered) throw Boom.badRequest(`No plugin offers a bot the browser "${place}".`);
   if (guestIds.length === 0) return;
   throw Boom.badRequest(

@@ -17,7 +17,7 @@ import {
   vmEndpoint,
   vmHost,
   vmPlace,
-} from "../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
+} from "../../../apps/web/src/plugins/vm-sandbox/server/vm-sandbox.place";
 import { placeSettings } from "../../../apps/web/src/server/api/options/place-settings";
 import {
   generateSshKey,

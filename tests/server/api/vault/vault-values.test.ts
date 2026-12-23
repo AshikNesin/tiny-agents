@@ -28,7 +28,7 @@ import {
 import {
   createOAuthProvider,
   readOAuthState,
-} from "../../../../apps/web/src/server/api/connections/oauth";
+} from "../../../../apps/web/src/plugins/connections/server/oauth";
 
 const local = createLocalBackend();
 

@@ -24,7 +24,7 @@ import {
   type McpToolResult,
   type StartedPlugins,
 } from "../../../apps/web/src/server/plugins";
-import type { Assistant } from "../../../apps/web/src/shared/api/assistants";
+import type { Assistant } from "../../../apps/web/src/plugins/assistants/contract";
 import { closeAppRuntime, openAppRuntime, resetAppTables, seedBot, until } from "../fixtures";
 import { api, createTestApp, setAppConfig, signIn } from "../helpers";
 

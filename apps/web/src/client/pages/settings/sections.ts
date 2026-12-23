@@ -1,9 +1,12 @@
+import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
+import type { WebPlugin } from "@tiny-agents/plugin/web";
+import { SettingsSections } from "../../lib/web-slots";
+import { webGifts } from "../../plugins";
 import type { SettingsSection } from "@groot/shell/pages/settings/Settings";
 import { LIBRARY_NAV } from "../../components/shell/nav";
 import {
   AppWindow,
-  Bandage,
   Bell,
   Cpu,
   Globe,
@@ -22,7 +25,7 @@ function defineSections<const Id extends string>(
   return sections;
 }
 
-const OWNER_SECTIONS = defineSections([
+const CORE_SECTIONS = defineSections([
   {
     id: "account",
     label: "Account",
@@ -156,14 +159,6 @@ const OWNER_SECTIONS = defineSections([
     ],
   },
   {
-    id: "self-heal",
-    label: "Self-heal",
-    group: "System",
-    icon: Bandage,
-    description: "Errors the app found in its own logs, and the fixes it asked for.",
-    keywords: ["errors", "bugs", "failures", "fix", "repair", "incidents", "crash", "logs"],
-  },
-  {
     id: "server",
     label: "Server",
     group: "System",
@@ -217,16 +212,25 @@ export function mergedSectionFor(id: string): SettingsSectionId | undefined {
   return MERGED_SECTIONS[id];
 }
 
-export type SettingsSectionId = (typeof OWNER_SECTIONS)[number]["id"];
+export type SettingsSectionId = (typeof CORE_SECTIONS)[number]["id"];
+
+export type SettingsSectionEntry = SettingsSectionInfo & { card?: ComponentType };
+
+export function ownerSections(list?: readonly WebPlugin[]): SettingsSectionEntry[] {
+  const sections: SettingsSectionEntry[] = [...CORE_SECTIONS];
+  for (const { before, ...section } of webGifts(SettingsSections, list)) {
+    const at = before ? sections.findIndex((placed) => placed.id === before) : -1;
+    sections.splice(at === -1 ? sections.length : at, 0, section);
+  }
+  return sections;
+}
 
 const GUEST_SECTION_IDS = new Set<SettingsSectionId>(["account"]);
 const OWNER_ACCOUNT_KEYWORDS = new Set(["time zone", "clock"]);
 
-export function settingsSectionsFor(
-  guest: boolean,
-): Array<SettingsSectionInfo & { id: SettingsSectionId }> {
-  if (!guest) return OWNER_SECTIONS;
-  return OWNER_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id)).map((s) =>
+export function settingsSectionsFor(guest: boolean): SettingsSectionEntry[] {
+  if (!guest) return ownerSections();
+  return CORE_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id)).map((s) =>
     s.keywords ? { ...s, keywords: s.keywords.filter((k) => !OWNER_ACCOUNT_KEYWORDS.has(k)) } : s,
   );
 }

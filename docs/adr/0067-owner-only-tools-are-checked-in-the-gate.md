@@ -35,7 +35,7 @@ feature knew the routines feature by name.
   field `ownsConversation`, which `pluginConversationOwner`
   (`apps/web/src/server/plugins.ts`) asks in plugin order after a bot's own
   chat and before bot-to-bot deliveries. Routines answer for their runs
-  (`apps/web/src/server/api/routines/routines.owner.ts`).
+  (`apps/web/src/plugins/routines/server/routines.owner.ts`).
 
 ## Why these shapes
 

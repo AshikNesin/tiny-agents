@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { connectionsApi } from "@/lib/connections-api";
+import { connectionsApi } from "../../../apps/web/src/plugins/connections/web/connections-api";
 import { StepUpRequiredError, vaultApi } from "@/lib/vault-api";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
-import type { Connection } from "../../../apps/web/src/shared/api/connections";
+import type { Connection } from "../../../apps/web/src/plugins/connections/contract";
 import type { StepUpToken } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";

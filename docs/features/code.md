@@ -17,15 +17,15 @@ request.
 
 ## What ships
 
-| Piece                                                     | Where                                                |
-| --------------------------------------------------------- | ---------------------------------------------------- |
-| The bots' `code_*` tools and the routing in the gate      | `packages/agent/src/toolkits/code.ts`                |
-| The request, reply and cancel text, and the result schema | `packages/t3code/src/index.ts`                       |
-| The T3 Code MCP client                                    | `packages/t3code/src/mcp.ts`                         |
-| Settings, sign-in and the hand-off on the server          | `apps/web/src/server/api/t3code/`                    |
-| The result shape any worker writes                        | `apps/web/src/shared/api/handoff-result.ts`          |
-| The GitHub check and its rules                            | `handoffs.verify.ts`, `handoffs.github.ts`           |
-| The sandbox worker and its shell                          | `apps/web/src/server/api/t3code/handoffs.sandbox.ts` |
+| Piece                                                     | Where                                                    |
+| --------------------------------------------------------- | -------------------------------------------------------- |
+| The bots' `code_*` tools and the routing in the gate      | `packages/agent/src/toolkits/code.ts`                    |
+| The request, reply and cancel text, and the result schema | `packages/t3code/src/index.ts`                           |
+| The T3 Code MCP client                                    | `packages/t3code/src/mcp.ts`                             |
+| Settings, sign-in and the hand-off on the server          | `apps/web/src/plugins/t3code/`                           |
+| The result shape any worker writes                        | `apps/web/src/shared/api/handoff-result.ts`              |
+| The GitHub check and its rules                            | `handoffs.verify.ts`, `handoffs.github.ts`               |
+| The sandbox worker and its shell                          | `apps/web/src/plugins/t3code/server/handoffs.sandbox.ts` |
 
 ## Setup
 

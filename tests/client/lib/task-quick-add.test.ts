@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { parseDue, parseQuickTask } from "@/lib/task-quick-add";
+import { parseDue, parseQuickTask } from "../../../apps/web/src/plugins/tasks/web/task-quick-add";
 
 const now = new Date(2026, 9, 30, 10, 0);
 

@@ -2,8 +2,8 @@ import { eq } from "drizzle-orm";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { artifacts, botGuests, bots, db, users } from "../../../apps/web/src/server/db";
-import { artifactStore } from "../../../apps/web/src/server/api/artifacts/artifacts.store";
-import { artifactsPlugin } from "../../../apps/web/src/server/api/artifacts/artifacts.plugin";
+import { artifactStore } from "../../../apps/web/src/plugins/artifacts/server/artifacts.store";
+import { artifactsPlugin } from "../../../apps/web/src/plugins/artifacts/plugin";
 import { api, createTestApp } from "../helpers";
 import { authToken, resetAppTables, seedBot } from "../fixtures";
 

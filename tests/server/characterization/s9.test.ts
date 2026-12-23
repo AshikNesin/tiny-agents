@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
-import { skillStore } from "../../../apps/web/src/server/api/skills/skills.store";
+import { skillStore } from "../../../apps/web/src/plugins/skills/server/skills.store";
 import { botSkills, db, skills } from "../../../apps/web/src/server/db";
 import { resetAppTables, seedBot } from "../fixtures";
 

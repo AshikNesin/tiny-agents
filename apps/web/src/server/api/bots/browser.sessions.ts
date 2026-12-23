@@ -5,7 +5,8 @@ import {
   type BrowserTarget,
   type BrowserTransport,
 } from "@tiny-agents/sandbox/browser";
-import { pluginBotBrowserPlaces, pluginBrowserPlaces, prepareBrowser } from "../../plugins";
+import { prepareBrowser } from "../../plugins";
+import { botBrowserPlaces, browserPlaces } from "./browser-places";
 import { readPlacedProfile } from "./browser.targets";
 import type { AppBrowserPlace } from "./browser-place";
 import { chosenPlaceId, placeSetting } from "../options/place-settings";
@@ -24,7 +25,7 @@ const inputFor = (env: AppEnv) => (place: AppBrowserPlace) => ({
 
 export function browserPlace(env: AppEnv = appEnv()): AppBrowserPlace {
   return chooseBrowserPlace(
-    pluginBrowserPlaces(),
+    browserPlaces(),
     inputFor(env),
     chosenPlaceId("browser", env),
     FALLBACK_PLACE,
@@ -32,7 +33,7 @@ export function browserPlace(env: AppEnv = appEnv()): AppBrowserPlace {
 }
 
 function botBrowserPlace(id: string): AppBrowserPlace {
-  const place = pluginBotBrowserPlaces().find((candidate) => candidate.id === id);
+  const place = botBrowserPlaces().find((candidate) => candidate.id === id);
   if (!place) throw new Error(`No plugin offers a bot the browser "${id}". Choose another one.`);
   return place;
 }
@@ -78,7 +79,7 @@ export const BROWSER_OFF = "Turn on Browser in Settings → Browser.";
 export function botPlaceView(profile: string): { label: string; hint: string | null } | undefined {
   const placed = readPlacedProfile(profile);
   if (!placed) return undefined;
-  const place = pluginBotBrowserPlaces().find((candidate) => candidate.id === placed.placeId);
+  const place = botBrowserPlaces().find((candidate) => candidate.id === placed.placeId);
   if (!place) return { label: placed.placeId, hint: null };
   const hint = place.liveViewHint?.(inputFor(appEnv())(place));
   return { label: place.label, hint: hint ?? null };

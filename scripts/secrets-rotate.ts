@@ -2,12 +2,12 @@
 import { existsSync } from "node:fs";
 import { bootstrap } from "@groot/core/bootstrap";
 import { applyDatabaseDefaults, openNodeAppDatabase } from "../apps/web/src/server/db/open";
-import { resealConnectionSecrets } from "../apps/web/src/server/api/connections/connection-secrets";
+import { resealConnectionSecrets } from "../apps/web/src/plugins/connections/server/connection-secrets";
 import { resealLocalItems } from "../apps/web/src/server/api/vault/backends/local";
 import { importStoredSecrets } from "../apps/web/src/server/api/vault/vault.import";
 import { resealSettings } from "../apps/web/src/server/api/options/place-settings";
-import { resealLogins } from "../apps/web/src/server/api/own-chrome/logins";
-import { resealHookSecrets } from "../apps/web/src/server/api/routines/routines.hooks";
+import { resealLogins } from "../apps/web/src/plugins/own-chrome/server/logins";
+import { resealHookSecrets } from "../apps/web/src/plugins/routines/server/routines.hooks";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 if (!process.env.SECRETS_KEY?.trim()) {

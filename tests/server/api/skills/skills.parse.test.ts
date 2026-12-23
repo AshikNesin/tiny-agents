@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { skillFiles } from "../../../../apps/web/src/server/api/skills/skills.parse";
+import { skillFiles } from "../../../../apps/web/src/plugins/skills/server/skills.parse";
 
 describe("a skill's stored files", () => {
   it("keeps the readable files when one stored file is malformed", () => {

@@ -4,17 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation, type InitialEntry } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
-import { TaskPage } from "@/pages/tasks/TaskPage";
+import { TaskPage } from "../../../apps/web/src/plugins/tasks/web/TaskPage";
 import { useBotsStore } from "@/store/bots";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
-import { taskThreads } from "@/store/task-threads";
+import { taskThreads } from "../../../apps/web/src/plugins/tasks/web/task-threads";
 import {
   taskStreams,
   type Task,
   type TaskThread,
   type TaskThreadMessage,
-} from "../../../apps/web/src/shared/api/tasks";
+} from "../../../apps/web/src/plugins/tasks/contract";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { handoff, pull } from "../fakes/handoff";
 import { openingWith, streamAt } from "../fakes/sse";

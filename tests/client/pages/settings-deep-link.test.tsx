@@ -12,7 +12,7 @@ import { SettingsPage } from "@/pages/settings/SettingsPage";
 import type { ObservabilityData } from "../../../apps/web/src/shared/api/observability";
 import type { OptionView } from "../../../apps/web/src/shared/api/options";
 import type { PushDeviceList } from "../../../apps/web/src/shared/api/push";
-import type { T3CodeStatus } from "../../../apps/web/src/shared/api/t3code";
+import type { T3CodeStatus } from "../../../apps/web/src/plugins/t3code/contract";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import type { PeopleMe } from "../../../apps/web/src/shared/api/people";

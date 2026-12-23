@@ -16,7 +16,9 @@ import {
 } from "../../../../apps/web/src/server/api/options/place-settings";
 import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import { appEnv } from "../../../../apps/web/src/server/env";
-import { pluginBrowserPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
+import type { AppPlugin } from "../../../../apps/web/src/server/plugins";
+import { BrowserPlaces } from "../../../../apps/web/src/server/api/bots/browser-place";
+import { browserPlaces } from "../../../../apps/web/src/server/api/bots/browser-places";
 import { until } from "../../fixtures/until";
 
 const chromiumPath = [
@@ -48,7 +50,7 @@ function onlyBrowserPlace(env: Record<string, string>) {
 
 describe("where the browser runs", () => {
   it("offers the local, CDP-URL and sandbox places as plugins", () => {
-    expect(pluginBrowserPlaces().map((place) => place.id)).toEqual(["local", "cdp", "sandbox"]);
+    expect(browserPlaces().map((place) => place.id)).toEqual(["local", "cdp", "sandbox"]);
   });
 
   it("keeps a headless browser on this server when BROWSER_EXECUTABLE_PATH is set", () => {
@@ -120,11 +122,15 @@ describe("where the browser runs", () => {
     const twin = (id: string): AppPlugin =>
       definePlugin({
         id,
-        surface: {
-          browserPlace: { id: "cdp", label: "Twin", transport: () => async () => ({}) as never },
-        },
+        give: [
+          BrowserPlaces.give({
+            id: "cdp",
+            label: "Twin",
+            transport: () => async () => ({}) as never,
+          }),
+        ],
       });
-    expect(() => pluginBrowserPlaces([twin("a"), twin("b")])).toThrow(
+    expect(() => browserPlaces([twin("a"), twin("b")])).toThrow(
       'Two plugins offer the browser place "cdp".',
     );
   });
@@ -160,7 +166,7 @@ describe.skipIf(!chromiumPath)("the CDP-URL browser place", () => {
     cleanups.push(() => new Promise((resolve) => server.close(resolve)));
     onlyBrowserPlace({ BROWSER_CDP_URL: await headlessShellWithDebugPort() });
 
-    const place = pluginBrowserPlaces().find((candidate) => candidate.id === "cdp")!;
+    const place = browserPlaces().find((candidate) => candidate.id === "cdp")!;
     const env = appEnv();
     const session = await place.transport(
       { env, setting: placeSetting(place, env) },

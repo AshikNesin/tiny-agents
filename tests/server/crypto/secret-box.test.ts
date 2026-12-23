@@ -15,7 +15,7 @@ import {
   openOAuthState,
   resealConnectionSecrets,
   sealOAuthState,
-} from "../../../apps/web/src/server/api/connections/connection-secrets";
+} from "../../../apps/web/src/plugins/connections/server/connection-secrets";
 import {
   createLocalBackend,
   resealLocalItems,

@@ -6,17 +6,17 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ToolRow } from "@/components/chat-message/ToolRow";
-import { ArtifactPanel } from "@/components/artifacts/ArtifactPanel";
+import { ArtifactPanel } from "../../../apps/web/src/plugins/artifacts/web/ArtifactPanel";
 import { NO_TOOL_LABELS } from "@/lib/tool-call-text";
-import { useArtifactPanel } from "@/store/artifacts";
-import { useArtifactLibrary } from "@/queries/artifacts";
+import { useArtifactPanel } from "../../../apps/web/src/plugins/artifacts/web/store";
+import { useArtifactLibrary } from "../../../apps/web/src/plugins/artifacts/web/queries";
 import type { ChatToolCall } from "@/lib/chat-types";
 import type {
   ArtifactDetail,
   ArtifactKind,
   ArtifactListItem,
   ArtifactVersion,
-} from "../../../apps/web/src/shared/api/artifacts";
+} from "../../../apps/web/src/plugins/artifacts/contract";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { FIXED_NOW } from "../../test-clock";

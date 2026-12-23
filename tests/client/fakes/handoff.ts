@@ -1,4 +1,7 @@
-import type { CodeHandoff, HandoffPullRequest } from "../../../apps/web/src/shared/api/t3code";
+import type {
+  CodeHandoff,
+  HandoffPullRequest,
+} from "../../../apps/web/src/plugins/t3code/contract";
 
 export function pull(url: string, overrides: Partial<HandoffPullRequest> = {}): HandoffPullRequest {
   return {

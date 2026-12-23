@@ -7,9 +7,11 @@ import type { ModelProvider } from "@tiny-agents/models";
 import {
   checkPlugins,
   hooksOf,
+  readSlot,
   type Channel,
   type Listeners,
   type Plugin,
+  type Slot,
   type ToolsetDefaults,
 } from "@tiny-agents/plugin";
 import type { AppEnv } from "./env";
@@ -18,33 +20,31 @@ import { featureOn } from "./api/options/features";
 import type { Feature } from "./api/features";
 import type { SideCaller } from "./api/bots/side-call";
 import type { ConversationOwner } from "./api/bots/bots.owner";
-import type { AppSandboxPlace } from "./api/sandbox/sandbox-place";
-import type { AppBrowserPlace } from "./api/bots/browser-place";
 import { botChannel } from "./api/bots/bots.channel";
-import { assistantsPlugin } from "./api/assistants/assistants.plugin";
-import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
-import { connectionsPlugin } from "./api/connections/connections.plugin";
-import { browserPlugin } from "./api/live/browser.plugin";
-import { computerPlugin } from "./api/live/computer.plugin";
-import { memoryPlugin } from "./api/memories/memories.plugin";
-import { pastChatsPlugin } from "./api/past-chats/past-chats.plugin";
-import { routinesPlugin } from "./api/routines/routines.plugin";
-import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
-import { localSandboxPlugin } from "./api/local-sandbox/local-sandbox.plugin";
-import { vmSandboxPlugin } from "./api/vm-sandbox/vm-sandbox.plugin";
-import { microvmSandboxPlugin } from "./api/microvm-sandbox/microvm-sandbox.plugin";
-import { t3codePlugin } from "./api/t3code/t3code.plugin";
-import { instaboxSandboxPlugin } from "./api/instabox-sandbox/instabox-sandbox.plugin";
-import { exedevSandboxPlugin } from "./api/exedev-sandbox/exedev-sandbox.plugin";
-import { localBrowserPlugin } from "./api/local-browser/local-browser.plugin";
-import { cdpBrowserPlugin } from "./api/cdp-browser/cdp-browser.plugin";
-import { sandboxBrowserPlugin } from "./api/sandbox-browser/sandbox-browser.plugin";
-import { cliPlugin } from "./api/cli/cli.plugin";
-import { ownChromePlugin } from "./api/own-chrome/own-chrome.plugin";
-import { skillsPlugin } from "./api/skills/skills.plugin";
-import { selfHealPlugin } from "./api/self-heal/self-heal.plugin";
-import { tasksPlugin } from "./api/tasks/tasks.plugin";
-import { webPlugin } from "./api/web/web.plugin";
+import { assistantsPlugin } from "../plugins/assistants/plugin";
+import { artifactsPlugin } from "../plugins/artifacts/plugin";
+import { connectionsPlugin } from "../plugins/connections/plugin";
+import { browserPlugin } from "../plugins/browser/plugin";
+import { computerPlugin } from "../plugins/computer/plugin";
+import { memoryPlugin } from "../plugins/memory/plugin";
+import { pastChatsPlugin } from "../plugins/past-chats/plugin";
+import { routinesPlugin } from "../plugins/routines/plugin";
+import { sandboxPlugin } from "../plugins/sandbox/plugin";
+import { localSandboxPlugin } from "../plugins/local-sandbox/plugin";
+import { vmSandboxPlugin } from "../plugins/vm-sandbox/plugin";
+import { microvmSandboxPlugin } from "../plugins/microvm-sandbox/plugin";
+import { t3codePlugin } from "../plugins/t3code/plugin";
+import { instaboxSandboxPlugin } from "../plugins/instabox-sandbox/plugin";
+import { exedevSandboxPlugin } from "../plugins/exedev-sandbox/plugin";
+import { localBrowserPlugin } from "../plugins/local-browser/plugin";
+import { cdpBrowserPlugin } from "../plugins/cdp-browser/plugin";
+import { sandboxBrowserPlugin } from "../plugins/sandbox-browser/plugin";
+import { cliPlugin } from "../plugins/cli/plugin";
+import { ownChromePlugin } from "../plugins/own-chrome/plugin";
+import { skillsPlugin } from "../plugins/skills/plugin";
+import { selfHealPlugin } from "../plugins/self-heal/plugin";
+import { tasksPlugin } from "../plugins/tasks/plugin";
+import { webPlugin } from "../plugins/web/plugin";
 
 export interface PluginHost {
   runtime: AgentRuntime;
@@ -71,9 +71,6 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
   routes?: NonNullable<Feature["routes"]> | readonly NonNullable<Feature["routes"]>[];
   attach?: (server: Server) => { close(): void };
   ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
-  sandboxPlace?: AppSandboxPlace;
-  browserPlace?: AppBrowserPlace;
-  botBrowserPlace?: AppBrowserPlace;
   prepareBrowser?: (profile: string, session: BrowserSession) => Promise<void>;
   mcpTools?: (caller: McpCaller) => Promise<readonly McpToolOffer[]>;
 };
@@ -210,34 +207,22 @@ export async function pluginMcpTools(
   return offered;
 }
 
-function distinctPlaces<Place extends { id: string }>(socket: string, places: Place[]): Place[] {
+function pluginGifts<Value>(from: Slot<Value>, list: readonly AppPlugin[] = plugins()): Value[] {
+  return readSlot(list, from).map((given) => given.value);
+}
+
+export function distinctGifts<Value extends { id: string }>(
+  from: Slot<Value>,
+  what: string,
+  list: readonly AppPlugin[] = plugins(),
+): Value[] {
   const seen = new Set<string>();
-  for (const place of places) {
-    if (seen.has(place.id)) throw new Error(`Two plugins offer the ${socket} place "${place.id}".`);
-    seen.add(place.id);
+  const values = pluginGifts(from, list);
+  for (const value of values) {
+    if (seen.has(value.id)) throw new Error(`Two plugins offer the ${what} "${value.id}".`);
+    seen.add(value.id);
   }
-  return places;
-}
-
-export function pluginSandboxPlaces(list: readonly AppPlugin[] = plugins()): AppSandboxPlace[] {
-  return distinctPlaces(
-    "sandbox",
-    list.flatMap((plugin) => plugin.surface?.sandboxPlace ?? []),
-  );
-}
-
-export function pluginBrowserPlaces(list: readonly AppPlugin[] = plugins()): AppBrowserPlace[] {
-  return distinctPlaces(
-    "browser",
-    list.flatMap((plugin) => plugin.surface?.browserPlace ?? []),
-  );
-}
-
-export function pluginBotBrowserPlaces(list: readonly AppPlugin[] = plugins()): AppBrowserPlace[] {
-  return distinctPlaces(
-    "bot browser",
-    list.flatMap((plugin) => plugin.surface?.botBrowserPlace ?? []),
-  );
+  return values;
 }
 
 export async function prepareBrowser(profile: string, session: BrowserSession): Promise<void> {

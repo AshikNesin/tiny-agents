@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AppSettings } from "@groot/shell/components/AppSettings";
 import { McpSettings } from "@groot/shell/components/McpSettings";
 import { NotificationSettings } from "@groot/shell/components/NotificationSettings";
@@ -11,7 +11,8 @@ import { MoreOptions } from "../../components/MoreOptions";
 import { rowClass, rowsClass, sectionLabelClass } from "../../components/library";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { AccountSection } from "../../components/AccountSection";
-import { AssistantsSettings } from "../../components/AssistantsSettings";
+import { AssistantsSettings } from "../../../plugins/assistants/web/public";
+import { T3CodeSettings } from "../../../plugins/t3code/web/public";
 import { BrowserSettings } from "../../components/BrowserSettings";
 import { CommandLineSettings } from "../../components/CommandLineSettings";
 import { PeopleSettings } from "../../components/PeopleSettings";
@@ -23,8 +24,6 @@ import { SandboxSettings } from "../../components/SandboxSettings";
 import { SETTINGS_ROW, SettingsGroup } from "../../components/SettingsRows";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
 import { BackupSettings } from "../../components/BackupSettings";
-import { T3CodeSettings } from "../../components/T3CodeSettings";
-import { SelfHealSettings } from "../../components/SelfHealSettings";
 import { ObservabilitySettings } from "../../components/ObservabilitySettings";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { ModelsSettings } from "./models/ModelsSettings";
@@ -84,7 +83,6 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
       </MoreOptions>
     </div>
   ),
-  "self-heal": <SelfHealSettings />,
 };
 
 function SectionList({ guest }: { guest: boolean }) {
@@ -132,7 +130,13 @@ export function SettingsPage() {
   }
   return (
     <PageLayout title={active.label} maxWidth="3xl">
-      {ELEMENTS[active.id]}
+      {active.card ? (
+        <Suspense fallback={null}>
+          <active.card />
+        </Suspense>
+      ) : (
+        ELEMENTS[active.id as SettingsSectionId]
+      )}
     </PageLayout>
   );
 }

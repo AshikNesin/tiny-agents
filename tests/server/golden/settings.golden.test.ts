@@ -11,7 +11,7 @@ import {
 } from "../../../apps/web/src/server/db";
 import { issueStepUp } from "../../../apps/web/src/server/api/vault/vault.stepup";
 import { sealJson } from "../../../apps/web/src/server/crypto/secret-box";
-import { sealHeaderSecret } from "../../../apps/web/src/server/api/connections/connection-secrets";
+import { sealHeaderSecret } from "../../../apps/web/src/plugins/connections/server/connection-secrets";
 import { importStoredSecrets } from "../../../apps/web/src/server/api/vault/vault.import";
 import { vaultPolicyDigest } from "../../../apps/web/src/server/api/vault/vault.policy";
 import { authToken, closeAppRuntime, openAppRuntime, resetAppTables } from "../fixtures";

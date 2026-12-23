@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { handoffLink, parseT3ThreadUri, resolveT3ThreadHref } from "@/lib/handoff-link";
+import {
+  handoffLink,
+  parseT3ThreadUri,
+  resolveT3ThreadHref,
+} from "../../../apps/web/src/plugins/t3code/web/handoff-link";
 
 describe("parseT3ThreadUri", () => {
   it("parses a v2 thread URI and preserves colons in the thread id", () => {

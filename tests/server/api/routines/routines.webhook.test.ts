@@ -7,8 +7,8 @@ import { bots, db, routineEvents, routineRuns, routines } from "../../../../apps
 import {
   setRoutinesHost,
   tickRoutines,
-} from "../../../../apps/web/src/server/api/routines/routines.tick";
-import { resealHookSecrets } from "../../../../apps/web/src/server/api/routines/routines.hooks";
+} from "../../../../apps/web/src/plugins/routines/server/routines.tick";
+import { resealHookSecrets } from "../../../../apps/web/src/plugins/routines/server/routines.hooks";
 import { seal } from "../../../../apps/web/src/server/crypto/secret-box";
 import { createTestApp, type TestApp } from "../../helpers";
 import {

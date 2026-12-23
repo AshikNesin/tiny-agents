@@ -8,7 +8,7 @@ import {
   text,
   unique,
 } from "drizzle-orm/sqlite-core";
-import type { ArtifactKind, ArtifactVersionOp } from "../../shared/api/artifacts";
+import type { ArtifactKind, ArtifactVersionOp } from "../../plugins/artifacts/contract";
 import { createdAt, id, ms } from "./schema.columns";
 import { bots } from "./schema";
 

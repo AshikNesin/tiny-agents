@@ -12,7 +12,7 @@ import {
 } from "../../../../packages/agent/src/testing";
 import { createRoutinesToolkit } from "../../../../packages/agent/src/index";
 import { isOwnerTurn } from "../../../../apps/web/src/server/api/bots/bots.owner";
-import { createRoutineStore } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
+import { createRoutineStore } from "../../../../apps/web/src/plugins/routines/server/routines.toolkit-store";
 import {
   closeAgentRuntime,
   openAgentRuntime,

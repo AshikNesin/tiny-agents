@@ -15,7 +15,7 @@ import {
   vmPrivateKey,
   vmPublicKey,
   writeVmPublicKey,
-} from "../../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
+} from "../../../../apps/web/src/plugins/vm-sandbox/server/vm-sandbox.place";
 import { sshPublicKey } from "../../../../packages/sandbox-sdk/src/ssh/keys";
 import { placeSettings } from "../../../../apps/web/src/server/api/options/place-settings";
 import { appEnv, type AppEnv } from "../../../../apps/web/src/server/env";

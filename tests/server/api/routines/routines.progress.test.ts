@@ -2,8 +2,8 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { bots, db, routineRuns, routines } from "../../../../apps/web/src/server/db";
 import type { Channel, UnattendedStart } from "@tiny-agents/plugin";
-import { fireRoutine } from "../../../../apps/web/src/server/api/routines/routines.fire";
-import { createRoutineStore } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
+import { fireRoutine } from "../../../../apps/web/src/plugins/routines/server/routines.fire";
+import { createRoutineStore } from "../../../../apps/web/src/plugins/routines/server/routines.toolkit-store";
 import { createTestApp } from "../../helpers";
 import {
   authToken,

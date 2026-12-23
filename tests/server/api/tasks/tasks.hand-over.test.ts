@@ -6,12 +6,16 @@ import {
   fauxToolCall,
 } from "../../../../packages/agent/src/testing";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
-import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
+import type {
+  Task,
+  TaskHandOver,
+  TaskThread,
+} from "../../../../apps/web/src/plugins/tasks/contract";
 import { eq } from "drizzle-orm";
 import { bots, db, handoffs, tasks } from "../../../../apps/web/src/server/db";
-import { onTasksChanged } from "../../../../apps/web/src/server/api/tasks/tasks.service";
-import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.host";
-import { followUp } from "../../../../apps/web/src/server/api/tasks/tasks.work";
+import { onTasksChanged } from "../../../../apps/web/src/plugins/tasks/server/tasks.service";
+import { tasksHost } from "../../../../apps/web/src/plugins/tasks/server/tasks.host";
+import { followUp } from "../../../../apps/web/src/plugins/tasks/server/tasks.work";
 import { announceRoutineHealth } from "../../../../apps/web/src/server/api/bots/bots.events";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {

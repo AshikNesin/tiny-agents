@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { eq } from "drizzle-orm";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { db, routineRuns, routines } from "../../../apps/web/src/server/db";
-import { insertRun, runRequestId } from "../../../apps/web/src/server/api/routines/routines.runs";
-import * as routinesService from "../../../apps/web/src/server/api/routines/routines.service";
+import {
+  insertRun,
+  runRequestId,
+} from "../../../apps/web/src/plugins/routines/server/routines.runs";
+import * as routinesService from "../../../apps/web/src/plugins/routines/server/routines.service";
 import {
   onBotChatEvent,
   type BotChatEvent,

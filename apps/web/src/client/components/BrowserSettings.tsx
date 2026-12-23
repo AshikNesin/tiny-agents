@@ -5,7 +5,7 @@ import { useFeatures, useOptions } from "../queries/options";
 import { CopiedLogins } from "./CopiedLogins";
 import { FeatureRow } from "./FeatureRow";
 import { OptionFields, PlaceOptionFields } from "./OptionFields";
-import { OwnChromeSettings } from "./OwnChromeSettings";
+import { OwnChromeSettings } from "../../plugins/own-chrome/web/public";
 import { PlacePicker } from "./PlacePicker";
 import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup } from "./SettingsRows";
 

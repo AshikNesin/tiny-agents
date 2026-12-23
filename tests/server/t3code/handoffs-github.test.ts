@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { SandboxConnection } from "@tiny-agents/sandbox";
-import { sandboxPullReader } from "../../../apps/web/src/server/api/t3code/handoffs.github";
-import { GitHubUnreadable } from "../../../apps/web/src/server/api/t3code/handoffs.verify";
+import { sandboxPullReader } from "../../../apps/web/src/plugins/t3code/server/handoffs.github";
+import { GitHubUnreadable } from "../../../apps/web/src/plugins/t3code/server/handoffs.verify";
 
 const PR = "https://github.com/acme/shop/pull/12";
 

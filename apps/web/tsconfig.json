@@ -22,6 +22,7 @@
       "@groot/jobs/client/*": ["../../packages/jobs/src/client/*"],
       "@tiny-agents/agent/peer-envelope": ["../../packages/agent/src/toolkits/peer-envelope.ts"],
       "@tiny-agents/agent/wire": ["../../packages/agent/src/wire.ts"],
+      "@tiny-agents/plugin/web": ["../../packages/plugin/src/web.ts"],
       "@tiny-agents/live-view": ["../../packages/live-view/src/index.ts"],
       "@tiny-agents/live-view/react": ["../../packages/live-view/src/react/index.tsx"]
     },
@@ -34,6 +35,11 @@
     "../../tests/client",
     "../../tests/test-clock.ts"
   ],
-  "exclude": ["src/server", "../../packages/live-view/src/server"],
+  "exclude": [
+    "src/server",
+    "src/plugins/*/plugin.ts",
+    "src/plugins/*/server",
+    "../../packages/live-view/src/server"
+  ],
   "references": []
 }

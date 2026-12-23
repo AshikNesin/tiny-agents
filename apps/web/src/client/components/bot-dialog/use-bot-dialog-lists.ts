@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-import type { ConnectionSummary } from "../../../shared/api/connections";
-import type { SkillSummary } from "../../../shared/api/skills";
-import { useConnections } from "../../queries/connections";
+import type { ConnectionSummary } from "../../../plugins/connections/contract";
+import type { SkillSummary } from "../../../plugins/skills/contract";
+import { useConnections } from "../../../plugins/connections/web/public";
 import { useGuests } from "../../queries/people";
-import { useSkills } from "../../queries/skills";
+import { useSkills } from "../../../plugins/skills/web/public";
 
 export function useBotDialogLists(open: boolean) {
   const allConnections = useConnections({ enabled: open }).latest;

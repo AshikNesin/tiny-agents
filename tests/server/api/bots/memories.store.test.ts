@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { MEMORY_PAGE_LIMITS } from "../../../../packages/agent/src/index";
-import { memoryStore } from "../../../../apps/web/src/server/api/memories/memories.store";
+import { memoryStore } from "../../../../apps/web/src/plugins/memory/server/memories.store";
 import {
   exportAllMemoryMarkdown,
   listPageRevisions,
   undoMemoryPage,
   upsertMemoryPage,
-} from "../../../../apps/web/src/server/api/memories/memories.pages";
-import { redactMemorySecrets } from "../../../../apps/web/src/server/api/memories/memories.redact";
+} from "../../../../apps/web/src/plugins/memory/server/memories.pages";
+import { redactMemorySecrets } from "../../../../apps/web/src/plugins/memory/server/memories.redact";
 import { bots, db } from "../../../../apps/web/src/server/db";
 import { resetAppTables, seedBot as insertBot, whileTableIsMissing } from "../../fixtures";
 

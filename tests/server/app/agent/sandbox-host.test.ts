@@ -13,7 +13,9 @@ import {
   prepareSandboxPlaces,
   sandboxPlaceId,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
-import { pluginSandboxPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
+import type { AppPlugin } from "../../../../apps/web/src/server/plugins";
+import { SandboxPlaces } from "../../../../apps/web/src/server/api/sandbox/sandbox-place";
+import { sandboxPlaces } from "../../../../apps/web/src/server/api/sandbox/sandbox-places";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import {
   savePlaceSetting,
@@ -24,15 +26,15 @@ import { db, kv } from "../../../../apps/web/src/server/db";
 const placePlugin = (pluginId: string, placeId: string): AppPlugin =>
   definePlugin({
     id: pluginId,
-    surface: {
-      sandboxPlace: {
+    give: [
+      SandboxPlaces.give({
         id: placeId,
         label: placeId,
         inSettings: true,
         target: () => undefined,
         setupHint: () => `Set up ${placeId}.`,
-      },
-    },
+      }),
+    ],
   });
 
 const boxPlace: SandboxPlace<"boxToken"> = {
@@ -101,12 +103,10 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
   });
 
   it("refuses two plugins that offer the same place", () => {
-    expect(() =>
-      pluginSandboxPlaces([placePlugin("one", "box"), placePlugin("two", "box")]),
-    ).toThrow('Two plugins offer the sandbox place "box".');
-    expect(pluginSandboxPlaces([placePlugin("one", "box")]).map((place) => place.id)).toEqual([
-      "box",
-    ]);
+    expect(() => sandboxPlaces([placePlugin("one", "box"), placePlugin("two", "box")])).toThrow(
+      'Two plugins offer the sandbox place "box".',
+    );
+    expect(sandboxPlaces([placePlugin("one", "box")]).map((place) => place.id)).toEqual(["box"]);
   });
 
   it("prepares only the chosen place at boot", () => {

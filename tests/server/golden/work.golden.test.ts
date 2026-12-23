@@ -12,7 +12,7 @@ import {
   skills,
   tasks,
 } from "../../../apps/web/src/server/db";
-import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.tick";
+import { registerRoutineJobs } from "../../../apps/web/src/plugins/routines/server/routines.tick";
 import {
   authToken,
   closeAppRuntime,

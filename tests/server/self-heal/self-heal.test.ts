@@ -9,18 +9,18 @@ import { coreOptionDef, saveSetting } from "../../../apps/web/src/server/api/opt
 import {
   startCapture,
   type Capture,
-} from "../../../apps/web/src/server/api/self-heal/self-heal.capture";
+} from "../../../apps/web/src/plugins/self-heal/server/self-heal.capture";
 import {
   healOnce,
   startSelfHeal,
   type HealDeps,
-} from "../../../apps/web/src/server/api/self-heal/self-heal.run";
-import { setVerdict } from "../../../apps/web/src/server/api/self-heal/self-heal.service";
+} from "../../../apps/web/src/plugins/self-heal/server/self-heal.run";
+import { setVerdict } from "../../../apps/web/src/plugins/self-heal/server/self-heal.service";
 import {
   saveSelfHealSettings,
   selfHealSettings,
-} from "../../../apps/web/src/server/api/self-heal/self-heal.settings";
-import type { Problem, SelfHeal } from "../../../apps/web/src/shared/api/self-heal";
+} from "../../../apps/web/src/plugins/self-heal/server/self-heal.settings";
+import type { Problem, SelfHeal } from "../../../apps/web/src/plugins/self-heal/contract";
 import { useFreshTestDatabase } from "../fixtures/test-db";
 import { api, createTestApp, signIn } from "../helpers";
 import { fakeGitHub, type FakeGitHub } from "../t3code/fake-github";

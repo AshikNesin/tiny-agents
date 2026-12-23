@@ -9,7 +9,7 @@
 import React from "react";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { ArtifactFrame } from "@/components/artifacts/ArtifactFrame";
+import { ArtifactFrame } from "../../../apps/web/src/plugins/artifacts/web/ArtifactFrame";
 
 function postFromFrame(
   frame: HTMLIFrameElement,

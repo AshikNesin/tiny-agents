@@ -7,7 +7,7 @@ import {
 import {
   microvmSettings,
   sandboxAwsCredentials,
-} from "../../../../apps/web/src/server/api/microvm-sandbox/microvm-sandbox.place";
+} from "../../../../apps/web/src/plugins/microvm-sandbox/server/microvm-sandbox.place";
 import {
   OIDC_AUDIENCE,
   OIDC_SANDBOX_SUBJECT,

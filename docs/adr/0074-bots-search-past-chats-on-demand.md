@@ -32,7 +32,7 @@ the best keyword matches into every request.
 - **Search reads a copy that can always be rebuilt.** pi-durable's transcript
   stays the source of truth. `chat_log` and its FTS5 index `chat_log_fts`
   (migration `0044_chat_log.sql`) hold the owner's and the bot's messages.
-  `syncConversation` (`apps/web/src/server/api/past-chats/past-chats.log.ts`)
+  `syncConversation` (`apps/web/src/plugins/past-chats/server/past-chats.log.ts`)
   reads a chat through `runtime.readChat`, inserts the messages the copy lacks
   and deletes the ones the chat no longer shows. Transcript entries never
   change, so it needs no cursor and no hashes, and running it twice changes

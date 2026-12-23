@@ -6,12 +6,12 @@ import { conversationRef } from "../../../../apps/web/src/server/api/bots/bots.c
 import {
   createTask,
   recordTaskWork,
-} from "../../../../apps/web/src/server/api/tasks/tasks.service";
-import type { TasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.host";
+} from "../../../../apps/web/src/plugins/tasks/server/tasks.service";
+import type { TasksHost } from "../../../../apps/web/src/plugins/tasks/server/tasks.host";
 import {
   decideTaskApproval,
   taskApprovalIntent,
-} from "../../../../apps/web/src/server/api/tasks/tasks.work";
+} from "../../../../apps/web/src/plugins/tasks/server/tasks.work";
 import {
   closeAppRuntime,
   createFakeRuntime,

@@ -8,7 +8,7 @@ import {
   schemaFields,
   typeLabel,
   valuesFromArgs,
-} from "@/components/connections/tool-schema";
+} from "../../../apps/web/src/plugins/connections/web/tool-schema";
 
 const schema = {
   type: "object",

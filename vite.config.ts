@@ -46,6 +46,10 @@ const aliases = [
     replacement: path.resolve(packagesDir, "agent/src/toolkits/peer-envelope.ts"),
   },
   {
+    find: "@tiny-agents/plugin/web",
+    replacement: path.resolve(packagesDir, "plugin/src/web.ts"),
+  },
+  {
     find: "@tiny-agents/agent/wire",
     replacement: path.resolve(packagesDir, "agent/src/wire.ts"),
   },
@@ -238,7 +242,7 @@ export default defineConfig({
           "packages/ui/vendor/fluid/ask-user-questions.tsx",
           "apps/web/src/client/components/ui/code-block.tsx",
           "apps/web/src/client/components/vault/PolicyForm.tsx",
-          "apps/web/src/client/pages/skills/Skills.tsx",
+          "apps/web/src/plugins/skills/web/Skills.tsx",
           "apps/web/src/client/pages/terminal/TerminalView.tsx",
           "packages/shell/src/pages/settings/SettingsSearch.tsx",
           "packages/ui/src/card.tsx",

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { bots, db, routineRuns, routines } from "../../../apps/web/src/server/db";
-import { setRoutinesHost } from "../../../apps/web/src/server/api/routines/routines.tick";
+import { setRoutinesHost } from "../../../apps/web/src/plugins/routines/server/routines.tick";
 import { api, createTestApp, type TestApp } from "../helpers";
 import {
   authToken,
