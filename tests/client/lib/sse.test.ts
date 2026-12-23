@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { subscribeSse } from "@/lib/sse";
+import { dropOpenStreams, subscribeSse } from "@/lib/sse";
 import { botStreams } from "../../../apps/web/src/shared/api/bots";
 
 function hangingFetch() {
@@ -256,5 +256,21 @@ describe("subscribeSse", () => {
     await tick();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     connection.close();
+  });
+
+  it("names the streams still subscribed and closes their connection, so a test cannot leave one behind", async () => {
+    const { fetchMock, calls } = hangingFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    subscribeSse(botStreams.events, { forLife: true, onEvent: () => undefined });
+    subscribeSse(botStreams.chat, { params: { id: "b1" }, onEvent: () => undefined });
+    await tick();
+
+    expect(dropOpenStreams()).toEqual(["/api/v1/events", "/api/v1/bots/b1/stream"]);
+    expect(calls.map((signal) => signal.aborted)).toEqual([true, true]);
+    expect(dropOpenStreams()).toEqual([]);
+
+    subscribeSse(botStreams.chat, { params: { id: "b2" }, onEvent: () => undefined }).close();
+    await tick();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

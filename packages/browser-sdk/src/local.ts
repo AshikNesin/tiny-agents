@@ -295,7 +295,17 @@ export function pageSession(
     return target;
   };
 
+  const checkedByClick = new WeakSet<Page>();
+  const closeIfPrivate = async (tab: Page) => {
+    await tab.waitForLoadState("domcontentloaded", { timeout: SETTLE_MS }).catch(waitTimedOut);
+    if (checkedByClick.has(tab) || tab.isClosed()) return;
+    if (isBlockedPrivateUrl(tab.url(), exempt)) await tab.close();
+  };
+
   function follow(target: Page) {
+    target.on("popup", (tab) => {
+      void closeIfPrivate(tab).catch(alreadyClosed("closing a tab that opened a private address"));
+    });
     target.once("close", () => {
       letGo(target);
       if (closing || page !== target) return;
@@ -316,15 +326,17 @@ export function pageSession(
       let opened: Page | undefined;
       const onPopup = (tab: Page) => {
         opened ??= tab;
+        checkedByClick.add(tab);
       };
       let lateTab: Promise<Page | undefined> | undefined;
       current.on("popup", onPopup);
       try {
         await cued(current, target, () =>
           settleAfter(current, async () => {
-            await clickTarget(current, target);
+            const { opensTab } = await clickTarget(current, target);
+            if (opened) return;
             lateTab = current
-              .waitForEvent("popup", { timeout: NAVIGATION_START_MS })
+              .waitForEvent("popup", { timeout: opensTab ? SETTLE_MS : NAVIGATION_START_MS })
               .catch(waitTimedOut);
           }),
         );
@@ -771,9 +783,17 @@ async function titleOf(page: Page): Promise<string | undefined> {
   return title?.trim() || undefined;
 }
 
-async function clickTarget(page: Page, target: LocatorTarget) {
+async function clickTarget(page: Page, target: LocatorTarget): Promise<{ opensTab: boolean }> {
   const locator = await present(page, target);
-  await explained(describeTarget(target), () => locator.click({ timeout: ACTION_TIMEOUT_MS }));
+  return explained(describeTarget(target), async () => {
+    const opensTab = await locator.evaluate(
+      (el) => el.closest("a[target], area[target]")?.getAttribute("target") === "_blank",
+      undefined,
+      { timeout: ACTION_TIMEOUT_MS },
+    );
+    await locator.click({ timeout: ACTION_TIMEOUT_MS });
+    return { opensTab };
+  });
 }
 
 async function fieldKind(locator: Locator, ref: string): Promise<"text" | "set" | "select"> {

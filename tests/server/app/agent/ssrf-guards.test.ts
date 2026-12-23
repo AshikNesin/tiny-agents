@@ -129,6 +129,7 @@ function fakeChrome() {
   const sent: string[] = [];
   const listeners = new Map<string, (event: unknown) => void>();
   const answers = new Map<string, (method: string) => void>();
+  const pageListeners = new Map<string, () => void>();
   let id = 0;
   const cdp = {
     send: async (_method: string, params?: { requestId?: string }) => {
@@ -160,7 +161,10 @@ function fakeChrome() {
   ): Page {
     let current = "about:blank";
     const page = {
-      once: () => undefined,
+      isClosed: () => false,
+      once: (event: string, handler: () => void) => void pageListeners.set(event, handler),
+      off: (event: string) => void pageListeners.delete(event),
+      on: () => undefined,
       context: () => ({
         newCDPSession: async () => ({
           send: (method: string) =>
@@ -201,7 +205,8 @@ function fakeChrome() {
     listeners.get("Target.targetCreated")?.({
       targetInfo: { targetId, openerId, type: "page", url: "" },
     });
-  return { browser, tab, request, popup, sent };
+  const closeTab = () => pageListeners.get("close")?.();
+  return { browser, tab, request, popup, sent, closeTab };
 }
 
 const fakeDns = async (host: string) =>
@@ -335,6 +340,22 @@ describe("browser navigation guard (S7b)", () => {
     const session = pageSession(chrome.tab("busy-1"), open, { close: async () => {}, guard });
     expect(await session.navigate("https://public.example/")).toMatchObject({ status: 200 });
     expect(await chrome.request("busy-1", "http://127.0.0.1/")).toBe(false);
+  });
+
+  it("stops waiting on a tab the moment it closes, and leaves no timer behind", async () => {
+    const chrome = fakeChrome();
+    const guard = await navigationGuard(chrome.browser, { resolveHost: fakeDns });
+    const page = chrome.tab("closing-1", {}, ["Page.getFrameTree", "Target.getTargetInfo"]);
+    vi.useFakeTimers();
+    try {
+      const watching = guard.watch(page, new Set());
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+      chrome.closeTab();
+      await expect(watching).rejects.toThrow("The browser tab closed before it could be guarded.");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("fails the action with a clear error when the browser doesn't answer at all", async () => {

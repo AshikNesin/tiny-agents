@@ -21,6 +21,16 @@ function within<T>(promise: Promise<T>, ms: number, message: string): Promise<T>
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+function untilClosed<T>(page: Page, work: Promise<T>): Promise<T> {
+  let onClose = () => {};
+  const closed = new Promise<never>((_, reject) => {
+    onClose = () => reject(new Error("The browser tab closed before it could be guarded."));
+    if (page.isClosed()) onClose();
+    else page.once("close", onClose);
+  });
+  return Promise.race([work, closed]).finally(() => page.off("close", onClose));
+}
+
 const withoutQuery = (url: string) => url.split(/[?#]/)[0] ?? url;
 
 export async function refusesNavigation(
@@ -137,7 +147,7 @@ async function createGuard(
       const known = watched.get(page);
       if (known) return known;
       const frameId = within(
-        mainFrameId(page),
+        untilClosed(page, mainFrameId(page)),
         WATCH_TIMEOUT_MS,
         "The browser tab is not responding, so it can't be guarded. Try again, or open a new tab.",
       ).then((id) => {
