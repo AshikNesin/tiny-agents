@@ -45,7 +45,11 @@ describe("the T3 Code client", () => {
         repo: "acme/shop",
         requester: "Shop bot",
       }),
-    ).toEqual({ threadId: ORCHESTRATOR, runId: runOf(1) });
+    ).toEqual({
+      threadId: ORCHESTRATOR,
+      runId: runOf(1),
+      link: `https://app.t3.codes/threads/9ed47e88/${ORCHESTRATOR}`,
+    });
     expect(server.sent[0]!.url).toBe("https://t3.example.com/mcp");
     expect(server.calls()).toEqual([
       {

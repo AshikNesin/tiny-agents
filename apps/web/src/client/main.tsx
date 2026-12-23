@@ -1,9 +1,8 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
 import { setDefaultTheme, initTheme, resolveTheme } from "@groot/shell/lib/theme";
-import { ShellQueryProvider, createShellQueryClient } from "@groot/shell/lib/query-client";
+import { startApp } from "./boot";
+import { reloadPage, watchFailedRequests } from "./lib/crash";
 import { loadOwnerWebPlugins } from "./lib/owner-web-plugins";
-import { addOwnerWebPlugins } from "./plugins";
+import { setOwnerWebPlugins } from "./plugins";
 import { registerServiceWorker, syncThemeColor } from "./lib/pwa";
 import "@fontsource-variable/inter";
 import "@groot/shell/index.css";
@@ -18,7 +17,7 @@ window.addEventListener("vite:preloadError", (event) => {
     return;
   }
   event.preventDefault();
-  window.location.reload();
+  reloadPage();
 });
 window.setTimeout(() => {
   try {
@@ -31,8 +30,7 @@ window.setTimeout(() => {
 setDefaultTheme("dark");
 syncThemeColor(resolveTheme(initTheme()));
 registerServiceWorker();
-
-const queryClient = createShellQueryClient({ mutations: { retry: 1 } });
+watchFailedRequests();
 
 const rootElement = document.getElementById("root");
 
@@ -40,13 +38,7 @@ if (!rootElement) {
   throw new Error("Root element not found");
 }
 
-addOwnerWebPlugins(await loadOwnerWebPlugins());
-const { default: App } = await import("./App");
-
-createRoot(rootElement).render(
-  <StrictMode>
-    <ShellQueryProvider client={queryClient}>
-      <App />
-    </ShellQueryProvider>
-  </StrictMode>,
-);
+await startApp(rootElement, async () => {
+  setOwnerWebPlugins(await loadOwnerWebPlugins());
+  return (await import("./App")).default;
+});

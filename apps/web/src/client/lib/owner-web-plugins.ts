@@ -6,18 +6,28 @@ import {
   ownerPluginEndpoints,
   PAGE_DOOR_GLOBAL,
   type OwnerPluginPage,
+  type PageDoorAppExport,
   type PageDoorModule,
 } from "../../shared/api/owner-plugins";
 import { fillPath } from "../../shared/api/endpoint";
+import { checkOwnerWebPlugin } from "./owner-web-plugin-check";
 import { ownerPluginsApi } from "./owner-plugins-api";
 import { Nav, Pages, SettingsSections } from "./web-slots";
 
 const LOAD_TIMEOUT_MS = 4_000;
 
+const APP_DOOR: Readonly<Record<PageDoorAppExport, unknown>> = {
+  defineWebPlugin,
+  Nav,
+  Pages,
+  SettingsSections,
+  PageLayout,
+};
+
 const DOOR: Readonly<Record<PageDoorModule, unknown>> = {
   react: React,
   "react/jsx-runtime": jsxRuntime,
-  "@tiny-agents/app": { defineWebPlugin, Nav, Pages, SettingsSections, PageLayout },
+  "@tiny-agents/app": APP_DOOR,
 };
 
 export type ImportPage = (url: string) => Promise<unknown>;
@@ -49,11 +59,8 @@ export async function loadOwnerWebPlugins(
   const loaded: WebPlugin[] = [];
   for (const page of pages) {
     try {
-      const plugin = ((await timeout(load(pageUrl(page)))) as { default?: WebPlugin }).default;
-      if (plugin?.id !== page.id) {
-        throw new Error(`web.tsx must default-export defineWebPlugin({ id: "${page.id}" }).`);
-      }
-      loaded.push(plugin);
+      const module = (await timeout(load(pageUrl(page)))) as { default?: unknown };
+      loaded.push(checkOwnerWebPlugin(page.id, module.default));
     } catch (error) {
       console.error(`The page half of the plugin "${page.id}" did not load.`, error);
     }

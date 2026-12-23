@@ -4,6 +4,7 @@ import {
   RouterProvider,
   useLocation,
   createBrowserRouter,
+  matchRoutes,
   type RouteObject,
 } from "react-router-dom";
 import { Suspense, lazy, useEffect, useMemo, type ComponentType } from "react";
@@ -22,6 +23,8 @@ import { BrandMark } from "./components/shell/BrandMark";
 import { APP_NAV, guestNav } from "./components/shell/nav";
 import { isGuestPage } from "../shared/guest-access";
 import { SCHEDULED_PATH } from "../shared/routines-schedule";
+import { setRouteFinder } from "./lib/crash";
+import { AppError, PageError } from "./components/shell/RouteError";
 import { ShellSkeleton } from "./components/shell/PageSkeleton";
 import { openSidebar } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
@@ -120,6 +123,7 @@ export function pluginRoutes(list?: readonly WebPlugin[]): RouteObject[] {
 export const appRoutes: RouteObject[] = [
   {
     element: <Root />,
+    errorElement: <AppError />,
     children: [
       { path: "/login", element: <Login /> },
       { path: "/setup", element: <Setup /> },
@@ -138,27 +142,32 @@ export const appRoutes: RouteObject[] = [
               {
                 element: <AppShell />,
                 children: [
-                  { path: "/", element: <HomeRedirect /> },
-                  { path: "/chats", element: <ChatWorkspace /> },
-                  { path: "/chats/:botId", element: <ChatWorkspace /> },
-                  { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },
-                  { path: "/terminal", element: <TerminalPage /> },
                   {
-                    path: "/routines",
-                    element: <Navigate to={SCHEDULED_PATH} replace />,
+                    errorElement: <PageError />,
+                    children: [
+                      { path: "/", element: <HomeRedirect /> },
+                      { path: "/chats", element: <ChatWorkspace /> },
+                      { path: "/chats/:botId", element: <ChatWorkspace /> },
+                      { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },
+                      { path: "/terminal", element: <TerminalPage /> },
+                      {
+                        path: "/routines",
+                        element: <Navigate to={SCHEDULED_PATH} replace />,
+                      },
+                      { path: "/traces", element: <Navigate to="/tasks" replace /> },
+                      { path: "/traces/:id", element: <Navigate to="/tasks" replace /> },
+                      ...pluginRoutes(),
+                      { path: "/vault", element: <VaultPage /> },
+                      { path: "/vault/new/:kind", element: <VaultPage /> },
+                      { path: "/vault/items/:handle", element: <VaultPage /> },
+                      { path: "/vault/requests/:taskId", element: <VaultPage /> },
+                      { path: "/storage", element: <Storage /> },
+                      { path: "/jobs", element: <Jobs /> },
+                      { path: "/jobs/:jobId", element: <JobDetail /> },
+                      { path: "/jobs/:queueName/:jobId", element: <JobDetail /> },
+                      { path: "/settings/*", element: <SettingsPage /> },
+                    ],
                   },
-                  { path: "/traces", element: <Navigate to="/tasks" replace /> },
-                  { path: "/traces/:id", element: <Navigate to="/tasks" replace /> },
-                  ...pluginRoutes(),
-                  { path: "/vault", element: <VaultPage /> },
-                  { path: "/vault/new/:kind", element: <VaultPage /> },
-                  { path: "/vault/items/:handle", element: <VaultPage /> },
-                  { path: "/vault/requests/:taskId", element: <VaultPage /> },
-                  { path: "/storage", element: <Storage /> },
-                  { path: "/jobs", element: <Jobs /> },
-                  { path: "/jobs/:jobId", element: <JobDetail /> },
-                  { path: "/jobs/:queueName/:jobId", element: <JobDetail /> },
-                  { path: "/settings/*", element: <SettingsPage /> },
                 ],
               },
             ],
@@ -169,6 +178,8 @@ export const appRoutes: RouteObject[] = [
     ],
   },
 ];
+
+setRouteFinder((path) => matchRoutes(appRoutes, path)?.at(-1)?.route.path);
 
 const router = createBrowserRouter(appRoutes);
 

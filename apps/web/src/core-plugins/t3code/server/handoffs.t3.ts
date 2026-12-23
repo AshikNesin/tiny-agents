@@ -37,7 +37,7 @@ async function send(row: HandoffRow, requester: string): Promise<HandoffRow | { 
       requester,
       ...(row.repo ? { repo: row.repo } : {}),
     });
-    recordRun(row.id, { sendKey: row.id, ...sent });
+    recordRun(row.id, { sendKey: row.id, threadId: sent.threadId, runId: sent.runId });
   } catch (error) {
     if (!isT3CodeDown(error)) throw error;
     const reason = unsentMessage(error);

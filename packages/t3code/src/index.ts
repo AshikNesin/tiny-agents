@@ -75,6 +75,7 @@ export interface CodeRequest {
 }
 
 const Sent = z.object({ runId: z.string().min(1) });
+const Started = Sent.extend({ link: z.string().optional() });
 
 const Waited = z.object({
   status: z.string(),
@@ -136,7 +137,7 @@ export interface T3CodeOptions extends McpOptions {
 
 export interface T3Code {
   check(): Promise<void>;
-  start(request: CodeRequest): Promise<{ threadId: string; runId: string }>;
+  start(request: CodeRequest): Promise<{ threadId: string; runId: string; link?: string }>;
   reply(
     threadId: string,
     requestId: string,
@@ -162,12 +163,13 @@ export function createT3Code(options: T3CodeOptions): T3Code {
     return thread;
   }
 
-  function send(
+  function send<T>(
     threadId: string,
     message: string,
     key: string,
     mode: "queue" | "steer",
     wantsOutput: boolean,
+    answer: z.ZodType<T>,
   ) {
     return mcp.call(
       "t3_thread_send",
@@ -178,7 +180,7 @@ export function createT3Code(options: T3CodeOptions): T3Code {
         clientRequestId: key,
         ...(wantsOutput ? { outputSchema: ORCHESTRATOR_OUTPUT_SCHEMA } : {}),
       },
-      Sent,
+      answer,
     );
   }
 
@@ -189,20 +191,21 @@ export function createT3Code(options: T3CodeOptions): T3Code {
 
     async start(request) {
       const threadId = orchestrator();
-      const sent = await send(threadId, requestMessage(request), request.requestId, "queue", true);
-      return { threadId, runId: sent.runId };
+      const message = requestMessage(request);
+      const started = await send(threadId, message, request.requestId, "queue", true, Started);
+      return { threadId, ...started };
     },
 
     async reply(threadId, requestId, message, key) {
-      return send(threadId, replyMessage(requestId, message), key, "queue", true);
+      return send(threadId, replyMessage(requestId, message), key, "queue", true, Sent);
     },
 
     async cancel(threadId, requestId, key) {
       try {
-        return await send(threadId, cancelMessage(requestId), key, "steer", false);
+        return await send(threadId, cancelMessage(requestId), key, "steer", false, Sent);
       } catch (error) {
         if (!(error instanceof T3Refused)) throw error;
-        return send(threadId, cancelMessage(requestId), `${key}-queued`, "queue", false);
+        return send(threadId, cancelMessage(requestId), `${key}-queued`, "queue", false, Sent);
       }
     },
 

@@ -1,6 +1,6 @@
 # ADR 0047: The sandbox and the model layer are their own packages
 
-- Status: **accepted** (the model half superseded by [0129](0129-the-model-layer-is-groots-ai-package.md))
+- Status: **accepted** (the model half superseded by [0131](0131-the-model-layer-is-groots-ai-package.md))
 - Date: 2026-11-28
 
 ## Context
@@ -17,7 +17,7 @@ the pi-durable boundary package with it.
 ## Decision
 
 - **`@tiny-agents/sandbox`** (`packages/sandbox`) holds the sandbox VM layer.
-  **`@tiny-agents/models`** (removed by ADR 0129) holds the model layer.
+  **`@tiny-agents/models`** (removed by ADR 0131) holds the model layer.
 - **Neither imports pi-durable nor `@tiny-agents/agent`.** Code they need
   from the runtime moves into them, or the caller passes it in.
 - The browser, computer and sandbox toolkits stay in `@tiny-agents/agent`

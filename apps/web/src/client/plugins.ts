@@ -21,7 +21,8 @@ const builtIn: readonly WebPlugin[] = checkWebPlugins([
 
 const added: WebPlugin[] = [];
 
-export function addOwnerWebPlugins(list: readonly WebPlugin[]): string[] {
+export function setOwnerWebPlugins(list: readonly WebPlugin[]): string[] {
+  added.length = 0;
   const refused: string[] = [];
   for (const plugin of list) {
     try {

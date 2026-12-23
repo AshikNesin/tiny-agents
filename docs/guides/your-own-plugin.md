@@ -97,6 +97,20 @@ It is meant for small things; `owner-plugins.data.ts` in
 ```tsx
 import { defineWebPlugin, Nav, PageLayout, Pages } from "@tiny-agents/app";
 
+function Icon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className={className}
+    >
+      <path d="M5 4h14v16l-7-4-7 4z" />
+    </svg>
+  );
+}
+
 function Page() {
   return <PageLayout title="Hello">Hi.</PageLayout>;
 }
@@ -112,7 +126,10 @@ export default defineWebPlugin({
 
 The `id` is the folder's name. It may import `react` and `@tiny-agents/app`;
 `apps/web/src/client/lib/owner-web-plugins.ts` holds what the second one
-offers. An icon is any component that takes a `className`.
+offers. That is all: an icon library cannot be imported, so draw the icon as an
+`<svg>` in a component that takes a `className`, as above, and pass the
+component itself (`icon: Icon`, not `<Icon />`). A link without a usable icon
+gets a default one.
 
 ## Have a bot write it
 
@@ -120,7 +137,8 @@ Ask a bot in your own chat, for example "write a plugin that lists my
 bookmarks". It has two tools for this: `read_plugin`, which also tells it the
 rules above, and `write_plugin`. Writing only saves files. The plugin shows up
 in Settings, Plugins as waiting, exactly as if you had copied the folder
-yourself.
+yourself. It also bundles the page half without running it, and tells the bot
+about a syntax error or an import that does not exist.
 
 When a bot changes a plugin you have approved, Settings shows the change as a
 diff: removed lines in red, added lines in green. The version you approved
@@ -134,5 +152,12 @@ has the reasons.
 ## When it does not load
 
 Settings shows "Failed to load" with the reason. A broken plugin never stops
-the server or the app: it is skipped. For a page half, the browser's console
-has the error too.
+the server or the app: it is skipped.
+
+The browser checks a page half again when it loads it. If a label, path, page
+or card is missing or wrong, that page half is left out and the browser's
+console says why. If a page or a settings card crashes while it is open, a
+message naming the plugin takes its place, and you can still switch the plugin
+off in Settings, Plugins.
+[ADR 0129](../adr/0129-an-owner-plugin-cannot-take-the-app-down.md) has the
+reasons.
