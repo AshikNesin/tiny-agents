@@ -61,11 +61,11 @@ export function exedevHttpApi(options: ExedevHttpOptions): ExedevApi {
   const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   const createTimeoutMs = options.createTimeoutMs ?? CREATE_TIMEOUT_MS;
 
-  const exec = async <T>(
-    schema: z.ZodType<T>,
+  const exec = async <S extends z.ZodType>(
+    schema: S,
     command: string,
     timeoutMs = requestTimeoutMs,
-  ): Promise<T> => {
+  ): Promise<z.infer<S>> => {
     const verb = command.split(" ")[0]!;
     return fetchJson({
       fetch: doFetch,

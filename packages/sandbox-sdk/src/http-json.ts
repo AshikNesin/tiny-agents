@@ -1,18 +1,18 @@
 import type { z } from "zod";
 import { parseJson } from "./json";
 
-export interface JsonCall<T> {
+export interface JsonCall<S extends z.ZodType> {
   fetch: typeof fetch;
   url: string;
   init: Omit<RequestInit, "signal">;
   timeoutMs: number;
   service: string;
   what: string;
-  schema: z.ZodType<T>;
+  schema: S;
   failure(status: number, text: string): Error;
 }
 
-export async function fetchJson<T>(call: JsonCall<T>): Promise<T> {
+export async function fetchJson<S extends z.ZodType>(call: JsonCall<S>): Promise<z.infer<S>> {
   let response: Response;
   let text: string;
   try {

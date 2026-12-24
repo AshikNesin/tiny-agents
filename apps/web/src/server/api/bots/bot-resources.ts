@@ -92,19 +92,19 @@ function retained(reason: string, columns?: Columns): Retained {
   return { how: "retained", reason, columns };
 }
 
-interface Capture<Captured> {
-  shape: z.ZodType<Captured>;
-  read(bot: BotRow): Captured | Promise<Captured>;
+interface Capture<S extends z.ZodType> {
+  shape: S;
+  read(bot: BotRow): z.infer<S> | Promise<z.infer<S>>;
 }
 
-const NOTHING: Capture<null> = { shape: z.null(), read: () => null };
+const NOTHING: Capture<z.ZodNull> = { shape: z.null(), read: () => null };
 
-function released<Captured>(entry: {
+function released<S extends z.ZodType>(entry: {
   columns?: Columns;
   keyedBy?: Released["keyedBy"];
   background?: true;
-  capture: Capture<Captured>;
-  release: (botId: string, captured: Captured, context: ReleaseContext) => Promise<void>;
+  capture: Capture<S>;
+  release: (botId: string, captured: z.infer<S>, context: ReleaseContext) => Promise<void>;
 }): Released {
   const { capture, release, ...claims } = entry;
   return {

@@ -1,4 +1,4 @@
-import { parseJson } from "@tiny-agents/std";
+import { parseJson, schemaFor } from "@tiny-agents/std";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
@@ -201,20 +201,22 @@ function toRef(row: {
   };
 }
 
-const uploadMetaSchema: z.ZodType<UploadMeta> = z.looseObject({
-  format: z.enum(["text", "pdf", "document", "spreadsheet", "slides", "archive"]),
-  pages: z.number().optional(),
-  sheets: z.number().optional(),
-  lines: z.number().optional(),
-  entries: z.number().optional(),
-  chars: z.number(),
-  truncated: z.boolean().optional(),
-  title: z.string().optional(),
-  author: z.string().optional(),
-  valid: z.boolean().optional(),
-  imagePages: z.number().optional(),
-  suspicious: z.string().optional(),
-});
+const uploadMetaSchema = schemaFor<UploadMeta>()(
+  z.object({
+    format: z.enum(["text", "pdf", "document", "spreadsheet", "slides", "archive"]),
+    pages: z.number().optional(),
+    sheets: z.number().optional(),
+    lines: z.number().optional(),
+    entries: z.number().optional(),
+    chars: z.number(),
+    truncated: z.boolean().optional(),
+    title: z.string().optional(),
+    author: z.string().optional(),
+    valid: z.boolean().optional(),
+    imagePages: z.number().optional(),
+    suspicious: z.string().optional(),
+  }),
+);
 
 export async function uploadStatus(id: string): Promise<UploadStatus> {
   const found = await findUpload(id);

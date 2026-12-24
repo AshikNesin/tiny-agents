@@ -13,7 +13,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { Type } from "typebox";
 import { z } from "zod";
-import { notifyEach } from "@tiny-agents/std";
+import { notifyEach, schemaFor } from "@tiny-agents/std";
 import { parseStored, toJson } from "./durable-json";
 import { isUnattendedConversation } from "./policy";
 import { fail } from "./toolkits/result";
@@ -169,13 +169,15 @@ const WaitDoc = defineDoc<{ channel: WaitChannel | null; info: JsonValue }>({
   checkpointWhen: () => false,
 });
 
-const waitInfo: z.ZodType<WaitInfo> = z.object({
-  tool: z.string().optional(),
-  preview: z.string().optional(),
-  subject: z.string().optional(),
-  expiresAt: z.number().optional(),
-  vault: z.object({ grantable: z.boolean() }).optional(),
-});
+const waitInfo = schemaFor<WaitInfo>()(
+  z.object({
+    tool: z.string().optional(),
+    preview: z.string().optional(),
+    subject: z.string().optional(),
+    expiresAt: z.number().optional(),
+    vault: z.object({ grantable: z.boolean() }).optional(),
+  }),
+);
 
 export async function restoreParkedWaits(
   harness: Pick<Harness, "inspect" | "snapshot">,

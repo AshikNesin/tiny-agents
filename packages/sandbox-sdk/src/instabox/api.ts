@@ -95,13 +95,13 @@ export function instaboxHttpApi(options: InstaboxHttpOptions): InstaboxApi {
   const operationTimeoutMs = options.operationTimeoutMs ?? OPERATION_TIMEOUT_MS;
   const now = options.now ?? Date.now;
 
-  const call = async <T>(
-    schema: z.ZodType<T>,
+  const call = async <S extends z.ZodType>(
+    schema: S,
     method: string,
     path: string,
     body?: unknown,
     idempotent = false,
-  ): Promise<T> => {
+  ): Promise<z.infer<S>> => {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${options.apiKey}`,
       Accept: "application/json",

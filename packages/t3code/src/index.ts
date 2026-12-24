@@ -162,13 +162,13 @@ export function createT3Code(options: T3CodeOptions): T3Code {
     return thread;
   }
 
-  function send<T>(
+  function send<S extends z.ZodType>(
     threadId: string,
     message: string,
     key: string,
     mode: "queue" | "steer",
     wantsOutput: boolean,
-    answer: z.ZodType<T>,
+    answer: S,
   ) {
     return mcp.call(
       "t3_thread_send",

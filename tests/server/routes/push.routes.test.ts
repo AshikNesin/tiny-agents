@@ -15,9 +15,12 @@ import { DEFAULT_NOTIFICATION_SETTINGS } from "@groot/core/notification/notifica
 import { createPushoverChannel } from "@groot/core/notification/pushover";
 import { db, guests, pushSubscriptions } from "../../../apps/web/src/server/db";
 import { attachWebPush } from "../../../apps/web/src/server/api/notifications/push.channel";
-import { clearVapidKeysForTests } from "../../../apps/web/src/server/api/notifications/push.vapid";
+import {
+  clearVapidKeysForTests,
+  vapidKeys,
+} from "../../../apps/web/src/server/api/notifications/push.vapid";
 import { approvalRequested } from "../../../apps/web/src/server/api/notifications/notifications.events";
-import { installAppForTests } from "../../../apps/web/src/server/app-root";
+import { app as appRoot, installAppForTests } from "../../../apps/web/src/server/app-root";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 import { eventually } from "../fixtures/until";
@@ -119,6 +122,14 @@ describe("push device routes", () => {
     expect(first.status).toBe(200);
     expect(Buffer.from(first.body.data!.publicKey, "base64url")).toHaveLength(65);
     expect(second.body.data!.publicKey).toBe(first.body.data!.publicKey);
+  });
+
+  it("read the stored key pair back whole after a restart", async () => {
+    const made = await vapidKeys();
+    appRoot().webPush.keys = undefined;
+    const read = await vapidKeys();
+    expect(read).toEqual(made);
+    expect(read).not.toBe(made);
   });
 
   it("register a device once per endpoint and list it without its keys", async () => {

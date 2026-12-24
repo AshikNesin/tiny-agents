@@ -20,7 +20,7 @@ import {
   type WaitInfo,
   type WaitTracker,
 } from "./waiting";
-import { record } from "@tiny-agents/std";
+import { record, schemaFor } from "@tiny-agents/std";
 import { fail } from "./toolkits/result";
 
 export { isUnattendedConversation };
@@ -71,19 +71,21 @@ const APPROVAL_STATES: ReadonlySet<string> = new Set([
   "refused",
 ]);
 
-const chatVaultUse: z.ZodType<ChatVaultUse> = z.object({
-  handle: z.string(),
-  label: z.string(),
-  kind: z.enum(VAULT_KINDS),
-  tool: z.string(),
-  target: z.string(),
-  bot: z.string().optional(),
-  card: z.object({ brand: z.string(), last4: z.string() }).optional(),
-  username: z.string().optional(),
-  grantable: z.boolean(),
-  env: z.array(z.string()).optional(),
-  hosts: z.array(z.string()).optional(),
-});
+const chatVaultUse = schemaFor<ChatVaultUse>()(
+  z.object({
+    handle: z.string(),
+    label: z.string(),
+    kind: z.enum(VAULT_KINDS),
+    tool: z.string(),
+    target: z.string(),
+    bot: z.string().optional(),
+    card: z.object({ brand: z.string(), last4: z.string() }).optional(),
+    username: z.string().optional(),
+    grantable: z.boolean(),
+    env: z.array(z.string()).optional(),
+    hosts: z.array(z.string()).optional(),
+  }),
+);
 
 export function approvalOf(details: unknown): ApprovalView | undefined {
   const own = record(details);

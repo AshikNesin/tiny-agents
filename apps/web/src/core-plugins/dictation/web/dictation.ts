@@ -1,14 +1,16 @@
 import { z } from "zod";
-import { parseJson } from "@tiny-agents/std";
+import { parseJson, schemaFor } from "@tiny-agents/std";
 import type { DictationServerEvent } from "../contract";
 
-const serverEvent: z.ZodType<DictationServerEvent> = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("loading"), message: z.string(), progress: z.number() }),
-  z.object({ type: z.literal("ready"), sampleRate: z.number() }),
-  z.object({ type: z.literal("text"), committed: z.string(), tentative: z.string() }),
-  z.object({ type: z.literal("done"), text: z.string() }),
-  z.object({ type: z.literal("error"), message: z.string() }),
-]);
+const serverEvent = schemaFor<DictationServerEvent>()(
+  z.discriminatedUnion("type", [
+    z.object({ type: z.literal("loading"), message: z.string(), progress: z.number() }),
+    z.object({ type: z.literal("ready"), sampleRate: z.number() }),
+    z.object({ type: z.literal("text"), committed: z.string(), tentative: z.string() }),
+    z.object({ type: z.literal("done"), text: z.string() }),
+    z.object({ type: z.literal("error"), message: z.string() }),
+  ]),
+);
 
 export function readDictationEvent(text: string): DictationServerEvent {
   return parseJson("A voice input event", text, serverEvent);

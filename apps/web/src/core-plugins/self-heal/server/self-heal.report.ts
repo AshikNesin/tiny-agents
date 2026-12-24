@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { config } from "@groot/core/config";
 import { Boom } from "@groot/core/errors";
-import { errorText } from "@tiny-agents/std";
+import { errorText, schemaFor } from "@tiny-agents/std";
 import { cleanReport, CRASH_LIMITS, type CrashReport } from "../../../shared/crash-report";
 import { handoffLink } from "../../t3code/server/public";
 import { OPEN_FIX_STATES } from "../../../shared/machines/self-heal";
@@ -27,31 +27,33 @@ import {
 const NEARBY_MS = 5 * 60_000;
 const text = (max: number) => z.string().max(max);
 
-export const crashSchema: z.ZodType<CrashReport> = z.object({
-  name: text(200),
-  message: text(5_000),
-  stack: text(20_000),
-  componentStack: text(20_000),
-  route: text(2_000),
-  path: text(2_000),
-  at: z.iso.datetime(),
-  browser: text(1_000),
-  viewport: z.string().regex(/^\d{1,5}x\d{1,5}$/),
-  plugin: z
-    .string()
-    .max(64)
-    .regex(/^[a-z][a-z0-9-]*$/)
-    .nullable(),
-  requests: z
-    .array(
-      z.object({
-        method: z.string().regex(/^[A-Z]{3,7}$/),
-        path: text(2_000),
-        status: z.number().int().min(0).max(599),
-      }),
-    )
-    .max(CRASH_LIMITS.requests),
-});
+export const crashSchema = schemaFor<CrashReport>()(
+  z.object({
+    name: text(200),
+    message: text(5_000),
+    stack: text(20_000),
+    componentStack: text(20_000),
+    route: text(2_000),
+    path: text(2_000),
+    at: z.iso.datetime(),
+    browser: text(1_000),
+    viewport: z.string().regex(/^\d{1,5}x\d{1,5}$/),
+    plugin: z
+      .string()
+      .max(64)
+      .regex(/^[a-z][a-z0-9-]*$/)
+      .nullable(),
+    requests: z
+      .array(
+        z.object({
+          method: z.string().regex(/^[A-Z]{3,7}$/),
+          path: text(2_000),
+          status: z.number().int().min(0).max(599),
+        }),
+      )
+      .max(CRASH_LIMITS.requests),
+  }),
+);
 
 function caughtOf(report: CrashReport, build: string | null, now: Date): Caught {
   const source = report.plugin ? undefined : ownSource(report.stack, report.componentStack);
