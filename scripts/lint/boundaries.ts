@@ -1,4 +1,6 @@
+import { globSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
+import path from "node:path";
 import { OUT_OF_SCOPE } from "./comments.mjs";
 import { CORE_PLUGIN_IMPORTS } from "./core-plugin-imports";
 import { readEndpoints } from "./endpoints.mjs";
@@ -44,6 +46,49 @@ function endpointScopes(): { scope: string; allow: string[] }[] {
     }));
 }
 
+type Manifest = {
+  name: string;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+};
+
+function manifestRules(): BoundaryRule[] {
+  const members = globSync("{apps,packages}/*/package.json").map((file) => {
+    const manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+    return {
+      file,
+      dir: path.dirname(file),
+      name: manifest.name,
+      declared: new Set(
+        Object.keys({
+          ...manifest.dependencies,
+          ...manifest.devDependencies,
+          ...manifest.peerDependencies,
+        }),
+      ),
+    };
+  });
+  return members.map(({ file, dir, name, declared }): BoundaryRule => {
+    const undeclared = members
+      .map((other) => other.name)
+      .filter((other) => other !== name && !declared.has(other));
+    return {
+      id: "R34",
+      kind: "plugin",
+      scope: `${dir}/**`,
+      rule: "repo/declared-imports",
+      options: {
+        dir,
+        undeclared,
+        undeclaredMessage: `R34: ${name} does not declare this package in ${file} (ADR 0146). Use what it already declares, or have the caller pass the value in. Add the dependency to ${file} only if the layering allows it: no R11 rule forbids it, and the imported package does not depend on ${name}, directly or through another.`,
+        outsideMessage: `R34: this path leaves ${dir} (ADR 0146). Import another package by its name, so that ${file} shows what ${name} depends on. Move any other file it needs into ${dir}, or have the caller pass the value in.`,
+      },
+      enabled: true,
+    };
+  });
+}
+
 const R2_ALLOWED = ["async_hooks", "buffer"];
 const bareBuiltins = [
   ...new Set(builtinModules.filter((m) => !m.startsWith("node:")).map((m) => m.split("/")[0])),
@@ -76,6 +121,14 @@ const DRIVER_HOMES = [
   "packages/agent/src/lock.ts",
 ];
 
+const ALL_BUT_SANDBOX_SDK = [
+  "@earendil-works/pi-durable",
+  "@earendil-works/pi-durable/**",
+  "@tiny-agents/**",
+  "!@tiny-agents/sandbox-sdk",
+  "!@tiny-agents/sandbox-sdk/**",
+];
+
 const SERVER = "apps/web/src/server";
 const BOUNDARY_RULES: BoundaryRule[] = [
   {
@@ -93,6 +146,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       ],
     },
   },
+  ...manifestRules(),
   {
     id: "R2",
     kind: "import",
@@ -256,7 +310,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex: "^@earendil-works/pi-durable(/|$)|^@tiny-agents/agent(/|$)|(^|/)agent/src(/|$)",
+          regex: "^@earendil-works/pi-durable(/|$)|^@tiny-agents/agent(/|$)",
           message:
             "R11: @groot/ai imports neither pi-durable nor @tiny-agents/agent (ADR 0137): it is synced from groot, which has neither. Have the caller pass in what it needs; a generic change goes to groot first.",
         },
@@ -335,8 +389,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex:
-            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          regex: "^@earendil-works/pi-durable(/|$)|^@tiny-agents/",
           message:
             "R11: @tiny-agents/sandbox-sdk is used from other projects and will be published (issue #732): it imports only its own files, node: modules and its npm dependencies, never another @tiny-agents package, pi-durable or the app. @tiny-agents/sandbox depends on it, not the other way round.",
         },
@@ -352,7 +405,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex: "^node:|^ws$|^@earendil-works/|^@tiny-agents/|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          regex: "^node:|^ws$|^@earendil-works/|^@tiny-agents/",
           message:
             "R11: the root and ./react of @tiny-agents/live-view run in a page (issue #734): they import only their own files, @novnc/novnc and react, never a node: module, ws, a @tiny-agents package or the app. Node code goes in packages/live-view/src/server/.",
         },
@@ -367,7 +420,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex: "^@earendil-works/|^@tiny-agents/|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          regex: "^@earendil-works/|^@tiny-agents/",
           message:
             "R11: @tiny-agents/live-view/server is used from other projects (issue #734): it imports only its own files, node: modules and ws, never a @tiny-agents package, pi-durable or the app.",
         },
@@ -383,8 +436,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex:
-            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          regex: "^@earendil-works/pi-durable(/|$)|^@tiny-agents/",
           message:
             "R11: the root of @tiny-agents/browser-sdk drives a browser with no sandbox (issue #734): it imports only its own files, node: modules and its npm dependencies, never a @tiny-agents package, pi-durable or the app. Code that needs @tiny-agents/sandbox-sdk goes in packages/browser-sdk/src/sandbox/.",
         },
@@ -399,8 +451,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex:
-            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|browser-sdk|code|computer-sdk|git|github|live-view|models|plugin|sandbox)(/|$)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          group: ALL_BUT_SANDBOX_SDK,
           message:
             "R11: @tiny-agents/browser-sdk/sandbox is used from other projects (issue #734): it imports only its own package's files, node: modules, its npm dependencies and @tiny-agents/sandbox-sdk, never another @tiny-agents package, pi-durable or the app.",
         },
@@ -415,8 +466,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex:
-            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|browser-sdk|code|git|github|live-view|models|plugin|sandbox)(/|$)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          group: ALL_BUT_SANDBOX_SDK,
           message:
             "R11: @tiny-agents/computer-sdk is used from other projects (issue #734): it imports only its own files, node: modules, its npm dependencies and @tiny-agents/sandbox-sdk, never another @tiny-agents package, pi-durable or the app.",
         },
@@ -431,7 +481,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex: "^@earendil-works/pi-durable(/|$)|^@tiny-agents/agent(/|$)|(^|/)agent/src(/|$)",
+          regex: "^@earendil-works/pi-durable(/|$)|^@tiny-agents/agent(/|$)",
           message:
             "R11: @tiny-agents/sandbox imports neither pi-durable nor @tiny-agents/agent (ADR 0047). Move the pi-durable-free code it needs into packages/sandbox, or have the caller pass it in.",
         },

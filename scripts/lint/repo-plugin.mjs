@@ -400,6 +400,19 @@ const rootOf = (name) => {
   return root;
 };
 
+const fixedText = (node) => {
+  if (node?.type === "Literal") return node.value;
+  if (node?.type === "TemplateLiteral" && node.expressions.length === 0)
+    return node.quasis[0].value.cooked;
+  return undefined;
+};
+
+const leavesFolder = (specifier, file, folder) => {
+  if (!specifier.startsWith(".")) return /^(\/|file:)|\/\.\.(\/|$)/.test(specifier);
+  const [up] = /^(\.\.(\/|$))*/.exec(path.posix.normalize(specifier));
+  return path.relative(folder, path.join(path.dirname(file), up)).startsWith("..");
+};
+
 export default {
   meta: { name: "repo" },
   rules: {
@@ -451,6 +464,34 @@ export default {
             if (node.typeArguments && ZOD_MODULE.test(node.source.value) && isZodTypeName(name)) {
               context.report({ node, message: SCHEMA_ANNOTATION_MESSAGE });
             }
+          },
+        };
+      },
+    },
+    "declared-imports": {
+      meta: { schema: [{ type: "object" }] },
+      create(context) {
+        const { dir, undeclared, undeclaredMessage, outsideMessage } = context.options[0];
+        const folder = path.join(context.cwd, dir);
+        const check = (source) => {
+          const specifier = fixedText(source);
+          if (typeof specifier !== "string") return;
+          if (undeclared.some((name) => specifier === name || specifier.startsWith(`${name}/`)))
+            context.report({ node: source, message: undeclaredMessage });
+          else if (leavesFolder(specifier, context.filename, folder))
+            context.report({ node: source, message: outsideMessage });
+        };
+        const checkSource = (node) => check(node.source);
+        return {
+          ImportDeclaration: checkSource,
+          ExportNamedDeclaration: checkSource,
+          ExportAllDeclaration: checkSource,
+          ImportExpression: checkSource,
+          TSImportType: checkSource,
+          TSExternalModuleReference: (node) => check(node.expression),
+          CallExpression(node) {
+            if (node.callee.type === "Identifier" && node.callee.name === "require")
+              check(node.arguments[0]);
           },
         };
       },
