@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { schemaFor } from "@tiny-agents/std";
-import { handoffMachine, type HandoffStatus } from "../../../shared/machines/handoff";
+import type { HandoffStatus } from "../../../shared/machines/handoff";
 import type {
   CheckClaim,
   HandoffThread,
@@ -10,7 +10,14 @@ import type {
   PullClaim,
   WorkerReport,
 } from "../../../shared/api/handoff-result";
-import { db, handoffRuns, handoffs, type HandoffRow, type HandoffRunRow } from "../../../server/db";
+import {
+  db,
+  handoffRuns,
+  handoffs,
+  transition,
+  type HandoffRow,
+  type HandoffRunRow,
+} from "../../../server/db";
 
 const Thread = z.object({ link: z.string(), threadId: z.string() });
 const Pull = z
@@ -69,30 +76,22 @@ export const verificationOf = (row: HandoffRow): HandoffVerification | null =>
 export const reportOf = (run: HandoffRunRow): WorkerReport | undefined =>
   jsonOf(run.report, workerReportShape);
 
-const into = (to: HandoffStatus) => inArray(handoffs.status, handoffMachine.sourcesOf(to));
-
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export function markRunning(tx: Tx, id: string, round: { first: boolean }): void {
-  tx.update(handoffs)
-    .set({
-      status: "running",
-      question: null,
-      ...(round.first ? { summary: null } : {}),
-      updatedAt: new Date(),
-    })
-    .where(and(eq(handoffs.id, id), into("running")))
-    .run();
+  transition(tx, handoffs, "running", eq(handoffs.id, id), {
+    question: null,
+    ...(round.first ? { summary: null } : {}),
+    updatedAt: new Date(),
+  });
 }
 
 export function closeForStop(tx: Tx, id: string): boolean {
-  const stopping = tx
-    .update(handoffs)
-    .set({ status: "stopping", question: null, updatedAt: new Date() })
-    .where(and(eq(handoffs.id, id), into("stopping")))
-    .returning({ id: handoffs.id })
-    .all();
-  if (stopping.length === 0) return false;
+  const stopping = transition(tx, handoffs, "stopping", eq(handoffs.id, id), {
+    question: null,
+    updatedAt: new Date(),
+  });
+  if (!stopping) return false;
   tx.update(handoffRuns)
     .set({ settledAt: new Date() })
     .where(and(eq(handoffRuns.handoffId, id), isNull(handoffRuns.settledAt)))
@@ -101,10 +100,7 @@ export function closeForStop(tx: Tx, id: string): boolean {
 }
 
 export function markStopped(tx: Tx, id: string): void {
-  tx.update(handoffs)
-    .set({ status: "stopped", updatedAt: new Date() })
-    .where(and(eq(handoffs.id, id), into("stopped")))
-    .run();
+  transition(tx, handoffs, "stopped", eq(handoffs.id, id), { updatedAt: new Date() });
 }
 
 export interface HandoffClaim {
@@ -143,10 +139,10 @@ export async function claimHandoff(claim: HandoffClaim): Promise<HandoffRow> {
 }
 
 export async function markUnsent(id: string, reason: string): Promise<void> {
-  await db
-    .update(handoffs)
-    .set({ status: "unsent", summary: reason, updatedAt: new Date() })
-    .where(and(eq(handoffs.id, id), into("unsent")));
+  transition(db, handoffs, "unsent", eq(handoffs.id, id), {
+    summary: reason,
+    updatedAt: new Date(),
+  });
 }
 
 export async function unsentSince(since: Date): Promise<HandoffRow[]> {
@@ -276,10 +272,15 @@ export function settleRun(runId: string, settlement: Settlement): HandoffRow | u
         verification: JSON.stringify(settlement.verification),
       }),
     };
+    const notStopped = and(
+      eq(handoffs.id, handoff.id),
+      notInArray(handoffs.status, ["stopping", "stopped"]),
+    );
     tx.update(handoffs)
-      .set({ ...facts, status, updatedAt: now })
-      .where(and(eq(handoffs.id, handoff.id), notInArray(handoffs.status, ["stopping", "stopped"])))
+      .set({ ...facts, updatedAt: now })
+      .where(notStopped)
       .run();
+    transition(tx, handoffs, status, notStopped);
     return tx.select().from(handoffs).where(eq(handoffs.id, handoff.id)).get();
   });
 }

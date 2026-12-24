@@ -1312,6 +1312,30 @@ Object.assign(FIXTURES, {
   },
 } satisfies Record<string, Fixture>);
 
+Object.assign(FIXTURES, {
+  "apps/web/src/server/api/bots/r36-run-fail.ts": {
+    source:
+      'import { sql } from "drizzle-orm";\nimport { db, tasks } from "../../db";\nexport const run = () => db.run(sql`\n  update ${tasks} set status = ${"done"}`);\n',
+    rules: ["R36"],
+    mentions: "transition() from apps/web/src/server/db/transition.ts",
+  },
+  "apps/web/src/core-plugins/tasks/server/r36-prepare-fail.ts": {
+    source:
+      'import { db } from "../../../server/db";\nexport const run = () => db.$client.prepare("UPDATE tasks SET status = \'done\'").run();\n',
+    rules: ["R36"],
+  },
+  "apps/web/src/core-plugins/tasks/server/r36-upsert-fail.ts": {
+    source:
+      'export const upsert = "INSERT INTO tasks (id) VALUES (?) ON CONFLICT DO UPDATE SET status = excluded.status";\n',
+    rules: ["R36"],
+  },
+  "apps/web/src/core-plugins/tasks/server/r36-pass.ts": {
+    source:
+      'export const texts = ["Update your settings", "SELECT 1", "It could not update the set."];\n',
+    rules: [],
+  },
+} satisfies Record<string, Fixture>);
+
 type Diagnostic = { filename: string; message: string; help?: string };
 
 let dir: string;

@@ -6,8 +6,11 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import * as core from "@groot/core/database";
 import { resolveSqlitePath } from "@groot/core/database/node";
 import * as schema from "./schema";
+import type { Guarded } from "./transition";
 
-export type AppDatabase = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
+export type AppDatabase = Guarded<
+  BetterSQLite3Database<typeof schema> & { $client: Database.Database }
+>;
 
 export interface CreateAppDbOptions {
   migrationsFolder?: string;
@@ -34,7 +37,7 @@ export function createAppDb(url: string, options: CreateAppDbOptions = {}): AppD
     }
     migrate(instance, { migrationsFolder: options.migrationsFolder });
   }
-  return instance;
+  return instance as AppDatabase;
 }
 
 export function asCoreDatabase(instance: AppDatabase): core.Database {
@@ -51,3 +54,4 @@ export const db: AppDatabase = new Proxy({} as AppDatabase, {
 });
 
 export * from "./schema";
+export { transition } from "./transition";

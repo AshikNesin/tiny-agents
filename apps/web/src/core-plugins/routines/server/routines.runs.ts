@@ -1,5 +1,5 @@
 import { oneLine } from "@tiny-agents/std";
-import { and, desc, eq, inArray, isNotNull, lt, notInArray } from "drizzle-orm";
+import { and, desc, eq, isNotNull, lt, notInArray } from "drizzle-orm";
 import {
   RUN_TOOL_CALL_LIMIT,
   finishedReplyTo,
@@ -7,10 +7,9 @@ import {
   type ChatState,
   type FinishedReply,
 } from "@tiny-agents/agent";
-import { db, routineEvents, routineRuns, type RoutineRun } from "../../../server/db";
+import { db, routineEvents, routineRuns, transition, type RoutineRun } from "../../../server/db";
 import {
   routineRunMachine,
-  type RoutineRunStatus,
   type RoutineTrigger,
   type SettledRoutineRunStatus,
 } from "../../../shared/machines/routine-run";
@@ -85,25 +84,17 @@ export async function settleRun(
   status: SettledRoutineRunStatus,
   data: Partial<Pick<RoutineRun, "error" | "output" | "tokens">> = {},
 ): Promise<boolean> {
-  const from: RoutineRunStatus[] = routineRunMachine.sourcesOf(status);
-  const updated = await db
-    .update(routineRuns)
-    .set({ ...data, status, finishedAt: new Date() })
-    .where(and(eq(routineRuns.id, id), inArray(routineRuns.status, from)))
-    .returning({ id: routineRuns.id });
-  return updated.length === 1;
+  return transition(db, routineRuns, status, eq(routineRuns.id, id), {
+    ...data,
+    finishedAt: new Date(),
+  });
 }
 
 export async function cancelRunning(routineId: string, reason: string): Promise<void> {
-  await db
-    .update(routineRuns)
-    .set({ status: "cancelled", finishedAt: new Date(), error: reason })
-    .where(
-      and(
-        eq(routineRuns.routineId, routineId),
-        inArray(routineRuns.status, routineRunMachine.sourcesOf("cancelled")),
-      ),
-    );
+  transition(db, routineRuns, "cancelled", eq(routineRuns.routineId, routineId), {
+    finishedAt: new Date(),
+    error: reason,
+  });
 }
 
 export async function pruneRuns(routineId: string): Promise<void> {
