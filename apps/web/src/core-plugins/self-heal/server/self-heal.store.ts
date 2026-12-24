@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { parseJson } from "@tiny-agents/std";
+import { parseJson, schemaFor } from "@tiny-agents/std";
 import {
   fixMachine,
   OPEN_FIX_STATES,
@@ -30,15 +30,17 @@ const NEARBY = 5;
 
 export const TRIES = 2;
 
-const sampleSchema: z.ZodType<Sample> = z.object({
-  at: z.number(),
-  level: z.string(),
-  build: z.string().nullable(),
-  text: z.string(),
-  error: z.string().optional(),
-  stack: z.string().optional(),
-  fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
-});
+const sampleSchema = schemaFor<Sample>()(
+  z.object({
+    at: z.number(),
+    level: z.string(),
+    build: z.string().nullable(),
+    text: z.string(),
+    error: z.string().optional(),
+    stack: z.string().optional(),
+    fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+  }),
+);
 
 export const samplesOf = (row: ProblemRow): Sample[] =>
   parseJson("self-heal samples", row.samples, z.array(sampleSchema));

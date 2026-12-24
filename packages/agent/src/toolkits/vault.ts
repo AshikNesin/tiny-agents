@@ -2,6 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import { Type } from "typebox";
 import { section, type JsonObject, type ToolExecutionApi } from "@earendil-works/pi-durable";
 import { z } from "zod";
+import { schemaFor } from "@tiny-agents/std";
 import { gateApproved, type GateHooks, type GatePlan } from "../approvals";
 import type { Capability } from "../capabilities";
 import { durableMemo, toJson } from "../durable-json";
@@ -97,16 +98,19 @@ export interface IntendedUses {
 
 const CARD_TARGET_CHARS = 20_000;
 
-const vaultUse = z.object({
-  handle: z.string(),
-  tool: z.string(),
-  targetKind: z.enum(VAULT_TARGET_KINDS),
-  target: z.string(),
-  conversation: z.number(),
-  granted: z.boolean(),
-});
+const vaultUse = schemaFor<VaultUse>()(
+  z.object({
+    handle: z.string(),
+    tool: z.string(),
+    targetKind: z.enum(VAULT_TARGET_KINDS),
+    target: z.string(),
+    conversation: z.number(),
+    granted: z.boolean(),
+    readOnly: z.boolean().optional(),
+  }),
+);
 
-const plannedMemo = durableMemo<VaultUse | { uses: VaultUse[] }>(
+const plannedMemo = durableMemo(
   "vault:use",
   z.union([vaultUse, z.object({ uses: z.array(vaultUse) })]),
 );

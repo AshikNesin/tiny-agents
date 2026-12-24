@@ -166,12 +166,12 @@ export function sealJson(value: unknown, binding: SecretBinding): string {
   return seal(JSON.stringify(value), binding);
 }
 
-export function openJson<T>(
+export function openJson<S extends z.ZodType>(
   what: string,
   stored: string | null | undefined,
   binding: SecretBinding,
-  schema: z.ZodType<T>,
-): T | undefined {
+  schema: S,
+): z.infer<S> | undefined {
   if (!stored) return undefined;
   return parseJson(what, open(stored, binding), schema);
 }
