@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import { AlertCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { cn } from "./lib/utils";
-import { Button } from "./button";
+import { Button, type ButtonProps } from "./button";
 
 interface EmptyStateProps {
   icon: LucideIcon;
@@ -54,6 +54,36 @@ export function EmptyState({
   );
 }
 
+export function RetryButton({
+  onRetry,
+  size,
+}: {
+  onRetry: () => unknown;
+  size?: ButtonProps["size"];
+}) {
+  const [busy, setBusy] = useState(false);
+  const retry = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onRetry();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button
+      variant="outline"
+      size={size}
+      aria-disabled={busy}
+      className="aria-disabled:opacity-50"
+      onClick={() => void retry()}
+    >
+      Retry
+    </Button>
+  );
+}
+
 type ErrorStateProps = Omit<EmptyStateProps, "variant" | "icon"> & {
   icon?: LucideIcon;
   onRetry?: () => unknown;
@@ -66,17 +96,12 @@ export function ErrorState({
   action,
   ...props
 }: ErrorStateProps) {
-  const retry = onRetry && (
-    <Button variant="outline" onClick={() => void onRetry()}>
-      Retry
-    </Button>
-  );
   return (
     <EmptyState
       icon={icon}
       title={title}
       variant="destructive"
-      action={action ?? retry}
+      action={action ?? (onRetry && <RetryButton onRetry={onRetry} />)}
       {...props}
     />
   );

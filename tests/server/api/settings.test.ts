@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { api, createTestApp, signIn } from "../helpers";
+import { createNamespaceKv } from "@groot/core/kv";
+import { configureLogger, getLoggerSettings, type LogRecord } from "@groot/core/logger";
+import { api, signIn } from "./client";
+import { createTestApp } from "./kit-app";
 import { useFreshTestDatabase } from "../fixtures/test-db";
 
 const app = createTestApp();
@@ -65,5 +68,41 @@ describe("settings API", () => {
     });
     expect(saved.status).toBe(200);
     expect(saved.body.data).toMatchObject({ value: { beta: false } });
+  });
+
+  it("lists the good settings past malformed rows, and logs each bad one by key", async () => {
+    const { token } = await signIn(app);
+    const rows = createNamespaceKv("APP_SETTING");
+    await rows.clear();
+    await api(app, "/api/v1/settings/good", { method: "PUT", json: { value: 1 }, token });
+    await rows.set("null-metadata", { value: 2, metadata: null });
+    await rows.set("no-date", { value: "secret", metadata: {} });
+    await rows.set("extra-field", { value: 3, note: "not declared" });
+    await rows.set("bare-text", "secret");
+    await rows.set("bare-list", ["secret"]);
+    await rows.set("bare-number", 7);
+
+    const logged: LogRecord[] = [];
+    const original = { ...getLoggerSettings() };
+    configureLogger({ level: "error", write: (_level, _line, record) => logged.push(record) });
+    const all = await api<Array<{ key: string }>>(app, "/api/v1/settings", { token });
+    configureLogger(original);
+
+    expect(all.status).toBe(200);
+    expect(all.body.data?.map((s) => s.key).sort()).toEqual(["extra-field", "good"]);
+    expect(logged.map((record) => record.key).sort()).toEqual([
+      "bare-list",
+      "bare-number",
+      "bare-text",
+      "no-date",
+      "null-metadata",
+    ]);
+    expect(JSON.stringify(logged)).not.toContain("secret");
+
+    const one = await api(app, "/api/v1/settings/extra-field", { token });
+    expect(one.body.data).toEqual({ key: "extra-field", value: 3 });
+    const bare = await api(app, "/api/v1/settings/bare-text", { token });
+    expect(bare.status).toBe(500);
+    expect(JSON.stringify(bare.body)).not.toContain("secret");
   });
 });

@@ -33,13 +33,13 @@ export async function createSoftPasskey(
   let counter = 0;
   return {
     credentialId,
-    assert(challenge: string): AuthenticationResponseJSON {
-      counter += 1;
+    assert(challenge: string, count = counter + 1): AuthenticationResponseJSON {
+      counter = count;
       const clientDataJSON = Buffer.from(
         JSON.stringify({ type: "webauthn.get", challenge, origin, crossOrigin: false }),
       );
       const signCount = Buffer.alloc(4);
-      signCount.writeUInt32BE(counter);
+      signCount.writeUInt32BE(count);
       const authenticatorData = Buffer.concat([sha256(rpId), Buffer.from([0x05]), signCount]);
       const signature = sign(
         "sha256",

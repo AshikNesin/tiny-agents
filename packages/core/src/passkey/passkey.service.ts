@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { and, desc, eq, count, exists, ne } from "drizzle-orm";
+import { and, desc, eq, count, exists, lt, ne } from "drizzle-orm";
 import type {
   AuthenticationResponseJSON,
   PublicKeyCredentialCreationOptionsJSON,
@@ -10,9 +10,7 @@ import { Boom } from "../errors";
 import { logger } from "../logger";
 import { db, passkeys, type Passkey } from "../database";
 import { findUserById, toPublicUser, type PublicUser } from "../auth/auth.service";
-import type { SignInResponse } from "../auth/auth.schema";
 import type { PasskeySummary } from "./passkey.schema";
-import { issueSession } from "../session/token";
 import { fromBase64Url, utf8Decode } from "../utils/encoding.utils";
 import { createNamespaceKv } from "../kv";
 import {
@@ -166,6 +164,9 @@ export async function authenticatePasskey({
   response: AuthenticationResponseJSON;
 }): Promise<PublicUser> {
   const challenge = extractChallengeFromResponse(response);
+  if (typeof response.id !== "string") {
+    throw Boom.badRequest("Invalid WebAuthn response: malformed id");
+  }
   if (!(await consumeChallenge(challenge, { purpose: "authenticate" }))) {
     throw Boom.badRequest("Challenge not found or expired");
   }
@@ -189,23 +190,21 @@ export async function authenticatePasskey({
   const user = await findUserById(passkey.userId);
   if (!user) throw Boom.unauthorized("User not found");
 
-  await db
+  const { newCounter } = verification.authenticationInfo;
+  const [used] = await db
     .update(passkeys)
-    .set({ counter: verification.authenticationInfo.newCounter, lastUsedAt: new Date() })
-    .where(eq(passkeys.id, passkey.id));
+    .set({ counter: newCounter, lastUsedAt: new Date() })
+    .where(
+      and(
+        eq(passkeys.id, passkey.id),
+        newCounter === 0 ? eq(passkeys.counter, 0) : lt(passkeys.counter, newCounter),
+      ),
+    )
+    .returning({ id: passkeys.id });
+  if (!used) throw Boom.unauthorized("Passkey authentication verification failed");
 
   logger.info({ userId: user.id, passkeyId: passkey.id }, "User authenticated with passkey");
   return toPublicUser(user);
-}
-
-/**
- * @deprecated Use `authenticatePasskey`, then `startSession` from `@groot/core/session`, which also
- * sets the cookie.
- */
-export async function verifyAuthentication(input: {
-  response: AuthenticationResponseJSON;
-}): Promise<SignInResponse> {
-  return issueSession(await authenticatePasskey(input));
 }
 
 export async function listPasskeys({ userId }: { userId: number }): Promise<PasskeySummary[]> {
@@ -230,7 +229,6 @@ export async function deletePasskey({
   passkeyId: number;
   userId: number;
 }): Promise<void> {
-  await findOwnedPasskey(userId, passkeyId);
   const others = db
     .select({ id: passkeys.id })
     .from(passkeys)
@@ -240,6 +238,7 @@ export async function deletePasskey({
     .where(and(eq(passkeys.id, passkeyId), eq(passkeys.userId, userId), exists(others)))
     .returning({ id: passkeys.id });
   if (deleted.length === 0) {
+    await findOwnedPasskey(userId, passkeyId);
     throw Boom.badRequest("Cannot delete the last passkey. Please add another passkey first.");
   }
   logger.info({ userId, passkeyId }, "Passkey deleted");

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { KeyRound, Plug, Plus } from "lucide-react";
 import { z } from "zod";
 import { Badge } from "@groot/ui/badge";
@@ -12,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@groot/ui/dialog";
-import { EmptyState, ErrorState } from "@groot/ui/empty-state";
+import { EmptyState } from "@groot/ui/empty-state";
 import { Form, FormField } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
 import { settingsRowClass, settingsRowsClass } from "@groot/ui/list-row";
@@ -22,8 +21,9 @@ import { monoClass } from "@groot/ui/typography";
 import type { ApiKey, CreatedApiKey, McpConnection } from "@groot/core/mcp/mcp.schema";
 import { createApiKeySchema } from "@groot/core/mcp/mcp.schema";
 import { useAction } from "@groot/shell/lib/feedback";
+import { QueryView, usePageQuery } from "@groot/shell/lib/query-view";
 import { formatDisplayDate } from "@groot/shell/lib/utils";
-import { mcpService } from "@groot/shell/services/mcp";
+import { mcpAccountApi } from "@groot/shell/services/mcp";
 import { Section } from "./layout/Section";
 
 const SERVER_KEY = ["mcp", "server"] as const;
@@ -62,36 +62,41 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 const codeBoxClass = "min-w-0 flex-1 rounded-lg bg-muted px-2.5 py-1.5";
 
 function ServerSection() {
-  const server = useQuery({ queryKey: SERVER_KEY, queryFn: () => mcpService.server() });
+  const server = usePageQuery({ queryKey: SERVER_KEY, queryFn: () => mcpAccountApi.server() });
   return (
     <Section
       title="MCP server"
       description="Add this URL to an MCP client (Claude, ChatGPT, Cursor, VS Code…). Clients that support OAuth sign you in through this app; others take an API key."
     >
-      {server.isLoading ? (
-        <Skeleton className="h-8 w-full rounded-lg" />
-      ) : server.isError || !server.data ? (
-        <p className="text-sm text-destructive">Couldn’t load the server URL.</p>
-      ) : (
-        <div className="flex items-center gap-2">
-          <code className={cn(monoClass, codeBoxClass, "truncate")}>{server.data.url}</code>
-          <CopyButton value={server.data.url} label="Copy MCP server URL" />
-        </div>
-      )}
+      <QueryView
+        query={server}
+        loading={<Skeleton className="h-8 w-full rounded-lg" />}
+        subject="the server URL"
+        compact
+      >
+        {({ url }) => (
+          <div className="flex items-center gap-2">
+            <code className={cn(monoClass, codeBoxClass, "truncate")}>{url}</code>
+            <CopyButton value={url} label="Copy MCP server URL" />
+          </div>
+        )}
+      </QueryView>
     </Section>
   );
 }
 
 function ApiKeysSection() {
-  const keys = useQuery({ queryKey: KEYS_KEY, queryFn: () => mcpService.listKeys() });
+  const keys = usePageQuery({ queryKey: KEYS_KEY, queryFn: () => mcpAccountApi.listKeys() });
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedApiKey | null>(null);
 
   const create = useAction(
     (values: z.infer<typeof newKeySchema>) =>
-      mcpService.createKey({
-        name: values.name,
-        expiresInDays: values.expiresInDays === "" ? null : Number(values.expiresInDays),
+      mcpAccountApi.createKey({
+        body: {
+          name: values.name,
+          expiresInDays: values.expiresInDays === "" ? null : Number(values.expiresInDays),
+        },
       }),
     {
       errorTitle: "Create failed",
@@ -104,7 +109,7 @@ function ApiKeysSection() {
     },
   );
 
-  const remove = useAction((key: ApiKey) => mcpService.deleteKey(key.id), {
+  const remove = useAction((key: ApiKey) => mcpAccountApi.deleteKey({ params: { id: key.id } }), {
     confirm: (key) => ({
       title: "Delete API key",
       description: `Clients using “${key.name}” will be signed out of the MCP server at once.`,
@@ -128,65 +133,61 @@ function ApiKeysSection() {
         </Button>
       }
     >
-      {keys.isLoading ? (
-        <SkeletonList rows={1} leading="none" secondaryLine trailing={false} />
-      ) : keys.isError ? (
-        <ErrorState
-          title="Couldn’t load API keys."
-          action={
-            <Button variant="outline" size="sm" onClick={() => keys.refetch()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : (keys.data ?? []).length === 0 ? (
-        <EmptyState
-          size="row"
-          icon={KeyRound}
-          title="No API keys"
-          description="Create one for a client."
-        />
-      ) : (
-        <ul className={settingsRowsClass}>
-          {keys.data!.map((key) => {
-            const expired = key.expiresAt !== null && new Date(key.expiresAt) <= new Date();
-            return (
-              <li
-                key={key.id}
-                className={cn(settingsRowClass, "flex items-center justify-between gap-3")}
-              >
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 truncate text-sm font-medium">
-                    {key.name}
-                    {expired && <Badge variant="destructive">Expired</Badge>}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <code className={monoClass}>{key.prefix}…</code>
-                    <span>Created {formatDisplayDate(key.createdAt)}</span>
-                    <span>
-                      {key.lastUsedAt
-                        ? `Last used ${formatDisplayDate(key.lastUsedAt)}`
-                        : "Never used"}
-                    </span>
-                    {key.expiresAt && !expired && (
-                      <span>Expires {formatDisplayDate(key.expiresAt)}</span>
-                    )}
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void remove.run(key)}
-                  disabled={remove.isPending}
-                  className="text-destructive hover:text-destructive"
+      <QueryView
+        query={keys}
+        loading={<SkeletonList rows={1} leading="none" secondaryLine trailing={false} />}
+        subject="API keys"
+        empty={
+          <EmptyState
+            size="row"
+            icon={KeyRound}
+            title="No API keys"
+            description="Create one for a client."
+          />
+        }
+      >
+        {(apiKeys) => (
+          <ul className={settingsRowsClass}>
+            {apiKeys.map((key) => {
+              const expired = key.expiresAt !== null && new Date(key.expiresAt) <= new Date();
+              return (
+                <li
+                  key={key.id}
+                  className={cn(settingsRowClass, "flex items-center justify-between gap-3")}
                 >
-                  Delete
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 truncate text-sm font-medium">
+                      {key.name}
+                      {expired && <Badge variant="destructive">Expired</Badge>}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <code className={monoClass}>{key.prefix}…</code>
+                      <span>Created {formatDisplayDate(key.createdAt)}</span>
+                      <span>
+                        {key.lastUsedAt
+                          ? `Last used ${formatDisplayDate(key.lastUsedAt)}`
+                          : "Never used"}
+                      </span>
+                      {key.expiresAt && !expired && (
+                        <span>Expires {formatDisplayDate(key.expiresAt)}</span>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void remove.run(key)}
+                    disabled={remove.isPending}
+                    className="text-destructive hover:text-destructive"
+                  >
+                    Delete
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </QueryView>
 
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent>
@@ -244,13 +245,14 @@ function ApiKeysSection() {
 }
 
 function ConnectionsSection() {
-  const connections = useQuery({
+  const connections = usePageQuery({
     queryKey: CONNECTIONS_KEY,
-    queryFn: () => mcpService.listConnections(),
+    queryFn: () => mcpAccountApi.listConnections(),
   });
 
   const disconnect = useAction(
-    (connection: McpConnection) => mcpService.deleteConnection(connection.id),
+    (connection: McpConnection) =>
+      mcpAccountApi.deleteConnection({ params: { id: connection.id } }),
     {
       confirm: (connection) => ({
         title: "Disconnect app",
@@ -267,55 +269,51 @@ function ConnectionsSection() {
 
   return (
     <Section title="Connected apps" description="MCP clients you approved through OAuth.">
-      {connections.isLoading ? (
-        <SkeletonList rows={1} leading="none" secondaryLine trailing={false} />
-      ) : connections.isError ? (
-        <ErrorState
-          title="Couldn’t load connected apps."
-          action={
-            <Button variant="outline" size="sm" onClick={() => connections.refetch()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : (connections.data ?? []).length === 0 ? (
-        <EmptyState
-          size="row"
-          icon={Plug}
-          title="No connected apps"
-          description="Apps you approve when connecting an MCP client appear here."
-        />
-      ) : (
-        <ul className={settingsRowsClass}>
-          {connections.data!.map((connection) => (
-            <li
-              key={connection.id}
-              className={cn(settingsRowClass, "flex items-center justify-between gap-3")}
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{connection.clientName}</p>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <span>Connected {formatDisplayDate(connection.createdAt)}</span>
-                  <span>
-                    {connection.lastUsedAt
-                      ? `Last used ${formatDisplayDate(connection.lastUsedAt)}`
-                      : "Never used"}
-                  </span>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => void disconnect.run(connection)}
-                disabled={disconnect.isPending}
-                className="text-destructive hover:text-destructive"
+      <QueryView
+        query={connections}
+        loading={<SkeletonList rows={1} leading="none" secondaryLine trailing={false} />}
+        subject="connected apps"
+        empty={
+          <EmptyState
+            size="row"
+            icon={Plug}
+            title="No connected apps"
+            description="Apps you approve when connecting an MCP client appear here."
+          />
+        }
+      >
+        {(apps) => (
+          <ul className={settingsRowsClass}>
+            {apps.map((connection) => (
+              <li
+                key={connection.id}
+                className={cn(settingsRowClass, "flex items-center justify-between gap-3")}
               >
-                Disconnect
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{connection.clientName}</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>Connected {formatDisplayDate(connection.createdAt)}</span>
+                    <span>
+                      {connection.lastUsedAt
+                        ? `Last used ${formatDisplayDate(connection.lastUsedAt)}`
+                        : "Never used"}
+                    </span>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void disconnect.run(connection)}
+                  disabled={disconnect.isPending}
+                  className="text-destructive hover:text-destructive"
+                >
+                  Disconnect
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </QueryView>
     </Section>
   );
 }

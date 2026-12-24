@@ -8,8 +8,14 @@ import { reportError } from "@groot/core/errors";
 import { kv, purgeExpiredKv } from "@groot/core/kv";
 import { jobs, jobSchedules, type Job } from "./schema";
 import { createJobLogger, flushJobLogs } from "./logger";
-import { createJobTransitions, deleteJobsWhere, type JobTransitions } from "./transitions";
-import type { JobContext, JobHandler, TickOptions, TickResult } from "./types";
+import {
+  createJobTransitions,
+  deleteJobsWhere,
+  jobNotRegistered,
+  type JobTransitions,
+} from "./transitions";
+import type { JobContext, JobHandler, RegisteredJob, TickOptions, TickResult } from "./types";
+import { parseJobPayload } from "./validation";
 
 const HOUSEKEEPING_INTERVAL_MS = 10 * 60 * 1000;
 const HOUSEKEEPING_RECHECK_MS = 60 * 1000;
@@ -36,21 +42,58 @@ type TickSlot =
 export class JobRunner {
   readonly transitions: JobTransitions = createJobTransitions((job) => this.#nudge(job));
 
-  readonly #handlers = new Map<string, JobHandler>();
+  readonly #defined = new Set<RegisteredJob>();
+  readonly #registered = new Map<string, RegisteredJob>();
   #slot: TickSlot = { status: "idle" };
   #timer: ReturnType<typeof setInterval> | null = null;
 
+  track(job: RegisteredJob): void {
+    this.#defined.add(job);
+  }
+
+  registerJobs(jobs: readonly RegisteredJob[]): void {
+    for (const job of jobs) {
+      const holder = this.#registered.get(job.name);
+      if (holder && holder !== job) throw new Error(`Two jobs are named "${job.name}".`);
+      this.#registered.set(job.name, job);
+    }
+    const missing = this.unregistered();
+    if (missing.length > 0) {
+      throw new Error(
+        `Jobs are defined but not registered: ${missing.join(", ")}. Add each one to the jobs of a feature that the app lists.`,
+      );
+    }
+  }
+
+  unregistered(): string[] {
+    return [...this.#defined]
+      .filter((job) => this.#registered.get(job.name) !== job)
+      .map((job) => job.name);
+  }
+
   register<T, R = unknown>(name: string, handler: JobHandler<T, R>): void {
-    this.#handlers.set(name, handler as JobHandler);
+    this.#registered.set(name, { name, handler });
     logger.debug({ jobName: name }, "Job handler registered");
   }
 
   handler(name: string): JobHandler | undefined {
-    return this.#handlers.get(name);
+    return this.#registered.get(name)?.handler as JobHandler | undefined;
   }
 
   handlerNames(): string[] {
-    return [...this.#handlers.keys()];
+    return [...this.#registered.keys()];
+  }
+
+  assertHandles(name: string): void {
+    if (this.#registered.size > 0 && !this.#registered.has(name)) {
+      throw jobNotRegistered(name, this.handlerNames());
+    }
+  }
+
+  async assertAccepts(name: string, data: unknown): Promise<void> {
+    const job = this.#registered.get(name);
+    if (!job) throw jobNotRegistered(name, this.handlerNames());
+    if (job.schema) await parseJobPayload(name, job.schema, data);
   }
 
   runTick(options: TickOptions = {}): Promise<TickResult> {
@@ -82,9 +125,9 @@ export class JobRunner {
       logger.warn("Job workers already running");
       return;
     }
-    if (this.#handlers.size === 0) {
+    if (this.#registered.size === 0) {
       logger.error(
-        "No job handlers registered — workers NOT started. Register handlers with registerJobHandler() before startWorkers().",
+        "No jobs registered — workers NOT started. Call registerJobs() (startWebApp() does) before startWorkers().",
       );
       return;
     }
@@ -94,7 +137,7 @@ export class JobRunner {
     if (typeof this.#timer === "object" && "unref" in this.#timer) this.#timer.unref();
 
     await this.runTick();
-    logger.info({ workerCount: this.#handlers.size, intervalMs }, "Job workers started");
+    logger.info({ workerCount: this.#registered.size, intervalMs }, "Job workers started");
   }
 
   async stop(): Promise<void> {
@@ -107,7 +150,8 @@ export class JobRunner {
   reset(): void {
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = null;
-    this.#handlers.clear();
+    this.#defined.clear();
+    this.#registered.clear();
     this.#dropRerun();
     nextHousekeepingCheck = 0;
   }
@@ -117,7 +161,7 @@ export class JobRunner {
   }
 
   #nudge(job: Job): void {
-    if (!config.jobs.enabled || !config.jobs.runInline || !this.#handlers.has(job.name)) return;
+    if (!config.jobs.enabled || !config.jobs.runInline || !this.#registered.has(job.name)) return;
     waitUntil(this.runTick(INLINE_TICK).then(() => this.idle()));
   }
 
@@ -190,7 +234,7 @@ export class JobRunner {
   }
 
   async #run(job: Job): Promise<"completed" | "retried" | "failed"> {
-    const handler = this.#handlers.get(job.name);
+    const handler = this.handler(job.name);
     if (!handler) {
       const next = await this.transitions.apply(job, {
         type: "fail",
@@ -203,10 +247,21 @@ export class JobRunner {
     const startTime = Date.now();
     const attempt = job.retryCount + 1;
     jobLogger.info({ data: job.data, attempt }, `Starting job ${job.name}`);
+    let data = job.data;
+    const schema = this.#registered.get(job.name)?.schema;
+    if (schema) {
+      try {
+        data = await parseJobPayload(job.name, schema, job.data);
+      } catch (error) {
+        await this.transitions.apply(job, { type: "reject", error });
+        return "failed";
+      }
+    }
+
     const context: JobContext = {
       id: job.id,
       name: job.name,
-      data: job.data,
+      data,
       attempt,
       logger: jobLogger,
     };

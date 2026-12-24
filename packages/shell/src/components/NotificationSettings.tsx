@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
@@ -11,7 +11,7 @@ import { StatusBadge } from "@groot/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@groot/ui/table";
 import { Text } from "@groot/ui/typography";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
-import { useToastMutation } from "@groot/shell/hooks/useToastMutation";
+import { toastError, useAction } from "@groot/shell/lib/feedback";
 import {
   notificationsService,
   type ChannelState,
@@ -60,17 +60,19 @@ function PushoverDetails({ setup }: { setup?: ReactNode }) {
       queryClient.invalidateQueries({ queryKey: LOG_KEY }),
     ]);
   };
-  const test = useToastMutation(() => notificationsService.test(), {
+  const test = useAction(() => notificationsService.test(), {
     success: (result) =>
       result.ok
         ? { title: "Test notification sent", description: `Pushover request ${result.providerId}` }
         : { title: "Test notification failed", description: result.detail ?? result.reason },
-    error: "Could not send a test notification",
+    errorTitle: "Test failed",
+    fallback: "Could not send a test notification",
     onSuccess: refresh,
   });
-  const validate = useToastMutation(() => notificationsService.validate(), {
+  const validate = useAction(() => notificationsService.validate(), {
     success: "Checked with Pushover",
-    error: "Could not check the credentials",
+    errorTitle: "Check failed",
+    fallback: "Could not check the credentials",
     onSuccess: refresh,
   });
 
@@ -95,7 +97,7 @@ function PushoverDetails({ setup }: { setup?: ReactNode }) {
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => test.mutate(undefined)}
+              onClick={() => void test.run()}
               disabled={test.isPending}
             >
               Send test
@@ -105,7 +107,7 @@ function PushoverDetails({ setup }: { setup?: ReactNode }) {
               size="icon-sm"
               variant="ghost"
               aria-label="Re-check Pushover"
-              onClick={() => validate.mutate(undefined)}
+              onClick={() => void validate.run()}
               disabled={validate.isPending}
             >
               <RefreshCw />
@@ -151,15 +153,18 @@ function Delivery({
 }) {
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: SETTINGS_KEY, queryFn: notificationsService.settings });
-  const choose = useToastMutation(
-    (deliverTo: string) => notificationsService.saveSettings({ ...data!.settings, deliverTo }),
-    {
-      error: "Could not change where notifications go",
-      onSuccess: (saved) => {
-        queryClient.setQueryData(SETTINGS_KEY, saved);
-      },
+  const choose = useMutation({
+    mutationFn: (deliverTo: string) =>
+      notificationsService.saveSettings({ ...data!.settings, deliverTo }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(SETTINGS_KEY, saved);
     },
-  );
+    onError: (error) =>
+      toastError(error, {
+        title: "Save failed",
+        fallback: "Could not change where notifications go",
+      }),
+  });
   const options: NotificationDestination[] = [
     ...destinations,
     { id: "pushover", label: "Pushover", details: <PushoverDetails setup={pushoverSetup} /> },
@@ -294,24 +299,27 @@ function Preferences() {
     setDraft(data.settings);
   }
   const sent = useRef<Settings | null>(null);
-  const store = useToastMutation(
-    (value: Settings) =>
+  const store = useMutation({
+    mutationFn: (value: Settings) =>
       notificationsService.saveSettings({ ...value, deliverTo: data!.settings.deliverTo }),
-    {
-      error: "Could not save notification settings",
-      onSuccess: (saved) => {
-        sent.current = saved.settings;
-        const cached = queryClient.setQueryData<typeof saved>(SETTINGS_KEY, saved);
-        setSyncedFrom(cached?.settings);
-      },
+    onSuccess: (saved) => {
+      sent.current = saved.settings;
+      const cached = queryClient.setQueryData<typeof saved>(SETTINGS_KEY, saved);
+      setSyncedFrom(cached?.settings);
     },
-  );
-  const save = useToastMutation(
+    onError: (error) =>
+      toastError(error, {
+        title: "Save failed",
+        fallback: "Could not save notification settings",
+      }),
+  });
+  const save = useAction(
     (value: Settings) =>
       notificationsService.saveSettings({ ...value, deliverTo: data!.settings.deliverTo }),
     {
       success: "Notification settings saved",
-      error: "Could not save notification settings",
+      errorTitle: "Save failed",
+      fallback: "Could not save notification settings",
       onSuccess: (saved) => {
         sent.current = saved.settings;
         queryClient.setQueryData(SETTINGS_KEY, saved);
@@ -480,7 +488,7 @@ function Preferences() {
           )}
         </section>
         <div className="flex justify-end">
-          <Button type="button" onClick={() => save.mutate(draft)} disabled={save.isPending}>
+          <Button type="button" onClick={() => void save.run(draft)} disabled={save.isPending}>
             Save
           </Button>
         </div>

@@ -1,9 +1,10 @@
-import { mkdtemp, mkdir, writeFile, access } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { randomBytes } from "node:crypto";
+import { configPath } from "../../../.groot/lib/config";
 
 const exec = promisify(execFile);
 export const TIMEOUT = 60_000;
@@ -42,6 +43,13 @@ export async function exists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function editConfig(root: string, edit: (config: any) => void): Promise<void> {
+  const config = JSON.parse(await readFile(configPath(root), "utf-8"));
+  edit(config);
+  await writeFile(configPath(root), JSON.stringify(config));
+  await commitAll(root, "edit the sync config");
 }
 
 export const CORE_FILE = "packages/core/src/util.ts";

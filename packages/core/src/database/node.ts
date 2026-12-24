@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
+import { is } from "drizzle-orm";
+import { BetterSQLite3Database, drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { db as sharedDb } from "./index";
 
 export function resolveSqlitePath(url: string): string {
   if (url === ":memory:" || url === "file::memory:") return ":memory:";
@@ -34,3 +36,10 @@ export function createSqliteDb(url: string, options: CreateSqliteDbOptions = {})
 }
 
 export type SqliteDb = ReturnType<typeof createSqliteDb>;
+
+export function nodeDb(): SqliteDb {
+  if (!is(sharedDb, BetterSQLite3Database)) {
+    throw new Error("nodeDb() needs bootstrap() to have opened a better-sqlite3 database.");
+  }
+  return sharedDb as SqliteDb;
+}

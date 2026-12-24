@@ -1,10 +1,32 @@
-import { describe, expect, it } from "vite-plus/test";
-import { api, createTestApp } from "../helpers";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { createUser, setupFirstUser } from "@groot/core/auth/auth.service";
+import { db, users } from "@groot/core/database";
+import { api } from "./client";
+import { createTestApp } from "./kit-app";
 
 const app = createTestApp();
 const payload = { email: "owner@example.com", password: "long-enough-pw", name: "Owner" };
 
+beforeEach(async () => {
+  await db.delete(users);
+});
+
 describe("first-run setup", () => {
+  it("inserts one account when several setups race", async () => {
+    const emails = [payload.email, payload.email, "intruder@example.com"];
+    const results = await Promise.allSettled(
+      emails.map((email) => setupFirstUser({ ...payload, email })),
+    );
+    expect(results.filter((r) => r.status === "rejected")).toMatchObject([
+      { reason: { statusCode: 403 } },
+      { reason: { statusCode: 403 } },
+    ]);
+
+    const [winner] = await db.select().from(users);
+    const next = await createUser({ ...payload, email: "next@example.com" });
+    expect(next.id).toBe(winner!.id + 1);
+  });
+
   it("creates the first user, signs it in, then closes", async () => {
     const before = await api<{ needsSetup: boolean }>(app, "/api/v1/auth/setup");
     expect(before.body.data).toEqual({ needsSetup: true });
@@ -30,9 +52,6 @@ describe("first-run setup", () => {
     expect(me.body.data?.email).toBe(payload.email);
 
     expect(me.body.data?.isAdmin).toBe(true);
-    expect((await api(app, "/api/v1/jobs/stats", { token: created.body.data!.token })).status).toBe(
-      200,
-    );
 
     const after = await api<{ needsSetup: boolean }>(app, "/api/v1/auth/setup");
     expect(after.body.data).toEqual({ needsSetup: false });

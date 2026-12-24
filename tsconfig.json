@@ -45,6 +45,8 @@
   },
   "include": [
     "apps/web/src/server/**/*",
+    "scripts/**/*",
+    ".groot/**/*",
     "apps/web/src/core-plugins/*/plugin.ts",
     "apps/web/src/core-plugins/*/server/**/*",
     "packages/core/src/**/*",
@@ -61,8 +63,7 @@
     "tests/server/**/*",
     "tests/test-clock.ts",
     "tests/sequencer.ts",
-    "tests/isolated-suites.ts",
-    "scripts/**/*.ts"
+    "tests/isolated-suites.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

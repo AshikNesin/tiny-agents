@@ -1,39 +1,20 @@
-import { apiClient } from "@groot/shell/lib/api";
-import { describeWebAuthnError } from "@groot/shell/lib/feedback";
 import { startRegistration } from "@simplewebauthn/browser";
-import type {
-  PublicKeyCredentialCreationOptionsJSON,
-  RegistrationResponseJSON,
-} from "@simplewebauthn/browser";
-import type { PasskeySummary } from "@groot/core/passkey/passkey.schema";
+import { passkeyContract, type PasskeySummary } from "@groot/core/passkey/passkey.schema";
+import { contractClient } from "@groot/shell/lib/contract-client";
+import { describeWebAuthnError } from "@groot/shell/lib/feedback";
 
 type Passkey = PasskeySummary;
+
+const passkeyApi = contractClient(passkeyContract);
 
 class PasskeyService {
   async registerPasskey(credentialName?: string): Promise<Passkey> {
     try {
-      const options = await apiClient.post<PublicKeyCredentialCreationOptionsJSON>(
-        "/passkey/register/options",
-      );
+      const optionsJSON = await passkeyApi.registerOptions();
 
-      if (!options) {
-        throw new Error("Failed to get registration options");
-      }
+      const response = await startRegistration({ optionsJSON });
 
-      const registrationResponse: RegistrationResponseJSON = await startRegistration({
-        optionsJSON: options,
-      });
-
-      const passkey = await apiClient.post<Passkey>("/passkey/register/verify", {
-        response: registrationResponse,
-        credentialName,
-      });
-
-      if (!passkey) {
-        throw new Error("Failed to verify registration");
-      }
-
-      return passkey;
+      return await passkeyApi.registerVerify({ body: { response, credentialName } });
     } catch (error: unknown) {
       const message = describeWebAuthnError(error);
       if (message) throw new Error(message, { cause: error });
@@ -42,24 +23,15 @@ class PasskeyService {
   }
 
   async listPasskeys(): Promise<Passkey[]> {
-    const passkeys = await apiClient.get<Passkey[]>("/passkey/list");
-    return passkeys || [];
+    return passkeyApi.list();
   }
 
   async deletePasskey(passkeyId: number): Promise<void> {
-    await apiClient.delete(`/passkey/${passkeyId}`);
+    await passkeyApi.remove({ params: { id: passkeyId } });
   }
 
   async updatePasskeyName(passkeyId: number, credentialName: string): Promise<Passkey> {
-    const passkey = await apiClient.patch<Passkey>(`/passkey/${passkeyId}`, {
-      credentialName,
-    });
-
-    if (!passkey) {
-      throw new Error("Failed to update passkey name");
-    }
-
-    return passkey;
+    return passkeyApi.rename({ params: { id: passkeyId }, body: { credentialName } });
   }
 }
 

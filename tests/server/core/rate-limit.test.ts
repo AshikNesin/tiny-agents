@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { Hono } from "hono";
 import { createApp, type CreateAppOptions } from "@groot/core/app";
+import { setConfig } from "@groot/core/config";
 import { rateLimit } from "@groot/core/middlewares/rate-limit.middleware";
 import { ok } from "@groot/core/utils/api-response.utils";
 import { peerClientAddress } from "@groot/core/utils/client-ip";
 import type { AppEnv } from "@groot/core/types";
-import * as authService from "@groot/core/auth/auth.service";
-import { createTestApp, setAppConfig } from "../helpers";
 
 const fromTestPeer = peerClientAddress((c) => c.req.header("x-test-peer"));
 
@@ -38,7 +37,7 @@ function fromPeer(app: TestApp, peer: string, forwardedFor?: string) {
 }
 
 afterEach(() => {
-  setAppConfig();
+  setConfig();
 });
 
 describe("rateLimit middleware", () => {
@@ -74,7 +73,7 @@ describe("rateLimit middleware", () => {
   });
 
   it("ignores X-Forwarded-For even from loopback when no proxy is trusted", async () => {
-    setAppConfig({ trustedProxies: [] });
+    setConfig({ trustedProxies: [] });
     const app = buildApp();
     expect((await fromPeer(app, "127.0.0.1", "198.51.100.1")).status).toBe(200);
     expect((await fromPeer(app, "127.0.0.1", "198.51.100.2")).status).toBe(200);
@@ -82,7 +81,7 @@ describe("rateLimit middleware", () => {
   });
 
   it("ignores X-Forwarded-For from a peer outside an explicit proxy list", async () => {
-    setAppConfig({ trustedProxies: ["192.0.2.10"] });
+    setConfig({ trustedProxies: ["192.0.2.10"] });
     const app = buildApp();
     expect((await fromPeer(app, "10.0.0.2", "198.51.100.1")).status).toBe(200);
     expect((await fromPeer(app, "10.0.0.2", "198.51.100.2")).status).toBe(200);
@@ -132,7 +131,7 @@ describe("rateLimit middleware", () => {
   });
 
   it("trusts a proxy inside an IPv6 range in an explicit proxy list", async () => {
-    setAppConfig({ trustedProxies: ["2001:db8:ffff::/48"] });
+    setConfig({ trustedProxies: ["2001:db8:ffff::/48"] });
     const app = buildApp();
     for (let i = 0; i < 2; i++) {
       expect((await fromPeer(app, "2001:db8:ffff:1::5", "198.51.100.1")).status).toBe(200);
@@ -145,13 +144,13 @@ describe("rateLimit middleware", () => {
   });
 
   it("reads an IPv4-mapped range's prefix in IPv6 terms and never trusts one with host bits set", async () => {
-    setAppConfig({ trustedProxies: ["::ffff:10.0.0.0/104"] });
+    setConfig({ trustedProxies: ["::ffff:10.0.0.0/104"] });
     const app = buildApp();
     for (let i = 0; i < 2; i++) {
       expect((await fromPeer(app, "10.9.9.9", "198.51.100.1")).status).toBe(200);
     }
     expect((await fromPeer(app, "10.9.9.9", "198.51.100.2")).status).toBe(200);
-    setAppConfig({ trustedProxies: ["::ffff:10.0.0.0/8", "fd00::1/0"] });
+    setConfig({ trustedProxies: ["::ffff:10.0.0.0/8", "fd00::1/0"] });
     expect((await fromPeer(app, "203.0.113.9", "6.6.6.1")).status).toBe(200);
     expect((await fromPeer(app, "203.0.113.9", "6.6.6.2")).status).toBe(200);
     expect((await fromPeer(app, "203.0.113.9", "6.6.6.3")).status).toBe(429);
@@ -190,29 +189,5 @@ describe("rateLimit middleware", () => {
     expect((await viaEdge("192.0.2.1")).status).toBe(200);
     expect((await viaEdge("192.0.2.1")).status).toBe(429);
     expect((await viaEdge("192.0.2.2")).status).toBe(200);
-  });
-});
-
-describe("sign-in rate limit", () => {
-  it("limits a client that rotates addresses inside one IPv6 /64", async () => {
-    const app = createTestApp({ clientAddress: fromTestPeer });
-    await authService.createUser({
-      email: "owner@example.com",
-      password: "correct horse battery staple",
-      name: "Owner",
-    });
-    const statuses: number[] = [];
-    for (let i = 1; i <= 25; i++) {
-      const response = await app.request("/api/v1/auth/login", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-test-peer": `2001:db8:5:6::${i.toString(16)}`,
-        },
-        body: JSON.stringify({ email: "nobody@example.com", password: "wrong-password" }),
-      });
-      statuses.push(response.status);
-    }
-    expect(statuses).toEqual([...Array<number>(20).fill(401), ...Array<number>(5).fill(429)]);
   });
 });

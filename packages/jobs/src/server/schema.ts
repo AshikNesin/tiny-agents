@@ -1,13 +1,32 @@
-import { sqliteTable, integer, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  customType,
+  sqliteTable,
+  integer,
+  text,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import type { JobState } from "../lifecycle";
+
+const jsonText = customType<{ data: unknown; driverData: string }>({
+  dataType: () => "text",
+  toDriver: (value) => JSON.stringify(value),
+  fromDriver: (stored) => {
+    try {
+      return JSON.parse(stored);
+    } catch {
+      return stored;
+    }
+  },
+});
 
 export const jobs = sqliteTable(
   "jobs",
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
-    data: text("data", { mode: "json" }).$type<unknown>(),
+    data: jsonText("data"),
     state: text("state").$type<JobState>().notNull().default("created"),
     priority: integer("priority").notNull().default(0),
     retryLimit: integer("retry_limit").notNull().default(0),
@@ -19,7 +38,7 @@ export const jobs = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),
-    output: text("output", { mode: "json" }).$type<unknown>(),
+    output: jsonText("output"),
     error: text("error"),
     singletonKey: text("singleton_key"),
   },
@@ -38,7 +57,7 @@ export const jobs = sqliteTable(
 export const jobSchedules = sqliteTable("job_schedules", {
   name: text("name").primaryKey(),
   cron: text("cron").notNull(),
-  data: text("data", { mode: "json" }).$type<unknown>(),
+  data: jsonText("data"),
   timezone: text("timezone"),
   lastRunAt: integer("last_run_at", { mode: "timestamp_ms" }),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
@@ -58,7 +77,7 @@ export const jobLogs = sqliteTable(
     jobName: text("job_name"),
     level: text("level").notNull(),
     message: text("message").notNull(),
-    data: text("data", { mode: "json" }).$type<unknown>(),
+    data: jsonText("data"),
     timestamp: integer("timestamp", { mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),

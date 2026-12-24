@@ -5,7 +5,7 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const WORKFLOWS_DIR = ".github/workflows";
-const USES = new RegExp(String.raw`^\s*-?\s*uses:\s*([\w.-]+/[\w.-]+)@([^\s#]+)\s*(#.*)?$`);
+const USES = new RegExp(String.raw`^\s*-?\s*uses:\s*([\w.-]+(?:/[\w.-]+)+)@([^\s#]+)\s*(#.*)?$`);
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
 const FIX =
   "pin it to the full commit SHA the tag points at, with the version in a comment (`@<sha> # v5.1.0`).";

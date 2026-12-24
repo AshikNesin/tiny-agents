@@ -5,7 +5,9 @@ import { utf8Encode } from "@groot/core/utils/encoding.utils";
 import type { SessionUser, SignInResponse } from "@groot/core/auth/auth.schema";
 import * as authService from "@groot/core/auth/auth.service";
 import * as passkeyService from "@groot/core/passkey/passkey.service";
-import { api, createTestApp, type JsonResponse } from "../helpers";
+import { issueSession } from "@groot/core/session/token";
+import { api, type JsonResponse } from "./client";
+import { createTestApp } from "./kit-app";
 import { createSoftPasskey } from "../fixtures/passkey";
 import { useFreshTestDatabase } from "../fixtures/test-db";
 
@@ -64,25 +66,6 @@ describe("sign-in paths", () => {
     });
     expect(verified.status).toBe(200);
     expect(await expectSignedIn(verified, user)).toBe(setupCookie);
-  });
-
-  it("the deprecated service-level sign-ins return the same body", async () => {
-    const created = await authService.createUser({ ...owner, email: "legacy@example.com" });
-    const user: SessionUser = {
-      id: created.id,
-      email: "legacy@example.com",
-      name: "Owner",
-      isAdmin: false,
-    };
-    const viaPassword = await authService.login({ email: user.email, password: owner.password });
-    expect(viaPassword).toStrictEqual({ token: expect.any(String), user });
-
-    const passkey = await createSoftPasskey(user.id);
-    const { challenge } = await passkeyService.generateAuthenticationOptions();
-    const viaPasskey = await passkeyService.verifyAuthentication({
-      response: passkey.assert(challenge),
-    });
-    expect(viaPasskey).toStrictEqual({ token: expect.any(String), user });
   });
 });
 
@@ -180,14 +163,21 @@ describe("logout", () => {
     await api(app, "/api/v1/auth/logout", { method: "POST", token });
     expect((await api(app, "/api/v1/auth/me", { token })).status).toBe(401);
 
-    const viaPassword = await authService.login(credentials);
-    const viaPasskey = await passkeyService.verifyAuthentication({
-      response: (
-        await createSoftPasskey((await authService.findUserByEmail(credentials.email))!.id)
-      ).assert((await passkeyService.generateAuthenticationOptions()).challenge),
+    const viaPassword = await authService.authenticate(credentials);
+    const passkey = await createSoftPasskey(viaPassword.id);
+    const { challenge } = await passkeyService.generateAuthenticationOptions();
+    const viaPasskey = await passkeyService.authenticatePasskey({
+      response: passkey.assert(challenge),
     });
-    for (const minted of [viaPassword, viaPasskey]) {
-      expect(minted.user.email).toBe(credentials.email);
+    const user: SessionUser = {
+      id: viaPassword.id,
+      email: credentials.email,
+      name: null,
+      isAdmin: false,
+    };
+    for (const account of [viaPassword, viaPasskey]) {
+      const minted = await issueSession(account);
+      expect(minted).toStrictEqual({ token: expect.any(String), user });
       expect(
         (await api(app, "/api/v1/auth/me", { token: minted.token })).status,
         "a token minted after logout",

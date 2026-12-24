@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
 import { parseAsString, useQueryState } from "nuqs";
-import { toast } from "sonner";
 import { Download, Edit3, Eye, Trash2, type LucideIcon } from "lucide-react";
 import { useAction } from "@groot/shell/lib/feedback";
+import type { PageQuery } from "@groot/shell/lib/query-view";
 import {
   downloadFile,
   downloadFolder,
+  nothingUploaded,
   storageApi,
   storageKeys,
+  toastFailedUploads,
   useStorageFiles,
   viewFile,
   type StorageFile,
@@ -35,6 +37,7 @@ export interface StorageSelection {
   toggle: (key: string) => void;
   selectAll: () => void;
   clear: () => void;
+  remove: () => Promise<void>;
   fileCount: number;
 }
 
@@ -48,19 +51,16 @@ export interface StorageBrowserActions {
   rename: (file: StorageFile, newName: string) => Promise<void>;
   removeFile: (file: StorageFile) => Promise<void>;
   removeFolder: (folder: StorageFile) => Promise<void>;
-  removeSelection: () => Promise<void>;
   view: (file: StorageFile) => Promise<void>;
   download: (file: StorageFile) => Promise<void>;
   downloadFolder: (folderKey: string) => void;
 }
 
 export interface StorageBrowser {
-  files: StorageFile[];
-  isLoading: boolean;
-  loadError: string | null;
+  listing: PageQuery<StorageFile[]>;
   path: string;
   crumbs: StorageCrumb[];
-  selection: StorageSelection;
+  selectionIn: (files: StorageFile[]) => StorageSelection;
   dialog: StorageDialog | null;
   actions: StorageBrowserActions;
   fileActions: (file: StorageFile) => FileAction[];
@@ -82,12 +82,9 @@ function folderOf(key: string): string {
   return key.slice(0, key.lastIndexOf("/") + 1);
 }
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-
 export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): StorageBrowser {
   const [path, setPath] = useQueryState("path", parseAsString.withDefault(""));
   const listing = useStorageFiles(path);
-  const files = useMemo(() => listing.data ?? [], [listing.data]);
   const crumbs = useMemo(() => crumbsOf(path), [path]);
   const [dialog, setDialog] = useState<StorageDialog | null>(null);
   const [picked, setPicked] = useState<{ folder: string; keys: ReadonlySet<string> }>({
@@ -97,8 +94,6 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
 
   if (picked.folder !== path) setPicked({ folder: path, keys: new Set() });
 
-  const fileKeys = files.flatMap((file) => (file.isDirectory ? [] : [file.key]));
-  const keys = picked.folder === path ? fileKeys.filter((key) => picked.keys.has(key)) : [];
   const pick = (next: Iterable<string>) => setPicked({ folder: path, keys: new Set(next) });
   const forget = (gone: string[]) => {
     const goneKeys = new Set(gone);
@@ -107,25 +102,11 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       keys: new Set([...prev.keys].filter((key) => !goneKeys.has(key))),
     }));
   };
-  const keySet = new Set(keys);
-
-  const selection: StorageSelection = {
-    keys,
-    has: (key) => keySet.has(key),
-    toggle: (key) => pick(keySet.has(key) ? keys.filter((k) => k !== key) : [...keys, key]),
-    selectAll: () => pick(fileKeys),
-    clear: () => pick([]),
-    fileCount: fileKeys.length,
-  };
 
   const upload = useAction(
     async (list: File[]) => {
       const result = await storageApi.upload(list, path);
-      if (result.uploadedFiles.length === 0) {
-        throw new Error(
-          list.length === 1 ? "Unable to upload file" : `None of the ${list.length} files uploaded`,
-        );
-      }
+      if (result.uploadedFiles.length === 0) throw new Error(nothingUploaded(list.length));
       return result;
     },
     {
@@ -136,12 +117,7 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       errorTitle: "Upload failed",
       fallback: (list) => (list.length === 1 ? "Unable to upload file" : "Unable to upload files"),
       invalidate: INVALIDATE,
-      onSuccess: (result) => {
-        if (result.failedFiles.length === 0) return;
-        toast.error(`${plural(result.failedFiles.length, "file")} failed`, {
-          description: result.failedFiles.map((f) => `${f.filePath}: ${f.error}`).join("\n"),
-        });
-      },
+      onSuccess: toastFailedUploads,
     },
   );
 
@@ -196,8 +172,7 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
     }),
     success: (_data, targets) => ({
       title: "Deleted",
-      description:
-        targets.length === 1 ? "File removed" : `${plural(targets.length, "file")} removed`,
+      description: targets.length === 1 ? "File removed" : `${targets.length} files removed`,
     }),
     errorTitle: "Delete failed",
     fallback: (targets) =>
@@ -205,6 +180,23 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
     invalidate: INVALIDATE,
     onSuccess: (_data, targets) => forget(targets),
   });
+
+  const selectionIn = (files: StorageFile[]): StorageSelection => {
+    const fileKeys = files.flatMap((file) => (file.isDirectory ? [] : [file.key]));
+    const keys = picked.folder === path ? fileKeys.filter((key) => picked.keys.has(key)) : [];
+    const keySet = new Set(keys);
+    return {
+      keys,
+      has: (key) => keySet.has(key),
+      toggle: (key) => pick(keySet.has(key) ? keys.filter((k) => k !== key) : [...keys, key]),
+      selectAll: () => pick(fileKeys),
+      clear: () => pick([]),
+      remove: async () => {
+        if (keys.length > 0) await removeFiles.run(keys);
+      },
+      fileCount: fileKeys.length,
+    };
+  };
 
   const removeFolder = useAction((folderKey: string) => storageApi.deleteFolder(folderKey), {
     confirm: (folderKey) => ({
@@ -248,9 +240,6 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
     rename: async (file, newName) => void (await rename.run({ file, newName })),
     removeFile: async (file) => void (await removeFiles.run([file.key])),
     removeFolder: async (folder) => void (await removeFolder.run(folder.key)),
-    removeSelection: async () => {
-      if (keys.length > 0) await removeFiles.run(keys);
-    },
     view: async (file) => {
       if (onView) onView(file);
       else await view.run(file);
@@ -311,17 +300,10 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
         ];
 
   return {
-    files,
-    isLoading: listing.isLoading,
-    loadError:
-      listing.isError && !listing.data
-        ? listing.error instanceof Error
-          ? listing.error.message
-          : "The files could not be listed."
-        : null,
+    listing,
     path,
     crumbs,
-    selection,
+    selectionIn,
     dialog,
     actions,
     fileActions,

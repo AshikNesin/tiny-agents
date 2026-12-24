@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -6,7 +6,12 @@ import { MemoryRouter } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui/provider";
 import { createShellQueryClient, ShellQueryProvider } from "@groot/shell/lib/query-client";
 import { Storage } from "@groot/shell/pages/storage/Storage";
-import type { StorageFile as FileInfo } from "@groot/shell/pages/storage/hooks/useStorage";
+import {
+  storageKeys,
+  useDeleteFiles,
+  useStorageFiles,
+  type StorageFile as FileInfo,
+} from "@groot/shell/pages/storage/hooks/useStorage";
 import { FIXED_NOW } from "../../test-clock";
 
 let objects: Map<string, string>;
@@ -175,7 +180,7 @@ describe("Storage browser", () => {
     const user = userEvent.setup();
     renderStorage();
 
-    expect(await screen.findByText("Couldn't load files")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t load files")).toBeInTheDocument();
     expect(screen.getByText("Storage is down")).toBeInTheDocument();
     expect(screen.queryByText("No files found")).not.toBeInTheDocument();
 
@@ -342,6 +347,30 @@ describe("Storage browser", () => {
       createObjectURL.mockRestore();
     }
   });
+});
+
+it("settles a storage write only once the listing shows it", async () => {
+  const client = createShellQueryClient({ queries: { retry: false } });
+  const { result } = renderHook(
+    () => {
+      useStorageFiles("a/");
+      return { deleteFiles: useDeleteFiles() };
+    },
+    {
+      wrapper: ({ children }) => (
+        <ShellQueryProvider client={client}>{children}</ShellQueryProvider>
+      ),
+    },
+  );
+  await waitFor(() => expect(client.getQueryData(storageKeys.files("a/"))).toHaveLength(3));
+
+  let listed: FileInfo[] | undefined;
+  await act(async () => {
+    await result.current.deleteFiles.mutateAsync(["a/one.txt"]);
+    listed = client.getQueryData(storageKeys.files("a/"));
+  });
+
+  expect(listed?.map((file) => file.name)).toEqual(["three.txt", "two.txt"]);
 });
 
 describe("Storage folder download", () => {

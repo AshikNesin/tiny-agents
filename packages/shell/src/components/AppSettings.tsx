@@ -7,9 +7,10 @@ import { useConfirm } from "@groot/ui/primitives";
 import { Plus, Search, FileJson } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
-import { useAppSettingsData } from "@groot/shell/hooks/useAppSettingsData";
+import { type AppSetting, useAppSettingsData } from "@groot/shell/hooks/useAppSettingsData";
 import { useSettingDraft } from "@groot/shell/hooks/useSettingDraft";
 import { useAction } from "@groot/shell/lib/feedback";
+import { QueryView } from "@groot/shell/lib/query-view";
 import { cn } from "@groot/ui/lib/utils";
 
 const settingKeySchema = z.object({
@@ -40,17 +41,37 @@ function AppSettingsSkeleton() {
 
 export function AppSettings() {
   const data = useAppSettingsData();
+  const editor = (settings: AppSetting[]) => <SettingsEditor data={data} settings={settings} />;
+  return (
+    <QueryView
+      query={data.settings}
+      loading={<AppSettingsSkeleton />}
+      subject="settings"
+      empty={editor([])}
+    >
+      {editor}
+    </QueryView>
+  );
+}
+
+function SettingsEditor({
+  data,
+  settings,
+}: {
+  data: ReturnType<typeof useAppSettingsData>;
+  settings: AppSetting[];
+}) {
   const confirm = useConfirm();
 
   const [userSelectedKey, setUserSelectedKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showNewSettingForm, setShowNewSettingForm] = useState(false);
 
-  const selectedKey = userSelectedKey ?? data.settings[0]?.key ?? null;
-  const selected = selectedKey ? data.get(selectedKey) : null;
+  const selectedKey = userSelectedKey ?? settings[0]?.key ?? null;
+  const selected = settings.find((setting) => setting.key === selectedKey) ?? null;
   const draft = useSettingDraft(selected);
 
-  const filteredSettings = data.settings.filter((setting) =>
+  const filteredSettings = settings.filter((setting) =>
     setting.key.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
@@ -104,10 +125,6 @@ export function AppSettings() {
     if (await leaveDraft()) await create.run(key);
   };
 
-  if (data.isLoading) {
-    return <AppSettingsSkeleton />;
-  }
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-end gap-1.5">
@@ -157,7 +174,7 @@ export function AppSettings() {
               className="pl-8"
             />
           </div>
-          {data.settings.length === 0 ? (
+          {settings.length === 0 ? (
             <p className="py-6 text-sm text-muted-foreground">No settings yet.</p>
           ) : filteredSettings.length === 0 ? (
             <p className="py-6 text-sm text-muted-foreground">No matches.</p>

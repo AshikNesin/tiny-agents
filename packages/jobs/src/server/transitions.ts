@@ -21,6 +21,7 @@ export interface JobOperatorEvent {
 export type JobTickEvent =
   | { type: "succeed"; output?: unknown }
   | { type: "fail"; error: unknown; durationMs?: number }
+  | { type: "reject"; error: unknown }
   | { type: "timeout" };
 
 export interface JobTransitions {
@@ -43,6 +44,14 @@ export function assertJobName(name: string): void {
 
 export function jobNotFound(jobId: string) {
   return Boom.notFound(`Job not found: ${jobId}`, null, "JOB_NOT_FOUND");
+}
+
+export function jobNotRegistered(name: string, registered: readonly string[]) {
+  return Boom.badRequest(
+    `No job is registered as "${name}". Registered jobs: ${registered.join(", ") || "none"}`,
+    null,
+    "JOB_NOT_REGISTERED",
+  );
 }
 
 export function jobActionNotAllowed(action: JobAction, state: JobState) {
@@ -81,6 +90,10 @@ export function afterFailedAttempt(
       error,
     };
   }
+  return toFailed(error, now);
+}
+
+function toFailed(error: string, now: Date): Partial<NewJob> {
   return { state: "failed", completedAt: now, error };
 }
 
@@ -112,7 +125,12 @@ function sameAttempt(job: Job) {
 }
 
 function isTickEvent(event: JobOperatorEvent | JobTickEvent): event is JobTickEvent {
-  return event.type === "succeed" || event.type === "fail" || event.type === "timeout";
+  return (
+    event.type === "succeed" ||
+    event.type === "fail" ||
+    event.type === "reject" ||
+    event.type === "timeout"
+  );
 }
 
 export function createJobTransitions(onDue: (job: Job) => void): JobTransitions {
@@ -125,28 +143,8 @@ export function createJobTransitions(onDue: (job: Job) => void): JobTransitions 
     assertJobName(spec.name);
     const defaults = defaultJobOptions();
 
-    const holder = async () => {
-      if (!spec.singletonKey) return undefined;
-      const [existing] = await db
-        .select()
-        .from(jobs)
-        .where(
-          and(
-            eq(jobs.name, spec.name),
-            eq(jobs.singletonKey, spec.singletonKey),
-            inArray(jobs.state, ["created", "active"]),
-          ),
-        )
-        .limit(1);
-      return existing;
-    };
-
-    const existing = await holder();
-    if (existing) return existing;
-
-    let job: Job | undefined;
-    try {
-      [job] = await db
+    for (;;) {
+      const [job] = await db
         .insert(jobs)
         .values({
           id: crypto.randomUUID(),
@@ -163,16 +161,26 @@ export function createJobTransitions(onDue: (job: Job) => void): JobTransitions 
               .toDate(),
           singletonKey: spec.singletonKey ?? null,
         })
+        .onConflictDoNothing()
         .returning();
-    } catch (error) {
-      if (spec.singletonKey && /UNIQUE constraint failed/.test(String(error))) {
-        const winner = await holder();
-        if (winner) return winner;
+      if (job) {
+        logger.info({ jobId: job.id, name: spec.name }, "Job queued");
+        return landed(job);
       }
-      throw error;
+
+      const [holder] = await db
+        .select()
+        .from(jobs)
+        .where(
+          and(
+            eq(jobs.name, spec.name),
+            eq(jobs.singletonKey, spec.singletonKey!),
+            inArray(jobs.state, ["created", "active"]),
+          ),
+        )
+        .limit(1);
+      if (holder) return holder;
     }
-    logger.info({ jobId: job!.id, name: spec.name }, "Job queued");
-    return landed(job!);
   }
 
   async function update(
@@ -226,7 +234,7 @@ export function createJobTransitions(onDue: (job: Job) => void): JobTransitions 
     job: Job,
     error: unknown,
     cause: "failed" | "timed out",
-    durationMs?: number,
+    { durationMs, retry = true }: { durationMs?: number; retry?: boolean } = {},
   ): Promise<Job | null> {
     const attempt = job.retryCount + 1;
     const jobLogger = createJobLogger({ jobId: job.id, jobName: job.name });
@@ -235,7 +243,12 @@ export function createJobTransitions(onDue: (job: Job) => void): JobTransitions 
       `Job ${job.name} ${cause}`,
     );
     await flushJobLogs();
-    const next = await finish(job, afterFailedAttempt(job, errorMessage(error), new Date()));
+    const message = errorMessage(error);
+    const now = new Date();
+    const next = await finish(
+      job,
+      retry ? afterFailedAttempt(job, message, now) : toFailed(message, now),
+    );
     if (!next) return null;
     reportError(error, { component: "jobs", jobName: job.name, jobId: job.id, attempt });
     return landed(next);
@@ -251,7 +264,9 @@ export function createJobTransitions(onDue: (job: Job) => void): JobTransitions 
           error: null,
         });
       case "fail":
-        return failAttempt(job, event.error, "failed", event.durationMs);
+        return failAttempt(job, event.error, "failed", { durationMs: event.durationMs });
+      case "reject":
+        return failAttempt(job, event.error, "failed", { retry: false });
       case "timeout":
         return failAttempt(job, new Error(JOB_TIMEOUT_ERROR), "timed out");
     }

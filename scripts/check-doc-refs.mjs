@@ -13,7 +13,7 @@ const ref = refIndex === -1 ? null : process.argv[refIndex + 1];
 
 const files = ref
   ? git(["ls-tree", "-r", "--name-only", ref]).split("\n").filter(Boolean)
-  : git(["ls-files", "--cached"])
+  : git(["ls-files", "--cached", "--others", "--exclude-standard"])
       .split("\n")
       .filter((f) => f && existsSync(f));
 const read = (f) => (ref ? git(["show", `${ref}:${f}`]) : readFileSync(f, "utf8"));

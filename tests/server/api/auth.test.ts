@@ -1,11 +1,21 @@
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
+import { authenticate, createUser } from "@groot/core/auth/auth.service";
+import { setConfig } from "@groot/core/config";
 import { db, users } from "@groot/core/database";
+import { peerClientAddress } from "@groot/core/utils/client-ip";
 import { needsRehash } from "@groot/core/utils/password.utils";
-import { adminHeaders, api, createTestApp, setAppConfig, signIn } from "../helpers";
+import { adminHeaders, api, signIn } from "./client";
+import { createTestApp } from "./kit-app";
 
 const app = createTestApp();
+
+function oldHash(password: string): string {
+  const salt = randomBytes(16);
+  const hash = pbkdf2Sync(password, salt, 1_000, 32, "sha256");
+  return `pbkdf2-sha256$1000$${salt.toString("base64url")}$${hash.toString("base64url")}`;
+}
 
 describe("auth API", () => {
   it("logs in with a cookie and a bearer token", async () => {
@@ -21,15 +31,22 @@ describe("auth API", () => {
     expect(viaCookie.status).toBe(200);
   });
 
+  it("sends an account's public fields from /auth/me, and no other", async () => {
+    const { token } = await signIn(app);
+    const me = await api<object>(app, "/api/v1/auth/me", { token });
+    expect(Object.keys(me.body.data!).toSorted()).toEqual([
+      "createdAt",
+      "email",
+      "id",
+      "isAdmin",
+      "name",
+    ]);
+  });
+
   it("upgrades a hash made with an older iteration count on the next login", async () => {
     const { user, email, password } = await signIn(app);
-    const salt = randomBytes(16);
-    const hash = pbkdf2Sync(password, salt, 1_000, 32, "sha256");
-    const old = ["pbkdf2-sha256", "1000", salt.toString("base64url"), hash.toString("base64url")];
-    await db
-      .update(users)
-      .set({ password: old.join("$") })
-      .where(eq(users.id, user.id));
+    const old = oldHash(password);
+    await db.update(users).set({ password: old }).where(eq(users.id, user.id));
 
     const login = await api(app, "/api/v1/auth/login", {
       method: "POST",
@@ -38,8 +55,23 @@ describe("auth API", () => {
     expect(login.status).toBe(200);
 
     const [row] = await db.select().from(users).where(eq(users.id, user.id));
-    expect(row!.password).not.toBe(old.join("$"));
+    expect(row!.password).not.toBe(old);
     expect(needsRehash(row!.password)).toBe(false);
+  });
+
+  it("keeps a password changed while a login re-hashes the old one", async () => {
+    const { user, email, password } = await signIn(app);
+    const setPassword = (next: string) =>
+      db
+        .update(users)
+        .set({ password: oldHash(next) })
+        .where(eq(users.id, user.id));
+    await setPassword(password);
+
+    await Promise.all([authenticate({ email, password }), setPassword("a new password")]);
+
+    expect(await authenticate({ email, password: "a new password" })).toMatchObject({ email });
+    await expect(authenticate({ email, password })).rejects.toMatchObject({ statusCode: 401 });
   });
 
   it("rejects wrong credentials and missing tokens", async () => {
@@ -62,7 +94,7 @@ describe("auth API", () => {
     expect(short.body.error?.code).toBe("UNAUTHORIZED");
     expect((await api(app, "/api/v1/auth/me")).status).toBe(401);
     expect((await api(app, "/api/v1/auth/me", { token: "garbage" })).status).toBe(401);
-    expect((await api(app, "/api/v1/todos")).status).toBe(401);
+    expect((await api(app, "/api/v1/storage")).status).toBe(401);
   });
 
   it("codes only the session guard's 401 as SESSION_INVALID", async () => {
@@ -105,11 +137,12 @@ describe("auth API", () => {
     expect(response.body.error?.code).toBe("VALIDATION_ERROR");
   });
 
-  it("logs out by clearing the cookie", async () => {
-    const { token } = await signIn(app);
+  it("logs out by clearing the cookie, with the attributes it was set with", async () => {
+    const { token, cookie } = await signIn(app);
     const response = await api(app, "/api/v1/auth/logout", { method: "POST", token });
     expect(response.status).toBe(200);
-    expect(response.headers.get("set-cookie")).toMatch(/token=;|Max-Age=0/);
+    const cleared = cookie!.replace(token, "").replace(/Max-Age=\d+/, "Max-Age=0");
+    expect(response.headers.get("set-cookie")).toBe(cleared);
   });
 
   it("guards user management behind the admin key", async () => {
@@ -149,11 +182,19 @@ describe("auth API", () => {
     expect(list.body.data?.some((u) => u.email === "new@example.com")).toBe(true);
   });
 
+  it("words the refusal when two calls race to create one account", async () => {
+    const create = () => createUser({ email: "twice@example.com", password: "long-enough-pw" });
+    const results = await Promise.allSettled([create(), create()]);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { statusCode: 409, message: "User with this email already exists" },
+    });
+  });
+
   it("rate-limits admin key guesses, so a weak key cannot be brute-forced", async () => {
     const guarded = createTestApp({
       clientAddress: (c) => c.req.header("x-test-peer") ?? "unknown",
     });
-    setAppConfig({ rateLimits: { admin: { windowMs: 60_000, max: 3 } } });
+    setConfig({ rateLimits: { admin: { windowMs: 60_000, max: 3 } } });
     const guess = () =>
       api(guarded, "/api/v1/auth/users", {
         headers: { "x-admin-auth-key": "wrong", "x-test-peer": "203.0.113.9" },
@@ -180,6 +221,43 @@ describe("auth API", () => {
         })
       ).status,
     ).toBe(200);
-    setAppConfig();
+    setConfig();
+  });
+
+  it.each([
+    { route: "POST /auth/setup", limit: "auth", refused: 400 },
+    { route: "POST /auth/users", limit: "admin", refused: 403 },
+  ])("limits $route, before it reads the request", async ({ route, limit, refused }) => {
+    setConfig({ rateLimits: { [limit]: { windowMs: 60_000, max: 2 } } });
+    onTestFinished(() => void setConfig());
+    const [method, path] = route.split(" ");
+    const limited = createTestApp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const response = await api(limited, `/api/v1${path}`, {
+        method,
+        json: {},
+        headers: { "x-admin-auth-key": "wrong" },
+      });
+      statuses.push(response.status);
+    }
+    expect(statuses).toEqual([refused, refused, 429]);
+  });
+
+  it("limits sign-in attempts from a client that rotates addresses inside one IPv6 /64", async () => {
+    const limited = createTestApp({
+      clientAddress: peerClientAddress((c) => c.req.header("x-test-peer")),
+    });
+    await signIn(app);
+    const statuses: number[] = [];
+    for (let i = 1; i <= 25; i++) {
+      const response = await api(limited, "/api/v1/auth/login", {
+        method: "POST",
+        headers: { "x-test-peer": `2001:db8:5:6::${i.toString(16)}` },
+        json: { email: "nobody@example.com", password: "wrong-password" },
+      });
+      statuses.push(response.status);
+    }
+    expect(statuses).toEqual([...Array<number>(20).fill(401), ...Array<number>(5).fill(429)]);
   });
 });

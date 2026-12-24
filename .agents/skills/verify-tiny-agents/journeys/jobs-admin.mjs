@@ -13,7 +13,7 @@ const CRON_EDITED = "0 4 1 1 *";
 const TICK = "routines-tick";
 
 await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) => {
-  const schedName = `verify-sched-${stamp}`;
+  const schedName = "memory-tidy";
   const short = (id) => id.slice(0, 6);
   const label = (id) => `${TICK} (${short(id)})`;
   const jobRow = (id) => page.getByRole("row", { name: `Job ${label(id)}` });
@@ -21,32 +21,35 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
   const editButton = () => page.getByRole("button", { name: `Edit schedule ${schedName}` });
   const cancelButton = () => page.getByRole("button", { name: `Cancel schedule ${schedName}` });
   const ours = async () =>
-    (await api.get("/jobs?limit=500")).jobs.filter(
-      (j) => j.data?.verify === stamp || j.name === schedName,
-    );
+    (await api.get("/jobs?limit=500")).jobs.filter((j) => j.data?.verify === stamp);
+  const scheduleOf = async () =>
+    (await api.get("/jobs/schedule")).find((s) => s.name === schedName);
   const responseTo = (method, pathRe) =>
     page.waitForResponse((r) => r.request().method() === method && pathRe.test(r.url()));
   let jobA;
   let jobB;
   let jobC;
   let parked;
+  let original;
   let copies = [];
   let othersBeforePurge = [];
 
-  // Runs last: every job this drive made, and the schedule if a step failed before cancelling it.
+  // Runs last: every job this drive made, and the app's own schedule put back.
   cleanup(async () => {
     for (const j of await ours()) {
       const res = await page.request.delete(`/api/v1/jobs/${j.id}`);
       if (!res.ok() && res.status() !== 404) throw new Error(`delete job ${j.id}: ${res.status()}`);
     }
-    if ((await api.get("/jobs/schedule")).some((s) => s.name === schedName))
-      await api.delete(`/jobs/schedule/${schedName}`);
-    expect((await api.get("/jobs/schedule")).some((s) => s.name === schedName)).toBe(false);
+    if (original) {
+      const { cron, data, timezone } = original;
+      await api.post("/jobs/schedule", { jobName: schedName, cron, data, options: { timezone } });
+      expect(await scheduleOf()).toMatchObject({ cron, timezone });
+    }
     expect(await ours()).toHaveLength(0);
   });
 
   await step(
-    `setup: three ${TICK} jobs queued an hour ahead and cancelled, one parked job of its own type (API)`,
+    `setup: three ${TICK} jobs queued an hour ahead and cancelled, one parked job of the scheduled type (API)`,
     async () => {
       const queue = async (n) =>
         (
@@ -63,9 +66,16 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
         await api.post(`/jobs/${id}/cancel`);
         expect((await job(id)).state).toBe("cancelled");
       }
-      // No handler is registered for this name: the job stays Created, and the name becomes a
-      // job type the Schedule dialog offers (no collision with any real schedule).
-      parked = (await api.post("/jobs", { jobName: schedName, data: { verify: stamp } })).jobId;
+      // Only a registered type can be queued or scheduled, so the drive borrows this app's own
+      // daily schedule; the cleanup puts it back.
+      original = await scheduleOf();
+      parked = (
+        await api.post("/jobs", {
+          jobName: schedName,
+          data: { verify: stamp },
+          options: { delaySeconds: 3600 },
+        })
+      ).jobId;
       expect((await job(parked)).state).toBe("created");
     },
   );
@@ -138,7 +148,7 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
   });
   await proof("bulk-rerun-done");
 
-  await step("Schedule: a recurring job of its own type through the dialog", async () => {
+  await step("Schedule: replace the recurring job through the dialog", async () => {
     await page.goto("/jobs");
     await page.getByRole("button", { name: "Schedule", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Schedule recurring job" });

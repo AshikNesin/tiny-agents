@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createHash, randomBytes } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import type { OAuthClientProvider } from "@modelcontextprotocol/client";
-import { api, createTestApp, setAppConfig, signIn, type TestApp } from "../helpers";
+import { setConfig } from "@groot/core/config";
+import { api, signIn, type TestApp } from "./client";
+import { createTestApp } from "./kit-app";
 
 const ORIGIN = "http://localhost:3000";
 const MCP_URL = `${ORIGIN}/mcp`;
@@ -16,7 +18,7 @@ function appFetch(target: TestApp = app) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  setAppConfig();
+  setConfig();
 });
 
 async function connect(
@@ -221,10 +223,10 @@ describe("MCP over an API key", () => {
 
     const client = await connect(bearerTransport(created.body.data!.secret));
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toContain("whoami");
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami"]);
 
-    const whoami = await client.callTool({ name: "whoami", arguments: {} });
-    expect(whoami.structuredContent).toEqual({ email, via: "api_key" });
+    const result = await client.callTool({ name: "whoami", arguments: {} });
+    expect(result.structuredContent).toEqual({ email, via: "api_key" });
 
     const listed = await api<Array<{ lastUsedAt: string | null }>>(app, "/api/v1/mcp/keys", {
       token,
@@ -541,7 +543,7 @@ describe("MCP protocol eras", () => {
 
   it("refuses 2025-era traffic when mcp.legacyClients is off", async () => {
     const secret = await apiKey();
-    setAppConfig({ mcp: { legacyClients: false } });
+    setConfig({ mcp: { legacyClients: false } });
     const strict = createTestApp();
     const transport = (target: TestApp) =>
       new StreamableHTTPClientTransport(new URL(MCP_URL), {
@@ -564,7 +566,7 @@ describe("MCP endpoint origin check", () => {
   });
 
   it("accepts an origin listed in mcp.allowedOrigins", async () => {
-    setAppConfig({ mcp: { allowedOrigins: ["http://localhost:6274"] } });
+    setConfig({ mcp: { allowedOrigins: ["http://localhost:6274"] } });
     const response = await app.request("/mcp", {
       method: "POST",
       headers: { origin: "http://localhost:6274" },

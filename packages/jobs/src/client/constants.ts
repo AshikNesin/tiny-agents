@@ -23,6 +23,10 @@ export function stateLabel(state: string): string {
   return STATE_TABS.find((t) => t.value === state)?.label ?? state;
 }
 
+export function jobsTitle(state: string): string {
+  return state === "all" ? "All jobs" : `${stateLabel(state)} jobs`;
+}
+
 export const JOB_ACTION_UI: Record<
   JobAction,
   { label: string; icon: LucideIcon; destructive?: boolean }
@@ -33,18 +37,3 @@ export const JOB_ACTION_UI: Record<
   cancel: { label: "Cancel", icon: X },
   delete: { label: "Delete", icon: Trash2, destructive: true },
 };
-
-/**
- * @deprecated The jobs list filter is `useJobsFilter()` (`@groot/jobs/client/useJobsFilter`):
- * change it through its intent setters (`setState`, `setQueue`, `setSearch`, `setPreset`,
- * `goToPage`, `clear`), which also reset the page. Removed in the next major.
- */
-export type JobsQueryPatch = Partial<{
-  state: string;
-  queue: string;
-  search: string;
-  page: number;
-  startDate: string | null;
-  endDate: string | null;
-  datePreset: string;
-}>;

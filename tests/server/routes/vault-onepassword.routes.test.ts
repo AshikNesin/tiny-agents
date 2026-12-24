@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { generateToken } from "@groot/core/utils/jwt.utils";
+import { signSessionToken } from "@groot/core/session/token";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import {
   db,
@@ -41,7 +41,7 @@ beforeAll(async () => {
       name: "Owner",
     })
     .returning();
-  token = await generateToken({ userId: user!.id, email: user!.email });
+  token = await signSessionToken({ userId: user!.id, email: user!.email });
 });
 
 function rebuildBackends(): void {

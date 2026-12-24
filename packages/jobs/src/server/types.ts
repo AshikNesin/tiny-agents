@@ -1,8 +1,10 @@
+import type { ZodType } from "zod";
 import type { Logger } from "@groot/core/logger";
+import type { AddJobOptions } from "./wire-types";
 
 export type { Job, NewJob, JobSchedule, JobLog } from "./schema";
 export type { JobAction, JobState } from "../lifecycle";
-export type { JobStats, BulkRerunResult } from "./wire-types";
+export type { BulkRerunResult, GetJobsOptions, JobStats, ScheduleJobOptions } from "./wire-types";
 
 export interface JobContext<T = unknown> {
   id: string;
@@ -14,27 +16,16 @@ export interface JobContext<T = unknown> {
 
 export type JobHandler<T = unknown, R = unknown> = (job: JobContext<T>) => Promise<R> | R;
 
-export interface SendJobOptions {
-  retryLimit?: number;
-  retryDelaySeconds?: number;
-  priority?: number;
-  delaySeconds?: number;
+export type JobPayloadSchema = ZodType & { _zod: { input: object; output: object } };
+
+export interface RegisteredJob {
+  readonly name: string;
+  readonly schema?: JobPayloadSchema;
+  readonly handler: JobHandler<never>;
+}
+
+export interface SendJobOptions extends AddJobOptions {
   runAt?: Date;
-  singletonKey?: string;
-}
-
-export interface ScheduleJobOptions {
-  timezone?: string;
-}
-
-export interface GetJobsOptions {
-  state?: string;
-  name?: string;
-  search?: string;
-  limit?: number;
-  offset?: number;
-  startDate?: string;
-  endDate?: string;
 }
 
 export interface JobQueryResponse {

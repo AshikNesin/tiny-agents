@@ -5,7 +5,7 @@ import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { jobSchedules, type JobSchedule } from "./schema";
 import { jobRunner } from "./tick";
-import { assertJobName } from "./transitions";
+import { assertJobName, getJobById } from "./transitions";
 import type { BulkRerunResult, ScheduleJobOptions, SendJobOptions } from "./types";
 
 export async function addJob<T = unknown>(
@@ -56,7 +56,14 @@ export async function deleteJob(jobId: string): Promise<void> {
   await jobRunner.transitions.apply(jobId, { type: "delete" });
 }
 
+async function assertRunnable(jobId: string): Promise<void> {
+  if (jobRunner.handlerNames().length === 0) return;
+  const job = await getJobById(jobId);
+  if (job) await jobRunner.assertAccepts(job.name, job.data);
+}
+
 export async function retryJob(jobId: string): Promise<void> {
+  await assertRunnable(jobId);
   await jobRunner.transitions.apply(jobId, { type: "retry" });
 }
 
@@ -65,10 +72,12 @@ export async function cancelJob(jobId: string): Promise<void> {
 }
 
 export async function resumeJob(jobId: string): Promise<void> {
+  await assertRunnable(jobId);
   await jobRunner.transitions.apply(jobId, { type: "resume" });
 }
 
 export async function rerunJob(jobId: string): Promise<string> {
+  await assertRunnable(jobId);
   return (await jobRunner.transitions.apply(jobId, { type: "rerun" })).id;
 }
 
