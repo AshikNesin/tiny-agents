@@ -20,6 +20,8 @@ const SETTLE_MS = 5_000;
 
 const NAVIGATION_START_MS = 500;
 
+const TAB_OPEN_MS = 2_000;
+
 const CHALLENGE_MS = 15_000;
 
 function isSelfSolvingChallenge(response: Response): boolean {
@@ -178,7 +180,7 @@ export function pageSession(
         await cued(current, target, () =>
           settleAfter(current, async () => {
             const { opensTab } = await clickTarget(current, target);
-            lateTab = atMost(settled, opensTab ? SETTLE_MS : NAVIGATION_START_MS);
+            lateTab = atMost(settled, opensTab ? TAB_OPEN_MS : NAVIGATION_START_MS);
           }),
         );
         await lateTab;
