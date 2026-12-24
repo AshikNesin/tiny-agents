@@ -88,11 +88,11 @@ only (`ios/` is excluded from sync). The app guide is `docs/app/README.md`.
   `task-words.json` and `TaskWordsTest` checks them.
 - **A call that may fail inside a coroutine** uses `attempt { … }` (`data/Attempt.kt`), never `runCatching`, which
   also catches the cancellation and lets the cancelled work go on. `AttemptTest` holds this.
-- **Every app change ships a release.** Any change under `android/` runs, from the tiny-agents root,
-  `pnpm mobile:bump <minor|patch> "what changed"` (minor for a feature, patch for a fix), which sets `VERSION_CODE`
-  and `VERSION_NAME` in `android/version.properties`, the same version in `package.json`, and a `CHANGELOG.md` entry,
-  in the same change. `.github/workflows/mobile-release-hub.yml`
-  publishes a new APK only when `VERSION_CODE` changes on main, so without the bump the change never reaches phones.
+- **Every app change carries a release note.** Any change under `android/` adds one file to `.changeset/` here, in
+  the same change; `pnpm check:merge-main` at the tiny-agents root prints its exact form. Never edit
+  `VERSION_NAME`, `VERSION_CODE`, the version in `package.json` or `CHANGELOG.md`: the parent repo's
+  `pnpm changeset:version` writes them in the "chore: version packages" pull request, and merging that one puts a
+  new APK on phones (ADR 0151).
 - **Live-server tests.** In the tiny-agents repo run
   `.agents/skills/verify-tiny-agents/scripts/ta-verify.mjs up` (add `--sandbox` with a sandbox), then in
   `android/`:

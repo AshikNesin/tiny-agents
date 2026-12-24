@@ -28,9 +28,10 @@ match.
 
 ## Releasing
 
-Bump `VERSION_CODE` in `android/version.properties` (it only goes up — the release hub refuses a code it
-already has) and merge that to `main`. The push runs **Release Hub Publish**, which builds, signs and
-uploads. That's all.
+Never edit `VERSION_CODE` by hand. Each app change adds a note in `.changeset/`, and the parent repo's
+"chore: version packages" pull request turns the waiting notes into the next version and raises
+`VERSION_CODE` in `android/version.properties` (it only goes up — the release hub refuses a code it already
+has). Merge that pull request: the push runs **Release Hub Publish**, which builds, signs and uploads.
 
 A change to `version.properties` that keeps the same `VERSION_CODE` fails the run rather than
 publishing twice. In a repo with no `RELEASE_HUB_URL` set, a version bump skips the job quietly. To
