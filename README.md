@@ -76,7 +76,9 @@ pnpm dev
 ```
 
 Then add a provider in **Settings → Models**: Anthropic, OpenAI, Gemini, any
-OpenAI-compatible host or Cloudflare AI Gateway.
+OpenAI-compatible host or Cloudflare AI Gateway. With no provider set, the app
+connects by itself to a [tiny-ai-gateway](https://github.com/AshikNesin/tiny-ai-gateway)
+on your tailnet that needs no key.
 
 ## Run it for good
 

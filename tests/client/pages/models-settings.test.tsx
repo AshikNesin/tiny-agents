@@ -24,6 +24,7 @@ import type {
   ModelsResponse,
   ProviderTemplate,
   RolesResponse,
+  TailnetGatewayData,
 } from "../../../apps/web/src/shared/api/models";
 import type { StepUpToken } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
@@ -94,6 +95,52 @@ beforeEach(async () => {
 });
 
 describe("Settings → Models", () => {
+  it("offers the gateway found on the tailnet next to the owner's provider, at its address", async () => {
+    const gateway: ProviderTemplate = {
+      id: "tiny-ai-gateway",
+      label: "tiny-ai-gateway",
+      kind: "tiny-ai-gateway",
+      baseUrl: "http://localhost:8080",
+      keyless: true,
+      privateNetwork: true,
+    };
+    api.get("/models/providers", (): AccountList => ({
+      accounts: [account([])],
+      templates: [...TEMPLATES, gateway],
+    }));
+    api.get("/models/tailnet-gateway", (): TailnetGatewayData => ({
+      gateway: { baseUrl: "http://tiny-ai-gateway", keyless: true },
+    }));
+    api.post("/models/providers", () => ({ ...account([]), id: "gw" }));
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <ConfirmProvider>
+          <ModelsSettings />
+        </ConfirmProvider>
+      </AppQueryProvider>,
+    );
+
+    expect(await screen.findByText("tiny-ai-gateway is on your tailnet")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Connect" }));
+    await waitFor(() =>
+      expect(
+        api.requests.find(({ method, path }) => method === "POST" && path === "/models/providers")
+          ?.body,
+      ).toEqual({
+        kind: "tiny-ai-gateway",
+        baseUrl: "http://tiny-ai-gateway",
+        name: "tiny-ai-gateway",
+        allowPrivateNetwork: true,
+        settings: {},
+        discovery: "follow",
+        models: [],
+      }),
+    );
+  });
+
   it("says the models failed to load instead of a blank page, and retries", async () => {
     let fail = true;
     api.get("/models/providers", (): AccountList => {

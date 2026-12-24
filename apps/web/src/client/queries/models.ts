@@ -30,6 +30,14 @@ export const useModelSettings = () =>
     "Couldn't load models",
   );
 
+export const useTailnetGateway = (enabled: boolean) =>
+  useResource(
+    ["models", "tailnet-gateway"],
+    () => modelsApi.tailnetGateway(),
+    "Couldn't search the tailnet",
+    { enabled, staleTime: 60_000 },
+  );
+
 function useModelsChanged(): () => void {
   const client = useQueryClient();
   const loadModels = useBotsStore((s) => s.loadModels);

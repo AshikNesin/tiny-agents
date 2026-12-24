@@ -59,7 +59,10 @@ See [ADR 0075](../adr/0075-docker-image-on-pointer-compression-node.md).
    `ORIGIN=https://agents.example.com` in a `.env` file beside
    `compose.yaml` before step 2, or run `docker compose up -d` again after
    you add it.
-4. Add a model in **Settings → Models**.
+4. Add a model in **Settings → Models**. If the server is on your tailnet and
+   a [tiny-ai-gateway](https://github.com/AshikNesin/tiny-ai-gateway) there lets
+   your machines call without a key, the app finds and connects it by itself
+   while no provider is set. Delete that provider and it stays away.
 
 Already have a proxy (Traefik, Coolify, your host's)? Leave out
 `--profile https`: the app listens on `127.0.0.1:3000` only. Run one app
