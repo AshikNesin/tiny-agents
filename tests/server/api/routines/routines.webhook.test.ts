@@ -3,7 +3,14 @@ import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { configureLogger, getLoggerSettings, type LogRecord } from "@groot/core/logger";
 import type { Channel, UnattendedStart } from "@tiny-agents/plugin";
-import { bots, db, routineEvents, routineRuns, routines } from "../../../../apps/web/src/server/db";
+import {
+  bots,
+  db,
+  routineEvents,
+  routineRuns,
+  routines,
+  transition,
+} from "../../../../apps/web/src/server/db";
 import {
   setRoutinesHost,
   tickRoutines,
@@ -168,10 +175,9 @@ describe("webhook routines", () => {
     expect(await runsOf(routineId)).toHaveLength(1);
     expect(started).toHaveLength(1);
 
-    await db
-      .update(routineRuns)
-      .set({ status: "delivered", finishedAt: new Date() })
-      .where(eq(routineRuns.id, first!.id));
+    transition(db, routineRuns, "delivered", eq(routineRuns.id, first!.id), {
+      finishedAt: new Date(),
+    });
     await tickRoutines(host, new Date(Date.now() + 1000));
 
     const runs = await runsOf(routineId);
