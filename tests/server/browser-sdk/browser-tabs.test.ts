@@ -23,6 +23,7 @@ const PAGES: Record<string, string> = {
   "/": `<title>Results</title><a href="/item" target="_blank">Open item</a>`,
   "/item": `<title>Item</title><h1>The item</h1>`,
   "/late": `<title>Late</title><a href="/item" target="_blank" onclick="event.preventDefault(); setTimeout(() => window.open('/item'), 1200)">Open late</a>`,
+  "/never": `<title>Never</title><a href="/item" target="_blank" onclick="event.preventDefault()">Open nothing</a>`,
   "/sneak": `<title>Sneak</title><button onclick="const at = location.port; setTimeout(() => window.open('http://127.0.0.2:' + at + '/item'), 1200)">Open quietly</button>`,
   "/slow": `<title>Slow</title><button onclick="const end = Date.now() + 800; while (Date.now() < end); window.open('/item')">Open slowly</button>`,
 };
@@ -81,7 +82,7 @@ describe.skipIf(!chromiumPath)("an agent's tabs in real Chromium", () => {
     expect(await session.text!()).toBe("The item");
   }, 30_000);
 
-  it("waits for the tab of a link that says it opens one, however late it comes", async () => {
+  it("waits for the tab of a link that says it opens one, when it comes late", async () => {
     const base = await serve();
     const browser = await chromium.launch({ executablePath: chromiumPath, args: ["--no-sandbox"] });
     cleanups.push(() => browser.close());
@@ -94,6 +95,23 @@ describe.skipIf(!chromiumPath)("an agent's tabs in real Chromium", () => {
     expect(link).toBeDefined();
 
     expect(await session.click(link!)).toEqual({ url: `${base}/item`, newTab: true });
+  }, 30_000);
+
+  it("gives up within four seconds on a link whose tab never opens", async () => {
+    const base = await serve();
+    const browser = await chromium.launch({ executablePath: chromiumPath, args: ["--no-sandbox"] });
+    cleanups.push(() => browser.close());
+    const session = pageSession(await browser.newPage(), open, {
+      close: async () => {},
+      guard: await navigationGuard(browser),
+    });
+    await session.navigate(`${base}/never`);
+    const link = /link "Open nothing" \[ref=(\w+)\]/.exec(await session.snapshot())?.[1];
+    expect(link).toBeDefined();
+
+    const started = Date.now();
+    expect(await session.click(link!)).toEqual({ url: `${base}/never` });
+    expect(Date.now() - started).toBeLessThan(4_000);
   }, 30_000);
 
   it("closes a tab at a private address that opens after the click has returned", async () => {
