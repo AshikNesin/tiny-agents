@@ -12,7 +12,7 @@ await journey("tasks", async ({ page, step, proof, cleanup, api, stamp }) => {
   await step("open Home", async () => {
     await page.goto("/tasks");
     await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
-    await expect(tab(/^Inbox/)).toHaveAttribute("aria-selected", "true");
+    await expect(tab(/^Needs you/)).toHaveAttribute("aria-selected", "true");
   });
   await step("add it as my own to-do", async () => {
     await page.getByRole("textbox", { name: "What do you want done?" }).fill(title);
@@ -40,9 +40,9 @@ await journey("tasks", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByRole("button", { name: /^Due Tomorrow, 5:00/ })).toBeVisible();
     await expect.poll(async () => (await find())?.dueAt).not.toBeNull();
     await page.getByRole("button", { name: "Back to Home" }).click();
-    await expect(tab(/^Inbox/)).toHaveAttribute("aria-selected", "true");
+    await expect(tab(/^Needs you/)).toHaveAttribute("aria-selected", "true");
   });
-  await step("complete it: leaves the Inbox, shows on Done", async () => {
+  await step("complete it: leaves Needs you, shows on Done", async () => {
     await page.getByRole("button", { name: `Complete "${title}"` }).click();
     await expect(page.getByRole("button", { name: `Complete "${title}"` })).toHaveCount(0);
     await tab(/^Done/).click();
@@ -56,7 +56,7 @@ await journey("tasks", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByRole("button", { name: `Mark "${title}" as not done` })).toHaveCount(0);
   });
   await step("delete from its page: gone at once, Undo on the toast", async () => {
-    await tab(/^Inbox/).click();
+    await tab(/^Needs you/).click();
     await row().click();
     await page.getByRole("button", { name: "More task actions" }).click();
     await page.getByRole("menuitem", { name: "Delete task" }).click();

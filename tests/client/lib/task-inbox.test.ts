@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   botLine,
+  groupSummary,
   inboxSections,
+  inboxTabs,
+  nextStep,
+  snoozeChoices,
   needsYouCount,
   originLine,
   taskLine,
@@ -255,5 +259,138 @@ describe("botLine", () => {
       briefOf([watch("a"), watch("b"), task("p", { state: "waiting", waitingFor: "Priya" })], now),
     ).toBe("1 waiting on someone else · 2 watches");
     expect(briefOf([watch("a")], now)).toBe("1 watch");
+  });
+});
+
+describe("inboxTabs", () => {
+  const NOON = new Date("2026-12-02T12:00:00.000Z").getTime();
+  const sections = () =>
+    inboxSections(
+      [
+        task("ask", { state: "needs_you", waits: { approvals: 1, questions: 0 } }),
+        task("read", { state: "review", result: "Booked" }),
+        task("idea", { state: "suggested", conversationId: null }),
+        task("mine", { state: "todo", status: "todo", bot: null, conversationId: null }),
+        task("busy", { state: "working" }),
+        task("held", { state: "waiting", waitingFor: "the bank" }),
+        task("old", { state: "done", status: "done" }),
+      ],
+      [],
+      [],
+      null,
+    );
+  const keys = (groups: { key: string; rows: { key: string }[] }[]) =>
+    groups.map((group) => [group.key, group.rows.map((row) => row.key)]);
+
+  it("keeps what waits on the owner apart from what is running", () => {
+    const tabs = inboxTabs(sections(), {}, NOON);
+    expect(keys(tabs.needs_you)).toEqual([
+      ["needs_you", ["task-ask"]],
+      ["review", ["task-read"]],
+      ["suggested", ["task-idea"]],
+      ["todo", ["task-mine"]],
+    ]);
+    expect(keys(tabs.in_progress)).toEqual([
+      ["working", ["task-busy"]],
+      ["waiting", ["task-held"]],
+    ]);
+    expect(tabs.needs_you[0]?.label).toBe("Blocked on you");
+  });
+
+  it("moves a snoozed item to In progress until its time, soonest back first", () => {
+    const tabs = inboxTabs(
+      sections(),
+      { "task-read": NOON + 2 * 60_000, "task-ask": NOON + 60_000, "task-mine": NOON - 1 },
+      NOON,
+    );
+    expect(keys(tabs.needs_you)).toEqual([
+      ["suggested", ["task-idea"]],
+      ["todo", ["task-mine"]],
+    ]);
+    expect(keys(tabs.in_progress).at(-1)).toEqual(["snoozed", ["task-ask", "task-read"]]);
+  });
+
+  it("puts urgent and high work first in a group and leaves the rest in order", () => {
+    const review = (id: string, priority: Task["priority"], updatedAt: string) =>
+      task(id, { state: "review", result: "ok", priority, updatedAt });
+    const tabs = inboxTabs(
+      inboxSections(
+        [
+          review("newest", "medium", "2026-12-04T00:00:00.000Z"),
+          review("high", "high", "2026-12-03T00:00:00.000Z"),
+          review("low", "low", "2026-12-02T00:00:00.000Z"),
+          review("urgent", "urgent", "2026-12-01T00:00:00.000Z"),
+        ],
+        [],
+        [],
+        null,
+      ),
+      {},
+      NOON,
+    );
+    expect(tabs.needs_you[0]?.rows.map((row) => row.key)).toEqual([
+      "task-urgent",
+      "task-high",
+      "task-newest",
+      "task-low",
+    ]);
+  });
+});
+
+describe("nextStep", () => {
+  const row = (overrides: Partial<Task>) =>
+    ({ kind: "task", key: "task-t", at: "", task: task("t", overrides) }) as const;
+
+  it("recommends the one move that closes the item, or opening it when there is none", () => {
+    expect(nextStep(row({ state: "suggested" }))).toEqual({ step: "start", label: "Start" });
+    expect(nextStep(row({ state: "review", closeProposed: true }))).toEqual({
+      step: "done",
+      label: "Mark done",
+    });
+    expect(nextStep(row({ state: "review" }))).toEqual({ step: "open", label: "Open" });
+    expect(nextStep(row({ state: "needs_you" }))).toEqual({ step: "open", label: "Open" });
+  });
+});
+
+describe("groupSummary", () => {
+  it("names the first three items of a folded group and counts the rest", () => {
+    const rows = ["Pay rent", "Call mum", "Book a table", "Renew visa", "Buy milk"].map(
+      (title) => ({ kind: "task", key: title, at: "", task: task("t", { title }) }) as const,
+    );
+    expect(groupSummary(rows)).toBe("Pay rent · Call mum · Book a table · and 2 more");
+    expect(groupSummary(rows.slice(0, 2))).toBe("Pay rent · Call mum");
+  });
+});
+
+describe("snoozeChoices", () => {
+  const local = (date: Date) => [
+    date.getFullYear(),
+    date.getMonth() + 1,
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+  ];
+
+  it("offers an hour, this evening, tomorrow morning and Monday morning", () => {
+    const wednesdayMorning = new Date(2026, 11, 2, 10, 30);
+    expect(
+      snoozeChoices(wednesdayMorning).map((choice) => [choice.label, local(choice.until)]),
+    ).toEqual([
+      ["In an hour", [2026, 12, 2, 11, 30]],
+      ["This evening", [2026, 12, 2, 18, 0]],
+      ["Tomorrow", [2026, 12, 3, 9, 0]],
+      ["Next week", [2026, 12, 7, 9, 0]],
+    ]);
+  });
+
+  it("drops this evening once it is evening, and on a Monday next week is the Monday after", () => {
+    const mondayEvening = new Date(2026, 11, 7, 19, 0);
+    expect(
+      snoozeChoices(mondayEvening).map((choice) => [choice.label, local(choice.until)]),
+    ).toEqual([
+      ["In an hour", [2026, 12, 7, 20, 0]],
+      ["Tomorrow", [2026, 12, 8, 9, 0]],
+      ["Next week", [2026, 12, 14, 9, 0]],
+    ]);
   });
 });

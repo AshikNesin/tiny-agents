@@ -1,11 +1,8 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { isDialogOpen, isEditable } from "@groot/ui/hotkeys";
-import type { InboxRow, InboxSection } from "./task-inbox";
 import { markKeyboardDriving, type KeyCommand } from "../../../client/components/keys";
 import { useBotsStore } from "../../../client/store/bots";
 import { useHomeCursor } from "../../../client/store/ui";
-
-export const spotOf = (section: InboxSection, row: InboxRow) => `${section.state}/${row.key}`;
 
 export function useInboxCursor<Row extends { spot: string }>(rows: Row[]) {
   const [key, setKey] = useHomeCursor();

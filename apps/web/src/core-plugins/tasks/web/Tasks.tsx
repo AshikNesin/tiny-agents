@@ -13,11 +13,35 @@ import {
 } from "@groot/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { cn } from "@groot/ui/lib/utils";
-import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type { ReactNode } from "react";
 import type { Task } from "../contract";
 import { asksOwner } from "../../../shared/machines/handoff";
-import { botLine, taskLine, type InboxRow, type InboxSection } from "./task-inbox";
+import {
+  botLine,
+  inboxTabs,
+  nextStep,
+  rowTitle,
+  taskLine,
+  type InboxGroup,
+  type InboxRow,
+  type InboxSection,
+} from "./task-inbox";
+import { useNow, useSnoozeStore } from "./snoozes";
+import {
+  Age,
+  Due,
+  Flag,
+  GroupHeader,
+  LaterMenu,
+  NextHint,
+  QUIET_ACTIONS,
+  SnoozedRow,
+  TitleLine,
+  Who,
+  formatUntil,
+} from "./inbox-parts";
+import { toast } from "sonner";
+import { useUiStore } from "../../../client/store/ui";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
 import { useTaskActions, useTaskInbox, useWaitsSettled } from "./queries";
 import { PageKeys, useApprovalCommands, type KeyCommand } from "../../../client/components/keys";
@@ -26,15 +50,13 @@ import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import { HandoffSummary } from "../../t3code/web/public";
 import { PaneTabs } from "../../../client/components/PaneTabs";
 import { HandOver } from "./HandOver";
-import { spotOf, useArrival, useInboxCursor, useListKeysAroundFields } from "./inbox-keys";
+import { useArrival, useInboxCursor, useListKeysAroundFields } from "./inbox-keys";
 import { TaskScheduled, useScheduled } from "./TaskScheduled";
 import { BotWaitsInPlace, TaskWaitsInPlace } from "./TaskWaits";
-import { formatDue } from "./task-dates";
 import {
   QUIET_SELECT,
   ROW,
   ROW_LIST,
-  SectionLabel,
   StateDot,
   TRIAGE_LIST,
   TriageCard,
@@ -44,10 +66,10 @@ import {
   FROM_HOME,
 } from "./task-ui";
 
-type Tab = "inbox" | "scheduled" | "done";
+type Tab = "inbox" | "progress" | "scheduled" | "done";
 
 const tabOf = (value: string | null): Tab =>
-  value === "scheduled" || value === "done" ? value : "inbox";
+  value === "progress" || value === "scheduled" || value === "done" ? value : "inbox";
 
 function onlyBot(sections: InboxSection[], botId: string | null): InboxSection[] {
   if (!botId) return sections;
@@ -66,6 +88,11 @@ function onlyBot(sections: InboxSection[], botId: string | null): InboxSection[]
 }
 
 const ALL_BOTS = "all";
+
+const foldName = (group: InboxGroup) => `home:${group.key}`;
+const spotOf = (group: InboxGroup, row: InboxRow) => `${group.key}/${row.key}`;
+const countRows = (groups: readonly InboxGroup[]) =>
+  groups.reduce((count, group) => count + group.rows.length, 0);
 
 export function Tasks() {
   const [params, setParams] = useSearchParams();
@@ -89,7 +116,17 @@ export function Tasks() {
   const setTab = (next: Tab) => setParam("tab", next === "inbox" ? null : next);
 
   const tasks = resource.latest;
-  const sections = useMemo(() => onlyBot(allSections, only), [allSections, only]);
+  const now = useNow();
+  const snoozes = useSnoozeStore((s) => s.snoozes);
+  const snooze = useSnoozeStore((s) => s.snooze);
+  const wake = useSnoozeStore((s) => s.wake);
+  const folded = useUiStore((s) => s.foldedSections);
+  const toggleFold = useUiStore((s) => s.toggleSection);
+  const tabs = useMemo(
+    () => inboxTabs(onlyBot(allSections, only), snoozes, now),
+    [allSections, only, snoozes, now],
+  );
+  const groups = tab === "inbox" ? tabs.needs_you : tab === "progress" ? tabs.in_progress : NONE;
   const done = useMemo(
     () =>
       (tasks ?? [])
@@ -99,7 +136,6 @@ export function Tasks() {
   );
   const show = (id: string) => navigate(`/tasks/${id}`, { state: FROM_HOME });
   const scheduled = useScheduled(only);
-  const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
   const toggle = async (task: Task) => {
     if (task.status !== "done") actions.markDone(task);
@@ -114,18 +150,27 @@ export function Tasks() {
     await actions.dismiss(task, reason);
   };
 
+  const later = (row: InboxRow, until: Date) => {
+    snooze(row.key, until.getTime());
+    toast(`Snoozed until ${formatUntil(until.getTime())}`, {
+      description: rowTitle(row),
+      action: { label: "Undo", onClick: () => wake(row.key) },
+    });
+  };
+  const [laterFor, setLaterFor] = useState<string | null>(null);
+
   const rows = useMemo(
     () =>
-      tab === "inbox"
-        ? sections.flatMap((section) =>
-            section.rows.map((row) => ({ ...row, spot: spotOf(section, row) })),
-          )
-        : [],
-    [tab, sections],
+      groups.flatMap((group) =>
+        folded.includes(foldName(group))
+          ? []
+          : group.rows.map((row) => ({ ...row, group: group.key, spot: spotOf(group, row) })),
+      ),
+    [groups, folded],
   );
   const { cursor, current, moveTo, step } = useInboxCursor(rows);
   const waiting = useMemo(() => {
-    const triage = sections.find((section) => section.state === "needs_you")?.rows ?? [];
+    const triage = tabs.needs_you.find((group) => group.key === "needs_you")?.rows ?? [];
     return {
       tasks: triage.flatMap((row) =>
         row.kind === "task" && row.task.waits.approvals + row.task.waits.questions > 0
@@ -134,15 +179,16 @@ export function Tasks() {
       ),
       bots: triage.flatMap((row) => (row.kind === "bot" ? [row.bot.id] : [])),
     };
-  }, [sections]);
+  }, [tabs]);
   const waitsSettled = useWaitsSettled(waiting.tasks, waiting.bots);
   const currentTask =
     current?.kind === "task" && current.task.state !== "suggested" ? current.task : null;
+  const canSnooze = tab === "inbox" && current !== undefined;
   const box = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const arrival = useArrival(
     resource.status !== "loading" && tasks !== undefined,
-    sections.some((section) => section.state === "needs_you"),
+    tabs.needs_you.some((group) => group.key === "needs_you"),
     () => {
       if (tab === "inbox" && !current && rows[0]) moveTo(rows[0].spot);
     },
@@ -160,6 +206,12 @@ export function Tasks() {
       else if (row.kind === "bot") navigate(`/chats/${row.bot.id}`);
       else if (row.kind === "t3code_sign_in") navigate("/settings/mcp");
     };
+    const doNext = (row: InboxRow & { group: InboxGroup["key"] }) => {
+      const { step: next } = row.group === "snoozed" ? { step: "open" as const } : nextStep(row);
+      if (next === "done" && row.kind === "task") void toggle(row.task);
+      else if (next === "start" && row.kind === "task") void startSuggested(row.task);
+      else openRow(row);
+    };
     return [
       { id: "next-row", group: "Go to", keys: "j", label: "Next item", run: () => step(1) },
       { id: "prev-row", group: "Go to", keys: "k", label: "Previous item", run: () => step(-1) },
@@ -174,6 +226,14 @@ export function Tasks() {
         id: "open-row",
         group: "Go to",
         keys: "Enter",
+        label: "Do the item's next step: open, start or mark done",
+        enabled: current !== undefined && current.kind !== "handoff",
+        run: () => current && doNext(current),
+      },
+      {
+        id: "show-row",
+        group: "Go to",
+        keys: "o",
         label: "Open the item",
         enabled: current !== undefined && current.kind !== "handoff",
         run: () => current && openRow(current),
@@ -186,22 +246,42 @@ export function Tasks() {
         enabled: currentTask !== null && currentTask.status !== "done",
         run: () => currentTask && void toggle(currentTask),
       },
+      {
+        id: "later-row",
+        group: "Task",
+        keys: "h",
+        label: "Snooze the item for later",
+        enabled: canSnooze,
+        run: () => current && setLaterFor(current.spot),
+      },
       ...approvalCommands,
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, cursor, current, currentTask, approvalCommands]);
+  }, [rows, cursor, current, currentTask, canSnooze, approvalCommands]);
   useListKeysAroundFields(
     commands.find((command) => command.id === "open-row"),
     list,
   );
 
   const suggestions = { onStart: startSuggested, onDismiss: dismiss };
+  const tasksIn = (group: InboxGroup) =>
+    group.rows.flatMap((row) => (row.kind === "task" ? [row.task] : []));
+  const closeAll = (group: InboxGroup) =>
+    group.key === "review"
+      ? { label: "Mark all done", run: () => actions.markAllDone(tasksIn(group)) }
+      : group.key === "suggested"
+        ? {
+            label: "Dismiss all",
+            run: () => void Promise.all(tasksIn(group).map((task) => actions.dismiss(task))),
+          }
+        : null;
+  const inProgress = countRows(tabs.in_progress);
 
   return (
     <div className="flex min-h-full flex-col">
       <PageKeys commands={commands} />
       <PageHeader title="Home" phoneOnly />
-      <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 sm:px-6 sm:pt-6">
+      <div className="mx-auto w-full max-w-4xl flex-1 px-4 pb-16 sm:px-6 sm:pt-6">
         <HandOver
           bots={bots}
           only={only}
@@ -217,7 +297,8 @@ export function Tasks() {
             onChange={setTab}
             tabs={(
               [
-                ["inbox", "Inbox", tasks ? inboxCount : undefined],
+                ["inbox", "Needs you", tasks ? countRows(tabs.needs_you) : undefined],
+                ["progress", "In progress", tasks ? inProgress : undefined],
                 ["scheduled", "Scheduled", scheduled.count],
                 ["done", "Done", tasks ? done.length : undefined],
               ] as const
@@ -286,47 +367,86 @@ export function Tasks() {
           ) : (
             <ul role="list" className={ROW_LIST}>
               {done.map((task) => (
-                <TaskRow key={task.id} task={task} onToggle={toggle} />
+                <TaskRow key={task.id} task={task} at={task.completedAt} onToggle={toggle} />
               ))}
             </ul>
           )
-        ) : sections.length === 0 ? (
-          <EmptyState
-            icon={CheckCircle2}
-            title="All clear"
-            description="Nothing needs you and nothing is running. Hand something over above."
-          />
+        ) : groups.length === 0 ? (
+          tab === "inbox" ? (
+            <EmptyState
+              icon={CheckCircle2}
+              title="Nothing needs you"
+              description={
+                inProgress > 0
+                  ? `${inProgress} in progress. You will see it here when a bot needs you.`
+                  : "Every loop is closed. Hand something over above."
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={CheckCircle2}
+              title="Nothing in progress"
+              description="Work a bot is doing, waiting on or that you snoozed shows here."
+            />
+          )
         ) : (
           <>
             {!waitsSettled && <SkeletonList rows={4} secondaryLine />}
             <div
               ref={list}
               {...{ [INBOX_LIST]: true }}
-              className={cn("space-y-6", !waitsSettled && "invisible h-0 overflow-hidden")}
+              className={cn("space-y-5", !waitsSettled && "invisible h-0 overflow-hidden")}
               aria-hidden={!waitsSettled || undefined}
             >
-              {sections.map((section) => {
-                const isTriage = section.state === "needs_you";
+              {groups.map((group) => {
+                const isTriage = group.key === "needs_you";
+                const isFolded = folded.includes(foldName(group));
                 return (
-                  <section key={section.state} aria-label={section.label}>
-                    <SectionLabel
-                      label={section.label}
-                      count={section.rows.length}
-                      accent={isTriage ? "warning" : undefined}
+                  <section key={group.key} aria-label={group.label}>
+                    <GroupHeader
+                      group={group}
+                      folded={isFolded}
+                      onToggle={() => toggleFold(foldName(group))}
+                      closeAll={closeAll(group)}
                     />
-                    <ul role="list" className={isTriage ? TRIAGE_LIST : ROW_LIST}>
-                      {section.rows.map((row) => (
-                        <InboxItem
-                          key={row.key}
-                          row={row}
-                          highlighted={spotOf(section, row) === current?.spot}
-                          state={section.state}
-
-                          onToggle={toggle}
-                          suggestions={suggestions}
-                        />
-                      ))}
-                    </ul>
+                    {!isFolded && (
+                      <ul role="list" className={isTriage ? TRIAGE_LIST : ROW_LIST}>
+                        {group.rows.map((row) => {
+                          const spot = spotOf(group, row);
+                          const highlighted = spot === current?.spot;
+                          const snoozer =
+                            tab === "inbox" ? (
+                              <span className={QUIET_ACTIONS}>
+                                <LaterMenu
+                                  title={rowTitle(row)}
+                                  open={laterFor === spot}
+                                  onOpenChange={(open) => setLaterFor(open ? spot : null)}
+                                  onPick={(until) => later(row, until)}
+                                />
+                              </span>
+                            ) : null;
+                          return group.key === "snoozed" ? (
+                            <SnoozedRow
+                              key={row.key}
+                              row={row}
+                              until={snoozes[row.key] ?? 0}
+                              highlighted={highlighted}
+                              onWake={() => wake(row.key)}
+                            />
+                          ) : (
+                            <InboxItem
+                              key={row.key}
+                              row={row}
+                              highlighted={highlighted}
+                              state={group.key}
+                              later={snoozer}
+                              onToggle={toggle}
+                              suggestions={suggestions}
+                            />
+                          );
+                        })}
+                      </ul>
+                    )}
                   </section>
                 );
               })}
@@ -337,6 +457,8 @@ export function Tasks() {
     </div>
   );
 }
+
+const NONE: InboxGroup[] = [];
 
 interface SuggestionActions {
   onStart: (task: Task) => Promise<void>;
@@ -349,21 +471,33 @@ interface InboxItemProps {
   onToggle: (task: Task) => Promise<void>;
   suggestions: SuggestionActions;
   highlighted: boolean;
+  later: ReactNode;
 }
 
-function InboxItem({ row, state, highlighted, onToggle, suggestions }: InboxItemProps) {
+function InboxItem({ row, state, highlighted, later, onToggle, suggestions }: InboxItemProps) {
   if (row.kind === "task" && row.task.state === "suggested") {
-    return <SuggestionRow task={row.task} highlighted={highlighted} {...suggestions} />;
+    return (
+      <SuggestionRow task={row.task} highlighted={highlighted} later={later} {...suggestions} />
+    );
   }
   if (row.kind === "task" && row.task.state === "needs_you") {
     return (
-      <NeedsYouTaskCard task={row.task} highlighted={highlighted}>
+      <NeedsYouTaskCard task={row.task} highlighted={highlighted} later={later}>
         <TaskWaitsInPlace task={row.task} aimed={highlighted} />
       </NeedsYouTaskCard>
     );
   }
   if (row.kind === "task") {
-    return <TaskRow task={row.task} onToggle={onToggle} highlighted={highlighted} />;
+    return (
+      <TaskRow
+        task={row.task}
+        at={row.at}
+        onToggle={onToggle}
+        highlighted={highlighted}
+        later={later}
+        hint={<NextHint row={row} show={highlighted} />}
+      />
+    );
   }
   if (row.kind === "handoff") {
     return (
@@ -375,6 +509,7 @@ function InboxItem({ row, state, highlighted, onToggle, suggestions }: InboxItem
           <HandoffSummary handoff={row.handoff} by={row.handoff.bot.name} actions compact />
         </div>
         <span className="text-muted-foreground/70 shrink-0 text-2xs font-medium">T3 Code</span>
+        {later}
       </TriageCard>
     );
   }
@@ -388,23 +523,33 @@ function InboxItem({ row, state, highlighted, onToggle, suggestions }: InboxItem
           where: "Settings",
         };
   const isTriage = state === "needs_you";
+  const body = (
+    <>
+      <StateDot state={state} />
+      <Who name={link.where} />
+      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2.5">
+        <span className={cn("truncate text-sm", isTriage && "font-medium")}>{link.title}</span>
+        <span className="text-muted-foreground truncate text-xs sm:text-sm">{link.line}</span>
+      </span>
+    </>
+  );
   if (isTriage) {
     return (
       <TriageCard highlighted={highlighted}>
-        <Link
-          to={link.to}
-          className="flex min-h-11 min-w-0 items-center gap-2.5 px-3.5 py-2.5 hover:bg-muted/40"
-        >
-          <StateDot state={state} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{link.title}</span>
-            <span className="text-muted-foreground block truncate text-xs">{link.line}</span>
-          </span>
-          <span className="text-muted-foreground/70 inline-flex shrink-0 items-center gap-1 text-xs">
-            {link.where}
-            <ArrowUpRight className="size-3.5" aria-hidden />
-          </span>
-        </Link>
+        <div className="group/row flex min-w-0 items-center pr-2">
+          <Link
+            to={link.to}
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 hover:bg-muted/40"
+          >
+            {body}
+            <span className="text-muted-foreground/70 inline-flex shrink-0 items-center gap-1 text-xs sm:hidden">
+              {link.where}
+            </span>
+            <Age at={row.at} />
+          </Link>
+          {later}
+          <ArrowUpRight className="text-muted-foreground/70 mx-2 size-3.5 shrink-0" aria-hidden />
+        </div>
         {row.kind === "bot" && (
           <BotWaitsInPlace botId={row.bot.id} botName={row.bot.name} aimed={highlighted} />
         )}
@@ -412,14 +557,14 @@ function InboxItem({ row, state, highlighted, onToggle, suggestions }: InboxItem
     );
   }
   return (
-    <li {...highlightProps(highlighted)} className={cn("rounded-lg", highlighted && HIGHLIGHT)}>
+    <li
+      {...highlightProps(highlighted)}
+      className={cn("group/row rounded-lg", highlighted && HIGHLIGHT)}
+    >
       <Link to={link.to} className={ROW}>
-        <StateDot state={state} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm">{link.title}</span>
-          <span className="text-muted-foreground block truncate text-xs">{link.line}</span>
-        </span>
-        <span className="text-muted-foreground/70 shrink-0 text-xs">{link.where}</span>
+        {body}
+        <span className="text-muted-foreground/70 shrink-0 text-xs sm:hidden">{link.where}</span>
+        <Age at={row.at} />
       </Link>
     </li>
   );
@@ -430,7 +575,8 @@ function SuggestionRow({
   onStart,
   onDismiss,
   highlighted,
-}: { task: Task; highlighted?: boolean } & SuggestionActions) {
+  later,
+}: { task: Task; highlighted?: boolean; later?: ReactNode } & SuggestionActions) {
   const [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -438,16 +584,17 @@ function SuggestionRow({
     setBusy(false);
   };
   return (
-    <li {...highlightProps(highlighted)} className={cn(ROW, "flex-wrap", highlighted && HIGHLIGHT)}>
+    <li
+      {...highlightProps(highlighted)}
+      className={cn(ROW, "group/row flex-wrap", highlighted && HIGHLIGHT)}
+    >
       <StateDot state="suggested" />
+      <Who name={task.bot?.name ?? "A bot"} />
       <span className="min-w-0 flex-[1_1_12rem]">
-        <span className="block truncate text-sm">{task.title}</span>
-        <span className="text-muted-foreground block truncate text-xs">
-          {taskLine(task)}
-          {task.bot ? ` · ${task.bot.name}` : ""}
-        </span>
+        <TitleLine title={task.title} line={taskLine(task)} />
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1">
+        {later}
         <Button
           size="sm"
           variant="ghost"
@@ -486,6 +633,7 @@ function SuggestionRow({
           variant="outline"
           disabled={busy}
           aria-label={`Start "${task.title}"`}
+          title={highlighted ? "Start (Enter)" : undefined}
           onClick={() => void run(() => onStart(task))}
         >
           Start
@@ -498,54 +646,34 @@ function SuggestionRow({
 function NeedsYouTaskCard({
   task,
   highlighted,
+  later,
   children,
 }: {
   task: Task;
   highlighted?: boolean;
+  later?: ReactNode;
   children?: ReactNode;
 }) {
-  const overdue = task.dueAt !== null && new Date(task.dueAt).getTime() < Date.now();
   const hasInlineHandoff = task.code.some(asksOwner);
   const hasWaits = task.waits.approvals + task.waits.questions > 0;
   const line =
     hasInlineHandoff && !hasWaits && !task.trouble ? "T3 Code needs your reply" : taskLine(task);
-  const flagged = task.priority === "high" || task.priority === "urgent";
   return (
     <TriageCard highlighted={highlighted}>
-      <div className="flex min-w-0 items-start gap-2.5 px-3.5 py-2.5">
-        <span className="flex h-5 items-center">
-          <StateDot state="needs_you" />
-        </span>
+      <div className="group/row flex min-w-0 items-center gap-3 px-3.5 py-2">
+        <StateDot state="needs_you" />
+        <Who name={task.bot?.name ?? "You"} />
         <Link to={`/tasks/${task.id}`} state={FROM_HOME} className="group min-w-0 flex-1 text-left">
-          <span className="block text-sm font-medium text-foreground underline-offset-2 group-hover:underline [overflow-wrap:anywhere]">
-            {task.title}
-          </span>
-          {(line || task.dueAt) && (
-            <span className="text-muted-foreground flex min-w-0 items-center gap-x-2 text-xs">
-              {line && <span className="truncate">{line}</span>}
-              {task.dueAt && (
-                <span className={cn("shrink-0", overdue && "text-destructive font-medium")}>
-                  {overdue ? "Overdue · " : "Due "}
-                  {formatDue(task.dueAt)}
-                </span>
-              )}
-            </span>
-          )}
+          <TitleLine title={task.title} line={line} strong>
+            <Due task={task} />
+          </TitleLine>
         </Link>
-        <span className="text-muted-foreground/70 flex shrink-0 items-center gap-1.5 text-xs">
-          {flagged && (
-            <span
-              className={cn(
-                "font-medium capitalize",
-                task.priority === "urgent" ? "text-destructive" : "text-muted-foreground",
-              )}
-            >
-              {task.priority}
-            </span>
-          )}
-          {task.bot && <span className="max-w-28 truncate max-sm:hidden">{task.bot.name}</span>}
+        <Flag task={task} />
+        <Age at={task.updatedAt} />
+        <span className="flex shrink-0 items-center">
+          {later}
           <Button
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             className="text-muted-foreground hover:text-foreground"
             aria-label={`Open "${task.title}"`}
@@ -563,21 +691,25 @@ function NeedsYouTaskCard({
 
 function TaskRow({
   task,
+  at,
   onToggle,
   highlighted,
-  children,
+  later,
+  hint,
 }: {
   task: Task;
+  at: string | null;
   onToggle: (task: Task) => Promise<void>;
   highlighted?: boolean;
-  children?: ReactNode;
+  later?: ReactNode;
+  hint?: ReactNode;
 }) {
   const isDone = task.status === "done";
-  const overdue = !isDone && task.dueAt !== null && new Date(task.dueAt).getTime() < Date.now();
-  const line = taskLine(task);
-  const flagged = (task.priority === "high" || task.priority === "urgent") && !isDone;
   return (
-    <li {...highlightProps(highlighted)} className={cn("rounded-lg", highlighted && HIGHLIGHT)}>
+    <li
+      {...highlightProps(highlighted)}
+      className={cn("group/row rounded-lg", highlighted && HIGHLIGHT)}
+    >
       <div className={ROW}>
         {task.bot && !isDone ? (
           <StateDot state={task.state} />
@@ -600,59 +732,33 @@ function TaskRow({
             </span>
           </button>
         )}
+        <Who name={task.bot?.name ?? "You"} />
         <Link to={`/tasks/${task.id}`} state={FROM_HOME} className="min-w-0 flex-1 text-left">
-          <span
-            className={cn(
-              "block text-sm [overflow-wrap:anywhere]",
-              isDone && "text-muted-foreground line-through",
-            )}
-          >
-            {task.title}
-          </span>
-          {(line || (isDone ? task.completedAt : task.dueAt)) && (
-            <span className="text-muted-foreground flex min-w-0 items-center gap-x-2 text-xs">
-              {line && <span className="truncate">{line}</span>}
-              {task.dueAt && !isDone && (
-                <span className={cn("shrink-0", overdue && "text-destructive font-medium")}>
-                  {overdue ? "Overdue · " : "Due "}
-                  {formatDue(task.dueAt)}
-                </span>
-              )}
-              {isDone && task.completedAt && (
-                <span className="shrink-0">Done {formatRelativeTime(task.completedAt)}</span>
-              )}
-            </span>
-          )}
+          <TitleLine title={task.title} line={taskLine(task)} struck={isDone}>
+            {!isDone && <Due task={task} />}
+          </TitleLine>
         </Link>
-        {(flagged || task.bot || task.state === "review") && (
-          <span className="text-muted-foreground/70 flex shrink-0 items-center gap-2 text-xs">
-            {flagged && (
-              <span
-                className={cn(
-                  "font-medium capitalize",
-                  task.priority === "urgent" ? "text-destructive" : "text-muted-foreground",
-                )}
-              >
-                {task.priority}
-              </span>
-            )}
-            {task.bot && <span className="max-w-32 truncate max-sm:hidden">{task.bot.name}</span>}
-            {task.state === "review" && (
-              <Button
-                size="sm"
-                variant={task.closeProposed ? "outline" : "ghost"}
-                aria-label={`Mark "${task.title}" done`}
-                title={task.closeProposed ? "The bot says this is finished (x)" : "Mark done (x)"}
-                onClick={() => void onToggle(task)}
-              >
-                <Check aria-hidden />
-                Done
-              </Button>
-            )}
+        {hint}
+        {!isDone && <Flag task={task} />}
+        {later}
+        {task.state === "review" && (
+          <span
+            className={task.closeProposed ? "flex shrink-0" : cn(QUIET_ACTIONS, "max-sm:hidden")}
+          >
+            <Button
+              size="sm"
+              variant={task.closeProposed ? "outline" : "ghost"}
+              aria-label={`Mark "${task.title}" done`}
+              title={task.closeProposed ? "The bot says this is finished (x)" : "Mark done (x)"}
+              onClick={() => void onToggle(task)}
+            >
+              <Check aria-hidden />
+              Done
+            </Button>
           </span>
         )}
+        <Age at={at} />
       </div>
-      {children}
     </li>
   );
 }
