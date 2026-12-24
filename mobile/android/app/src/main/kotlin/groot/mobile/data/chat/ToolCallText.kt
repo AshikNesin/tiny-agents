@@ -259,7 +259,7 @@ fun toolkitNames(calls: List<ToolCall>, labels: ToolLabels): String {
     }
 }
 
-data class WorkLine(val title: String, val live: Boolean, val failed: String?, val duration: String?)
+data class WorkLine(val title: String, val live: Boolean, val failed: String?, val unknown: String?, val duration: String?)
 
 fun workLine(
     calls: List<ToolCall>,
@@ -273,12 +273,15 @@ fun workLine(
     if (calls.isEmpty() && reasoning.isNullOrBlank()) return null
     val failedCount = calls.count { viewOf(it).phase == ToolPhase.Failed }
     val failed = if (failedCount > 0) "· $failedCount failed" else null
+    val unknownCount = calls.count { viewOf(it).phase == ToolPhase.Unknown }
+    val unknown = if (unknownCount > 0) "· $unknownCount unknown" else null
     if (streaming) {
         val active = calls.lastOrNull { viewOf(it).phase.let { p -> p == ToolPhase.Pending || p == ToolPhase.Running || p == ToolPhase.Waiting } }
         return WorkLine(
             title = active?.let { stepTitle(it, labels) } ?: "Thinking…",
             live = true,
             failed = failed,
+            unknown = unknown,
             duration = formatWait(max(0L, now - startedAt)),
         )
     }
@@ -289,5 +292,5 @@ fun workLine(
         1 -> stepTitle(calls[0], labels)
         else -> "Used ${toolkitNames(calls, labels)} (${calls.size} actions)"
     }
-    return WorkLine(title, live = false, failed = failed, duration = if (elapsed > 0) formatDuration(elapsed) else null)
+    return WorkLine(title, live = false, failed = failed, unknown = unknown, duration = if (elapsed > 0) formatDuration(elapsed) else null)
 }

@@ -150,6 +150,10 @@ describe("the Mobile workflow's changed paths", () => {
     expect(mobileAfter("apps/web/a.ts")).toBe("mobile=false\n");
     expect(mobileAfter("mobile/android/a.kt")).toBe("mobile=true\n");
     expect(mobileAfter(".github/workflows/mobile.yml")).toBe("mobile=true\n");
+    expect(mobileAfter("apps/web/src/shared/api/bots.ts")).toBe("mobile=true\n");
+    expect(mobileAfter("mobile/android/app/src/test/resources/wire/enums.json")).toBe(
+      "mobile=true\n",
+    );
   });
 
   it("runs Android when git cannot find the base", () => {

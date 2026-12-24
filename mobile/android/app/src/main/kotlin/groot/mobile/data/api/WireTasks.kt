@@ -49,6 +49,36 @@ data class CodeHandoff(
     }
 }
 
+enum class TaskState(val wire: String?) {
+    NeedsYou("needs_you"),
+    Review("review"),
+    Working("working"),
+    Waiting("waiting"),
+    Suggested("suggested"),
+    Todo("todo"),
+    Done("done"),
+    Unknown(null),
+    ;
+
+    companion object {
+        fun of(wire: String?): TaskState = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
+enum class TaskOrigin(val wire: String?) {
+    You("you"),
+    Bot("bot"),
+    Suggestion("suggestion"),
+    Schedule("schedule"),
+    Watch("watch"),
+    Unknown(null),
+    ;
+
+    companion object {
+        fun of(wire: String?): TaskOrigin = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
 data class OwnerTask(
     val id: String,
     val title: String,
@@ -61,8 +91,8 @@ data class OwnerTask(
     val botId: String? = null,
     val botName: String? = null,
     val conversationId: String? = null,
-    val origin: String = "you",
-    val state: String = if (status == "done") "done" else "todo",
+    val origin: TaskOrigin = TaskOrigin.You,
+    val state: TaskState = if (status == "done") TaskState.Done else TaskState.Todo,
     val result: String? = null,
     val trouble: String? = null,
     val waitingFor: String? = null,
@@ -88,8 +118,8 @@ data class OwnerTask(
                 botId = bot?.string("id"),
                 botName = bot?.string("name"),
                 conversationId = json.stringOrNull("conversationId"),
-                origin = json.string("origin", "you"),
-                state = json.string("state", if (status == "done") "done" else "todo"),
+                origin = TaskOrigin.of(json.string("origin", "you")),
+                state = TaskState.of(json.string("state", if (status == "done") "done" else "todo")),
                 result = json.stringOrNull("result"),
                 trouble = json.stringOrNull("trouble"),
                 waitingFor = json.stringOrNull("waitingFor"),
@@ -147,13 +177,14 @@ sealed interface TaskWait {
 
     data class Question(override val taskId: Int, val questions: List<OwnerQuestion>) : TaskWait
 
+    data class Unknown(override val taskId: Int) : TaskWait
+
     companion object {
-        fun from(json: JSONObject): TaskWait =
-            if (json.string("kind") == "approval") {
-                Approval(json.int("taskId"), json.string("tool"), json.string("preview"))
-            } else {
-                Question(json.int("taskId"), json.arr("questions").mapObjects(::ownerQuestion))
-            }
+        fun from(json: JSONObject): TaskWait = when (json.string("kind")) {
+            "approval" -> Approval(json.int("taskId"), json.string("tool"), json.string("preview"))
+            "question" -> Question(json.int("taskId"), json.arr("questions").mapObjects(::ownerQuestion))
+            else -> Unknown(json.int("taskId"))
+        }
     }
 }
 

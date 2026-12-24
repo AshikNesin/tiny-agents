@@ -100,8 +100,22 @@ data class NotificationSettingsView(val settings: NotificationPrefs, val events:
     }
 }
 
+enum class PushoverState(val wire: String?) {
+    NotConfigured("not_configured"),
+    Unchecked("unknown"),
+    Connected("connected"),
+    InvalidCredentials("invalid_credentials"),
+    OverQuota("over_quota"),
+    Unknown(null),
+    ;
+
+    companion object {
+        fun of(wire: String?): PushoverState = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
 data class PushoverStatus(
-    val state: String,
+    val state: PushoverState,
     val requiredEnv: List<String>,
     val devices: List<String>,
     val quotaRemaining: Int?,
@@ -113,7 +127,7 @@ data class PushoverStatus(
             val quota = json.objOrNull("quota")
             val error = json.objOrNull("lastError")
             return PushoverStatus(
-                state = json.string("state", "unknown"),
+                state = PushoverState.of(json.string("state", "unknown")),
                 requiredEnv = json.arr("requiredEnv").strings(),
                 devices = json.arr("devices").strings(),
                 quotaRemaining = quota?.intOrNull("remaining"),

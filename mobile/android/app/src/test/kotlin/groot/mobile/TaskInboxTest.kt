@@ -12,6 +12,8 @@ import groot.mobile.data.api.HandoffPullRequest
 import groot.mobile.data.api.HandoffThread
 import groot.mobile.data.api.TaskHandOver
 import groot.mobile.data.api.TaskThread
+import groot.mobile.data.api.TaskOrigin
+import groot.mobile.data.api.TaskState
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.tasks.AUTONOMY_LEVELS
 import groot.mobile.data.tasks.handoffStatusLabel
@@ -46,8 +48,8 @@ class TaskInboxTest {
 
         assertEquals("b1", task.botId)
         assertEquals("Website", task.botName)
-        assertEquals("needs_you", task.state)
-        assertEquals("suggestion", task.origin)
+        assertEquals(TaskState.NeedsYou, task.state)
+        assertEquals(TaskOrigin.Suggestion, task.origin)
         assertEquals(1, task.approvals)
         assertEquals(2, task.questions)
         assertEquals(true, task.closeProposed)
@@ -145,7 +147,7 @@ class TaskInboxTest {
         assertEquals("The 14 inch one is the best fit.", line("t8"))
         val handedOff = OwnerTask.from(JSONObject(handed)).copy(approvals = 0, questions = 0)
         assertEquals("Approve the migration?", taskLine(handedOff))
-        val running = handedOff.copy(state = "working", code = handedOff.code.map { it.copy(status = "running", question = null) })
+        val running = handedOff.copy(state = TaskState.Working, code = handedOff.code.map { it.copy(status = "running", question = null) })
         assertEquals("T3 Code: Rework billing", taskLine(running))
         assertEquals("Website is working on it", taskLine(running.copy(code = running.code.map { it.copy(status = "done") })))
     }

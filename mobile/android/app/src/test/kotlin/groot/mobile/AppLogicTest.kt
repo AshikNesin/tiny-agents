@@ -10,6 +10,7 @@ import groot.mobile.data.api.LiveProfileList
 import groot.mobile.data.api.Schedule
 import groot.mobile.data.api.SessionUser
 import groot.mobile.data.api.TerminalList
+import groot.mobile.data.api.TerminalStatus
 import groot.mobile.data.api.ToolStatus
 import groot.mobile.feature.manage.ScheduleForm
 import groot.mobile.ui.components.MdBlock
@@ -60,7 +61,7 @@ class AppLogicTest {
         val desktops = LiveProfileList.from(JSONObject("""{"configured":true,"setupHint":null,"width":1280,"height":800,"desktops":[]}"""))
         assertTrue(desktops.available)
         assertEquals(1280, desktops.width)
-        assertEquals("tmux-missing", TerminalList.from(JSONObject("""{"status":{"kind":"tmux-missing","installCommand":"apt install tmux"},"sessions":[]}""")).status)
+        assertEquals(TerminalStatus.TmuxMissing, TerminalList.from(JSONObject("""{"status":{"kind":"tmux-missing","installCommand":"apt install tmux"},"sessions":[]}""")).status)
     }
 
     @Test

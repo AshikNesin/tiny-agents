@@ -1,5 +1,6 @@
 package groot.mobile
 
+import groot.mobile.data.api.RoutineRunStatus
 import groot.mobile.feature.chat.firstShown
 import groot.mobile.feature.chat.runStatusWord
 import groot.mobile.feature.chat.runsSummary
@@ -37,7 +38,7 @@ class RoutineRunsTest {
     fun `status words match the web client`() {
         assertEquals(
             listOf("sent you a message", "nothing new", "needs you", "failed", "skipped", "cancelled"),
-            listOf("delivered", "quiet", "needs_you", "failed", "skipped", "cancelled").map(::runStatusWord),
+            listOf("delivered", "quiet", "needs_you", "failed", "skipped", "cancelled").map { runStatusWord(RoutineRunStatus.of(it)) },
         )
     }
 

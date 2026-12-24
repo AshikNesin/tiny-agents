@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import groot.mobile.AppContainer
 import groot.mobile.data.api.ApiException
+import groot.mobile.data.api.TerminalStatus
 import groot.mobile.data.api.TerminalTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -29,7 +30,7 @@ import java.util.concurrent.atomic.AtomicLong
 enum class TerminalLink { Idle, Connecting, Live, Reconnecting, Ended }
 
 data class TerminalState(
-    val status: String? = null,
+    val status: TerminalStatus? = null,
     val message: String? = null,
     val installCommand: String? = null,
     val tabs: List<TerminalTab> = emptyList(),
@@ -180,7 +181,7 @@ class TerminalViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun ensureAttached() {
         val name = _state.value.active ?: return
-        if (!visible || attach != null || _state.value.status != "ready") return
+        if (!visible || attach != null || _state.value.status != TerminalStatus.Ready) return
         emulator = TerminalEmulator(cols, rows, reply = ::send)
         _state.update { it.copy(version = emulator.version, link = TerminalLink.Connecting) }
         attach = viewModelScope.launch { attachLoop(name) }

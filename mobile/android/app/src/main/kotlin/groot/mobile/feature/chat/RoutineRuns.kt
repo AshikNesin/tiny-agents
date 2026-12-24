@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import groot.kit.theme.S
 import groot.mobile.data.api.RoutineRunCard
+import groot.mobile.data.api.RoutineRunStatus
+import groot.mobile.data.api.UNKNOWN_NOTE
 import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
@@ -42,19 +44,19 @@ import java.time.format.DateTimeFormatter
 private val ROUTINE_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
 private val TIME_OF_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-internal fun runStatusWord(status: String): String = when (status) {
-    "delivered", "succeeded" -> "sent you a message"
-    "quiet" -> "nothing new"
-    "needs_you", "blocked" -> "needs you"
-    "skipped", "missed" -> "skipped"
-    "cancelled" -> "cancelled"
-    else -> "failed"
+internal fun runStatusWord(status: RoutineRunStatus): String = when (status) {
+    RoutineRunStatus.Running -> "running"
+    RoutineRunStatus.Delivered -> "sent you a message"
+    RoutineRunStatus.Quiet -> "nothing new"
+    RoutineRunStatus.NeedsYou -> "needs you"
+    RoutineRunStatus.Skipped -> "skipped"
+    RoutineRunStatus.Cancelled -> "cancelled"
+    RoutineRunStatus.Failed -> "failed"
+    RoutineRunStatus.Unknown -> UNKNOWN_NOTE
 }
 
-private val FINE = setOf("delivered", "quiet", "skipped", "cancelled", "succeeded", "missed")
-
-private fun blocked(run: RoutineRunCard) = run.status == "needs_you" || run.status == "blocked"
-private fun failed(run: RoutineRunCard) = run.status !in FINE && !blocked(run)
+private fun blocked(run: RoutineRunCard) = run.status == RoutineRunStatus.NeedsYou
+private fun failed(run: RoutineRunCard) = run.status == RoutineRunStatus.Failed
 
 internal fun runTime(run: RoutineRunCard): String = TIME_OF_DAY.format(Instant.ofEpochMilli(run.finishedAt).atZone(ROUTINE_ZONE))
 
@@ -180,7 +182,7 @@ private fun RunDetail(run: RoutineRunCard, showName: Boolean) {
 }
 
 internal fun firstShown(newestFirst: List<RoutineRunCard>): List<RoutineRunCard> =
-    newestFirst.filterIndexed { index, run -> index < FIRST_SHOWN || blocked(run) || failed(run) }
+    newestFirst.filterIndexed { index, run -> index < FIRST_SHOWN || blocked(run) || failed(run) || run.status == RoutineRunStatus.Unknown }
 
 @Composable
 private fun statusColor(run: RoutineRunCard): Color? = when {

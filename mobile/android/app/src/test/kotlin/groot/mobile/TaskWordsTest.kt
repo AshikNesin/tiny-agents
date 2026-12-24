@@ -2,6 +2,7 @@ package groot.mobile
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.mobile.data.api.OwnerTask
+import groot.mobile.data.api.TaskState
 import groot.mobile.data.api.arr
 import groot.mobile.data.api.mapObjects
 import groot.mobile.data.api.string
@@ -43,7 +44,7 @@ class TaskWordsTest {
 
     @Test
     fun `a task's state is named as on the web`() = eachLabel("states") { state, label ->
-        assertEquals(state, label, taskStateLabel(state))
+        assertEquals(state, label, taskStateLabel(TaskState.of(state)))
     }
 
     @Test

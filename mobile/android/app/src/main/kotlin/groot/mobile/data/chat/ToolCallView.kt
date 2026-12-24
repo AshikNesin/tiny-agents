@@ -2,8 +2,9 @@ package groot.mobile.data.chat
 
 import groot.mobile.data.api.ToolCall
 import groot.mobile.data.api.ToolStatus
+import groot.mobile.data.api.UNKNOWN_NOTE
 
-enum class ToolPhase { Pending, Running, Waiting, Done, Failed }
+enum class ToolPhase { Pending, Running, Waiting, Done, Failed, Unknown }
 
 enum class ToolCard { Approval, VaultApproval, Credentials, Takeover, Question, AskedQuestions, BotHandoff, CodeHandoff, Artifact }
 
@@ -20,6 +21,7 @@ private fun phaseOf(status: ToolStatus): ToolPhase = when (status) {
     ToolStatus.AwaitingApproval, ToolStatus.AwaitingAnswer, ToolStatus.AwaitingCredentials, ToolStatus.AwaitingTakeover -> ToolPhase.Waiting
     ToolStatus.Done -> ToolPhase.Done
     ToolStatus.Error, ToolStatus.Denied, ToolStatus.Expired, ToolStatus.Aborted, ToolStatus.Interrupted -> ToolPhase.Failed
+    ToolStatus.Unknown -> ToolPhase.Unknown
 }
 
 private fun noteOf(status: ToolStatus): String? = when (status) {
@@ -31,7 +33,8 @@ private fun noteOf(status: ToolStatus): String? = when (status) {
     ToolStatus.Interrupted -> "interrupted by a restart"
     ToolStatus.Aborted -> "stopped"
     ToolStatus.Denied -> "denied by you"
-    else -> null
+    ToolStatus.Unknown -> UNKNOWN_NOTE
+    ToolStatus.Pending, ToolStatus.Running, ToolStatus.Done, ToolStatus.Error -> null
 }
 
 private fun cardOf(call: ToolCall, readOnly: Boolean): ToolCard? {
@@ -65,5 +68,5 @@ fun viewOf(call: ToolCall, readOnly: Boolean = false): ToolCallView {
 
 fun isActive(call: ToolCall): Boolean = when (phaseOf(call.status)) {
     ToolPhase.Pending, ToolPhase.Running, ToolPhase.Waiting -> true
-    else -> false
+    ToolPhase.Done, ToolPhase.Failed, ToolPhase.Unknown -> false
 }
