@@ -74,7 +74,7 @@ function shapeProblems({ folders, features, plugins = {} }: Layout): string[] {
       const mount = mounted.find((entry) => entry.folder === folder && entry.file === file);
       if (!mount) {
         problems.push(
-          `${API}/${folder}/${file} is not mounted. Import it in ${FEATURES_FILE} and add its entry to FEATURES, or mount it in the surface of ${API}/${folder}/${folder}.plugin.ts.`,
+          `${API}/${folder}/${file} is not mounted. Import it in ${FEATURES_FILE} and add its entry to FEATURES, or, if the feature is a plugin (ADR 0139), git mv its files into apps/web/src/core-plugins/${folder}/server/ and mount it in the surface of that folder's plugin.ts.`,
         );
         continue;
       }
@@ -184,7 +184,7 @@ describe("feature folders", () => {
   it("refuse a routes file FEATURES does not mount", () => {
     const folders = { ...sampleFolders, skills: ["skills.routes.ts"] };
     expect(shapeProblems({ folders, features: sample })).toEqual([
-      `${API}/skills/skills.routes.ts is not mounted. Import it in ${FEATURES_FILE} and add its entry to FEATURES, or mount it in the surface of ${API}/skills/skills.plugin.ts.`,
+      `${API}/skills/skills.routes.ts is not mounted. Import it in ${FEATURES_FILE} and add its entry to FEATURES, or, if the feature is a plugin (ADR 0139), git mv its files into apps/web/src/core-plugins/skills/server/ and mount it in the surface of that folder's plugin.ts.`,
     ]);
   });
 
