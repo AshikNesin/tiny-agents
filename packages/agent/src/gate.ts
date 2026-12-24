@@ -8,6 +8,7 @@ import type {
   ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { z } from "zod";
+import { schemaFor } from "@tiny-agents/std";
 import {
   ApprovalNotPendingError,
   approvalWaitInfo,
@@ -470,16 +471,18 @@ function scrubResult(result: ToolExecutionResult): ToolExecutionResult {
   };
 }
 
-const planMemo = durableMemo<GatePlan>(
+const planMemo = durableMemo(
   "gate:plan",
-  z.object({
-    refuse: z.string().optional(),
-    ask: z.boolean(),
-    personal: z.boolean().optional(),
-    details: z.record(z.string(), z.json()).optional(),
-    grant: z.string().optional(),
-    expiresInMs: z.number().optional(),
-  }),
+  schemaFor<GatePlan>()(
+    z.object({
+      refuse: z.string().optional(),
+      ask: z.boolean(),
+      personal: z.boolean().optional(),
+      details: z.record(z.string(), z.json()).optional(),
+      grant: z.string().optional(),
+      expiresInMs: z.number().optional(),
+    }),
+  ),
 );
 
 async function planOnce(call: GateCall, hooks: GateHooks<unknown>): Promise<GatePlan> {
@@ -520,17 +523,19 @@ async function trusted(
   return ownerTurn(await call.userMessages(), owner);
 }
 
-const reviewMemo = durableMemo<ReviewVerdict | null>(
+const reviewMemo = durableMemo(
   "gate:review",
-  z
-    .object({
-      approve: z.boolean(),
-      classifier: z.string(),
-      requested: z.number().optional(),
-      risk: z.number().optional(),
-      error: z.string().optional(),
-    })
-    .nullable(),
+  schemaFor<ReviewVerdict | null>()(
+    z
+      .object({
+        approve: z.boolean(),
+        classifier: z.string(),
+        requested: z.number().optional(),
+        risk: z.number().optional(),
+        error: z.string().optional(),
+      })
+      .nullable(),
+  ),
 );
 
 async function reviewOnce(

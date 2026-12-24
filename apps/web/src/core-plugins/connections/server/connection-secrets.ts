@@ -30,11 +30,11 @@ export function sealOAuthState(connectionId: string, state: unknown): string {
   return sealJson(state, binding(connectionId, "oauth_enc"));
 }
 
-export function openOAuthState<T>(
+export function openOAuthState<S extends z.ZodType>(
   connectionId: string,
   stored: string | null | undefined,
-  schema: z.ZodType<T>,
-): T | undefined {
+  schema: S,
+): z.infer<S> | undefined {
   return openJson(
     "A connection's sealed OAuth state",
     stored,

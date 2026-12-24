@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaFor } from "@tiny-agents/std";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { SecretValue, type VaultKind } from "@tiny-agents/agent";
@@ -46,31 +47,33 @@ interface StoredItem {
   updatedAt: string;
 }
 
-const storedItemSchema: z.ZodType<StoredItem> = z.looseObject({
-  kind: z.enum(["login", "card", "identity", "api_key"]),
-  title: z.string(),
-  urls: z.array(z.string()),
-  values: z.partialRecord(
-    z.enum([
-      "username",
-      "password",
-      "totp",
-      "notes",
-      "card_number",
-      "card_expiry",
-      "card_cvc",
-      "card_holder",
-      "card_billing_address",
-      "identity_name",
-      "identity_email",
-      "identity_phone",
-      "identity_address",
-      "value",
-    ]),
-    z.string(),
-  ),
-  updatedAt: z.string(),
-});
+const storedItemSchema = schemaFor<StoredItem>()(
+  z.object({
+    kind: z.enum(["login", "card", "identity", "api_key"]),
+    title: z.string(),
+    urls: z.array(z.string()),
+    values: z.partialRecord(
+      z.enum([
+        "username",
+        "password",
+        "totp",
+        "notes",
+        "card_number",
+        "card_expiry",
+        "card_cvc",
+        "card_holder",
+        "card_billing_address",
+        "identity_name",
+        "identity_email",
+        "identity_phone",
+        "identity_address",
+        "value",
+      ]),
+      z.string(),
+    ),
+    updatedAt: z.string(),
+  }),
+);
 
 const binding = (id: string, policy: string): SecretBinding => ({
   purpose: "vault-local",

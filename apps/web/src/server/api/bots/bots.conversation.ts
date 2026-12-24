@@ -1,5 +1,5 @@
 import { trustOf, type Autonomy } from "../../../shared/autonomy";
-import { parseJson } from "@tiny-agents/std";
+import { parseJson, schemaFor } from "@tiny-agents/std";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
@@ -69,9 +69,8 @@ const withLinks = {
   guests: { columns: { userId: true } },
 } as const;
 
-const toolPermissionsSchema: z.ZodType<Record<string, ToolPermission>> = z.record(
-  z.string(),
-  z.enum(["allow", "ask", "off"]),
+const toolPermissionsSchema = schemaFor<Record<string, ToolPermission>>()(
+  z.record(z.string(), z.enum(["allow", "ask", "off"])),
 );
 
 function storedToolPermissions(raw: string): Record<string, ToolPermission> {

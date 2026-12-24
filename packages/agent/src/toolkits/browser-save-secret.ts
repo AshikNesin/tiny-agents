@@ -22,7 +22,7 @@ const SAVE_APPROVAL_TTL_MS = 10 * 60_000;
 const ORIGIN_MOVED = (origin: string) =>
   `The page is now on ${origin}, not the origin this call was approved for. Nothing was saved.`;
 
-const saveOriginMemo = durableMemo<string>("vault:save-origin", z.string());
+const saveOriginMemo = durableMemo("vault:save-origin", z.string());
 
 function maskSecret(secret: SecretValue): string {
   const raw = secret.reveal();

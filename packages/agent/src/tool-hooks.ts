@@ -1,7 +1,9 @@
 import type { Context } from "@earendil-works/chord/context";
+import type { JsonValue } from "@earendil-works/chord/json";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { z } from "zod";
-import { durableMemo } from "./durable-json";
+import { schemaFor } from "@tiny-agents/std";
+import { durableMemo, toJson } from "./durable-json";
 
 export interface ToolCallView {
   readonly name: string;
@@ -32,14 +34,16 @@ export interface ToolHooks {
 const TOOL_HOOK_TIMEOUT_MS = 10_000;
 
 interface BeforeOutcome {
-  args?: unknown;
+  args?: JsonValue;
   ask: boolean;
   deny?: string;
 }
 
-const beforeMemo = durableMemo<BeforeOutcome>(
+const beforeMemo = durableMemo(
   "gate:hooks-before",
-  z.object({ args: z.json().optional(), ask: z.boolean(), deny: z.string().optional() }),
+  schemaFor<BeforeOutcome>()(
+    z.object({ args: z.json().optional(), ask: z.boolean(), deny: z.string().optional() }),
+  ),
 );
 
 function withinLimit<T>(id: string, work: () => T | Promise<T>): Promise<T> {
@@ -84,7 +88,7 @@ async function decideBefore(
       changed = true;
     }
   }
-  return { ask, ...(changed ? { args } : {}) };
+  return { ask, ...(changed ? { args: toJson(args) } : {}) };
 }
 
 export async function toolHooksBefore(

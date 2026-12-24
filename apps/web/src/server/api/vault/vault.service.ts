@@ -37,11 +37,11 @@ const cardMetaSchema = z.object({ brand: z.string(), last4: z.string(), expiry: 
 const cardNameSchema = cardMetaSchema.omit({ expiry: true });
 const injectSchema = z.object({ as: z.literal("header"), name: z.string(), format: z.string() });
 
-const parseStored = <T>(
+const parseStored = <S extends z.ZodType>(
   what: string,
   raw: string | null | undefined,
-  schema: z.ZodType<T>,
-): T | undefined => {
+  schema: S,
+): z.infer<S> | undefined => {
   if (!raw) return undefined;
   try {
     return parseJson(what, raw, schema);
