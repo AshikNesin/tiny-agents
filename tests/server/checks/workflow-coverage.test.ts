@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { load } from "js-yaml";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { GATE_JOBS, gates, selectGates } from "../../../scripts/gates.mjs";
@@ -67,6 +69,24 @@ describe("the Tests workflow", () => {
     );
   });
 
+  it("fails when a job is left out of the check a merge waits for", () => {
+    const workflow = real();
+    workflow.jobs["all-checks"]!.needs = ["ci"];
+    expect(problems(workflow)).toEqual([
+      `${FILE} job "mobile" is not in the \`needs\` of "all-checks", so a pull request could merge while it fails. Add it there.`,
+    ]);
+  });
+
+  it("fails when the check a merge waits for is renamed or can be skipped", () => {
+    const wrong = `${FILE} needs a job "all-checks" with \`name: All checks\` and \`if: always()\`. The ruleset on main requires that check by name, and GitHub counts a skipped one as passed.`;
+    const renamed = real();
+    renamed.jobs["all-checks"]!.name = "Everything";
+    expect(problems(renamed)).toEqual([wrong]);
+    const skippable = real();
+    delete skippable.jobs["all-checks"]!.if;
+    expect(problems(skippable)).toEqual([wrong]);
+  });
+
   it("fails a post-build check moved before the build", () => {
     const workflow = real();
     const closure = steps(workflow).findIndex((step) => step.run === "pnpm check:closure");
@@ -87,6 +107,54 @@ describe("the Tests workflow", () => {
         p.includes('step "Extra" runs `tsc` outside the static gates'),
       ),
     ).toBe(true);
+  });
+});
+
+describe("the check a merge waits for", () => {
+  const verdict = (results: string) =>
+    spawnSync("bash", ["-e", "-c", real().jobs["all-checks"]!.steps![0]!.run!], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, RESULTS: results },
+    }).status;
+
+  it("passes only when every job succeeded", () => {
+    expect(verdict("success success")).toBe(0);
+    for (const result of ["failure", "cancelled", "skipped"]) {
+      expect(verdict(`success ${result}`), result).toBe(1);
+      expect(verdict(`${result} success`), result).toBe(1);
+    }
+  });
+});
+
+describe("the Mobile workflow's changed paths", () => {
+  const mobile = load(readFileSync(".github/workflows/mobile.yml", "utf8")) as Workflow;
+  const script = mobile.jobs.changes!.steps!.find((step) => step.run)!.run!;
+
+  function mobileAfter(file: string, base = "HEAD^1") {
+    const dir = mkdtempSync(path.join(tmpdir(), "mobile-changes-"));
+    const output = path.join(dir, "output");
+    const env = { PATH: process.env.PATH, HOME: dir, BASE: base, GITHUB_OUTPUT: output };
+    const setup = `git init -q . && git config user.email a@b.c && git config user.name a
+      git commit -q --allow-empty -m base
+      mkdir -p "$(dirname "$FILE")" && touch "$FILE" && git add "$FILE" && git commit -q -m change`;
+    try {
+      spawnSync("bash", ["-e", "-c", setup], { cwd: dir, env: { ...env, FILE: file } });
+      expect(spawnSync("bash", ["-e", "-c", script], { cwd: dir, env }).status).toBe(0);
+      return readFileSync(output, "utf8");
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  }
+
+  it("skips Android for a change that touches none of it, and runs it otherwise", () => {
+    expect(mobileAfter("apps/web/a.ts")).toBe("mobile=false\n");
+    expect(mobileAfter("mobile/android/a.kt")).toBe("mobile=true\n");
+    expect(mobileAfter(".github/workflows/mobile.yml")).toBe("mobile=true\n");
+  });
+
+  it("runs Android when git cannot find the base", () => {
+    expect(mobileAfter("apps/web/a.ts", "")).toBe("mobile=true\n");
+    expect(mobileAfter("apps/web/a.ts", "0".repeat(40))).toBe("mobile=true\n");
   });
 });
 

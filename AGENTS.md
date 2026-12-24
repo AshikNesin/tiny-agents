@@ -13,6 +13,9 @@ what it says, and never silence, skip or loosen a check to get green.
 or flag after `--` to narrow them (`pnpm test -- --changed`). Run
 `pnpm test:all` once before you finish.
 
+A PR merges only when its `All checks` is green at its head. Told to merge, arm
+auto-merge (squash) and leave it; if GitHub refuses, wait for green.
+
 ## Judgment no check catches
 
 - A new test fails before the change and passes after it. Call the real
