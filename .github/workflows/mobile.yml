@@ -1,30 +1,46 @@
 # The Android app in mobile/ (a child of groot-mobile-app, see mobile/docs/guides/sync.md,
-# "Apps inside a monorepo"). Its checks run from its own folder with its own tooling; the
-# web app's `Tests` workflow does not cover it.
+# "Apps inside a monorepo"). Its checks run from its own folder with its own tooling. The
+# `Tests` workflow calls this one on every run, so that its `All checks` covers both, and
+# `changes` skips the rest when no Android file changed.
 name: Mobile
 
 on:
-  pull_request:
-    paths:
-      - "mobile/**"
-      - ".github/workflows/mobile.yml"
-  push:
-    branches: ["main", "next"]
-    paths:
-      - "mobile/**"
-      - ".github/workflows/mobile.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: mobile-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
+  changes:
+    name: Changed paths
+    runs-on: tiny-ci
+    timeout-minutes: 5
+    outputs:
+      mobile: ${{ steps.diff.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github
+          persist-credentials: false
+      # A pull request's HEAD is its merge with the base, so HEAD^1 is that base. With no
+      # base (a manual run), or one git cannot find, the diff fails and everything runs.
+      - id: diff
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if git diff --quiet "$BASE" HEAD -- mobile .github/workflows/mobile.yml; then
+            echo "mobile=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+          fi
+
   checks:
     name: Repo checks
+    needs: changes
+    if: needs.changes.outputs.mobile != 'false'
     runs-on: tiny-ci
     timeout-minutes: 10
     defaults:
@@ -52,6 +68,8 @@ jobs:
 
   android:
     name: Android
+    needs: changes
+    if: needs.changes.outputs.mobile != 'false'
     # Robolectric's native runtime has no Linux arm64 build, and tiny-ci can hand out arm64
     # machines, where every Robolectric test fails. instabox-medium is x64.
     runs-on: instabox-medium

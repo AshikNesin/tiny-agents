@@ -5,8 +5,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: ["main", "next"]
-  # The merge queue: every PR is tested in full, as the commit main will get,
-  # before it lands. CI (1/2) and CI (2/2) are the required checks there.
+  # For a merge queue, which this repository does not have (docs/adr/0152).
   merge_group:
     types: [checks_requested]
   # A full run of any branch on demand.
@@ -26,8 +25,7 @@ concurrency:
 # at a time, and every extra job pays its own setup. Each part runs half of the
 # static work and shard i/2 of every test suite, phase after phase, each phase
 # timed against its budget (scripts/ci-budget.mjs). The gates come from
-# scripts/gates.mjs; `pnpm check:coverage` holds this file to that list. Both
-# parts are the required checks.
+# scripts/gates.mjs; `pnpm check:coverage` holds this file to that list.
 jobs:
   ci:
     name: CI (${{ matrix.part }}/2)
@@ -153,3 +151,29 @@ jobs:
       - run: pnpm test:e2e --shard=${{ matrix.part }}/2 --reporter=line
         timeout-minutes: 8
       - run: node scripts/ci-budget.mjs run e2e
+
+  # The Android app. It decides for itself whether the change touches it.
+  mobile:
+    name: Mobile
+    uses: ./.github/workflows/mobile.yml
+
+  # The one check a merge waits for (docs/adr/0152): `pnpm check:coverage` holds
+  # it to every other job here. always(), because GitHub counts a skipped
+  # required check as passed.
+  all-checks:
+    name: All checks
+    if: always()
+    needs: [ci, mobile]
+    runs-on: tiny-ci
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "::error::A job of this run did not succeed. Fix it, or if its runner was lost, choose Re-run failed jobs on this run's page."
+              exit 1
+            fi
+          done
