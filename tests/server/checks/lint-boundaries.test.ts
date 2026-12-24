@@ -1154,12 +1154,12 @@ for (const folder of ["apps/web/src/server/api/bots", "apps/web/src/core-plugins
 
 FIXTURES["apps/web/src/server/api/bots/r27-folder-plugin-fail.ts"] = {
   source: 'import plugin from "../../../core-plugins/hello/plugin";\nexport const p = plugin;\n',
-  rules: ["R27"],
+  rules: ["R27", "R38"],
   mentions: "only apps/web/src/server/plugins.ts imports a plugin",
 };
 FIXTURES["apps/web/src/client/components/r27-folder-web-fail.ts"] = {
   source: 'import web from "../../core-plugins/hello/web";\nexport const p = web;\n',
-  rules: ["R27"],
+  rules: ["R27", "R38"],
   mentions: "only apps/web/src/client/plugins.ts imports a plugin's page half",
 };
 FIXTURES["apps/web/src/client/components/r27-contract-package-pass.ts"] = {
@@ -1179,6 +1179,98 @@ for (const manifest of globSync("packages/*/package.json")) {
     mentions: `this path leaves ${path.dirname(manifest)} `,
   };
 }
+Object.assign(FIXTURES, {
+  "apps/web/src/server/api/bots/r38-door-fail.ts": {
+    source: 'export { store } from "../../../core-plugins/memory/server/public";\n',
+    rules: ["R38"],
+    mentions: "Declare a slot() where the core reads it",
+  },
+  "apps/web/src/client/pages/r38-type-fail.ts": {
+    source: 'export type { Task } from "../../core-plugins/tasks/contract";\n',
+    rules: ["R38"],
+  },
+  "apps/web/src/client/pages/r38-lazy-fail.ts": {
+    source: 'export const open = () => import("../../core-plugins/tasks/web/public");\n',
+    rules: ["R38"],
+  },
+  "apps/web/src/client/pages/r38-import-type-fail.ts": {
+    source: 'export type T = import("@/../core-plugins/tasks/contract").Task;\n',
+    rules: ["R34", "R38"],
+  },
+  "apps/web/src/client/pages/r38-template-fail.ts": {
+    source: "export const open = () => import(`../../core-plugins/tasks/web/public`);\n",
+    rules: ["R38"],
+    mentions: 'not listed for "tasks"',
+  },
+  "apps/web/src/client/pages/r38-template-id-fail.ts": {
+    source: "export const open = (id: string) => import(`../../core-plugins/${id}/web/public`);\n",
+    rules: ["R38"],
+  },
+  "apps/web/src/client/pages/r38-template-root-fail.ts": {
+    source:
+      "export const open = (root: string) => import(`${root}/core-plugins/tasks/web/public`);\n",
+    rules: ["R38"],
+  },
+  "apps/web/src/client/pages/r38-template-pass.ts": {
+    source: "export const link = (id: string) => `/core-plugins/${id}`;\n",
+    rules: [],
+  },
+  "apps/web/src/server/api/bots/cards.gen.ts": {
+    source: 'export { store } from "../../../core-plugins/memory/server/public";\n',
+    rules: ["R38"],
+  },
+  "apps/web/src/server/plugin-host.gen.ts": {
+    source: 'export const load = () => import("../core-plugins/memory/server/public");\n',
+    rules: [],
+  },
+  "apps/web/src/client/plugin-host.gen.ts": {
+    source: 'export * from "../core-plugins/memory/web/public";\n',
+    rules: ["R38"],
+    mentions: "does not re-export a plugin",
+  },
+  "apps/web/src/client/lib/terminal-ws.ts": {
+    source:
+      'import { openTerminal } from "../../core-plugins/terminal/web/public";\nexport const open = () => openTerminal("a");\n',
+    rules: [],
+  },
+  "apps/web/src/client/lib/markdown-view.tsx": {
+    source: 'export { T3Card } from "../../core-plugins/t3code/web/public";\n',
+    rules: ["R38"],
+    mentions: "does not re-export a plugin",
+  },
+  "apps/web/src/client/plugins.ts": {
+    source: 'export * from "../core-plugins/memory/web";\n',
+    rules: ["R38"],
+    mentions: "does not re-export a plugin",
+  },
+  "apps/web/src/client/components/ChatComposer.tsx": {
+    source:
+      'import { Skills } from "../../core-plugins/skills/web/public";\nexport const s = Skills;\nexport { Memory } from "../../core-plugins/memory/web/public";\n',
+    rules: ["R38"],
+    mentions: 'not listed for "memory"',
+  },
+  "apps/web/src/client/components/BotDialog.tsx": {
+    source:
+      'import { Skills } from "../../core-plugins/skills/web/public";\nexport const s = Skills;\n',
+    rules: ["R38"],
+    mentions: 'Delete "connections" from its entry',
+  },
+  "apps/web/src/server/plugins.ts": {
+    source:
+      'import { memoryPlugin } from "../core-plugins/memory/plugin";\nexport const all = [memoryPlugin];\n',
+    rules: [],
+  },
+  "apps/web/src/core-plugins/hello/server/r38-pass.ts": {
+    source: 'export { store } from "../../../core-plugins/memory/server/public";\n',
+    rules: [],
+  },
+  "scripts/lint/core-plugin-imports.ts": {
+    source:
+      'export const LIST = {\n  "apps/web/src/client/lib/terminal-ws.ts": ["terminal"],\n  "apps/web/src/client/lib/gone.ts": ["terminal"],\n};\n',
+    rules: ["R38"],
+    mentions: "apps/web/src/client/lib/gone.ts does not exist",
+  },
+} satisfies Record<string, Fixture>);
 
 type Diagnostic = { filename: string; message: string; help?: string };
 

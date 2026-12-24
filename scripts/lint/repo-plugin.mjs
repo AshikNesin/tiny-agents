@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { isGenerated, isKeptComment } from "./comments.mjs";
 import { endpointSite, HAND_WRITTEN_ENDPOINT_MESSAGE } from "./endpoints.mjs";
@@ -105,6 +106,18 @@ const CLIENT_INTERVAL_MESSAGE =
 
 const JSON_PARSE_CAST_MESSAGE =
   "R22: JSON.parse returns whatever was stored or sent, and a cast compiles any shape. Read it with `parseJson(what, text, schema)` from @tiny-agents/std, and a list of rows with `parseEach`, so a wrong shape fails where it is read.";
+
+const CORE_PLUGIN_LIST = "scripts/lint/core-plugin-imports.ts";
+const PLUGIN_SPECIFIER = /^(?:\.|@\/|\$\{).*\bcore-plugins\/([^/]+)/;
+
+const CORE_IMPORTS_PLUGIN_MESSAGE = (plugin) =>
+  `R38: the core does not import a plugin (ADR 0150), and this file is not listed for "${plugin}". Let the plugin hand over what this file needs. Declare a slot() where the core reads it (page slots are in apps/web/src/client/lib/web-slots.ts; SandboxPlaces in apps/web/src/server/api/sandbox/sandbox-place.ts is a server one), read it with readSlot(), and have the plugin give to it in its \`give\` field (ADR 0122). Routes and jobs go in the plugin's \`surface\` (PluginSurface in apps/web/src/server/plugins.ts). A service several parts depend on stays in the core (ADR 0139). Do not add to ${CORE_PLUGIN_LIST}: it only shrinks.`;
+
+const CORE_REEXPORTS_PLUGIN_MESSAGE =
+  "R38: a core file does not re-export a plugin (ADR 0150), because any core file could then import the plugin from here. Import only what this file uses, and give the other reader a slot() the plugin gives to (ADR 0122).";
+
+const isReExport = ({ type }) =>
+  type === "ExportNamedDeclaration" || type === "ExportAllDeclaration";
 
 const isJsonParse = (node) =>
   node?.type === "CallExpression" &&
@@ -772,6 +785,56 @@ export default {
                 message: `${HAND_WRITTEN_ENDPOINT_MESSAGE} Site: \`${site}\``,
               });
             }
+          },
+        };
+      },
+    },
+    "no-core-plugin-import": {
+      meta: { schema: [{ type: "object" }] },
+      create(context) {
+        const { listed, lists } = context.options[0];
+        const file = path.relative(context.cwd, context.filename).replaceAll("\\", "/");
+        const allowed = new Set(listed[file] ?? []);
+        const used = new Set();
+        const check = (node, text) => {
+          const plugin = PLUGIN_SPECIFIER.exec(text)?.[1];
+          if (!plugin) return;
+          used.add(plugin);
+          if (!allowed.has(plugin) && !lists.includes(file)) {
+            context.report({ node, message: CORE_IMPORTS_PLUGIN_MESSAGE(plugin) });
+          } else if (isReExport(node.parent)) {
+            context.report({ node, message: CORE_REEXPORTS_PLUGIN_MESSAGE });
+          }
+        };
+        return {
+          Literal(node) {
+            if (typeof node.value === "string") check(node, node.value);
+          },
+          TemplateLiteral(node) {
+            check(node, node.quasis.map((quasi) => quasi.value.cooked).join("${...}"));
+          },
+          "Program:exit"() {
+            for (const plugin of allowed) {
+              if (used.has(plugin)) continue;
+              context.report({
+                loc: { start: { line: 1, column: 0 }, end: { line: 1, column: 1 } },
+                message: `R38: this file no longer imports the "${plugin}" plugin. Delete "${plugin}" from its entry in ${CORE_PLUGIN_LIST}, and the entry once it is empty, so the list only shrinks (ADR 0150).`,
+              });
+            }
+          },
+        };
+      },
+    },
+    "listed-file-exists": {
+      create(context) {
+        return {
+          Property(node) {
+            const file = node.key.value;
+            if (existsSync(path.join(context.cwd, file))) return;
+            context.report({
+              node,
+              message: `R38: ${file} does not exist. Delete its entry from ${CORE_PLUGIN_LIST}; a file that moved keeps its entry under its new path (ADR 0150).`,
+            });
           },
         };
       },

@@ -25,8 +25,11 @@ the manifests, so it holds no list of packages and has no exceptions.
 **It imports the package by its name.** A path that leaves the folder is refused
 wherever it leads: another package's `src/`, a folder like `packages/ui/vendor`,
 or a repo file outside `packages/`. Such a path would not show in the manifest.
-The rule resolves the path from the file it is written in, so another spelling
-of the same path is refused too.
+The rule resolves the path from the file it is written in, so another
+forward-slash spelling of the same path is refused too. A path written with
+backslashes is not read. A name followed by a `..` segment is refused without
+being resolved, so `@/../x` in `apps/web` is refused although the `@/` alias
+would keep it inside the folder.
 
 **R11 keeps what a manifest cannot say**: that `packages/ai` and
 `packages/sandbox` may never declare `@tiny-agents/agent`, that the SDKs may
@@ -45,9 +48,12 @@ packages now refuse every `@tiny-agents` package except the one they allow.
 - R34 reads `import` and `export` statements, `import()`, an inline type
   (`import("@tiny-agents/std").Name`), `import x = require()` and `require()`,
   each with a fixed string. It does not read a name built at run time, a
+  string wrapped in a cast (`import("x" as string)`, `import("x"!)`), a
   `require` function called by another name (as `createRequire(url)("x")` is),
   `require.resolve()`, a path given to any other call, such as `vi.mock()`, or a
   CSS `@import`.
+- R34 judges workspace packages only. An npm package that a folder uses but
+  only the root `package.json` declares still passes.
 - R11 does not read an inline type, a `require()` call or an `import()` of a
   template literal. R34 refuses those unless the manifest declares the package.
 

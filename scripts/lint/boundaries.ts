@@ -2,6 +2,7 @@ import { globSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { OUT_OF_SCOPE } from "./comments.mjs";
+import { CORE_PLUGIN_IMPORTS } from "./core-plugin-imports";
 import { readEndpoints } from "./endpoints.mjs";
 
 type Scope = "**" | `${string}/**`;
@@ -21,7 +22,10 @@ type BoundaryRule = {
       kind: "plugin";
       scope: string;
       rule: `repo/${string}`;
-      options?: Record<string, string | readonly string[]>;
+      options?: Record<
+        string,
+        string | readonly string[] | Readonly<Record<string, readonly string[]>>
+      >;
     }
 );
 
@@ -645,6 +649,30 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         },
       ],
     },
+  },
+  {
+    id: "R38",
+    kind: "plugin",
+    scope: "apps/web/src/**",
+    rule: "repo/no-core-plugin-import",
+    options: {
+      listed: CORE_PLUGIN_IMPORTS,
+      lists: [
+        "apps/web/src/server/plugins.ts",
+        "apps/web/src/client/plugins.ts",
+        "apps/web/src/server/plugin-host.gen.ts",
+        "apps/web/src/client/plugin-host.gen.ts",
+      ],
+    },
+    except: ["apps/web/src/core-plugins/**"],
+    enabled: true,
+  },
+  {
+    id: "R38",
+    kind: "plugin",
+    scope: "scripts/lint/core-plugin-imports.ts",
+    rule: "repo/listed-file-exists",
+    enabled: true,
   },
   ...endpointScopes().map(({ scope, allow }): BoundaryRule => ({
     id: "R26",
