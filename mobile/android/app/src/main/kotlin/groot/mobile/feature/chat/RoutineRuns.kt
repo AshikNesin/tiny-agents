@@ -55,8 +55,14 @@ internal fun runStatusWord(status: RoutineRunStatus): String = when (status) {
     RoutineRunStatus.Unknown -> UNKNOWN_NOTE
 }
 
-private fun blocked(run: RoutineRunCard) = run.status == RoutineRunStatus.NeedsYou
-private fun failed(run: RoutineRunCard) = run.status == RoutineRunStatus.Failed
+private enum class RunTrouble { None, Failed, Blocked, Unknown }
+
+private fun troubleOf(run: RoutineRunCard): RunTrouble = when (run.status) {
+    RoutineRunStatus.Running, RoutineRunStatus.Delivered, RoutineRunStatus.Quiet, RoutineRunStatus.Skipped, RoutineRunStatus.Cancelled -> RunTrouble.None
+    RoutineRunStatus.Failed -> RunTrouble.Failed
+    RoutineRunStatus.NeedsYou -> RunTrouble.Blocked
+    RoutineRunStatus.Unknown -> RunTrouble.Unknown
+}
 
 internal fun runTime(run: RoutineRunCard): String = TIME_OF_DAY.format(Instant.ofEpochMilli(run.finishedAt).atZone(ROUTINE_ZONE))
 
@@ -65,24 +71,28 @@ internal data class RunsSummary(
     val outcome: String,
     val failed: Int,
     val blocked: Int,
+    val unknown: Int,
     val time: String,
 ) {
     val text: String
-        get() = listOfNotNull(title, outcome, time, failedText, blockedText).joinToString(" \u00b7 ")
+        get() = listOfNotNull(title, outcome, time, failedText, blockedText, unknownText).joinToString(" \u00b7 ")
 
     val failedText: String? get() = if (failed > 0) "$failed failed" else null
     val blockedText: String? get() = if (blocked > 0) "$blocked need${if (blocked == 1) "s" else ""} you" else null
+    val unknownText: String? get() = if (unknown > 0) "$unknown unknown" else null
 }
 
 internal fun runsSummary(runs: List<RoutineRunCard>): RunsSummary {
     val latest = runs.maxBy { it.finishedAt }
     val names = runs.map { it.routineName }.toSet()
     val single = runs.size == 1
+    fun count(trouble: RunTrouble) = if (single) 0 else runs.count { troubleOf(it) == trouble }
     return RunsSummary(
         title = if (names.size == 1) latest.routineName else "${names.size} schedules",
         outcome = if (single) runStatusWord(latest.status) else "ran ${runs.size}×",
-        failed = if (single) 0 else runs.count(::failed),
-        blocked = if (single) 0 else runs.count(::blocked),
+        failed = count(RunTrouble.Failed),
+        blocked = count(RunTrouble.Blocked),
+        unknown = count(RunTrouble.Unknown),
         time = (if (single) "" else "last ") + runTime(latest),
     )
 }
@@ -124,11 +134,17 @@ fun RoutineRunsLine(runs: List<RoutineRunCard>, modifier: Modifier = Modifier) {
                 Text(summary.time, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1)
                 AppIcon(AppIcons.ChevronDown, null, tint = muted, size = Dims.iconSmall, modifier = Modifier.rotate(chevron))
             }
-            if (summary.failedText != null || summary.blockedText != null) {
+            val troubles = listOfNotNull(
+                summary.failedText?.let { it to MaterialTheme.colorScheme.error },
+                summary.blockedText?.let { it to Accents.warningText },
+                summary.unknownText?.let { it to muted },
+            )
+            if (troubles.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(S.xs), verticalAlignment = Alignment.CenterVertically) {
-                    summary.failedText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, maxLines = 1) }
-                    if (summary.failedText != null && summary.blockedText != null) Dot()
-                    summary.blockedText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Accents.warningText, maxLines = 1) }
+                    troubles.forEachIndexed { index, (text, color) ->
+                        if (index > 0) Dot()
+                        Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+                    }
                 }
             }
         }
@@ -177,18 +193,18 @@ private fun RunDetail(run: RoutineRunCard, showName: Boolean) {
             if (run.trigger == "manual") Text("· run now", style = MaterialTheme.typography.labelSmall, color = muted)
         }
         run.output?.takeIf { it.isNotBlank() }?.let { Markdown(it) }
-        run.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (blocked(run)) Accents.warningText else MaterialTheme.colorScheme.error) }
+        run.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (troubleOf(run) == RunTrouble.Blocked) Accents.warningText else MaterialTheme.colorScheme.error) }
     }
 }
 
 internal fun firstShown(newestFirst: List<RoutineRunCard>): List<RoutineRunCard> =
-    newestFirst.filterIndexed { index, run -> index < FIRST_SHOWN || blocked(run) || failed(run) || run.status == RoutineRunStatus.Unknown }
+    newestFirst.filterIndexed { index, run -> index < FIRST_SHOWN || troubleOf(run) != RunTrouble.None }
 
 @Composable
-private fun statusColor(run: RoutineRunCard): Color? = when {
-    blocked(run) -> Accents.warning
-    failed(run) -> MaterialTheme.colorScheme.error
-    else -> null
+private fun statusColor(run: RoutineRunCard): Color? = when (troubleOf(run)) {
+    RunTrouble.Blocked -> Accents.warning
+    RunTrouble.Failed -> MaterialTheme.colorScheme.error
+    RunTrouble.Unknown, RunTrouble.None -> null
 }
 
 @Composable

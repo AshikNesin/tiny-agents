@@ -63,6 +63,7 @@ import groot.mobile.data.chat.durationText
 import groot.mobile.data.chat.stepTitle
 import groot.mobile.data.chat.vaultApprovalText
 import groot.mobile.data.chat.viewOf
+import groot.mobile.data.chat.wentWrong
 import groot.mobile.data.chat.workLine
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
@@ -266,9 +267,9 @@ private fun TraceLine(call: ToolCall, title: String, actions: ChatActions) {
                 ToolPhase.Waiting -> AppIcon(AppIcons.Clock, null, tint = muted, size = Dims.iconSmall)
                 ToolPhase.Done -> AppIcon(AppIcons.Check, null, tint = muted, size = Dims.iconSmall)
                 ToolPhase.Failed -> AppIcon(
-                    if (call.status.wire == "error") AppIcons.Alert else AppIcons.Ban,
+                    if (wentWrong(call.status)) AppIcons.Alert else AppIcons.Ban,
                     null,
-                    tint = if (call.status.wire == "error") MaterialTheme.colorScheme.error else muted,
+                    tint = if (wentWrong(call.status)) MaterialTheme.colorScheme.error else muted,
                     size = Dims.iconSmall,
                 )
                 ToolPhase.Unknown -> AppIcon(AppIcons.Alert, null, tint = muted, size = Dims.iconSmall)

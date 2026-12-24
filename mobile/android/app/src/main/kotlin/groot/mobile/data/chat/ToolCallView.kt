@@ -66,6 +66,14 @@ fun viewOf(call: ToolCall, readOnly: Boolean = false): ToolCallView {
     )
 }
 
+fun wentWrong(status: ToolStatus): Boolean = when (status) {
+    ToolStatus.Error -> true
+    ToolStatus.Pending, ToolStatus.Running, ToolStatus.AwaitingApproval, ToolStatus.AwaitingAnswer, ToolStatus.AwaitingCredentials,
+    ToolStatus.AwaitingTakeover, ToolStatus.Done, ToolStatus.Denied, ToolStatus.Expired, ToolStatus.Aborted, ToolStatus.Interrupted,
+    ToolStatus.Unknown,
+    -> false
+}
+
 fun isActive(call: ToolCall): Boolean = when (phaseOf(call.status)) {
     ToolPhase.Pending, ToolPhase.Running, ToolPhase.Waiting -> true
     ToolPhase.Done, ToolPhase.Failed, ToolPhase.Unknown -> false

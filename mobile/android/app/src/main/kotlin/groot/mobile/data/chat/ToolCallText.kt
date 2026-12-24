@@ -276,7 +276,7 @@ fun workLine(
     val unknownCount = calls.count { viewOf(it).phase == ToolPhase.Unknown }
     val unknown = if (unknownCount > 0) "· $unknownCount unknown" else null
     if (streaming) {
-        val active = calls.lastOrNull { viewOf(it).phase.let { p -> p == ToolPhase.Pending || p == ToolPhase.Running || p == ToolPhase.Waiting } }
+        val active = calls.lastOrNull(::isActive)
         return WorkLine(
             title = active?.let { stepTitle(it, labels) } ?: "Thinking…",
             live = true,

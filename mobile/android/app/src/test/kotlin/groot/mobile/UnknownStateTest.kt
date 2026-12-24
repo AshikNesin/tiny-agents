@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -19,6 +20,7 @@ import groot.mobile.data.api.TaskThread
 import groot.mobile.data.tasks.originLine
 import groot.mobile.feature.chat.ChatActions
 import groot.mobile.feature.chat.MessageView
+import groot.mobile.feature.chat.RoutineRunsLine
 import groot.mobile.feature.chat.runsSummary
 import groot.mobile.feature.manage.RoutineListActions
 import groot.mobile.feature.manage.TaskDraft
@@ -88,6 +90,10 @@ class UnknownStateTest {
     private fun task(state: String, origin: String = "you") =
         OwnerTask.from(JSONObject("""{"id":"t1","title":"Book flights","description":"To Tokyo","status":"todo","state":"$state","origin":"$origin","bot":{"id":"b1","name":"Travel"}}"""))
 
+    private fun run(id: String, status: String, time: String) = RoutineRunCard.from(
+        JSONObject("""{"id":"$id","routineId":"r","routineName":"Hourly check","status":"$status","trigger":"schedule","scheduledFor":"2026-11-06T${time}:00Z","finishedAt":"2026-11-06T${time}:00Z","output":null,"error":null}"""),
+    )
+
     private val noWaits = TaskThread(emptyList(), emptyList(), busy = false)
 
     @Test
@@ -131,12 +137,19 @@ class UnknownStateTest {
     }
 
     @Test
+    fun `a folded group of routine runs says how many ended in a way the app does not know`() {
+        compose.setContent {
+            GrootTheme { RoutineRunsLine(listOf(run("r1", "failed", "06:31"), run("r2", "timed_out", "06:32"), run("r3", "timed_out", "06:33"))) }
+        }
+        compose.onNodeWithText("1 failed").assertIsDisplayed()
+        compose.onNodeWithText("2 unknown").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Hourly check · ran 3× · last 12:03 · 1 failed · 2 unknown").assertIsDisplayed()
+    }
+
+    @Test
     fun `an origin, a run outcome, a connection and a Pushover state the app does not know are called unknown`() {
         assertEquals("Unknown origin, update the app", originLine(task("todo", origin = "mail")))
-        val run = RoutineRunCard.from(
-            JSONObject("""{"id":"r1","routineId":"r","routineName":"Hourly check","status":"deferred","trigger":"schedule","scheduledFor":"2026-11-06T06:30:00Z","finishedAt":"2026-11-06T06:30:00Z","output":null,"error":null}"""),
-        )
-        assertEquals("Hourly check · unknown, update the app · 12:00", runsSummary(listOf(run)).text)
+        assertEquals("Hourly check · unknown, update the app · 12:00", runsSummary(listOf(run("r1", "deferred", "06:30"))).text)
         assertEquals("Unknown, update the app", statusLabel(ConnectionStatus.of("rate_limited")))
         assertEquals("Unknown, update the app", pushoverFacts(PushoverStatus.from(JSONObject("""{"channel":"pushover","state":"rate_limited","requiredEnv":[],"devices":[]}"""))))
     }
