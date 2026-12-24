@@ -1,7 +1,7 @@
 # The Android app in mobile/ (a child of groot-mobile-app, see mobile/docs/guides/sync.md,
 # "Apps inside a monorepo"). Its checks run from its own folder with its own tooling. The
 # `Tests` workflow calls this one on every run, so that its `All checks` covers both, and
-# `changes` skips the rest when no Android file changed.
+# `changes` skips the rest when no Android file and no wire type (`shared/api`) changed.
 name: Mobile
 
 on:
@@ -31,7 +31,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
         run: |
-          if git diff --quiet "$BASE" HEAD -- mobile .github/workflows/mobile.yml; then
+          if git diff --quiet "$BASE" HEAD -- mobile .github/workflows/mobile.yml apps/web/src/shared/api; then
             echo "mobile=false" >> "$GITHUB_OUTPUT"
           else
             echo "mobile=true" >> "$GITHUB_OUTPUT"

@@ -7,6 +7,7 @@ import groot.mobile.data.api.MessageRole
 import groot.mobile.data.api.MessageStatus
 import groot.mobile.data.api.QueuedMessage
 import groot.mobile.data.api.RoutineRunCard
+import groot.mobile.data.api.RoutineRunStatus
 import groot.mobile.data.api.ToolStatus
 import groot.mobile.data.chat.ChatAction
 import groot.mobile.data.chat.ChatHealth
@@ -155,7 +156,7 @@ class ChatSessionTest {
 
     @Test
     fun `routine runs slot in by time and back-to-back runs share a line`() {
-        fun run(id: String, minutesAgo: Long) = RoutineRunCard(id, "r", "Morning", "succeeded", "schedule", 0, FIXED_NOW - minutesAgo * 60_000, "ok", null)
+        fun run(id: String, minutesAgo: Long) = RoutineRunCard(id, "r", "Morning", RoutineRunStatus.Delivered, "schedule", 0, FIXED_NOW - minutesAgo * 60_000, "ok", null)
         val messages = listOf(message("e1", MessageRole.User, "a", minutesAgo = 50), message("e2", MessageRole.Assistant, "b", minutesAgo = 10))
         val timeline = chatTimeline(messages, listOf(run("x", 30), run("y", 20), run("z", 1)))
         assertEquals(listOf("m:e1", "runs:x", "m:e2", "runs:z"), timeline.map { it.key })

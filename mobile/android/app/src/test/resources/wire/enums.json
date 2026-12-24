@@ -1,0 +1,76 @@
+{
+  "messageRole": [
+    "user",
+    "assistant",
+    "marker"
+  ],
+  "messageStatus": [
+    "done",
+    "streaming",
+    "stopped",
+    "error",
+    "unanswered"
+  ],
+  "toolStatus": [
+    "pending",
+    "running",
+    "awaiting_approval",
+    "awaiting_answer",
+    "done",
+    "error",
+    "awaiting_credentials",
+    "awaiting_takeover",
+    "denied",
+    "expired",
+    "interrupted",
+    "aborted"
+  ],
+  "routineRunStatus": [
+    "running",
+    "delivered",
+    "quiet",
+    "skipped",
+    "needs_you",
+    "failed",
+    "cancelled"
+  ],
+  "taskState": [
+    "needs_you",
+    "review",
+    "working",
+    "waiting",
+    "suggested",
+    "todo",
+    "done"
+  ],
+  "taskOrigin": [
+    "you",
+    "bot",
+    "suggestion",
+    "schedule",
+    "watch"
+  ],
+  "taskWait": [
+    "approval",
+    "question"
+  ],
+  "connectionStatus": [
+    "connecting",
+    "connected",
+    "error",
+    "needs_auth"
+  ],
+  "pushoverState": [
+    "not_configured",
+    "unknown",
+    "connected",
+    "invalid_credentials",
+    "over_quota"
+  ],
+  "terminalStatus": [
+    "ready",
+    "unconfigured",
+    "unreachable",
+    "tmux-missing"
+  ]
+}

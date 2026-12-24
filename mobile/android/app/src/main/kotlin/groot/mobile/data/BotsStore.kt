@@ -2,6 +2,7 @@ package groot.mobile.data
 
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.Capability
+import groot.mobile.data.api.ConnectionStatus
 import groot.mobile.data.api.FeedEvent
 import groot.mobile.data.api.ModelsResponse
 import groot.mobile.data.api.SseSignal
@@ -28,7 +29,7 @@ data class BotsState(
     val capabilities: List<Capability> = emptyList(),
     val labels: ToolLabels = ToolLabels(),
     val role: ViewerRole? = null,
-    val connectionStatus: Map<String, String> = emptyMap(),
+    val connectionStatus: Map<String, ConnectionStatus> = emptyMap(),
     val tasksNeedingYou: Int = 0,
     val tasksVersion: Int = 0,
 ) {

@@ -67,6 +67,7 @@ import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.Routine
 import groot.mobile.data.api.TaskBotRef
+import groot.mobile.data.api.TaskState
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.chat.ToolLabels
 import groot.mobile.data.tasks.DISMISS_REASONS
@@ -75,6 +76,7 @@ import groot.mobile.data.tasks.taskLine
 import groot.mobile.data.tasks.taskSections
 import groot.mobile.feature.chat.OwnerApprovalCard
 import groot.mobile.feature.chat.OwnerQuestionsCard
+import groot.mobile.feature.chat.UnknownWaitLine
 import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
@@ -182,7 +184,7 @@ fun TasksRoute(container: AppContainer, initialTab: TasksTab, initialBot: String
     val pending by resource.pending.collectAsStateWithLifecycle()
     var answered by remember { mutableIntStateOf(0) }
     LaunchedEffect(bots.tasksVersion) { resource.refresh() }
-    val waiting = (state as? Loadable.Ready)?.value.orEmpty().filter { it.state == "needs_you" && it.approvals + it.questions > 0 }
+    val waiting = (state as? Loadable.Ready)?.value.orEmpty().filter { it.state == TaskState.NeedsYou && it.approvals + it.questions > 0 }
     val waits by produceState(emptyMap<String, List<TaskWait>>(), waiting, bots.tasksVersion, answered) {
         value = loadWaits(waiting.map { it.id }, value) { container.api.taskThread(it).waits }
     }
@@ -216,7 +218,7 @@ fun TasksRoute(container: AppContainer, initialTab: TasksTab, initialBot: String
                 container.api.updateTask(task.id, status = if (task.status == "done") "todo" else "done")
             }
         },
-        onOpen = { task -> if (task.botId != null && task.state != "suggested") onOpenTask(task.id) else editing = task },
+        onOpen = { task -> if (task.botId != null && task.state != TaskState.Suggested) onOpenTask(task.id) else editing = task },
         onStart = { task -> resource.act(startKey(task), "Could not start that.") { container.api.startTask(task.id) } },
         onDismissWithReason = { dismissing = it },
         onDismiss = { task, reason -> resource.act(dismissKey(task), "Could not dismiss that.") { container.api.dismissTask(task.id, reason) } },
@@ -368,8 +370,8 @@ fun TasksScreen(
     val only = filter.only?.takeIf { id -> filter.bots.any { it.id == id } }
     val busy = when (tab) {
         TasksTab.Scheduled -> (routines as? Loadable.Ready)?.value.orEmpty().map { it.botId }
-        TasksTab.Done -> (state as? Loadable.Ready)?.value.orEmpty().filter { it.state == "done" }.mapNotNull { it.botId }
-        TasksTab.Open -> (state as? Loadable.Ready)?.value.orEmpty().filter { it.state != "done" }.mapNotNull { it.botId }
+        TasksTab.Done -> (state as? Loadable.Ready)?.value.orEmpty().filter { it.state == TaskState.Done }.mapNotNull { it.botId }
+        TasksTab.Open -> (state as? Loadable.Ready)?.value.orEmpty().filter { it.state != TaskState.Done }.mapNotNull { it.botId }
     }.distinct()
     ScreenScaffold(
         title = "Tasks",
@@ -384,7 +386,7 @@ fun TasksScreen(
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     TasksTab.Scheduled -> ScheduledList(routines.map { list -> list.filter { only == null || it.botId == only } }, routineActions)
-                    TasksTab.Done -> LoadableContent(state, actions.onRetry) { tasks -> DoneList(tasks.filter { it.state == "done" && (only == null || it.botId == only) }, actions) }
+                    TasksTab.Done -> LoadableContent(state, actions.onRetry) { tasks -> DoneList(tasks.filter { it.state == TaskState.Done && (only == null || it.botId == only) }, actions) }
                     TasksTab.Open -> LoadableContent(state, actions.onRetry) { tasks -> OpenList(tasks.filter { only == null || it.botId == only }, waits, actions) }
                 }
             }
@@ -433,8 +435,8 @@ private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>,
             items(section.tasks, key = { it.id }) { task ->
                 Column(Modifier.animateItem()) {
                     TaskRow(task, actions)
-                    if (task.state == "suggested") SuggestionButtons(task, actions)
-                    if (task.state == "review" && task.closeProposed) {
+                    if (task.state == TaskState.Suggested) SuggestionButtons(task, actions)
+                    if (task.state == TaskState.Review && task.closeProposed) {
                         PrimaryButton("Close", onClick = { actions.onToggle(task) }, loading = toggleKey(task) in actions.pending, modifier = Modifier.padding(start = TaskTextIndent, bottom = S.sm))
                     }
                     for (wait in waits[task.id].orEmpty()) {
@@ -479,6 +481,7 @@ private fun WaitCard(task: OwnerTask, wait: TaskWait, actions: TaskListActions) 
     when (wait) {
         is TaskWait.Approval -> OwnerApprovalCard(bot, actions.labels, wait.tool, wait.preview, actions.settling[wait.taskId]) { actions.onDecide(task, wait.taskId, it) }
         is TaskWait.Question -> OwnerQuestionsCard(bot, wait.taskId, wait.questions, actions.settling[wait.taskId]) { actions.onAnswer(task, wait.taskId, it) }
+        is TaskWait.Unknown -> UnknownWaitLine()
     }
 }
 
@@ -607,10 +610,10 @@ private fun TaskRow(task: OwnerTask, actions: TaskListActions) {
             Box(Modifier.height(firstLineHeight()).width(Dims.icon), contentAlignment = Alignment.Center) {
                 StatusDot(
                     when (task.state) {
-                        "needs_you" -> Accents.warning
-                        "working" -> Accents.info
-                        "review" -> Accents.success
-                        else -> MaterialTheme.colorScheme.outline
+                        TaskState.NeedsYou -> Accents.warning
+                        TaskState.Working -> Accents.info
+                        TaskState.Review -> Accents.success
+                        TaskState.Waiting, TaskState.Suggested, TaskState.Todo, TaskState.Done, TaskState.Unknown -> MaterialTheme.colorScheme.outline
                     },
                 )
             }
@@ -637,7 +640,7 @@ private fun TaskRow(task: OwnerTask, actions: TaskListActions) {
             Text(
                 task.title,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (!done && task.state == "needs_you") FontWeight.Medium else FontWeight.Normal,
+                fontWeight = if (!done && task.state == TaskState.NeedsYou) FontWeight.Medium else FontWeight.Normal,
                 textDecoration = if (done) TextDecoration.LineThrough else null,
                 color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )

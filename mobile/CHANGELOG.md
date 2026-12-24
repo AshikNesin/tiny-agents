@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.9
+
+### Patch Changes
+
+- A state the app does not know, sent by a newer server, is shown as "unknown, update the app". Before, a step showed as done, a scheduled run as failed, and a task left the open list.
+
 ## 0.36.8
 
 ### Patch Changes

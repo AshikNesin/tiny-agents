@@ -40,7 +40,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import groot.kit.theme.GrootTheme
 import groot.kit.theme.S
 import groot.mobile.AppContainer
+import groot.mobile.data.api.TerminalStatus
 import groot.mobile.data.api.TerminalTab
+import groot.mobile.data.api.UNKNOWN_STATE
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.AppIcon
 import groot.mobile.ui.components.BarKey
@@ -125,7 +127,7 @@ fun TerminalRoute(container: AppContainer, onBack: () -> Unit) {
     ScreenScaffold(
         title = "Terminal",
         subtitle = when {
-            state.status != "ready" -> null
+            state.status != TerminalStatus.Ready -> null
             state.active == null -> "No tabs"
             else -> when (state.link) {
                 TerminalLink.Live -> viewModel.emulator.title.ifBlank { state.active }
@@ -137,43 +139,42 @@ fun TerminalRoute(container: AppContainer, onBack: () -> Unit) {
         },
         onBack = onBack,
         actions = {
-            if (state.status == "ready") {
+            if (state.status == TerminalStatus.Ready) {
                 IconBtn(AppIcons.Keyboard, if (keyboard) "Hide the keyboard" else "Show the keyboard", onClick = { keyboard = !keyboard })
                 IconBtn(AppIcons.Plus, "New tab", onClick = viewModel::newTab, loading = state.opening)
                 IconBtn(AppIcons.More, "More", onClick = { menu = true })
             }
         },
     ) {
-        when {
-            state.status == null && state.loadError != null -> EmptyState("Could not load", body = state.loadError, icon = AppIcons.Alert, actionLabel = "Try again", onAction = viewModel::refresh)
-            state.status == null -> LoadingBox()
-            state.status == "unconfigured" -> EmptyState(
+        when (state.status) {
+            null -> if (state.loadError != null) EmptyState("Could not load", body = state.loadError, icon = AppIcons.Alert, actionLabel = "Try again", onAction = viewModel::refresh) else LoadingBox()
+            TerminalStatus.Unconfigured -> EmptyState(
                 "The terminal is not set up",
                 icon = AppIcons.Terminal,
                 body = "This server has no sandbox to open a shell on. Turn on Sandbox and set its host in the web app under Settings, Features.",
             )
-            state.status == "unreachable" -> EmptyState(
+            TerminalStatus.Unreachable -> EmptyState(
                 "The sandbox is unreachable",
                 icon = AppIcons.Alert,
                 body = state.message,
                 actionLabel = "Try again",
                 onAction = viewModel::refresh,
             )
-            state.status == "tmux-missing" -> EmptyState(
+            TerminalStatus.TmuxMissing -> EmptyState(
                 "tmux is not installed on the sandbox",
                 icon = AppIcons.Terminal,
                 body = state.installCommand?.let { "Run this on the sandbox, then try again:\n$it" },
                 actionLabel = "Try again",
                 onAction = viewModel::refresh,
             )
-            state.tabs.isEmpty() -> EmptyState(
+            TerminalStatus.Unknown -> EmptyState(UNKNOWN_STATE, icon = AppIcons.Alert, actionLabel = "Try again", onAction = viewModel::refresh)
+            TerminalStatus.Ready -> if (state.tabs.isEmpty()) EmptyState(
                 "No tabs open",
                 icon = AppIcons.Terminal,
                 body = "Tabs keep running when you leave.",
                 actionLabel = "New tab",
                 onAction = viewModel::newTab,
-            )
-            else -> TerminalTabs(
+            ) else TerminalTabs(
                 tabs = state.tabs,
                 active = state.active,
                 link = state.link,

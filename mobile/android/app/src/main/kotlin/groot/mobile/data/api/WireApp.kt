@@ -227,8 +227,21 @@ data class TerminalTab(val name: String, val process: String?, val attached: Boo
     }
 }
 
+enum class TerminalStatus(val wire: String?) {
+    Ready("ready"),
+    Unconfigured("unconfigured"),
+    Unreachable("unreachable"),
+    TmuxMissing("tmux-missing"),
+    Unknown(null),
+    ;
+
+    companion object {
+        fun of(wire: String?): TerminalStatus = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
 data class TerminalList(
-    val status: String,
+    val status: TerminalStatus,
     val message: String?,
     val installCommand: String?,
     val tabs: List<TerminalTab>,
@@ -237,7 +250,7 @@ data class TerminalList(
         fun from(json: JSONObject): TerminalList {
             val status = json.objOrNull("status") ?: JSONObject()
             return TerminalList(
-                status = status.string("kind", "ready"),
+                status = TerminalStatus.of(status.string("kind", "ready")),
                 message = status.stringOrNull("message"),
                 installCommand = status.stringOrNull("installCommand"),
                 tabs = json.arr("sessions").mapObjects(TerminalTab::from),
@@ -517,12 +530,25 @@ data class ConnectionTool(
     val enabled: Boolean,
 )
 
+enum class ConnectionStatus(val wire: String?) {
+    Connecting("connecting"),
+    Connected("connected"),
+    Error("error"),
+    NeedsAuth("needs_auth"),
+    Unknown(null),
+    ;
+
+    companion object {
+        fun of(wire: String?): ConnectionStatus = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
 data class Connection(
     val id: String,
     val name: String,
     val url: String,
     val authType: String,
-    val status: String,
+    val status: ConnectionStatus,
     val error: String?,
     val tools: List<ConnectionTool>,
     val botIds: List<String>,
@@ -534,7 +560,7 @@ data class Connection(
             name = json.string("name"),
             url = json.string("url"),
             authType = json.string("authType", "none"),
-            status = json.string("status", "connecting"),
+            status = ConnectionStatus.of(json.string("status", "connecting")),
             error = json.stringOrNull("error"),
             tools = json.arr("tools").mapObjects { t ->
                 ConnectionTool(t.string("name"), t.string("serverName"), t.string("label"), t.string("description"), t.bool("readOnly"), t.bool("enabled", true))

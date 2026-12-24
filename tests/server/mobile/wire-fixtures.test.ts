@@ -18,6 +18,17 @@ import {
   until,
 } from "../fixtures";
 import { useFreshTestDatabase } from "../fixtures/test-db";
+import type { ConnectionStatus } from "../../../apps/web/src/core-plugins/connections/contract";
+import type { TaskWait } from "../../../apps/web/src/core-plugins/tasks/contract";
+import type { TerminalStatusWire } from "../../../apps/web/src/core-plugins/terminal/contract";
+import { routineRunLabels } from "../../../apps/web/src/shared/machines/routine-run";
+import { taskStateLabels, type TaskOrigin } from "../../../apps/web/src/shared/task-state";
+import type {
+  ChatMessage,
+  ChatMessageStatus,
+  ChatToolStatus,
+} from "../../../packages/agent/src/types";
+import type { ChannelState } from "../../../packages/core/src/notification/notification.service";
 import { createRecorder, normalize, type Recorder, type TraceStep } from "../golden/recorder";
 import { eq } from "drizzle-orm";
 import { hashPassword } from "@groot/core/utils/password.utils";
@@ -343,10 +354,67 @@ function fixturesOf(steps: TraceStep[]): Map<string, unknown> {
   return out;
 }
 
+const every = <T extends string>(values: Record<T, true>) => Object.keys(values);
+
+const ENUMS = {
+  messageRole: every<ChatMessage["role"]>({ user: true, assistant: true, marker: true }),
+  messageStatus: every<ChatMessageStatus>({
+    done: true,
+    streaming: true,
+    stopped: true,
+    error: true,
+    unanswered: true,
+  }),
+  toolStatus: every<ChatToolStatus>({
+    pending: true,
+    running: true,
+    awaiting_approval: true,
+    awaiting_answer: true,
+    done: true,
+    error: true,
+    awaiting_credentials: true,
+    awaiting_takeover: true,
+    denied: true,
+    expired: true,
+    interrupted: true,
+    aborted: true,
+  }),
+  routineRunStatus: Object.keys(routineRunLabels),
+  taskState: Object.keys(taskStateLabels),
+  taskOrigin: every<TaskOrigin>({
+    you: true,
+    bot: true,
+    suggestion: true,
+    schedule: true,
+    watch: true,
+  }),
+  taskWait: every<TaskWait["kind"]>({ approval: true, question: true }),
+  connectionStatus: every<ConnectionStatus>({
+    connecting: true,
+    connected: true,
+    error: true,
+    needs_auth: true,
+  }),
+  pushoverState: every<ChannelState>({
+    not_configured: true,
+    unknown: true,
+    connected: true,
+    invalid_credentials: true,
+    over_quota: true,
+  }),
+  terminalStatus: every<TerminalStatusWire["kind"]>({
+    ready: true,
+    unconfigured: true,
+    unreachable: true,
+    "tmux-missing": true,
+  }),
+};
+
 describe("Android wire fixtures", () => {
   it("match what the server sends for each endpoint the app parses", async () => {
     const fixtures = fixturesOf(await record());
     fixtures.set("endpoints", endpointsOf(app.routes));
+    fixtures.set("enums", ENUMS);
     const written = new Map(
       [...fixtures].map(([name, body]) => [`${name}.json`, `${JSON.stringify(body, null, 2)}\n`]),
     );

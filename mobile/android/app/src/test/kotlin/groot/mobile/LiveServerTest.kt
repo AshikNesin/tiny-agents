@@ -17,6 +17,7 @@ import groot.mobile.data.api.MessageStatus
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.Schedule
 import groot.mobile.data.api.TinyAgentsApi
+import groot.mobile.data.api.TerminalStatus
 import groot.mobile.data.api.ToolStatus
 import groot.mobile.data.chat.ChatSession
 import groot.mobile.data.chat.ChatStore
@@ -294,6 +295,6 @@ class LiveServerTest {
         assertFalse(computer.configured && computer.active)
         assertNotNull(api.liveProfiles("browser"))
         assertNotNull(api.liveProfiles("computer"))
-        assertTrue(api.terminalTabs().status in setOf("ready", "unconfigured", "unreachable", "tmux-missing"))
+        assertTrue(api.terminalTabs().status != TerminalStatus.Unknown)
     }
 }

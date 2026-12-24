@@ -2,11 +2,36 @@ package groot.mobile.data.api
 
 import org.json.JSONObject
 
-enum class MessageRole { User, Assistant, Marker }
+internal const val UNKNOWN_STATE = "Unknown, update the app"
+internal const val UNKNOWN_NOTE = "unknown, update the app"
 
-enum class MessageStatus { Done, Streaming, Stopped, Error, Unanswered }
+enum class MessageRole(val wire: String?) {
+    User("user"),
+    Assistant("assistant"),
+    Marker("marker"),
+    Unknown(null),
+    ;
 
-enum class ToolStatus(val wire: String) {
+    companion object {
+        fun of(wire: String?): MessageRole = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
+enum class MessageStatus(val wire: String?) {
+    Done("done"),
+    Streaming("streaming"),
+    Stopped("stopped"),
+    Error("error"),
+    Unanswered("unanswered"),
+    Unknown(null),
+    ;
+
+    companion object {
+        fun of(wire: String?): MessageStatus = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
+enum class ToolStatus(val wire: String?) {
     Pending("pending"),
     Running("running"),
     AwaitingApproval("awaiting_approval"),
@@ -19,10 +44,11 @@ enum class ToolStatus(val wire: String) {
     Expired("expired"),
     Interrupted("interrupted"),
     Aborted("aborted"),
+    Unknown(null),
     ;
 
     companion object {
-        fun of(wire: String?): ToolStatus = entries.firstOrNull { it.wire == wire } ?: Done
+        fun of(wire: String?): ToolStatus = entries.firstOrNull { it.wire == wire } ?: Unknown
     }
 }
 
@@ -210,11 +236,7 @@ data class ChatMessage(
     companion object {
         fun from(json: JSONObject) = ChatMessage(
             id = json.string("id"),
-            role = when (json.string("role")) {
-                "user" -> MessageRole.User
-                "marker" -> MessageRole.Marker
-                else -> MessageRole.Assistant
-            },
+            role = MessageRole.of(json.string("role")),
             text = json.string("text"),
             attachments = json.arrOrNull("attachments")?.mapObjects(AttachmentRef::from).orEmpty(),
             requestId = json.stringOrNull("requestId"),
@@ -222,13 +244,7 @@ data class ChatMessage(
             author = json.objOrNull("author")?.let { ChatAuthor(it.int("id"), it.string("name")) },
             toolCalls = json.arrOrNull("toolCalls")?.mapObjects(ToolCall::from).orEmpty(),
             reasoning = json.stringOrNull("reasoning")?.takeIf { it.isNotEmpty() },
-            status = when (json.string("status")) {
-                "streaming" -> MessageStatus.Streaming
-                "stopped" -> MessageStatus.Stopped
-                "error" -> MessageStatus.Error
-                "unanswered" -> MessageStatus.Unanswered
-                else -> MessageStatus.Done
-            },
+            status = MessageStatus.of(json.string("status")),
             error = json.stringOrNull("error"),
             model = json.stringOrNull("model"),
             createdAt = json.long("createdAt"),
@@ -279,11 +295,27 @@ data class ChatPage(val messages: List<ChatMessage>, val hasMore: Boolean) {
     }
 }
 
+enum class RoutineRunStatus(val wire: String?) {
+    Running("running"),
+    Delivered("delivered"),
+    Quiet("quiet"),
+    Skipped("skipped"),
+    NeedsYou("needs_you"),
+    Failed("failed"),
+    Cancelled("cancelled"),
+    Unknown(null),
+    ;
+
+    companion object {
+        fun of(wire: String?): RoutineRunStatus = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
 data class RoutineRunCard(
     val id: String,
     val routineId: String,
     val routineName: String,
-    val status: String,
+    val status: RoutineRunStatus,
     val trigger: String,
     val scheduledFor: Long,
     val finishedAt: Long,
@@ -295,7 +327,7 @@ data class RoutineRunCard(
             id = json.string("id"),
             routineId = json.string("routineId"),
             routineName = json.string("routineName"),
-            status = json.string("status"),
+            status = RoutineRunStatus.of(json.string("status")),
             trigger = json.string("trigger"),
             scheduledFor = json.instant("scheduledFor"),
             finishedAt = json.instant("finishedAt"),
@@ -340,7 +372,7 @@ sealed interface FeedEvent {
     data class BusySnapshot(val busy: Set<String>) : FeedEvent
 
     data class Activity(val conversation: String, val busy: Boolean, val approvals: Int, val questions: Int) : FeedEvent
-    data class Connection(val id: String, val status: String, val error: String?) : FeedEvent
+    data class Connection(val id: String, val status: ConnectionStatus, val error: String?) : FeedEvent
     data object ModelsChanged : FeedEvent
     data object TasksChanged : FeedEvent
 
@@ -349,7 +381,7 @@ sealed interface FeedEvent {
             "activity" ->
                 json.stringOrNull("conversation")?.let { Activity(it, json.bool("busy"), json.int("approvals"), json.int("questions")) }
                     ?: BusySnapshot(json.arr("busy").strings().toSet())
-            "connection" -> Connection(json.string("id"), json.string("status"), json.stringOrNull("error"))
+            "connection" -> Connection(json.string("id"), ConnectionStatus.of(json.string("status")), json.stringOrNull("error"))
             "models.changed" -> ModelsChanged
             "tasks.changed" -> TasksChanged
             else -> null

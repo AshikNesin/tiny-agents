@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.mobile.data.api.BotDraft
+import groot.mobile.data.api.TerminalStatus
 import groot.mobile.feature.live.LiveLink
 import groot.mobile.feature.live.LiveState
 import groot.mobile.feature.live.LiveTarget
@@ -121,7 +122,7 @@ class SandboxLiveTest {
     fun `a terminal tab is opened, typed into, resized and closed`() = runBlocking {
         val terminal = withContext(main) { TerminalViewModel(container) }
         withContext(main) { terminal.show() }
-        assertEquals("ready", terminal.await { it.status != null }.status)
+        assertEquals(TerminalStatus.Ready, terminal.await { it.status != null }.status)
 
         val before = terminal.state.value.tabs.map { it.name }.toSet()
         withContext(main) { terminal.newTab() }
