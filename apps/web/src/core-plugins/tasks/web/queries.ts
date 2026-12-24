@@ -191,6 +191,36 @@ function taskActions(client: QueryClient) {
       state: reopenedState(task),
       completedAt: null,
     })),
+    markAllDone: (tasks: readonly Task[]) => {
+      if (tasks.length === 0) return;
+      const before = client.getQueryData<Task[]>(TASKS_KEY);
+      const setStatus = (task: Task, status: TaskStatus) =>
+        tasksApi.update({ params: { id: task.id }, body: { status } });
+      const completedAt = new Date().toISOString();
+      for (const task of tasks) patch(task.id, { status: "done", state: "done", completedAt });
+      const changed = Promise.all(tasks.map((task) => setStatus(task, "done")))
+        .then(
+          () => true,
+          (error: unknown) => {
+            client.setQueryData(TASKS_KEY, before);
+            toast.error(errorMessage(error, "Failed to update the tasks"));
+            return false;
+          },
+        )
+        .finally(() => void refresh());
+      const undo = async () => {
+        if (!(await changed)) return;
+        for (const task of tasks) {
+          patch(task.id, { status: task.status, state: task.state, completedAt: task.completedAt });
+        }
+        await attempt("Failed to undo", () =>
+          Promise.all(tasks.map((task) => setStatus(task, task.status))),
+        );
+      };
+      toast(`Marked ${tasks.length} done`, {
+        action: { label: "Undo", onClick: () => void undo() },
+      });
+    },
     remove: (task: Task) =>
       undoableDelete({
         key: heldKey(task.id),

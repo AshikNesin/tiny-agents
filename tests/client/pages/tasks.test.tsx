@@ -7,6 +7,7 @@ import { GrootUIProvider } from "@groot/ui";
 import { Tasks } from "../../../apps/web/src/core-plugins/tasks/web/Tasks";
 import { useBotsStore } from "@/store/bots";
 import { useUiStore } from "@/store/ui";
+import { useSnoozeStore } from "../../../apps/web/src/core-plugins/tasks/web/snoozes";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Routine } from "../../../apps/web/src/core-plugins/routines/contract";
 import type {
@@ -111,7 +112,8 @@ const section = (name: string) => screen.findByRole("region", { name: new RegExp
 describe("Tasks page", () => {
   beforeEach(() => {
     fireEvent.pointerDown(document.body);
-    useUiStore.setState({ homeCursor: null });
+    useUiStore.setState({ homeCursor: null, foldedSections: [] });
+    useSnoozeStore.setState({ snoozes: {} });
     api = fakeApi();
     useBotsStore.setState({
       bots: [bot("b1", "Travel")],
@@ -546,7 +548,7 @@ describe("Tasks page", () => {
     useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Inbox", { questions: 1 })] });
     mount();
 
-    const needsYou = await section("Needs you");
+    const needsYou = await section("Blocked on you");
     expect(within(needsYou).getByText("Renew passport")).toBeInTheDocument();
     expect(within(needsYou).getByText("1 approval waiting for you")).toBeInTheDocument();
     expect(within(needsYou).getByRole("link", { name: /Inbox/ })).toHaveAttribute(
@@ -617,7 +619,7 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    const needsYou = await section("Needs you");
+    const needsYou = await section("Blocked on you");
     botStream("b2").send({
       type: "snapshot",
       state: {
@@ -870,7 +872,7 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    const needs = await section("Needs you");
+    const needs = await section("Blocked on you");
     expect(within(needs).getByText("Approve running the migration?")).toBeInTheDocument();
 
     await user.type(within(needs).getByRole("textbox", { name: "Your reply" }), "Go ahead");
@@ -891,7 +893,7 @@ describe("Tasks page", () => {
     api.get("/tasks/:id/thread", () => ({ messages: [], waits: [], busy: false }));
     mount();
 
-    const needs = await section("Needs you");
+    const needs = await section("Blocked on you");
     await waitFor(() => expect(api.sent("GET", "/tasks/t9/thread")).toHaveLength(1));
     expect(within(needs).getAllByRole("listitem")).toHaveLength(1);
   });
@@ -948,7 +950,7 @@ describe("Tasks page", () => {
     await user.click(screen.getByRole("combobox", { name: "Show one bot" }));
     await user.click(await screen.findByRole("option", { name: "Books" }));
     expect(screen.getByTestId("search")).toHaveTextContent("?tab=done&bot=b2");
-    await user.click(screen.getByRole("tab", { name: /^Inbox/ }));
+    await user.click(screen.getByRole("tab", { name: /^Needs you/ }));
     expect(screen.getByTestId("search")).toHaveTextContent("?bot=b2");
   });
 
@@ -971,7 +973,7 @@ describe("Tasks page", () => {
     ]);
     useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Books")] });
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=progress");
 
     const filter = await screen.findByRole("combobox", { name: "Show one bot" });
     expect(filter).toHaveTextContent("All bots");
@@ -1111,7 +1113,7 @@ describe("Tasks page", () => {
   it("opens the highlighted row with Enter", async () => {
     tasksAre([handed({})]);
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=progress");
     await screen.findByText("Book my flight");
 
     await user.keyboard("{Escape}{Enter}");
@@ -1119,6 +1121,131 @@ describe("Tasks page", () => {
     await user.keyboard("j{Enter}");
 
     expect(await screen.findByText("task page t9")).toBeInTheDocument();
+  });
+
+  it("keeps running work off the first tab and says how much is in progress", async () => {
+    tasksAre([handed({}), handed({ id: "t8", title: "File expenses", state: "waiting" })]);
+    const user = userEvent.setup();
+    mount();
+
+    expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
+    expect(
+      screen.getByText("2 in progress. You will see it here when a bot needs you."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Book my flight")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /^In progress/ }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=progress");
+    expect(within(await section("Working")).getByText("Book my flight")).toBeInTheDocument();
+    expect(within(await section("Waiting")).getByText("File expenses")).toBeInTheDocument();
+  });
+
+  it("snoozes an item off Needs you until later, and Bring back returns it", async () => {
+    tasksAre([handed({ state: "review", result: "Booked the 9am" })]);
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: 'Snooze "Book my flight"' }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Tomorrow/ }));
+
+    expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
+    expect(await screen.findByText(/^Snoozed until /)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^In progress/ }));
+    const snoozed = await section("Snoozed");
+    expect(within(snoozed).getByText("Book my flight")).toBeInTheDocument();
+
+    await user.click(within(snoozed).getByRole("button", { name: 'Bring back "Book my flight"' }));
+    await user.click(screen.getByRole("tab", { name: /^Needs you/ }));
+    expect(
+      within(await section("Ready for review")).getByText("Book my flight"),
+    ).toBeInTheDocument();
+  });
+
+  it("h opens the snooze choices for the highlighted row", async () => {
+    tasksAre([handed({ state: "review", result: "Booked the 9am" })]);
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText("Book my flight");
+
+    await user.keyboard("{Escape}jh");
+
+    expect(await screen.findByRole("menuitem", { name: /^In an hour/ })).toBeInTheDocument();
+  });
+
+  it("closes every result that is ready for review with Mark all done", async () => {
+    let tasks = [
+      handed({ id: "t2", title: "Book a table", state: "review", result: "Booked for 8pm" }),
+      handed({ id: "t3", title: "Renew passport", state: "review", result: "Form sent" }),
+    ];
+    api.get("/tasks", () => tasks);
+    api.patch<{ status: string }>("/tasks/:id", (request) => {
+      tasks = tasks.map((row) =>
+        row.id === request.params.id ? { ...row, status: "done", state: "done" } : row,
+      );
+      return tasks.find((row) => row.id === request.params.id);
+    });
+    const user = userEvent.setup();
+    mount();
+
+    const review = await section("Ready for review");
+    await user.click(within(review).getByRole("button", { name: "Mark all done" }));
+
+    await waitFor(() => expect(screen.queryByText("Book a table")).not.toBeInTheDocument());
+    expect(screen.queryByText("Renew passport")).not.toBeInTheDocument();
+    expect(await screen.findByText("Marked 2 done")).toBeInTheDocument();
+    expect(api.sent("PATCH", "/tasks/t2").map((request) => request.body)).toEqual([
+      { status: "done" },
+    ]);
+    expect(api.sent("PATCH", "/tasks/t3").map((request) => request.body)).toEqual([
+      { status: "done" },
+    ]);
+  });
+
+  it("Enter does the highlighted row's next step: it closes a result the bot says is finished", async () => {
+    tasksAre([handed({ state: "review", result: "Booked the 9am", closeProposed: true })]);
+    api.patch<{ status: string }>("/tasks/:id", () => handed({ state: "done", status: "done" }));
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText("Book my flight");
+
+    await user.keyboard("{Escape}j");
+    expect(screen.getByText("Mark done ↵")).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByText("Marked done")).toBeInTheDocument();
+    expect(screen.queryByText("task page t9")).not.toBeInTheDocument();
+    expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([
+      { status: "done" },
+    ]);
+  });
+
+  it("Enter starts a highlighted suggestion, and o opens it instead", async () => {
+    const suggestion = handed({ id: "t5", state: "suggested", conversationId: null });
+    tasksAre([suggestion]);
+    api.post("/tasks/t5/start", () => ({ ...suggestion, state: "working" }));
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText("Book my flight");
+
+    await user.keyboard("{Escape}j{Enter}");
+    await waitFor(() => expect(api.sent("POST", "/tasks/t5/start")).toHaveLength(1));
+
+    await user.keyboard("o");
+    expect(await screen.findByText("task page t5")).toBeInTheDocument();
+  });
+
+  it("folds a group to one line that names what is in it", async () => {
+    tasksAre([task({}), task({ id: "t2", title: "File expenses" })]);
+    const user = userEvent.setup();
+    mount();
+
+    const todo = await section("To do");
+    await user.click(within(todo).getByRole("button", { name: /^To do/ }));
+
+    expect(within(todo).queryByRole("link", { name: "Water the plants" })).toBeNull();
+    expect(within(todo).getByText("Water the plants · File expenses")).toBeInTheDocument();
+    await user.click(within(todo).getByRole("button", { name: /^To do/ }));
+    expect(within(todo).getByRole("link", { name: "Water the plants" })).toBeInTheDocument();
   });
 
   it("opens a to-do on its page like any task, with no dialog", async () => {
@@ -1141,7 +1268,7 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    expect(await screen.findByText("All clear")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: /Done/ }));
 
     expect(screen.getByText("Old errand")).toBeInTheDocument();
@@ -1165,7 +1292,7 @@ describe("Tasks page", () => {
     mount();
 
     const suggested = await section("Suggested");
-    expect(within(suggested).getAllByText("It expires on Friday · Travel")).toHaveLength(2);
+    expect(within(suggested).getAllByText("It expires on Friday")).toHaveLength(2);
     await user.click(within(suggested).getByRole("button", { name: 'Start "Renew the domain"' }));
     await user.click(
       within(suggested).getByRole("button", { name: 'Dismiss "Chase the invoice"' }),
@@ -1271,7 +1398,7 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    const needs = await section("Needs you");
+    const needs = await section("Blocked on you");
     expect(within(needs).getAllByRole("listitem")).toHaveLength(1);
     expect(within(needs).getByText("Rework billing")).toBeInTheDocument();
     expect(within(needs).getByText("Travel · acme/site")).toBeInTheDocument();
@@ -1315,7 +1442,7 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    const needs = await section("Needs you");
+    const needs = await section("Blocked on you");
     api.get("/t3code/handoffs", () => [{ ...asking, dismissed: true }]);
     await user.click(within(needs).getByRole("button", { name: "Dismiss Fix Select scroll" }));
 
@@ -1338,7 +1465,7 @@ describe("Tasks page", () => {
     }));
     mount();
 
-    const needs = await section("Needs you");
+    const needs = await section("Blocked on you");
     expect(within(needs).getByRole("link", { name: /Sign in to T3 Code again/ })).toHaveAttribute(
       "href",
       "/settings/mcp",

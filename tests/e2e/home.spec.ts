@@ -60,6 +60,7 @@ test.describe("Home", () => {
     await page.getByRole("textbox", { name: "What do you want done?" }).fill(title);
     await page.getByRole("button", { name: "Start watching" }).click();
 
+    await page.getByRole("tab", { name: /^In progress/ }).click();
     const row = section(page, "Waiting").getByRole("link", { name: new RegExp(`^${title}`) });
     await expect(row).toBeVisible({ timeout: 60_000 });
     await expect(row).toContainText("Waiting on its next look");
