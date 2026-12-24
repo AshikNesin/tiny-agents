@@ -1,4 +1,4 @@
-import { parseEach, parseJson } from "@tiny-agents/std";
+import { parseEach, parseJson, schemaFor } from "@tiny-agents/std";
 import { z } from "zod";
 import { SKILL_NAME } from "@tiny-agents/agent";
 import { Boom } from "@groot/core/errors";
@@ -8,7 +8,7 @@ import type { ParsedSkill, SkillFile } from "../contract";
 export const MAX_FILES = 50;
 export const MAX_FILE_BYTES = 200_000;
 const MAX_TOTAL_BYTES = 1_000_000;
-const skillFileSchema: z.ZodType<SkillFile> = z.object({ path: z.string(), content: z.string() });
+const skillFileSchema = schemaFor<SkillFile>()(z.object({ path: z.string(), content: z.string() }));
 
 export function skillFiles(raw: string): SkillFile[] {
   try {

@@ -371,9 +371,76 @@ const mockAllowed = (specifier, allow) =>
         specifier.endsWith(CLIENT_ROOT + entry.slice(CLIENT_ALIAS.length))),
   );
 
+const SCHEMA_ANNOTATION_MESSAGE =
+  "R35: `ZodType<T>` compiles when the schema lists less than T, so a value added to T is refused or dropped where it is read (ADR 0147). Declare a schema for a type with `schemaFor<T>()(z.object({ ... }))` from @tiny-agents/std, which fails to compile until the two are equal. A function that takes a schema is generic over it: `<S extends z.ZodType>(schema: S): z.infer<S>`.";
+
+const ZOD_MODULE = /^zod($|\/)/;
+const ZOD_TYPE_NAMES = new Set(["ZodType", "ZodSchema", "ZodTypeAny", "ZodMiniType", "$ZodType"]);
+const isZodTypeName = (name) => ZOD_TYPE_NAMES.has(name) || name === "Schema";
+
+const rootOf = (name) => {
+  let root = name;
+  while (root.type === "TSQualifiedName" || root.type === "MemberExpression") {
+    root = root.left ?? root.object;
+  }
+  return root;
+};
+
 export default {
   meta: { name: "repo" },
   rules: {
+    "schema-equals-type": {
+      create(context) {
+        const fromZod = new Map();
+        const isZodType = (name) => {
+          const own = name.right ?? name.property ?? name;
+          if (own !== name) {
+            return (
+              ZOD_TYPE_NAMES.has(own.name) ||
+              (own.name === "Schema" && fromZod.has(rootOf(name).name))
+            );
+          }
+          return isZodTypeName(fromZod.get(name.name));
+        };
+        const check = (node, name) => {
+          if (node.typeArguments && isZodType(name)) {
+            context.report({ node, message: SCHEMA_ANNOTATION_MESSAGE });
+          }
+        };
+        return {
+          Program(program) {
+            for (const statement of program.body) {
+              if (statement.type === "TSImportEqualsDeclaration") {
+                const target = statement.moduleReference;
+                if (target.type === "TSQualifiedName" && isZodTypeName(target.right.name)) {
+                  fromZod.set(statement.id.name, target.right.name);
+                }
+              }
+              if (statement.type !== "ImportDeclaration") continue;
+              if (!ZOD_MODULE.test(statement.source.value)) continue;
+              for (const { local, imported } of statement.specifiers) {
+                fromZod.set(local.name, imported?.name ?? imported?.value ?? "*");
+              }
+            }
+          },
+          TSTypeReference(node) {
+            check(node, node.typeName);
+          },
+          TSInterfaceHeritage(node) {
+            check(node, node.expression);
+          },
+          TSClassImplements(node) {
+            check(node, node.expression);
+          },
+          TSImportType(node) {
+            const name = node.qualifier && (node.qualifier.right ?? node.qualifier).name;
+            if (node.typeArguments && ZOD_MODULE.test(node.source.value) && isZodTypeName(name)) {
+              context.report({ node, message: SCHEMA_ANNOTATION_MESSAGE });
+            }
+          },
+        };
+      },
+    },
     "no-restricted-require": {
       meta: { schema: [{ type: "object" }] },
       create(context) {

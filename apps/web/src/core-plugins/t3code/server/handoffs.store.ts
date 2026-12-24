@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { z } from "zod";
+import { schemaFor } from "@tiny-agents/std";
 import { handoffMachine, type HandoffStatus } from "../../../shared/machines/handoff";
 import type {
   CheckClaim,
@@ -30,21 +31,25 @@ const Facts = z.object({
   ci: z.enum(["green", "red", "pending", "none"]),
   autoMerge: z.boolean(),
 });
-const Verification: z.ZodType<HandoffVerification> = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("checking"), checkedAt: z.number(), pulls: z.array(Facts) }),
-  z.object({ state: z.literal("checked"), checkedAt: z.number(), pulls: z.array(Facts) }),
-  z.object({ state: z.literal("unchecked"), checkedAt: z.number(), reason: z.string() }),
-]);
-export const workerReportShape: z.ZodType<WorkerReport> = z.object({
-  status: z.enum(["done", "failed", "needs_user"]),
-  summary: z.string(),
-  question: z.string().optional(),
-  threads: z.array(Thread),
-  pullRequests: z.array(z.object({ url: z.string(), merged: z.boolean() })),
-  checks: z.array(Check),
-});
+const Verification = schemaFor<HandoffVerification>()(
+  z.discriminatedUnion("state", [
+    z.object({ state: z.literal("checking"), checkedAt: z.number(), pulls: z.array(Facts) }),
+    z.object({ state: z.literal("checked"), checkedAt: z.number(), pulls: z.array(Facts) }),
+    z.object({ state: z.literal("unchecked"), checkedAt: z.number(), reason: z.string() }),
+  ]),
+);
+export const workerReportShape = schemaFor<WorkerReport>()(
+  z.object({
+    status: z.enum(["done", "failed", "needs_user"]),
+    summary: z.string(),
+    question: z.string().optional(),
+    threads: z.array(Thread),
+    pullRequests: z.array(z.object({ url: z.string(), merged: z.boolean() })),
+    checks: z.array(Check),
+  }),
+);
 
-function jsonOf<T>(text: string | null, shape: z.ZodType<T>): T | undefined {
+function jsonOf<S extends z.ZodType>(text: string | null, shape: S): z.infer<S> | undefined {
   if (text === null) return undefined;
   try {
     const parsed = shape.safeParse(JSON.parse(text));

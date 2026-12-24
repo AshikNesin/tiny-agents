@@ -40,7 +40,11 @@ export interface McpOptions {
 }
 
 export interface McpClient {
-  call<T>(tool: string, args: Record<string, unknown>, shape: z.ZodType<T>): Promise<T>;
+  call<S extends z.ZodType>(
+    tool: string,
+    args: Record<string, unknown>,
+    shape: S,
+  ): Promise<z.infer<S>>;
 }
 
 export function mcpEndpoint(url: string): string {

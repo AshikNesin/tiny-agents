@@ -14,7 +14,19 @@ export function sleep(ms: number): Promise<void> {
   return new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.());
 }
 
-export function parseJson<T>(what: string, text: string, schema: z.ZodType<T>): T {
+type Same<A, B> =
+  (<G>() => G extends A ? 1 : 2) extends <G>() => G extends B ? 1 : 2 ? true : false;
+
+type Checked<Output, T> =
+  Same<Output, T> extends true
+    ? unknown
+    : { "This schema accepts less or more than its type": { schema: Output; type: T } };
+
+export function schemaFor<T>() {
+  return <S extends z.ZodType>(schema: S & Checked<z.infer<S>, T>): S => schema;
+}
+
+export function parseJson<S extends z.ZodType>(what: string, text: string, schema: S): z.infer<S> {
   const parsed = schema.safeParse(JSON.parse(text));
   if (!parsed.success) {
     throw new Error(`${what} does not fit its shape: ${z.prettifyError(parsed.error)}`);
@@ -22,12 +34,12 @@ export function parseJson<T>(what: string, text: string, schema: z.ZodType<T>): 
   return parsed.data;
 }
 
-export function parseEach<T>(
+export function parseEach<S extends z.ZodType>(
   values: readonly unknown[],
-  schema: z.ZodType<T>,
+  schema: S,
   onInvalid: (value: unknown, problem: string) => void,
-): T[] {
-  const kept: T[] = [];
+): z.infer<S>[] {
+  const kept: z.infer<S>[] = [];
   for (const value of values) {
     const parsed = schema.safeParse(value);
     if (parsed.success) kept.push(parsed.data);

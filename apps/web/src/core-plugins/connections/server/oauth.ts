@@ -4,26 +4,12 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { env } from "@groot/core/env";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import type {
-  OAuthClientInformationMixed,
-  OAuthClientMetadata,
-  OAuthClientProvider,
-  OAuthTokens,
-} from "@tiny-agents/agent";
+import type { OAuthClientMetadata, OAuthClientProvider } from "@tiny-agents/agent";
 import { connections, db } from "../../../server/db";
 import { SecretLockedError } from "../../../server/crypto/secret-box";
 import { openOAuthState, sealOAuthState } from "./connection-secrets";
 
-export interface OAuthState {
-  client?: OAuthClientInformationMixed;
-  tokens?: OAuthTokens;
-  verifier?: string;
-  state?: string;
-  issuedAt?: number;
-  userId?: number;
-}
-
-const oauthStateSchema: z.ZodType<OAuthState> = z.looseObject({
+const oauthStateSchema = z.object({
   client: z
     .looseObject({
       client_id: z.string(),
@@ -47,6 +33,8 @@ const oauthStateSchema: z.ZodType<OAuthState> = z.looseObject({
   issuedAt: z.number().optional(),
   userId: z.number().optional(),
 });
+
+export type OAuthState = z.infer<typeof oauthStateSchema>;
 
 function appOrigin(): string {
   return env.ORIGIN.replace(/\/+$/, "");

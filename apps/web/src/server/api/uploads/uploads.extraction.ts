@@ -1,4 +1,4 @@
-import { parseJson } from "@tiny-agents/std";
+import { parseJson, schemaFor } from "@tiny-agents/std";
 import { z } from "zod";
 import { and, eq, inArray } from "drizzle-orm";
 import { storageService } from "@groot/core/storage";
@@ -267,34 +267,36 @@ export async function extractionSweep(): Promise<number> {
   return rows.length;
 }
 
-const contentSchema: z.ZodType<AttachmentContent> = z.object({
-  format: z.enum(["text", "pdf", "document", "spreadsheet", "slides", "archive"]),
-  pages: z.array(z.object({ label: z.string(), text: z.string() })),
-  outline: z.array(z.string()).optional(),
-  sheets: z
-    .array(
-      z.object({
-        name: z.string(),
-        hidden: z.boolean().optional(),
-        rows: z.array(z.array(z.string())),
-        totalRows: z.number(),
-        totalColumns: z.number(),
-        truncated: z.boolean().optional(),
-      }),
-    )
-    .optional(),
-  entries: z
-    .array(
-      z.object({
-        path: z.string(),
-        size: z.number(),
-        compressedSize: z.number().optional(),
-        dir: z.boolean().optional(),
-        flag: z.string().optional(),
-      }),
-    )
-    .optional(),
-});
+const contentSchema = schemaFor<AttachmentContent>()(
+  z.object({
+    format: z.enum(["text", "pdf", "document", "spreadsheet", "slides", "archive"]),
+    pages: z.array(z.object({ label: z.string(), text: z.string() })),
+    outline: z.array(z.string()).optional(),
+    sheets: z
+      .array(
+        z.object({
+          name: z.string(),
+          hidden: z.boolean().optional(),
+          rows: z.array(z.array(z.string())),
+          totalRows: z.number(),
+          totalColumns: z.number(),
+          truncated: z.boolean().optional(),
+        }),
+      )
+      .optional(),
+    entries: z
+      .array(
+        z.object({
+          path: z.string(),
+          size: z.number(),
+          compressedSize: z.number().optional(),
+          dir: z.boolean().optional(),
+          flag: z.string().optional(),
+        }),
+      )
+      .optional(),
+  }),
+);
 
 export async function loadContent(uploadId: string): Promise<AttachmentContent | undefined> {
   const hit = state().cache.get(uploadId);

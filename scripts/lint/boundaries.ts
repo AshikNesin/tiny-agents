@@ -568,6 +568,20 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     enabled: true,
   },
   {
+    id: "R35",
+    kind: "plugin",
+    scope: "**",
+    rule: "repo/schema-equals-type",
+    except: [
+      "docs/research-notes/agent-pitfalls-2026-12-23/tools/proto-exact-schema.ts",
+      "packages/ai/src/client.ts",
+      "packages/ai/src/prompt.ts",
+      "packages/ai/src/structured-output.ts",
+      "packages/ui/src/form.tsx",
+    ],
+    enabled: true,
+  },
+  {
     id: "R25",
     kind: "plugin",
     scope: "apps/web/src/server/**",
