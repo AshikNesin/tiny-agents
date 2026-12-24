@@ -1,12 +1,7 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseJson, schemaFor } from "@tiny-agents/std";
-import {
-  fixMachine,
-  OPEN_FIX_STATES,
-  problemMachine,
-  type FixStatus,
-} from "../../../shared/machines/self-heal";
+import { OPEN_FIX_STATES, type FixStatus } from "../../../shared/machines/self-heal";
 import type { ProblemState } from "../../../shared/machines/self-heal";
 import type { WorkerReport } from "../../../shared/api/handoff-result";
 import type { OwnerVerdict } from "../contract";
@@ -14,6 +9,7 @@ import {
   db,
   problemFixes,
   problems,
+  transition,
   type ProblemFixRow,
   type ProblemRow,
 } from "../../../server/db";
@@ -49,8 +45,6 @@ export const reportOf = (fix: ProblemFixRow): WorkerReport | undefined =>
   fix.report === null ? undefined : parseJson("self-heal report", fix.report, workerReportShape);
 
 export const titleOf = (row: ProblemRow): string => row.title ?? row.message.slice(0, 90);
-
-const into = (to: ProblemState) => inArray(problems.state, problemMachine.sourcesOf(to));
 
 const afterReturn = (attempts: number): ProblemState => (attempts < TRIES ? "queued" : "gave_up");
 
@@ -107,10 +101,11 @@ export function saveCaught(batch: readonly Pending[]): void {
         )
         .orderBy(desc(problemFixes.createdAt))
         .get();
+      const { state, ...facts } = returned(row, watched !== undefined, one.lastAt);
+      if (state !== row.state) transition(tx, problems, state, eq(problems.id, row.id), facts);
       tx.update(problems)
         .set({
           ...seen,
-          ...returned(row, watched !== undefined, one.lastAt),
           urgent: row.urgent || one.urgent,
           count: row.count + one.count,
           samples: JSON.stringify(newestSamples(samplesOf(row), one.samples)),
@@ -141,12 +136,7 @@ export async function moveProblem(
   state: ProblemState,
   change: ProblemChange = {},
 ): Promise<boolean> {
-  const moved = await db
-    .update(problems)
-    .set({ ...change, state })
-    .where(and(eq(problems.id, id), into(state)))
-    .returning({ id: problems.id });
-  return moved.length > 0;
+  return transition(db, problems, state, eq(problems.id, id), change);
 }
 
 export async function fileVerdict(
@@ -154,10 +144,7 @@ export async function fileVerdict(
   state: ProblemState,
   change: ProblemChange,
 ): Promise<void> {
-  await db
-    .update(problems)
-    .set({ ...change, state })
-    .where(and(eq(problems.id, id), eq(problems.state, "new")));
+  transition(db, problems, state, and(eq(problems.id, id), eq(problems.state, "new")), change);
 }
 
 export async function problemById(id: string): Promise<ProblemRow | undefined> {
@@ -200,11 +187,8 @@ export async function urgentSince(before: Date): Promise<boolean> {
 
 export async function reviewTemporary(now: Date): Promise<void> {
   const due = and(eq(problems.state, "watching"), lte(problems.reviewAt, now));
-  await db
-    .update(problems)
-    .set({ state: "new" })
-    .where(and(due, sql`${problems.count} > ${problems.judgedCount}`));
-  await db.update(problems).set({ state: "expected", reason: "It passed on its own." }).where(due);
+  transition(db, problems, "new", and(due, gt(problems.count, problems.judgedCount)));
+  transition(db, problems, "expected", due, { reason: "It passed on its own." });
 }
 
 export async function corrections(): Promise<ProblemRow[]> {
@@ -248,13 +232,11 @@ export async function fixesSince(since: Date): Promise<number> {
 
 export function claimFix(row: ProblemRow, brief: string, build: string | null): ProblemFixRow {
   return db.transaction((tx) => {
-    const claimed = tx
-      .update(problems)
-      .set({ state: "fixing", attempts: row.attempts + 1, toldState: null })
-      .where(and(eq(problems.id, row.id), into("fixing")))
-      .returning({ id: problems.id })
-      .all();
-    if (claimed.length === 0) throw new Error("The problem moved on before its fix was sent");
+    const claimed = transition(tx, problems, "fixing", eq(problems.id, row.id), {
+      attempts: row.attempts + 1,
+      toldState: null,
+    });
+    if (!claimed) throw new Error("The problem moved on before its fix was sent");
     return tx
       .insert(problemFixes)
       .values({ problemId: row.id, brief, status: "sending", sentBuild: build })
@@ -280,14 +262,9 @@ export async function openFixes(): Promise<OpenFix[]> {
 export async function moveFix(
   id: string,
   status: FixStatus,
-  change: Partial<typeof problemFixes.$inferInsert> = {},
+  change: Partial<Omit<typeof problemFixes.$inferInsert, "status">> = {},
 ): Promise<boolean> {
-  const moved = await db
-    .update(problemFixes)
-    .set({ ...change, status })
-    .where(and(eq(problemFixes.id, id), inArray(problemFixes.status, fixMachine.sourcesOf(status))))
-    .returning({ id: problemFixes.id });
-  return moved.length > 0;
+  return transition(db, problemFixes, status, eq(problemFixes.id, id), change);
 }
 
 export async function noteFix(

@@ -5,9 +5,9 @@ import { storageService } from "@groot/core/storage";
 import { HttpError } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import type { AttachmentContent } from "@tiny-agents/agent";
-import { db, uploads, type Upload } from "../../db";
+import { db, transition, uploads, type Upload } from "../../db";
 import { app } from "../../app-root";
-import { extractionMachine, type ExtractStatus } from "../../../shared/machines/extraction";
+import type { ExtractStatus } from "../../../shared/machines/extraction";
 import { extract } from "./uploads.extract";
 import { defaultRunner, type ExtractRunner } from "./uploads.extract-runner";
 import {
@@ -78,15 +78,7 @@ export function startExtraction(
 
 export async function ensureExtracting<T extends UploadRow>(row: T): Promise<T> {
   if (row.kind !== "file" || row.extractStatus !== "none") return row;
-  await db
-    .update(uploads)
-    .set({ extractStatus: "pending" })
-    .where(
-      and(
-        eq(uploads.id, row.id),
-        inArray(uploads.extractStatus, extractionMachine.sourcesOf("pending")),
-      ),
-    );
+  transition(db, uploads, "pending", eq(uploads.id, row.id));
   void queueExtraction(row.id);
   return { ...row, extractStatus: "pending" };
 }
@@ -222,34 +214,30 @@ async function extractOne(uploadId: string, kindHint: ExtractKind | undefined): 
   );
 }
 
-async function finish(
-  uploadId: string,
-  data: {
-    extractStatus: Exclude<ExtractStatus, "none" | "pending">;
-    extractError?: string | null;
-    extractMeta?: string;
-  },
-): Promise<void> {
-  const updated = state().cancelled.has(uploadId)
-    ? []
-    : await db
-        .update(uploads)
-        .set({ ...data, extractedAt: new Date() })
-        .where(
-          and(
-            eq(uploads.id, uploadId),
-            inArray(uploads.extractStatus, extractionMachine.sourcesOf(data.extractStatus)),
-          ),
-        )
-        .returning({ id: uploads.id })
-        .catch((error: unknown) => {
-          logger.warn(
-            { error, uploadId, status: data.extractStatus },
-            "Uploads: could not record how an extraction ended",
-          );
-          return [];
-        });
-  if (updated.length === 0 && data.extractStatus === "ready") {
+interface Finished {
+  extractStatus: Exclude<ExtractStatus, "none" | "pending">;
+  extractError?: string | null;
+  extractMeta?: string;
+}
+
+function recordFinish(uploadId: string, { extractStatus, ...data }: Finished): boolean {
+  if (state().cancelled.has(uploadId)) return false;
+  try {
+    return transition(db, uploads, extractStatus, eq(uploads.id, uploadId), {
+      ...data,
+      extractedAt: new Date(),
+    });
+  } catch (error) {
+    logger.warn(
+      { error, uploadId, status: extractStatus },
+      "Uploads: could not record how an extraction ended",
+    );
+    return false;
+  }
+}
+
+async function finish(uploadId: string, data: Finished): Promise<void> {
+  if (!recordFinish(uploadId, data) && data.extractStatus === "ready") {
     await storageService
       .deleteFiles({ filePaths: [extractKey(uploadId)] })
       .catch((error: unknown) => {

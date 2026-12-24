@@ -1,7 +1,7 @@
 import { clip } from "@tiny-agents/std";
-import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import { botSelfStarts, db, tasks } from "../../../server/db";
+import { botSelfStarts, db, tasks, transition } from "../../../server/db";
 import {
   EXPIRED_REASON,
   SNOOZED_FOR_MS,
@@ -207,18 +207,19 @@ export async function recordTaskWork(id: string, work: TaskWork): Promise<void> 
 }
 
 export async function reopenTask(id: string, options: { start?: boolean } = {}): Promise<void> {
-  await db
-    .update(tasks)
-    .set({
-      status: options.start
-        ? "in_progress"
-        : sql<TaskStatus>`CASE WHEN ${tasks.status} = 'done' THEN 'in_progress' ELSE ${tasks.status} END`,
-      completedAt: null,
-      trouble: null,
-      waitingFor: null,
-      closeProposed: false,
-    })
-    .where(eq(tasks.id, id));
+  db.transaction((tx) => {
+    const task = eq(tasks.id, id);
+    tx.update(tasks)
+      .set({ completedAt: null, trouble: null, waitingFor: null, closeProposed: false })
+      .where(task)
+      .run();
+    transition(
+      tx,
+      tasks,
+      "in_progress",
+      options.start ? task : and(task, eq(tasks.status, "done")),
+    );
+  });
   announceTasksChanged();
 }
 
@@ -270,19 +271,22 @@ export async function openRoutineTrouble(input: {
     origin: "schedule",
     sourceKey: routineTroubleKey(input.routineId),
   });
-  const [updated] = await db
-    .update(tasks)
-    .set({
-      trouble: input.reason,
-      status: row.status === "done" ? "todo" : row.status,
-      completedAt: null,
-      dismissedAt: null,
-      dismissReason: null,
-      result: null,
-      closeProposed: false,
-    })
-    .where(eq(tasks.id, row.id))
-    .returning();
+  const updated = db.transaction((tx) => {
+    transition(tx, tasks, "todo", and(eq(tasks.id, row.id), eq(tasks.status, "done")));
+    return tx
+      .update(tasks)
+      .set({
+        trouble: input.reason,
+        completedAt: null,
+        dismissedAt: null,
+        dismissReason: null,
+        result: null,
+        closeProposed: false,
+      })
+      .where(eq(tasks.id, row.id))
+      .returning()
+      .get();
+  });
   announceTasksChanged();
   return updated ? toRow(updated) : row;
 }
@@ -292,17 +296,13 @@ export async function closeRoutineTrouble(
   now: Date,
   result: string,
 ): Promise<boolean> {
-  const closed = await db
-    .update(tasks)
-    .set({
-      status: "done",
+  return announcedIf(
+    transition(db, tasks, "done", eq(tasks.sourceKey, routineTroubleKey(routineId)), {
       completedAt: now,
       trouble: null,
       result,
-    })
-    .where(and(eq(tasks.sourceKey, routineTroubleKey(routineId)), ne(tasks.status, "done")))
-    .returning({ id: tasks.id });
-  return announcedIf(closed.length > 0);
+    }),
+  );
 }
 
 export async function findTaskByConversation(conversation: string): Promise<TaskRow | undefined> {
@@ -345,24 +345,36 @@ export async function createTask(input: NewTask): Promise<TaskRow> {
   throw new Error("The task could not be created");
 }
 
-function completedAtOnMoveTo(status: TaskStatus) {
-  if (status !== "done") return null;
-  return sql<Date>`CASE WHEN ${tasks.status} = 'done' AND ${tasks.completedAt} IS NOT NULL THEN ${tasks.completedAt} ELSE ${Date.now()} END`;
-}
-
 export async function updateTask(id: string, patch: TaskPatch): Promise<TaskRow | undefined> {
-  const changes = {
+  const { status } = patch;
+  const facts = {
     ...(patch.title !== undefined ? { title: patch.title } : {}),
     ...(patch.description !== undefined ? { description: patch.description } : {}),
     ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
     ...(patch.dueAt !== undefined ? { dueAt: patch.dueAt ?? null } : {}),
-    ...(patch.status !== undefined
-      ? { status: patch.status, completedAt: completedAtOnMoveTo(patch.status) }
+    ...(status !== undefined && status !== "done"
+      ? { completedAt: null, closeProposed: false }
       : {}),
-    ...(patch.status !== undefined && patch.status !== "done" ? { closeProposed: false } : {}),
   };
-  if (Object.keys(changes).length === 0) return findTask(id);
-  const [row] = await db.update(tasks).set(changes).where(eq(tasks.id, id)).returning();
+  if (status === undefined && Object.keys(facts).length === 0) return findTask(id);
+  const now = new Date();
+  const row = db.transaction((tx) => {
+    if (status) {
+      transition(
+        tx,
+        tasks,
+        status,
+        eq(tasks.id, id),
+        status === "done" ? { completedAt: now } : {},
+      );
+    }
+    return tx
+      .update(tasks)
+      .set({ ...facts, updatedAt: now })
+      .where(eq(tasks.id, id))
+      .returning()
+      .get();
+  });
   if (!row) return undefined;
   announceTasksChanged();
   return toRow(row);

@@ -107,6 +107,11 @@ const CLIENT_INTERVAL_MESSAGE =
 const JSON_PARSE_CAST_MESSAGE =
   "R22: JSON.parse returns whatever was stored or sent, and a cast compiles any shape. Read it with `parseJson(what, text, schema)` from @tiny-agents/std, and a list of rows with `parseEach`, so a wrong shape fails where it is read.";
 
+const RAW_UPDATE_MESSAGE =
+  "R36: a raw SQL update hides its columns from the types, so it could set a status past its state machine (ADR 0149). Write it with drizzle's update().set(), and move a status with transition() from apps/web/src/server/db/transition.ts.";
+
+const RAW_UPDATE = /(^|[;(]|\bdo\s)\s*(update\s+(\S+\s+)?set|(insert\s+or\s+)?replace\s+into)\b/i;
+
 const CORE_PLUGIN_LIST = "scripts/lint/core-plugin-imports.ts";
 const PLUGIN_SPECIFIER = /^(?:\.|@\/|\$\{).*\bcore-plugins\/([^/]+)/;
 
@@ -888,6 +893,21 @@ export default {
                 message: `R38: this file no longer imports the "${plugin}" plugin. Delete "${plugin}" from its entry in ${CORE_PLUGIN_LIST}, and the entry once it is empty, so the list only shrinks (ADR 0150).`,
               });
             }
+          },
+        };
+      },
+    },
+    "no-raw-update": {
+      create(context) {
+        const check = (node, text) => {
+          if (RAW_UPDATE.test(text)) context.report({ node, message: RAW_UPDATE_MESSAGE });
+        };
+        return {
+          Literal(node) {
+            if (typeof node.value === "string") check(node, node.value);
+          },
+          TemplateLiteral(node) {
+            check(node, node.quasis.map((quasi) => quasi.value.cooked).join("?"));
           },
         };
       },

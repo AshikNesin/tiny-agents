@@ -12,7 +12,7 @@ import type {
   TaskThread,
 } from "../../../../apps/web/src/core-plugins/tasks/contract";
 import { eq } from "drizzle-orm";
-import { bots, db, handoffs, tasks } from "../../../../apps/web/src/server/db";
+import { bots, db, handoffs, tasks, transition } from "../../../../apps/web/src/server/db";
 import { onTasksChanged } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.service";
 import { tasksHost } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.host";
 import { followUp } from "../../../../apps/web/src/core-plugins/tasks/server/tasks.work";
@@ -393,14 +393,10 @@ describe("handing a task over", () => {
       code: [{ id: handoff!.id, title: "Rework billing", status: "running", inTask: true }],
     });
 
-    await db
-      .update(handoffs)
-      .set({
-        status: "done",
-        summary: "Billing reworked.",
-        pullRequests: '[{"url":"https://github.com/acme/web/pull/7","state":"open"}]',
-      })
-      .where(eq(handoffs.id, handoff!.id));
+    transition(db, handoffs, "done", eq(handoffs.id, handoff!.id), {
+      summary: "Billing reworked.",
+      pullRequests: '[{"url":"https://github.com/acme/web/pull/7","state":"open"}]',
+    });
     expect(await task(id)).toMatchObject({
       state: "review",
       code: [
@@ -442,16 +438,25 @@ describe("handing a task over", () => {
       .returning();
     expect((await task(id)).state).toBe("working");
 
-    await db
-      .update(handoffs)
-      .set({ status: "needs_user", question: "Approve running the migration?" })
-      .where(eq(handoffs.id, handoff!.id));
+    transition(db, handoffs, "needs_user", eq(handoffs.id, handoff!.id), {
+      question: "Approve running the migration?",
+    });
     expect(await task(id)).toMatchObject({
       state: "needs_you",
       code: [{ status: "needs_user", question: "Approve running the migration?" }],
     });
 
-    await db.update(handoffs).set({ status: "unsent" }).where(eq(handoffs.id, handoff!.id));
+    transition(db, handoffs, "done", eq(handoffs.id, handoff!.id));
+    expect((await task(id)).state).toBe("review");
+    await db.insert(handoffs).values({
+      botId: web.id,
+      conversationId: reported.conversationId,
+      title: "Rework invoices",
+      brief: "Rework invoices",
+      idempotencyKey: "k-invoices-unsent",
+      status: "unsent",
+      createdAt: new Date(Date.now() + 1000),
+    });
     expect((await task(id)).state).toBe("needs_you");
   });
 

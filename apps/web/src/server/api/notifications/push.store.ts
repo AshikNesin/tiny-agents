@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import type {
@@ -14,9 +14,8 @@ import {
   type HostResolver,
   type OutboundPolicy,
 } from "@tiny-agents/agent/node";
-import { db, pushSubscriptions } from "../../db";
+import { db, pushSubscriptions, transition } from "../../db";
 import { app } from "../../app-root";
-import { pushSubscriptionMachine } from "../../../shared/machines/push-subscription";
 import type { PushDeviceBody, PushDeviceData } from "../../../shared/api/push";
 
 const resolveHost: HostResolver = async (host) =>
@@ -100,15 +99,7 @@ export async function registerDevice(userId: number, body: PushDeviceBody): Prom
       .update(pushSubscriptions)
       .set({ ...fields, failureCount: 0, lastError: null })
       .where(eq(pushSubscriptions.id, id));
-    await db
-      .update(pushSubscriptions)
-      .set({ status: "active" })
-      .where(
-        and(
-          eq(pushSubscriptions.id, id),
-          inArray(pushSubscriptions.status, pushSubscriptionMachine.sourcesOf("active")),
-        ),
-      );
+    transition(db, pushSubscriptions, "active", eq(pushSubscriptions.id, id));
   } else {
     id = db.transaction((tx) => {
       const row = tx
@@ -178,45 +169,37 @@ export async function removeDevice(userId: number, id: string): Promise<void> {
 }
 
 export async function revokeAllDevices(reason: string): Promise<void> {
-  await db
-    .update(pushSubscriptions)
-    .set({ status: "revoked", lastError: reason })
-    .where(inArray(pushSubscriptions.status, pushSubscriptionMachine.sourcesOf("revoked")));
+  transition(db, pushSubscriptions, "revoked", undefined, { lastError: reason });
   await refreshActiveDevices();
 }
 
 export async function reportOutcome(id: string, outcome: PushOutcome): Promise<void> {
-  const guarded = (to: "active" | "failing" | "revoked") =>
-    and(
-      eq(pushSubscriptions.id, id),
-      inArray(pushSubscriptions.status, pushSubscriptionMachine.sourcesOf(to)),
-    );
+  const device = eq(pushSubscriptions.id, id);
   if (outcome.kind === "sent") {
     await db
       .update(pushSubscriptions)
       .set({ failureCount: 0, lastError: null, lastSuccessAt: new Date() })
-      .where(eq(pushSubscriptions.id, id));
-    await db.update(pushSubscriptions).set({ status: "active" }).where(guarded("active"));
+      .where(device);
+    transition(db, pushSubscriptions, "active", device);
     return;
   }
   const lastError = outcome.detail.slice(0, ERROR_MAX);
   if (outcome.kind === "gone") {
-    const moved = await db
-      .update(pushSubscriptions)
-      .set({ status: "revoked", lastError })
-      .where(guarded("revoked"))
-      .returning({ id: pushSubscriptions.id });
-    if (moved.length > 0) await refreshActiveDevices();
+    if (transition(db, pushSubscriptions, "revoked", device, { lastError })) {
+      await refreshActiveDevices();
+    }
     return;
   }
   await db
     .update(pushSubscriptions)
     .set({ failureCount: sql`${pushSubscriptions.failureCount} + 1`, lastError })
-    .where(eq(pushSubscriptions.id, id));
-  await db
-    .update(pushSubscriptions)
-    .set({ status: "failing" })
-    .where(and(guarded("failing"), sql`${pushSubscriptions.failureCount} >= ${FAILING_AFTER}`));
+    .where(device);
+  transition(
+    db,
+    pushSubscriptions,
+    "failing",
+    and(device, gte(pushSubscriptions.failureCount, FAILING_AFTER)),
+  );
 }
 
 export const pushSubscriptionStore: PushSubscriptionStore = {

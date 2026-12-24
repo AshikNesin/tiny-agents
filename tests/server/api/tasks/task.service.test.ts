@@ -41,6 +41,25 @@ describe("tasks module", () => {
     expect(rows).toHaveLength(1);
   });
 
+  it("keeps a trouble task started, whenever the owner starts it while its schedule goes wrong again", async () => {
+    const trouble = {
+      routineId: "r1",
+      routineName: "Morning",
+      botId: (await db.query.bots.findFirst())!.id,
+      reason: "No reply",
+    };
+    const { id } = await service.openRoutineTrouble(trouble);
+
+    for (let ticks = 0; ticks < 20; ticks += 1) {
+      await service.updateTask(id, { status: "todo" });
+      const again = service.openRoutineTrouble(trouble);
+      for (let tick = 0; tick < ticks; tick += 1) await Promise.resolve();
+      await service.updateTask(id, { status: "in_progress" });
+      await again;
+      expect((await service.findTask(id))?.status, `after ${ticks} ticks`).toBe("in_progress");
+    }
+  });
+
   it("gives done its completion time and reopening clears it, whichever side writes", async () => {
     const task = await service.createTask({
       title: "Review",
