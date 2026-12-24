@@ -87,17 +87,6 @@ export function ownedSourceRootsForTests(): string[] {
   return [...new Set(Object.values(TEST_AREA_OWNERSHIP).flat())].sort();
 }
 
-/** Test path is kit-owned when its deepest declared area contains it. */
-function ownedTestPath(filePath: string): boolean {
-  let bestArea = "";
-  for (const area of Object.keys(TEST_AREA_OWNERSHIP)) {
-    if (filePath === area || filePath.startsWith(`${area}/`)) {
-      if (area.length > bestArea.length) bestArea = area;
-    }
-  }
-  return bestArea !== "";
-}
-
 // ============================================================
 // SYNC PATTERNS - Files that should be synced (and upstreamed)
 // ============================================================
@@ -114,11 +103,15 @@ export const SYNC_PATTERNS: readonly string[] = [
   // Tests mirroring synced source (ownership-declared, see TEST_AREA_OWNERSHIP).
   // App-specific and e2e tests stay project-local.
   "tests/server/setup.ts",
-  // The frozen test clock and the shared wait helper both setups import.
+  // What the setups and the synced tests import.
   "tests/test-clock.ts",
-  "tests/server/fixtures/until.ts",
+  "tests/server/fixtures/**",
   "tests/server/test-clock.test.ts",
   "tests/server/until.test.ts",
+
+  // Files that a gate in scripts/gates.mjs reads.
+  "tests/kit-consumers/**",
+  "tests/e2e/tsconfig.json",
 
   // Infrastructure
   "*.config.*",
@@ -169,9 +162,10 @@ export const SKIP_PATTERNS: readonly string[] = [
   // todos), so a synced copy breaks `pnpm dev` in any child without those tables.
   "scripts/seed.ts",
 
-  // Project-local tests (app routes, end-to-end).
+  // Project-local tests (app routes, app pages, end-to-end).
   "tests/server/app/**",
-  "tests/e2e/**",
+  "tests/client-app/**",
+  "tests/e2e/**/*.ts",
 
   // Other (project-owned docs and lockfile)
   "README.md",
@@ -229,27 +223,37 @@ export function categorizeFile(
     return { action: "skip-immutable" };
   }
 
-  // 2. App-specific skip patterns (incl. project-local exclusions)
-  const allSkipPatterns = [...SKIP_PATTERNS, ...additionalExclusions];
-  if (micromatch.isMatch(filePath, allSkipPatterns)) {
-    return { action: "skip-app" };
-  }
+  // 2. The rules a sync records decide what syncs, so a record can be replayed.
+  const rules = syncRules(additionalExclusions);
+  if (isSynced(filePath, rules)) return { action: "sync" };
 
-  // 3. Files that always merge (content shared by both repos)
-  if (FORCE_MERGE_FILES.includes(filePath)) {
-    return { action: "sync" };
-  }
+  // 3. App-specific skip patterns (incl. project-local exclusions), or drift:
+  //    changed in groot but matches no sync pattern (new boilerplate surface
+  //    the project may want to adopt manually).
+  return { action: micromatch.isMatch(filePath, rules.skipped) ? "skip-app" : "drift" };
+}
 
-  // 4. Sync patterns, then owned test areas (tests for synced source;
-  //    longest-prefix area wins so nested areas cannot be shadowed).
-  if (micromatch.isMatch(filePath, SYNC_PATTERNS as string[])) {
-    return { action: "sync" };
-  }
-  if (filePath.startsWith("tests/") && ownedTestPath(filePath)) {
-    return { action: "sync" };
-  }
+/**
+ * The rules that decide what syncs, as data. A sync records the ones it ran, so
+ * that the next one knows which paths it covered.
+ */
+export interface SyncRules {
+  synced: string[];
+  /** Wins over `synced`. */
+  skipped: string[];
+}
 
-  // 5. Changed in groot, matches no sync pattern → drift (new boilerplate
-  //    surface the project may want to adopt manually).
-  return { action: "drift" };
+export function syncRules(additionalExclusions: string[]): SyncRules {
+  return {
+    synced: [
+      ...FORCE_MERGE_FILES,
+      ...SYNC_PATTERNS,
+      ...Object.keys(TEST_AREA_OWNERSHIP).map((area) => `${area}/**`),
+    ],
+    skipped: [...IMMUTABLE_EXCLUSIONS, ...SKIP_PATTERNS, ...additionalExclusions],
+  };
+}
+
+export function isSynced(filePath: string, { synced, skipped }: SyncRules): boolean {
+  return micromatch.isMatch(filePath, synced) && !micromatch.isMatch(filePath, skipped);
 }

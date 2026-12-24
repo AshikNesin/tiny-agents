@@ -5,19 +5,23 @@ import type { AppContext } from "../types";
 
 const SESSION_COOKIE = "token";
 
-export function setSessionCookie(c: AppContext, token: string): void {
+function attributes() {
   const isProduction = env.NODE_ENV === "production";
-  setCookie(c, SESSION_COOKIE, token, {
+  return {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? "Strict" : "Lax",
-    maxAge: Math.floor(sessionLifetimeMs() / 1000),
     path: "/",
-  });
+  } as const;
+}
+
+export function setSessionCookie(c: AppContext, token: string): void {
+  const maxAge = Math.floor(sessionLifetimeMs() / 1000);
+  setCookie(c, SESSION_COOKIE, token, { ...attributes(), maxAge });
 }
 
 export function clearSessionCookie(c: AppContext): void {
-  deleteCookie(c, SESSION_COOKIE, { path: "/" });
+  deleteCookie(c, SESSION_COOKIE, attributes());
 }
 
 export function readSessionToken(c: AppContext): string | undefined {

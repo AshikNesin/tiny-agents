@@ -6,26 +6,20 @@ environment; the app overrides what it wants in `apps/web/src/server/config.ts`
 with `defineConfig()`; the entry passes those overrides to `bootstrap()`,
 which merges the two before the first request.
 
-```ts
-import { config } from "@groot/core/config";
-
-config.app.name; // "Groot"
-config.jobs.pollIntervalSeconds; // 5
-```
+Feature code reads `config.*`, with `config` imported from
+`@groot/core/config`.
 
 ## Overriding
 
+Edit the object in
+[`apps/web/src/server/config.ts`](../../apps/web/src/server/config.ts). To branch
+on the validated env, pass `defineConfig` a function:
+
 ```ts
-// apps/web/src/server/config.ts
 import { defineConfig } from "@groot/core/config";
 
-export const appConfig = defineConfig({
-  app: { name: "Groot" },
-  jobs: { batchSize: 25 },
-});
-
-// Or branch on the validated env:
 export const appConfig = defineConfig((env) => ({
+  app: { name: "Groot" },
   rateLimits: { auth: { windowMs: 60_000, max: env.NODE_ENV === "production" ? 10 : 1000 } },
 }));
 ```
@@ -40,7 +34,7 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 | ------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `app.name`                      | `"Groot"`                                                                         | app override                                   |
 | `app.port`                      | `3000`                                                                            | `PORT`                                         |
-| `cors.origins`                  | `[]` (reflect the requesting origin)                                              | `CORS_ALLOWED_ORIGINS` (comma-separated)       |
+| `cors.origins`                  | `[]` (only the app's own `ORIGIN` is allowed)                                     | `CORS_ALLOWED_ORIGINS` (comma-separated)       |
 | `trustedProxies`                | loopback and private networks (`PRIVATE_NETWORKS`)                                | `TRUSTED_PROXIES` (comma-separated, or `none`) |
 | `auth.jwtExpiresIn`             | `"30d"`                                                                           |                                                |
 | `auth.passwordIterations`       | `600_000` — PBKDF2 iterations (Node has no cap)                                   |                                                |

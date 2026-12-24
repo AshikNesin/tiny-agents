@@ -6,6 +6,16 @@ export interface KvStore {
   get<T = unknown>(key: string): Promise<T | undefined>;
   set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>;
   add<T = unknown>(key: string, value: T, ttlMs?: number): Promise<boolean>;
+  update<T extends NonNullable<unknown> | null>(
+    key: string,
+    change: (current: T | undefined) => T extends PromiseLike<unknown> ? never : T,
+    ttlMs?: number,
+  ): Promise<T>;
+  /**
+   * @deprecated The answer can be out of date by the next line. Decide with
+   * `take` (use once), `add` (write if free) or `claim` (once per interval),
+   * and read with `get`.
+   */
   has(key: string): Promise<boolean>;
   delete(key: string): Promise<boolean>;
   take<T = unknown>(key: string): Promise<T | undefined>;
@@ -60,6 +70,48 @@ export function createKvStore(namespace = ""): KvStore {
         })
         .returning({ key: kvTable.key });
       return written.length > 0;
+    },
+
+    async update<T extends NonNullable<unknown> | null>(
+      key: string,
+      change: (current: T | undefined) => T,
+      ttlMs?: number,
+    ): Promise<T> {
+      for (;;) {
+        const [row] = await db
+          .select()
+          .from(kvTable)
+          .where(eq(kvTable.key, full(key)))
+          .limit(1);
+        const live = row && !(row.expiresAt && row.expiresAt.getTime() <= Date.now());
+        const next = change(live ? (JSON.parse(row.value) as T) : undefined);
+        const isPromise = typeof (next as { then?: unknown } | null)?.then === "function";
+        const value = isPromise ? undefined : JSON.stringify(next);
+        if (value === undefined) {
+          throw new TypeError(
+            `kv.update("${full(key)}"): change() returned ${isPromise ? "a promise" : typeof next}, which cannot be stored. Return the new value, or call delete(key) to remove the entry.`,
+          );
+        }
+        const expiresAt = ttlMs ? dayjs().add(ttlMs, "millisecond").toDate() : null;
+        const written = row
+          ? await db
+              .update(kvTable)
+              .set({ value, expiresAt })
+              .where(
+                and(
+                  eq(kvTable.key, full(key)),
+                  eq(kvTable.value, row.value),
+                  row.expiresAt ? eq(kvTable.expiresAt, row.expiresAt) : isNull(kvTable.expiresAt),
+                ),
+              )
+              .returning({ key: kvTable.key })
+          : await db
+              .insert(kvTable)
+              .values({ key: full(key), value, expiresAt })
+              .onConflictDoNothing()
+              .returning({ key: kvTable.key });
+        if (written.length > 0) return next;
+      }
     },
 
     async has(key: string): Promise<boolean> {

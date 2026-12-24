@@ -1,9 +1,17 @@
+import { z } from "zod";
 import { Boom } from "../errors";
 import { logger } from "../logger";
 import { createNamespaceKv } from "../kv";
-import type { AppSetting, CreateAppSettingDTO, UpsertAppSettingDTO } from "./app-settings.schema";
+import {
+  appSettingSchema,
+  type AppSetting,
+  type CreateAppSettingDTO,
+  type UpsertAppSettingDTO,
+} from "./app-settings.schema";
 
 const appSettingsKv = createNamespaceKv("APP_SETTING");
+
+const rowSchema = appSettingSchema.omit({ key: true });
 
 export type { AppSetting, AppSettingMetadata } from "./app-settings.schema";
 
@@ -12,12 +20,20 @@ export async function get<T = unknown>({ key }: { key: string }): Promise<AppSet
   if (!setting) {
     throw Boom.notFound(`App Setting '${key}' not found`);
   }
-  return setting;
+  if (typeof setting !== "object" || Array.isArray(setting)) {
+    throw new Error(`The row of App Setting '${key}' is not a setting`);
+  }
+  return { ...setting, key };
 }
 
 export async function getAll(): Promise<AppSetting[]> {
   const entries = await appSettingsKv.list<AppSetting>();
-  return entries.map(({ key, value }) => ({ ...value, key }));
+  return entries.flatMap(({ key, value }) => {
+    const { error } = rowSchema.safeParse(value);
+    if (!error) return [{ ...value, key }];
+    logger.error({ key, problem: z.prettifyError(error) }, "Skipped a malformed app setting");
+    return [];
+  });
 }
 
 export async function create<T = unknown>({

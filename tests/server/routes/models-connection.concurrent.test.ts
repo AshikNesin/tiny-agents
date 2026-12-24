@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
 import { hashPassword } from "@groot/core/utils/password.utils";
-import { generateToken } from "@groot/core/utils/jwt.utils";
+import { signSessionToken } from "@groot/core/session/token";
 import { db, models, providers, users, vaultItems } from "../../../apps/web/src/server/db";
 import { setVaultBackendsForTests } from "../../../apps/web/src/server/api/vault/backends";
 import { createLocalBackend } from "../../../apps/web/src/server/api/vault/backends/local";
@@ -65,7 +65,7 @@ beforeAll(async () => {
     .insert(users)
     .values({ email: "models-occ@example.com", password: await hashPassword(PASSWORD), name: "O" })
     .returning();
-  token = await generateToken({ userId: row!.id, email: row!.email });
+  token = await signSessionToken({ userId: row!.id, email: row!.email });
 });
 
 beforeEach(async () => {

@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { asc, eq, ne, sql } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { generateToken } from "@groot/core/utils/jwt.utils";
+import { signSessionToken } from "@groot/core/session/token";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import {
   db,
@@ -74,7 +74,7 @@ beforeAll(async () => {
     })
     .returning();
   ownerUserId = user!.id;
-  token = await generateToken({ userId: user!.id, email: user!.email });
+  token = await signSessionToken({ userId: user!.id, email: user!.email });
 });
 
 beforeEach(async () => {
@@ -217,7 +217,7 @@ describe("vault routes", () => {
         name: "Legacy",
       })
       .returning();
-    const legacyToken = await generateToken({ userId: legacy!.id, email: legacy!.email });
+    const legacyToken = await signSessionToken({ userId: legacy!.id, email: legacy!.email });
     const step = (password: string) =>
       api(app, "/api/v1/vault/step-up", {
         method: "POST",

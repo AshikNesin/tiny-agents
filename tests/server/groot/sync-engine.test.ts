@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
+import { randomUUID } from "node:crypto";
 import { rm, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runSync } from "../../../.groot/lib/engine";
@@ -11,6 +12,7 @@ import {
   commitAll,
   coreContent,
   createFixture,
+  editConfig,
   exists,
   git,
   write,
@@ -342,6 +344,216 @@ describe("groot sync engine (integration)", () => {
       expect(result.autoApply.map((f) => f.file)).toEqual([CORE_FILE]);
       expect(await readFile(join(fx.child, CORE_FILE), "utf-8")).toContain("const a = 200;");
       expect((await readBaselineInfo(fx.child))?.boilerplateCommit).toBe(target);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "sorts the dependencies an older sync appended, and then leaves package.json as it is",
+    async () => {
+      const manifest = (dependencies: object, name = "child") =>
+        `{ "name": "${name}", "files": ["dist"], "dependencies": ${JSON.stringify(dependencies)} }\n`;
+      await write(fx.bp, "package.json", manifest({ a: "1", b: "1" }, "groot"));
+      const commit = await commitAll(fx.bp, "add a dependency");
+      await write(fx.child, "package.json", manifest({ b: "1", a: "1" }));
+      const config = join(fx.child, ".groot/boilerplate-sync.json");
+      await writeFile(config, (await readFile(config, "utf-8")).replace(fx.baseCommit, commit));
+      await commitAll(fx.child, "sync with an older engine");
+
+      const options = { mode: "apply", skipConflicts: false, force: false } as const;
+      const sorted = await runSync(fx.child, options);
+      expect(sorted.autoMerged.map((f) => f.file)).toEqual(["package.json"]);
+      const { dependencies } = JSON.parse(
+        await readFile(join(fx.child, "package.json"), "utf-8"),
+      ) as { dependencies: object };
+      expect(Object.keys(dependencies)).toEqual(["a", "b"]);
+
+      await write(fx.child, "package.json", manifest({ a: "1", b: "1" }));
+      await commitAll(fx.child, "format");
+      expect((await runSync(fx.child, options)).autoMerged).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  describe("a path that the sync rules only now cover", () => {
+    const PATH = "tests/server/core/kv.test.ts";
+    const apply = (root: string) =>
+      runSync(root, { mode: "apply", skipConflicts: true, force: false });
+    const read = (root: string) => readFile(join(root, PATH), "utf-8");
+
+    const setExclusions = (root: string, exclusions: string[]) =>
+      editConfig(root, (config) => (config.additional_exclusions = exclusions));
+    const forgetRules = (root: string) =>
+      editConfig(root, (config) => (config.last_sync.rules = "0123456789ab"));
+
+    async function syncWithOldRules(): Promise<void> {
+      await setExclusions(fx.child, ["tests/server/core/**"]);
+      await apply(fx.child);
+      await setExclusions(fx.child, []);
+      await forgetRules(fx.child);
+    }
+
+    async function freshClone(): Promise<string> {
+      const dir = join(fx.root, `clone-${randomUUID()}`);
+      await git(fx.root, "clone", "-q", fx.child, dir);
+      expect(await readBaselineInfo(dir)).toBeNull();
+      return dir;
+    }
+
+    beforeEach(async () => {
+      await write(fx.bp, PATH, "// version 1\n");
+      await commitAll(fx.bp, "add the kv suite");
+      await write(fx.child, PATH, "// version 1\n");
+      await commitAll(fx.child, "start from the template");
+      await write(fx.bp, PATH, "// version 2\n");
+      await commitAll(fx.bp, "change the kv suite");
+    });
+
+    it(
+      "updates an old groot copy, in the checkout that ran the last sync and in a fresh clone",
+      async () => {
+        await syncWithOldRules();
+        expect(await read(fx.child)).toBe("// version 1\n");
+
+        for (const root of [await freshClone(), fx.child]) {
+          const result = await apply(root);
+          expect(result.autoApply.map((f) => f.file)).toEqual([PATH]);
+          expect(result.conflicts).toEqual([]);
+          expect(result.outdated).toEqual([PATH]);
+          expect(result.unconfirmed).toEqual([]);
+          expect(await read(root)).toBe("// version 2\n");
+          expect(await git(root, "cat-file", "-p", `${BASELINE_REF}:${PATH}`)).toBe("// version 2");
+        }
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "recognizes a copy that is older than the shallow clone's history",
+      async () => {
+        const tree = await git(fx.bp, "rev-parse", "HEAD^{tree}");
+        let head = await git(fx.bp, "rev-parse", "HEAD");
+        for (let i = 0; i < 101; i++) {
+          head = await git(fx.bp, "commit-tree", tree, "-p", head, "-m", `later ${i}`);
+        }
+        await git(fx.bp, "update-ref", "HEAD", head);
+        await syncWithOldRules();
+
+        const root = await freshClone();
+        expect((await apply(root)).autoApply.map((f) => f.file)).toEqual([PATH]);
+        expect(await read(root)).toBe("// version 2\n");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "keeps a copy with local changes and lists it until a sync has recorded the new rules",
+      async () => {
+        await write(fx.child, PATH, "// version 1\n// ours\n");
+        await commitAll(fx.child, "customize the kv suite");
+        await syncWithOldRules();
+
+        const root = await freshClone();
+        const result = await apply(root);
+        expect(result.unconfirmed).toEqual([PATH]);
+        expect(result.autoApply).toEqual([]);
+        expect(await read(root)).toBe("// version 1\n// ours\n");
+        const report = JSON.parse(await readFile(join(root, ".groot/sync-report.json"), "utf-8"));
+        expect(report.unconfirmed).toEqual([PATH]);
+
+        await git(root, "update-ref", "-d", BASELINE_REF);
+        expect((await apply(root)).unconfirmed).toEqual([]);
+
+        expect((await apply(fx.child)).conflicts.map((c) => c.file)).toEqual([PATH]);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "keeps an old copy that the child went back to, and lists it",
+      async () => {
+        await apply(fx.child);
+        await commitAll(fx.child, "sync version 2");
+        await write(fx.child, PATH, "// version 1\n");
+        await commitAll(fx.child, "go back to version 1");
+        await write(fx.bp, PATH, "// version 3\n");
+        await commitAll(fx.bp, "change the kv suite again");
+        expect((await apply(fx.child)).conflicts.map((c) => c.file)).toEqual([PATH]);
+        await forgetRules(fx.child);
+
+        const root = await freshClone();
+        const result = await apply(root);
+        expect(result.autoApply).toEqual([]);
+        expect(result.unconfirmed).toEqual([PATH]);
+        expect(await read(root)).toBe("// version 1\n");
+      },
+      TIMEOUT,
+    );
+
+    it.each([
+      {
+        change: "cover one more path",
+        before: ["tests/server/core/**"],
+        after: [],
+        covers: [PATH],
+      },
+      { change: "exclude one more path", before: [], after: ["tests/server/core/**"], covers: [] },
+    ])(
+      "leaves the other files alone when the rules $change",
+      async ({ before, after, covers }) => {
+        await write(fx.bp, CORE_FILE, coreContent("8", "2"));
+        await commitAll(fx.bp, "change the core file");
+        await setExclusions(fx.child, before);
+        await apply(fx.child);
+        await write(fx.child, CORE_FILE, coreContent("1", "2"));
+        await write(fx.child, DOC_FILE, "# Our guide\n");
+        await commitAll(fx.child, "go back to the old core file, change the guide");
+        await setExclusions(fx.child, after);
+
+        const root = await freshClone();
+        const result = await apply(root);
+        expect(result.autoApply.map((f) => f.file)).toEqual(covers);
+        expect(result.outdated).toEqual(covers);
+        expect(result.unconfirmed).toEqual([]);
+        expect(result.conflicts).toEqual([]);
+        expect(await readFile(join(root, CORE_FILE), "utf-8")).toBe(coreContent("1", "2"));
+        expect(await readFile(join(root, DOC_FILE), "utf-8")).toBe("# Our guide\n");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "reports a customized copy as a conflict in a fresh clone too, once the rules are recorded",
+      async () => {
+        await write(fx.child, PATH, "// version 1\n// ours\n");
+        await setExclusions(fx.child, ["tests/server/core/**"]);
+        await apply(fx.child);
+        await setExclusions(fx.child, []);
+
+        for (const root of [await freshClone(), fx.child]) {
+          const result = await apply(root);
+          expect(result.conflicts.map((c) => c.file)).toEqual([PATH]);
+          expect(result.unconfirmed).toEqual([]);
+          expect(await read(root)).toBe("// version 1\n// ours\n");
+        }
+      },
+      TIMEOUT,
+    );
+  });
+
+  it(
+    "reads a CRLF checkout as the text git stores",
+    async () => {
+      await write(fx.bp, CORE_FILE, coreContent("8", "2"));
+      await commitAll(fx.bp, "upstream change");
+      const root = join(fx.root, "crlf");
+      await git(fx.root, "clone", "-q", "-c", "core.autocrlf=true", fx.child, root);
+      expect(await readFile(join(root, DOC_FILE), "utf-8")).toBe("# Guide\r\n");
+
+      const result = await runSync(root, { mode: "apply", skipConflicts: true, force: false });
+      expect(result.unconfirmed).toEqual([]);
+      expect(result.conflicts).toEqual([]);
+      expect(result.autoApply.map((f) => f.file)).toEqual([CORE_FILE]);
     },
     TIMEOUT,
   );

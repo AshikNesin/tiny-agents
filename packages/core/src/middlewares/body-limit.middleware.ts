@@ -25,7 +25,11 @@ function limitOf(
   );
 }
 
-export function defaultBodyLimit(maxSize: number, skip?: (c: AppContext) => boolean): Middleware {
+export function defaultBodyLimit(
+  maxSize: number,
+  /** @deprecated Give the route a `routeBodyLimit`. Removed in the next major. */
+  skip?: (c: AppContext) => boolean,
+): Middleware {
   const defaultLimit = bodyLimit({ maxSize });
   const middleware: Middleware = (c, next) => {
     if (skip?.(c)) return next();

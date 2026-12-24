@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@groot/ui/dropdown-menu";
-import { EmptyState, ErrorState } from "@groot/ui/empty-state";
+import { EmptyState } from "@groot/ui/empty-state";
 import { tableColumnHeaderClass } from "@groot/ui/table";
 import { listRowGridClass } from "@groot/ui/list-row";
 import { StatusBadge } from "@groot/ui";
@@ -15,10 +15,9 @@ import { Section } from "@groot/shell/components/layout/Section";
 import { formatLocaleDateTime, formatRelativeTime } from "@groot/shell/lib/utils";
 import { formatJobId } from "@groot/jobs/client/utils";
 import type { Job, JobAction } from "@groot/jobs/client/types";
-import { JOB_ACTION_UI, JOBS_PAGE_SIZE, stateLabel } from "@groot/jobs/client/constants";
+import { JOB_ACTION_UI, JOBS_PAGE_SIZE, jobsTitle, stateLabel } from "@groot/jobs/client/constants";
 import { useJobActions } from "@groot/jobs/client/useJobActions";
 import { JOB_ACTIONS, allowedJobActions, canApplyJobAction } from "../../lifecycle";
-import { JobsTableSkeleton } from "./skeletons";
 import { FileText, MoreVertical } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -29,25 +28,13 @@ const ROW_GRID = "grid-cols-[minmax(0,1fr)_auto_auto] lg:grid-cols-12";
 
 type Props = {
   jobs: Job[];
-  loading: boolean;
   total: number;
-  error?: string | null;
-  onErrorRetry?: () => void;
   state: string;
   page: number;
   onPage: (page: number) => void;
 };
 
-export function JobsTable({
-  jobs,
-  loading,
-  total,
-  error,
-  onErrorRetry,
-  state,
-  page,
-  onPage,
-}: Props) {
+export function JobsTable({ jobs, total, state, page, onPage }: Props) {
   const { run, rerunMany, purge } = useJobActions();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const selectedJobs = jobs.filter((job) => selected.has(job.id));
@@ -95,18 +82,11 @@ export function JobsTable({
   );
 
   return (
-    <Section
-      title={state === "all" ? "All jobs" : `${stateLabel(state)} jobs`}
-      meta={`${jobs.length} of ${total}`}
-      actions={sectionActions}
-    >
+    <Section title={jobsTitle(state)} meta={`${jobs.length} of ${total}`} actions={sectionActions}>
       <div className="space-y-3">
         <div>
           <JobsTableBody
             jobs={jobs}
-            loading={loading}
-            error={error}
-            onErrorRetry={onErrorRetry}
             state={state}
             allSelected={allSelected}
             onToggleAll={toggleAll}
@@ -148,9 +128,6 @@ export function JobsTable({
 
 function JobsTableBody({
   jobs,
-  loading,
-  error,
-  onErrorRetry,
   state,
   allSelected,
   onToggleAll,
@@ -159,9 +136,6 @@ function JobsTableBody({
   onAction,
 }: {
   jobs: Job[];
-  loading: boolean;
-  error?: string | null;
-  onErrorRetry?: () => void;
   state: string;
   allSelected: boolean;
   onToggleAll: () => void;
@@ -169,22 +143,6 @@ function JobsTableBody({
   onToggleJob: (jobId: string) => void;
   onAction: (action: JobAction, job: Job) => void;
 }) {
-  if (error && jobs.length === 0) {
-    return (
-      <ErrorState
-        title="Couldn't load jobs"
-        description={error}
-        action={
-          onErrorRetry && (
-            <Button variant="outline" size="sm" onClick={onErrorRetry}>
-              Retry
-            </Button>
-          )
-        }
-      />
-    );
-  }
-  if (loading && jobs.length === 0) return <JobsTableSkeleton />;
   if (jobs.length === 0) {
     return (
       <EmptyState

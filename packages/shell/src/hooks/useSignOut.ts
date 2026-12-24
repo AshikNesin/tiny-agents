@@ -8,7 +8,7 @@ export function useSignOut(): () => void {
   return () => {
     void logout().catch(reportSignOutFailure);
     toast.success("Signed out", { description: "You have been logged out safely." });
-    navigate("/login");
+    void navigate("/login");
   };
 }
 

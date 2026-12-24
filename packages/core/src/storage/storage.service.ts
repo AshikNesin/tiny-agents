@@ -1,5 +1,6 @@
 import { storage } from "./storage";
 import { Boom } from "../errors";
+import { logger } from "../logger";
 import { openStream, type StorageBody } from "./adapter";
 import { zipSize, zipStream, ZipLimitError, type ZipEntry } from "./zip";
 import type { FileInfo, UploadFilesResult } from "./storage.schema";
@@ -61,11 +62,10 @@ export async function uploadFiles(params: {
   results.forEach((result, index) => {
     const filePath = params.files[index]!.filePath;
     if (result.status === "fulfilled") uploadedFiles.push(result.value.filePath);
-    else
-      failedFiles.push({
-        filePath,
-        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
-      });
+    else {
+      logger.error({ err: result.reason, filePath }, "Storing an uploaded file failed");
+      failedFiles.push({ filePath, error: "Unable to store the file" });
+    }
   });
   return { uploadedFiles, failedFiles };
 }
@@ -119,10 +119,12 @@ export async function copyFile(params: {
   oldPath: string;
   newPath: string;
 }): Promise<{ newPath: string }> {
-  if (!(await storage.head(params.oldPath))) {
+  try {
+    await storage.copy(params.oldPath, params.newPath);
+  } catch (error) {
+    if (await storage.head(params.oldPath)) throw error;
     throw Boom.notFound(`Source file not found: ${params.oldPath}`);
   }
-  await storage.copy(params.oldPath, params.newPath);
   return { newPath: params.newPath };
 }
 

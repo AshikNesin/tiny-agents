@@ -13,29 +13,16 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@groot/ui/dropdown-menu";
 import { Button } from "@groot/ui/button";
 import { formatShortcut, useHotkey, useIsMac } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
 import { isNavActive, useShellConfig, type NavDestination } from "@groot/shell/lib/shell-config";
-import { isTheme, THEME_OPTIONS, useTheme } from "@groot/shell/lib/theme";
 import { useSignOut } from "@groot/shell/hooks/useSignOut";
-import {
-  MoreHorizontal,
-  LogOut,
-  PanelLeftClose,
-  PanelLeft,
-  Monitor,
-  SquareTerminal,
-} from "lucide-react";
+import { MoreHorizontal, LogOut, PanelLeftClose, PanelLeft, SquareTerminal } from "lucide-react";
 
 const SIDEBAR_COLLAPSED_KEY = "groot.sidebar.collapsed";
 
@@ -179,7 +166,7 @@ export function Layout({
       openingPalette={openingPalette}
       onSignOut={signOut}
       onOpenPalette={() => setPaletteOpen(true)}
-      onNavigate={navigate}
+      onNavigate={(to) => void navigate(to)}
     />
   );
   return (
@@ -259,37 +246,6 @@ function ShortcutHint({ shortcut }: { shortcut: string }) {
 
 function NavShortcut({ shortcut, to }: { shortcut: string; to: string }) {
   const navigate = useNavigate();
-  useHotkey(shortcut, () => navigate(to));
+  useHotkey(shortcut, () => void navigate(to));
   return null;
-}
-
-export function ThemeMenu() {
-  const { theme, setTheme } = useTheme();
-
-  return (
-    <>
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger>
-          <Monitor className="size-4" />
-          <span>Theme</span>
-        </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent>
-          <DropdownMenuRadioGroup
-            value={theme}
-            onValueChange={(value) => {
-              if (isTheme(value)) setTheme(value);
-            }}
-          >
-            {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
-              <DropdownMenuRadioItem key={value} value={value}>
-                <Icon className="size-4" />
-                <span>{label}</span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
-      <DropdownMenuSeparator />
-    </>
-  );
 }

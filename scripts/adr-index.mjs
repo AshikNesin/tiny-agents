@@ -12,6 +12,8 @@ const NUMBERED_BY_GROOT = [
   "0004-hono-drizzle-sqlite-workers.md",
   "0005-base-ui-replaces-radix.md",
   "0006-one-ai-provider-layer.md",
+  "0007-one-contract-per-api-slice.md",
+  "0008-one-declaration-per-feature.md",
 ];
 
 const names = readdirSync(DIR)

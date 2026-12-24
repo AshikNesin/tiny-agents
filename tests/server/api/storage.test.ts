@@ -1,7 +1,12 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { storage } from "@groot/core/storage";
+import { getStorage, setStorageAdapter, storage } from "@groot/core/storage";
+import { localStorage } from "@groot/core/storage/node";
 import { copyFile, deleteFolder } from "@groot/core/storage/storage.service";
-import { api, createTestApp, signIn } from "../helpers";
+import { api, signIn } from "./client";
+import { createTestApp } from "./kit-app";
 import { useFreshTestDatabase } from "../fixtures/test-db";
 
 const app = createTestApp();
@@ -146,6 +151,29 @@ describe("storage API", () => {
     expect(root.body.data?.uploadedFiles).toEqual(["root.txt"]);
   });
 
+  it("does not tell the client where on disk an upload failed", async () => {
+    const { token } = await signIn(app);
+    const root = await mkdtemp(path.join(tmpdir(), "uploads-"));
+    const before = getStorage();
+    setStorageAdapter(localStorage(root));
+    try {
+      await writeFile(path.join(root, "notes"), "a file");
+      const response = await api<UploadResult>(app, "/api/v1/storage/files/upload", {
+        method: "POST",
+        body: uploadForm([new File(["x"], "x.txt")], "notes/"),
+        token,
+      });
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual({
+        uploadedFiles: [],
+        failedFiles: [{ filePath: "notes/x.txt", error: "Unable to store the file" }],
+      });
+    } finally {
+      setStorageAdapter(before);
+      await rm(root, { recursive: true });
+    }
+  });
+
   it("rejects uploads without a file or with a bad folder or name", async () => {
     const { token } = await signIn(app);
     const upload = (body: FormData) =>
@@ -220,6 +248,15 @@ describe("storage service", () => {
     await expect(copyFile({ oldPath: "missing.txt", newPath: "x.txt" })).rejects.toThrow(
       /Source file not found/,
     );
+  });
+
+  it("copies a file whose delete lands right after the copy starts", async () => {
+    await storage.put("copy/raced.txt", "going");
+    await Promise.all([
+      copyFile({ oldPath: "copy/raced.txt", newPath: "copy/kept.txt" }),
+      storage.delete(["copy/raced.txt"]),
+    ]);
+    expect(new TextDecoder().decode((await storage.get("copy/kept.txt"))!.bytes)).toBe("going");
   });
 
   it("deletes every object under a folder prefix", async () => {

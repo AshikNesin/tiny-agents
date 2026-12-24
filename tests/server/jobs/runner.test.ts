@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { config } from "@groot/core/config";
 import { setErrorReporter } from "@groot/core/errors";
@@ -303,6 +303,24 @@ describe("a handler that never settles", () => {
     await tick;
 
     expect(await load(id)).toMatchObject({ state: "completed", output: "done" });
+  });
+});
+
+describe("a job whose data is not JSON", () => {
+  const data = sql`'{"half": '`;
+
+  it.each([
+    ["it claims", { state: "created" }],
+    ["that timed out", { state: "active", startedAt: new Date(0) }],
+  ] as const)("does not stop a tick from running the jobs beside one %s", async (_which, row) => {
+    registerJobHandler("report", () => "ok");
+    await db
+      .insert(jobs)
+      .values({ id: "broken", name: "report", data, runAt: new Date(0), ...row });
+    const beside = await addJob("report", {});
+
+    await runTick();
+    expect(await load(beside)).toMatchObject({ state: "completed", output: "ok" });
   });
 });
 

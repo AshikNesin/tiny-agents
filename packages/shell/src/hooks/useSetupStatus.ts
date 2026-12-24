@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { apiClient } from "@groot/shell/lib/api";
-import type { SetupStatus } from "@groot/core/auth/auth.schema";
+import { authContract } from "@groot/core/auth/auth.schema";
+import { contractClient } from "@groot/shell/lib/contract-client";
+
+const authApi = contractClient(authContract);
 
 export function useSetupStatus(): boolean | undefined {
   const [needsSetup, setNeedsSetup] = useState<boolean>();
 
   useEffect(() => {
     let live = true;
-    apiClient.get<SetupStatus>("/auth/setup").then(
+    authApi.setupStatus().then(
       (status) => live && setNeedsSetup(status.needsSetup),
       () => live && setNeedsSetup(false),
     );

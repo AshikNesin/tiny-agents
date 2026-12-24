@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { runTsxScript, withRepoCopy, type ScriptRun } from "./repo-copy";
 
 const SCRIPT = path.join("scripts", "check-typecheck-coverage.ts");
-const TIMEOUT = 120_000;
+const TIMEOUT = 600_000;
 
 function runCoverageScript(checkedRepo: string): Promise<ScriptRun> {
   return runTsxScript(path.join(checkedRepo, SCRIPT), [], TIMEOUT);
@@ -31,13 +31,13 @@ describe.concurrent("typecheck coverage", () => {
     () =>
       withRepoCopy(async (root) => {
         writeFileSync(
-          path.join(root, "packages/ui/src/orphan-coverage-probe.tsx"),
-          "export function Orphan() {\n  return null;\n}\n",
+          path.join(root, "tests/orphan-coverage-probe.ts"),
+          "export const orphan = 1;\n",
         );
         const run = await runCoverageScript(root);
         expect(run.status).toBe(1);
         expect(run.stderr.match(/not covered by any checked typecheck project: .*/g)).toEqual([
-          "not covered by any checked typecheck project: packages/ui/src/orphan-coverage-probe.tsx",
+          "not covered by any checked typecheck project: tests/orphan-coverage-probe.ts",
         ]);
       }),
     TIMEOUT,

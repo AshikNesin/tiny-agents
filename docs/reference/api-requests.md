@@ -11,8 +11,8 @@ BASE=https://tiny-agents.localhost   # http://localhost:3000 under PORTLESS=0
 ADMIN_KEY=dev-only-admin-key      # ADMIN_AUTH_KEY (the dev default)
 ```
 
-> Everything under `/api/v1` except password and passkey login needs a JWT. The
-> login response sets an httpOnly `token` cookie for browsers and returns the
+> Everything under `/api/v1` except password login, passkey login and first-run
+> setup needs a JWT. The login response sets an httpOnly `token` cookie for browsers and returns the
 > token for scripts: pass it as `Authorization: Bearer $TOKEN`. Two surfaces
 > need more: the jobs API answers only an admin's session, and user management
 > uses the admin key instead (`X-Admin-Auth-Key`).
@@ -148,8 +148,9 @@ curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/bulk-rerun \
 curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/jobs/state/cancelled
 ```
 
-Unknown job names are accepted: the job stays `created` until a handler with
-that name is registered. A bad cron expression → `400`. Which action is
+A job name nobody registered → `400` `JOB_NOT_REGISTERED`, and `data` the job's
+schema refuses → `400` `JOB_PAYLOAD_INVALID` with `details` such as
+`{ "data.daysToKeep": ["…"] }`. A bad cron expression → `400`. Which action is
 allowed from which state is in `packages/jobs/src/lifecycle.ts`.
 
 ## Storage (JWT)

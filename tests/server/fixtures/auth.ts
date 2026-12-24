@@ -1,4 +1,4 @@
-import { generateToken } from "@groot/core/utils/jwt.utils";
+import { signSessionToken } from "@groot/core/session/token";
 import { db as currentDatabase } from "@groot/core/database";
 import { db, users } from "../../../apps/web/src/server/db";
 
@@ -13,7 +13,7 @@ export function authToken(email = "test@example.com", userId = 1): Promise<strin
       .insert(users)
       .values({ id: userId, email, password: "!" })
       .onConflictDoNothing()
-      .then(() => generateToken({ userId, email }));
+      .then(() => signSessionToken({ userId, email }));
     tokens.set(email, token);
   }
   return token;

@@ -1,17 +1,20 @@
 import { z } from "zod";
+import { bytes, defineContract, empty, json } from "../contract";
 
-export interface FileInfo {
-  key: string;
-  name: string;
-  size: number;
-  lastModified: string | null;
-  isDirectory: boolean;
-}
+const fileInfoSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  size: z.number(),
+  lastModified: z.string().nullable(),
+  isDirectory: z.boolean(),
+});
+export type FileInfo = z.infer<typeof fileInfoSchema>;
 
-export interface UploadFilesResult {
-  uploadedFiles: string[];
-  failedFiles: Array<{ filePath: string; error: string }>;
-}
+const uploadFilesResultSchema = z.object({
+  uploadedFiles: z.array(z.string()),
+  failedFiles: z.array(z.object({ filePath: z.string(), error: z.string() })),
+});
+export type UploadFilesResult = z.infer<typeof uploadFilesResultSchema>;
 
 export const MAX_UPLOAD_FILES = 50;
 
@@ -45,7 +48,7 @@ export const listFilesSchema = z.object({
 
 export const uploadFilesSchema = z.object({
   file: z.preprocess(
-    (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]),
+    (value: File | File[]) => (value === undefined ? [] : Array.isArray(value) ? value : [value]),
     z
       .array(z.instanceof(File).refine((file) => isFileName(file.name), "Invalid file name"))
       .min(1, "No file uploaded")
@@ -77,4 +80,34 @@ export const deleteFolderSchema = z.object({
 export const renameFileSchema = z.object({
   oldPath: filePathSchema,
   newPath: filePathSchema,
+});
+
+export const storageContract = defineContract("/storage", {
+  list: {
+    route: "GET /files",
+    query: listFilesSchema,
+    returns: json(z.array(fileInfoSchema)),
+  },
+  upload: {
+    route: "POST /files/upload",
+    form: uploadFilesSchema,
+    returns: json(uploadFilesResultSchema),
+  },
+  download: { route: "GET /files/download", query: downloadFileSchema, returns: bytes },
+  deleteFiles: { route: "DELETE /files", body: deleteFilesSchema, returns: empty },
+  rename: {
+    route: "PUT /files/rename",
+    body: renameFileSchema,
+    returns: json(z.object({ newPath: z.string() })),
+  },
+  createFolder: {
+    route: "POST /folders",
+    body: createFolderSchema,
+    returns: json(z.object({ folderPath: z.string() })),
+  },
+  downloadFolder: { route: "GET /folders/download", query: downloadFolderSchema, returns: bytes },
+  deleteFolder: {
+    route: "DELETE /folders/:folderPath{.+}",
+    returns: json(z.object({ deletedCount: z.number() })),
+  },
 });

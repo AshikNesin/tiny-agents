@@ -3,6 +3,7 @@ import { listRowGridClass } from "@groot/ui/list-row";
 import { cn } from "@groot/ui/lib/utils";
 import { tableColumnHeaderClass } from "@groot/ui/table";
 import { Section } from "@groot/shell/components/layout/Section";
+import { QueryView } from "@groot/shell/lib/query-view";
 import { jobsApi } from "@groot/jobs/client/api";
 import { jobsKeys, useScheduledJobs } from "@groot/jobs/client/queries";
 import type { JobSchedule } from "@groot/jobs/client/types";
@@ -42,7 +43,20 @@ function EditScheduleButton({
 }
 
 export function ScheduledJobsPanel() {
-  const { data: scheduledJobs = [], isLoading } = useScheduledJobs();
+  return (
+    <QueryView
+      query={useScheduledJobs()}
+      loading={<ScheduledJobsSkeleton />}
+      subject="the scheduled jobs"
+      compact
+      empty={null}
+    >
+      {(schedules) => <ScheduledJobs schedules={schedules} />}
+    </QueryView>
+  );
+}
+
+function ScheduledJobs({ schedules }: { schedules: JobSchedule[] }) {
   const cancel = useAction((jobName: string) => jobsApi.cancelScheduledJob(jobName), {
     confirm: (jobName) => ({
       title: `Cancel scheduled job "${jobName}"?`,
@@ -56,14 +70,8 @@ export function ScheduledJobsPanel() {
     invalidate: [jobsKeys.scheduled],
   });
 
-  if (isLoading) {
-    return <ScheduledJobsSkeleton />;
-  }
-
-  if (scheduledJobs.length === 0) return null;
-
   return (
-    <Section title="Scheduled jobs" meta={`${scheduledJobs.length} total`}>
+    <Section title="Scheduled jobs" meta={`${schedules.length} total`}>
       <div>
         <div className="hidden lg:block">
           <div className="grid h-9 grid-cols-12 items-center gap-4 border-b border-border px-2">
@@ -74,7 +82,7 @@ export function ScheduledJobsPanel() {
             <div className="col-span-1" />
           </div>
           <div className="divide-y divide-border">
-            {scheduledJobs.map((job) => (
+            {schedules.map((job) => (
               <div key={job.name} className={cn(listRowGridClass, "group rounded-none")}>
                 <div className="col-span-3 font-medium text-foreground">{job.name}</div>
                 <div className="col-span-3 font-mono text-xs text-muted-foreground">{job.cron}</div>
@@ -110,7 +118,7 @@ export function ScheduledJobsPanel() {
           </div>
         </div>
         <div className="lg:hidden divide-y divide-border">
-          {scheduledJobs.map((job) => (
+          {schedules.map((job) => (
             <div key={job.name} className="space-y-2 py-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-medium text-sm">{job.name}</span>

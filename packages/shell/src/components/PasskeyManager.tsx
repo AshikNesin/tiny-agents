@@ -9,17 +9,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@groot/ui/dialog";
-import { EmptyState, ErrorState } from "@groot/ui/empty-state";
+import { EmptyState } from "@groot/ui/empty-state";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { useQuery } from "@tanstack/react-query";
 import { Form, FormField } from "@groot/ui/form";
 import { formatDisplayDate } from "@groot/shell/lib/utils";
 import { useAction } from "@groot/shell/lib/feedback";
+import { QueryView, usePageQuery } from "@groot/shell/lib/query-view";
 import { type Passkey, passkeyService } from "@groot/shell/services/passkey";
 import { Section } from "./layout/Section";
 
@@ -30,12 +30,10 @@ const passkeyNameSchema = z.object({
 });
 
 export function PasskeyManager() {
-  const passkeysQuery = useQuery({
+  const passkeys = usePageQuery({
     queryKey: PASSKEYS_KEY,
     queryFn: () => passkeyService.listPasskeys(),
   });
-  const passkeys = passkeysQuery.data ?? [];
-  const isLoading = passkeysQuery.isLoading;
 
   const [newPasskeyName, setNewPasskeyName] = useState("");
   const [passkeyToEdit, setPasskeyToEdit] = useState<Passkey | null>(null);
@@ -77,80 +75,71 @@ export function PasskeyManager() {
     void rename.run({ id: passkeyToEdit.id, name });
   };
 
-  if (isLoading) {
-    return <SkeletonList label="Loading passkeys" rows={1} leading="none" secondaryLine />;
-  }
-
   return (
     <>
       <Section title="Your passkeys">
-        {passkeysQuery.isError ? (
-          <ErrorState
-            title="Couldn’t load passkeys."
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => passkeysQuery.refetch()}
-                disabled={passkeysQuery.isFetching}
-              >
-                {passkeysQuery.isFetching ? "Retrying…" : "Retry"}
-              </Button>
-            }
-          />
-        ) : passkeys.length === 0 ? (
-          <EmptyState
-            size="row"
-            icon={KeyRound}
-            title="No passkeys configured"
-            description="Add a passkey below to sign in without a password."
-          />
-        ) : (
-          <ul className={settingsRowsClass}>
-            {passkeys.map((passkey) => (
-              <li
-                key={passkey.id}
-                className={cn(settingsRowClass, "flex items-center justify-between gap-3")}
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {passkey.credentialName || "Unnamed passkey"}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span>{passkey.label}</span>
-                    <span>Added {formatDisplayDate(passkey.createdAt)}</span>
-                    {passkey.lastUsedAt && (
-                      <span>Last used {formatDisplayDate(passkey.lastUsedAt)}</span>
-                    )}
-                    {passkey.backedUp && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <span aria-hidden className="size-1.5 rounded-full bg-success" />
-                        Backed up
-                      </span>
-                    )}
+        <QueryView
+          query={passkeys}
+          loading={<SkeletonList label="Loading passkeys" rows={1} leading="none" secondaryLine />}
+          subject="passkeys"
+          empty={
+            <EmptyState
+              size="row"
+              icon={KeyRound}
+              title="No passkeys configured"
+              description="Add a passkey below to sign in without a password."
+            />
+          }
+        >
+          {(list) => (
+            <ul className={settingsRowsClass}>
+              {list.map((passkey) => (
+                <li
+                  key={passkey.id}
+                  className={cn(settingsRowClass, "flex items-center justify-between gap-3")}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {passkey.credentialName || "Unnamed passkey"}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span>{passkey.label}</span>
+                      <span>Added {formatDisplayDate(passkey.createdAt)}</span>
+                      {passkey.lastUsedAt && (
+                        <span>Last used {formatDisplayDate(passkey.lastUsedAt)}</span>
+                      )}
+                      {passkey.backedUp && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span aria-hidden className="size-1.5 rounded-full bg-success" />
+                          Backed up
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-0.5">
-                  <Button size="sm" variant="ghost" onClick={() => setPasskeyToEdit(passkey)}>
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void remove.run(passkey)}
-                    disabled={!passkey.canDelete || remove.isPending}
-                    title={
-                      passkey.canDelete ? undefined : "Add another passkey before deleting this one"
-                    }
-                    className="text-destructive hover:text-destructive"
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <Button size="sm" variant="ghost" onClick={() => setPasskeyToEdit(passkey)}>
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void remove.run(passkey)}
+                      disabled={!passkey.canDelete || remove.isPending}
+                      title={
+                        passkey.canDelete
+                          ? undefined
+                          : "Add another passkey before deleting this one"
+                      }
+                      className="text-destructive hover:text-destructive"
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </QueryView>
       </Section>
 
       <Section title="Add a passkey">

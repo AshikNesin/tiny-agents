@@ -1,14 +1,17 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { and, eq, sql } from "drizzle-orm";
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { isoCBOR } from "@simplewebauthn/server/helpers";
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
-import { api, createTestApp, signIn } from "../helpers";
+import { api, signIn } from "./client";
+import { createTestApp } from "./kit-app";
 import { createSoftPasskey } from "../fixtures/passkey";
+import { setConfig } from "@groot/core/config";
 import { db, passkeys } from "@groot/core/database";
 import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
 import * as passkeyService from "@groot/core/passkey/passkey.service";
 import { guests } from "../../../apps/web/src/server/db";
+import { deletePasskey, listPasskeys } from "@groot/core/passkey/passkey.service";
 
 const app = createTestApp();
 
@@ -124,6 +127,21 @@ describe("passkey API", () => {
     );
   });
 
+  it.each([
+    { step: "options", status: 200 },
+    { step: "verify", status: 400 },
+  ])("limits the $step step of a passkey sign-in", async ({ step, status }) => {
+    setConfig({ rateLimits: { auth: { windowMs: 60_000, max: 2 } } });
+    onTestFinished(() => void setConfig());
+    const limited = createTestApp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const path = `/api/v1/passkey/login/${step}`;
+      statuses.push((await api(limited, path, { method: "POST", json: {} })).status);
+    }
+    expect(statuses).toEqual([status, status, 429]);
+  });
+
   it("does not reveal which emails belong to accounts that use passkeys", async () => {
     const app = createTestApp();
     const { user, email } = await signIn(app);
@@ -209,6 +227,21 @@ describe("passkey API", () => {
     expect(malformed.status).toBe(400);
   });
 
+  it("answers 400 to a sign-in whose credential id is not text", async () => {
+    const options = await api<{ challenge: string }>(app, "/api/v1/passkey/login/options", {
+      method: "POST",
+      json: {},
+    });
+    const clientDataJSON = clientData(options.body.data!.challenge);
+    const response = { id: {}, rawId: "x", type: "public-key", response: { clientDataJSON } };
+    const verify = await api(app, "/api/v1/passkey/login/verify", {
+      method: "POST",
+      json: { response },
+    });
+    expect(verify.status).toBe(400);
+    expect(verify.body.error?.message).toBe("Invalid WebAuthn response: malformed id");
+  });
+
   it("signs in with a passkey, once per challenge", async () => {
     const { user } = await signIn(app);
     const passkey = await createSoftPasskey(user.id);
@@ -236,6 +269,27 @@ describe("passkey API", () => {
       .from(passkeys)
       .where(eq(passkeys.credentialId, passkey.credentialId));
     expect(row).toMatchObject({ counter: 1, lastUsedAt: new Date(Date.now()) });
+  });
+
+  it("signs in only one of two racing clones of an authenticator", async () => {
+    const app = createTestApp();
+    const { user } = await signIn(app);
+    const passkey = await createSoftPasskey(user.id);
+    const attempt = async () => {
+      const options = await api<{ challenge: string }>(app, "/api/v1/passkey/login/options", {
+        method: "POST",
+        json: {},
+      });
+      return passkey.assert(options.body.data!.challenge, 1);
+    };
+    const responses = [await attempt(), await attempt()];
+
+    const results = await Promise.all(
+      responses.map((response) =>
+        api(app, "/api/v1/passkey/login/verify", { method: "POST", json: { response } }),
+      ),
+    );
+    expect(results.map((r) => r.status).toSorted()).toEqual([200, 401]);
   });
 
   it("says how to show each passkey and whether it can be deleted", async () => {
@@ -307,6 +361,21 @@ describe("passkey API", () => {
     );
     expect(results.map((r) => r.status).toSorted()).toEqual([204, 400]);
     expect(await db.select().from(passkeys).where(eq(passkeys.userId, user.id))).toHaveLength(1);
+  });
+
+  it("answers 404 to the second of two racing deletes of one passkey", async () => {
+    const { user } = await signIn(createTestApp());
+    const device = { transports: ["internal"], deviceType: "singleDevice" };
+    await storePasskey(user.id, { ...device, credentialName: "A" });
+    await storePasskey(user.id, { ...device, credentialName: "B" });
+    const [passkey] = await listPasskeys({ userId: user.id });
+
+    const remove = () => deletePasskey({ userId: user.id, passkeyId: passkey!.id });
+    const results = await Promise.allSettled([remove(), remove()]);
+    expect(results).toMatchObject([
+      { status: "fulfilled" },
+      { status: "rejected", reason: { statusCode: 404, message: "Passkey not found" } },
+    ]);
   });
 
   it("verifies a challenge only for what it was issued for", async () => {

@@ -1,16 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { Check, ExternalLink } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
 import { Button } from "@groot/ui/button";
 import { Card } from "@groot/ui/card";
+import { ErrorState } from "@groot/ui/empty-state";
 import { LoadingSpinner } from "@groot/ui/loading-spinner";
 import type { AuthorizationRequestView } from "@groot/core/mcp/mcp.schema";
-import { ApiError } from "@groot/shell/lib/api";
 import { toastError } from "@groot/shell/lib/feedback";
+import { QueryView, usePageQuery } from "@groot/shell/lib/query-view";
 import { useShellConfig } from "@groot/shell/lib/shell-config";
-import { mcpService } from "@groot/shell/services/mcp";
+import { mcpAccountApi } from "@groot/shell/services/mcp";
 import { useAuthStore } from "@groot/shell/store/auth";
 import { AuthBrand, AuthColumn } from "../auth/Login";
 
@@ -54,7 +54,10 @@ function Request({ request }: { request: AuthorizationRequestView }) {
   const decide = async (approve: boolean) => {
     setPending(approve ? "approve" : "deny");
     try {
-      const { redirectTo } = await mcpService.decide(request.id, approve);
+      const { redirectTo } = await mcpAccountApi.decide({
+        params: { id: request.id },
+        body: { approve },
+      });
       navigation.assign(redirectTo);
     } catch (error) {
       setPending(null);
@@ -140,13 +143,6 @@ export function Consent() {
   const id = params.get("request");
   const error = params.get("error");
 
-  const request = useQuery({
-    queryKey: ["mcp", "authorization", id],
-    queryFn: () => mcpService.authorization(id!),
-    enabled: id !== null && error === null && !framed,
-    retry: false,
-  });
-
   if (framed) {
     return (
       <Problem
@@ -171,19 +167,36 @@ export function Consent() {
       />
     );
   }
-  if (request.isLoading) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-background">
-        <LoadingSpinner size="md" />
-      </div>
-    );
-  }
-  if (request.isError || !request.data) {
-    const description =
-      request.error instanceof ApiError && request.error.fromServer
-        ? request.error.message
-        : "The request could not be loaded. Start connecting again from your MCP client.";
-    return <Problem title="This request is no longer valid" description={description} />;
-  }
-  return <Request request={request.data} />;
+  return <PendingRequest id={id} />;
+}
+
+function PendingRequest({ id }: { id: string }) {
+  const request = usePageQuery({
+    queryKey: ["mcp", "authorization", id],
+    queryFn: () => mcpAccountApi.authorization({ params: { id } }),
+    retry: false,
+  });
+  return (
+    <QueryView
+      query={request}
+      subject="the request"
+      neverStale
+      loading={
+        <div className="flex min-h-dvh items-center justify-center bg-background">
+          <LoadingSpinner size="md" />
+        </div>
+      }
+      error={({ title, message, gone, retry }) =>
+        gone ? (
+          <Problem title="This request is no longer valid" description={message} />
+        ) : (
+          <Shell>
+            <ErrorState title={title} description={message} onRetry={retry} />
+          </Shell>
+        )
+      }
+    >
+      {(loaded) => <Request request={loaded} />}
+    </QueryView>
+  );
 }

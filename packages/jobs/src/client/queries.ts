@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { usePageQuery } from "@groot/shell/lib/query-view";
 import { jobsApi } from "./api";
 
 export const jobsKeys = {
@@ -13,24 +13,23 @@ export const jobsKeys = {
 export const JOBS_STALE_TIME = 0;
 
 export function useJobStats() {
-  return useQuery({
+  return usePageQuery({
     queryKey: jobsKeys.stats,
     queryFn: jobsApi.getJobStats,
     staleTime: JOBS_STALE_TIME,
   });
 }
 
-export function useAvailableJobs(): string[] {
-  const query = useQuery({
+export function useAvailableJobs() {
+  return usePageQuery({
     queryKey: jobsKeys.available,
     queryFn: jobsApi.getAvailableJobs,
     staleTime: JOBS_STALE_TIME,
   });
-  return query.data ?? [];
 }
 
 export function useScheduledJobs() {
-  return useQuery({
+  return usePageQuery({
     queryKey: jobsKeys.scheduled,
     queryFn: jobsApi.getScheduledJobs,
     staleTime: JOBS_STALE_TIME,

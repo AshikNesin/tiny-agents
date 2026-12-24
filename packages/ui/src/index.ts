@@ -4,7 +4,6 @@ export * from "./breadcrumb";
 export * from "./button";
 export * from "./card";
 export * from "./checkbox";
-export * from "./command";
 export * from "./dialog";
 export * from "./dropdown-menu";
 export { EmptyState, ErrorState } from "./empty-state";

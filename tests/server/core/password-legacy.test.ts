@@ -27,20 +27,20 @@ describe("legacy bcrypt passwords", () => {
   });
 
   it("signs in with the old hash and upgrades it to PBKDF2", async () => {
-    const result = await authService.login({ email, password });
-    expect(result.user.email).toBe(email);
+    const user = await authService.authenticate({ email, password });
+    expect(user.email).toBe(email);
 
     const upgraded = await storedHash();
     expect(upgraded.startsWith("pbkdf2-sha256$")).toBe(true);
     expect(needsRehash(upgraded)).toBe(false);
 
-    await expect(authService.login({ email, password })).resolves.toBeDefined();
+    await expect(authService.authenticate({ email, password })).resolves.toBeDefined();
     expect(await storedHash()).toBe(upgraded);
   });
 
   it("rejects a wrong password without touching the hash", async () => {
     const before = await storedHash();
-    await expect(authService.login({ email, password: "nope" })).rejects.toThrow(
+    await expect(authService.authenticate({ email, password: "nope" })).rejects.toThrow(
       /Invalid email or password/,
     );
     expect(await storedHash()).toBe(before);

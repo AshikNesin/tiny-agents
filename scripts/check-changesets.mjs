@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import process from "node:process";
 import { load as loadYaml } from "js-yaml";
 import { mergeBase } from "./lib/merge-base.mjs";
+import { workingTreeCommit } from "./lib/working-tree.mjs";
 
 const RELEASE_BOTS = ["github-actions[bot]", "renovate[bot]"];
 const BOT_EMAIL_SUFFIX = "@users.noreply.github.com";
@@ -150,12 +151,14 @@ export function collect(state) {
     if (name) managedPackages.add(name);
   }
   const coveredPackages = new Set();
+  const majorPackages = new Set();
   const unknownReleases = [];
   for (const entry of state.changesetFiles) {
     if (entry.added) {
       for (const name of parseChangesetReleases(entry.body)) coveredPackages.add(name);
     }
-    for (const [name] of parseChangesetFrontmatter(entry.body)) {
+    for (const [name, type] of parseChangesetFrontmatter(entry.body)) {
+      if (entry.added && type === "major") majorPackages.add(name);
       if (!state.workspacePackages.includes(name)) {
         unknownReleases.push(`.changeset/${entry.name} names unknown package "${name}"`);
       }
@@ -164,6 +167,7 @@ export function collect(state) {
   return {
     managedPackages: [...managedPackages].sort(),
     coveredPackages: [...coveredPackages].sort(),
+    majorPackages: [...majorPackages].sort(),
     reason: state.noReleaseReason ?? null,
     changedManagedFiles: changedManagedFiles.sort(),
     unknownReleases,
@@ -201,9 +205,9 @@ function findNoReleaseReason(root, addedFiles) {
   return `${reason.name}: ${reason.body.trim().split("\n")[0]}`;
 }
 
-function botOnlySurfaces(root, base, managedFiles) {
+function botOnlySurfaces(root, base, head, managedFiles) {
   const managed = new Set(managedFiles);
-  const commits = git(["rev-list", `${base}..HEAD`], root)
+  const commits = git(["rev-list", `${base}..${head}`], root)
     .split("\n")
     .filter(Boolean);
   return commits.every((sha) => {
@@ -274,8 +278,9 @@ function showBlob(root, revision, file) {
 export function run({ base, root }) {
   const repoRoot = root ?? process.cwd();
   const diffBase = mergeBase(base ?? "origin/main", repoRoot);
+  const head = workingTreeCommit(repoRoot);
   const diffNames = (...args) =>
-    git(["diff", "--name-only", ...args, `${diffBase}...HEAD`], repoRoot)
+    git(["diff", "--name-only", ...args, `${diffBase}...${head}`], repoRoot)
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean);
@@ -286,7 +291,7 @@ export function run({ base, root }) {
     return {
       file,
       pkgJsonBefore: showBlob(repoRoot, diffBase, file),
-      pkgJsonAfter: showBlob(repoRoot, "HEAD", file),
+      pkgJsonAfter: showBlob(repoRoot, head, file),
     };
   });
   const state = collect({
@@ -298,7 +303,7 @@ export function run({ base, root }) {
     workspacePackages: readWorkspacePackages(repoRoot),
   });
   const verdict = evaluate(state);
-  if (verdict.missing && botOnlySurfaces(repoRoot, diffBase, state.changedManagedFiles)) {
+  if (verdict.missing && botOnlySurfaces(repoRoot, diffBase, head, state.changedManagedFiles)) {
     return {
       status: 0,
       out:

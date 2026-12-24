@@ -1,14 +1,21 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { createApp } from "@groot/core/app";
+import { requireSession } from "@groot/core/session";
+import { sql } from "drizzle-orm";
+import { db } from "@groot/core/database";
 import {
   VALID_JOB_STATES,
   addJob,
   createJobLogger,
   flushJobLogs,
+  jobRoutes,
   jobRunner,
+  jobs,
   registerJobHandler,
   runTick,
 } from "@groot/jobs/server";
-import { api, createTestApp, signIn } from "../helpers";
+import { api, signIn } from "../api/client";
+import { createTestApp } from "../api/kit-app";
 
 const app = createTestApp();
 let token: string;
@@ -26,6 +33,17 @@ beforeEach(async () => {
 });
 
 describe("jobs API", () => {
+  it("refuses a signed-in non-admin where an app mounts jobRoutes by hand", async () => {
+    const byHand = createApp({
+      routes(target) {
+        target.use(requireSession);
+        target.route("/jobs", jobRoutes);
+      },
+    });
+    expect((await api(byHand, "/jobs/stats", { token: memberToken })).status).toBe(403);
+    expect((await api(byHand, "/jobs/stats", { token })).status).toBe(200);
+  });
+
   it("is an admin API: a signed-in non-admin gets 403 on every route", async () => {
     const jobId = (
       await api<{ jobId: string }>(app, "/api/v1/jobs", {
@@ -262,6 +280,43 @@ describe("jobs API", () => {
 
     expect((await api(app, `/api/v1/jobs/${jobId}`, { method: "DELETE", token })).status).toBe(200);
     expect((await api(app, `/api/v1/jobs/${jobId}`, { token })).status).toBe(404);
+  });
+
+  it("lists a job whose limits are not finite, and the jobs beside it", async () => {
+    const plain = await addJob("report", {});
+    const forever = await addJob(
+      "report",
+      {},
+      { retryLimit: Infinity, retryDelaySeconds: Infinity, priority: Infinity },
+    );
+
+    const list = await api<{ jobs: { id: string }[] }>(app, "/api/v1/jobs", { token });
+    expect(list.status).toBe(200);
+    expect(list.body.data!.jobs.map((job) => job.id)).toEqual(
+      expect.arrayContaining([plain, forever]),
+    );
+    const one = await api(app, `/api/v1/jobs/${forever}`, { token });
+    expect(one.status).toBe(200);
+    expect(one.body.data).toMatchObject({ retryLimit: null, retryDelay: null, priority: null });
+  });
+
+  it("lists a job whose data is not JSON as the text it holds, and the jobs beside it", async () => {
+    const beside = await addJob("report", {});
+    await db.insert(jobs).values({
+      id: "broken",
+      name: "report",
+      data: sql`'{"half": '`,
+      runAt: new Date(0),
+    });
+
+    const list = await api<{ jobs: { id: string }[] }>(app, "/api/v1/jobs", { token });
+    expect(list.status).toBe(200);
+    expect(list.body.data!.jobs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: beside, data: {} }),
+        expect.objectContaining({ id: "broken", data: '{"half": ' }),
+      ]),
+    );
   });
 
   it("caps how many logs one request returns", async () => {

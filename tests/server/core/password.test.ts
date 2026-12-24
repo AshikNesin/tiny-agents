@@ -1,9 +1,10 @@
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
-import { config } from "@groot/core/config";
+import { config, setConfig } from "@groot/core/config";
 import { dummyHash } from "@groot/core/auth/auth.service";
 import { hashPassword, needsRehash, verifyPassword } from "@groot/core/utils/password.utils";
-import { setAppConfig } from "../helpers";
+
+setConfig();
 
 function hashAt(password: string, iterations: number): string {
   const salt = randomBytes(16);
@@ -26,7 +27,7 @@ describe("password hashing", () => {
 
   it("hashes with the iteration count the app configures", async () => {
     const before = await hashPassword("x");
-    setAppConfig({ auth: { passwordIterations: 1_000 } });
+    setConfig({ auth: { passwordIterations: 1_000 } });
     try {
       const lowered = await hashPassword("x");
       expect(lowered.startsWith("pbkdf2-sha256$1000$")).toBe(true);
@@ -35,7 +36,7 @@ describe("password hashing", () => {
       expect(await verifyPassword("x", before)).toBe(true);
       expect(needsRehash(before)).toBe(true);
     } finally {
-      setAppConfig();
+      setConfig();
     }
     expect(needsRehash(before)).toBe(false);
     expect(needsRehash(await hashPassword("x"))).toBe(false);
@@ -44,14 +45,14 @@ describe("password hashing", () => {
   it("checks an unknown email against a dummy hash at the configured count", () => {
     try {
       for (const passwordIterations of [10_000, 100_000, 600_000]) {
-        setAppConfig({ auth: { passwordIterations } });
+        setConfig({ auth: { passwordIterations } });
         const [, iterations] = dummyHash().split("$");
         expect(Number(iterations)).toBe(passwordIterations);
 
         expect(needsRehash(dummyHash())).toBe(false);
       }
     } finally {
-      setAppConfig();
+      setConfig();
     }
   });
 

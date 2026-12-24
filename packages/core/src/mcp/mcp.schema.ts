@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defineContract, empty, json } from "../contract";
 
 export const CONSENT_PATH = "/connect";
 
@@ -18,50 +19,76 @@ export const authorizationDecisionSchema = z.object({ approve: z.boolean() });
 export type CreateApiKeyInput = z.input<typeof createApiKeySchema>;
 export type AuthorizationDecisionInput = z.input<typeof authorizationDecisionSchema>;
 
-export interface ApiKey {
-  id: number;
-  name: string;
-  prefix: string;
-  lastUsedAt: string | null;
-  expiresAt: string | null;
-  createdAt: string;
-}
+const apiKeySchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  prefix: z.string(),
+  lastUsedAt: z.string().nullable(),
+  expiresAt: z.string().nullable(),
+  createdAt: z.string(),
+});
 
-export interface CreatedApiKey {
-  apiKey: ApiKey;
-  secret: string;
-}
+export type ApiKey = z.infer<typeof apiKeySchema>;
 
-export interface McpConnection {
-  id: number;
-  clientId: string;
-  clientName: string;
-  scopes: string[];
-  lastUsedAt: string | null;
-  createdAt: string;
-}
+const createdApiKeySchema = z.object({ apiKey: apiKeySchema, secret: z.string() });
 
-export interface McpServerInfo {
-  url: string;
-  issuer: string;
-}
+export type CreatedApiKey = z.infer<typeof createdApiKeySchema>;
 
-export interface AuthorizationRequestView {
-  id: string;
-  client: {
-    id: string;
-    name: string;
-    uri: string | null;
-    logoUri: string | null;
-    kind: "metadata-document" | "registered";
-    host: string | null;
-  };
-  redirectUri: string;
-  redirectHost: string;
-  redirectIsLoopback: boolean;
-  scopes: Array<{ name: string; description: string }>;
-}
+const mcpConnectionSchema = z.object({
+  id: z.number(),
+  clientId: z.string(),
+  clientName: z.string(),
+  scopes: z.array(z.string()),
+  lastUsedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
 
-export interface AuthorizationDecisionResult {
-  redirectTo: string;
-}
+export type McpConnection = z.infer<typeof mcpConnectionSchema>;
+
+const mcpServerInfoSchema = z.object({
+  url: z.string(),
+  issuer: z.string(),
+});
+
+export type McpServerInfo = z.infer<typeof mcpServerInfoSchema>;
+
+const authorizationRequestSchema = z.object({
+  id: z.string(),
+  client: z.object({
+    id: z.string(),
+    name: z.string(),
+    uri: z.string().nullable(),
+    logoUri: z.string().nullable(),
+    kind: z.enum(["metadata-document", "registered"]),
+    host: z.string().nullable(),
+  }),
+  redirectUri: z.string(),
+  redirectHost: z.string(),
+  redirectIsLoopback: z.boolean(),
+  scopes: z.array(z.object({ name: z.string(), description: z.string() })),
+});
+
+export type AuthorizationRequestView = z.infer<typeof authorizationRequestSchema>;
+
+const authorizationDecisionResultSchema = z.object({ redirectTo: z.string() });
+
+export type AuthorizationDecisionResult = z.infer<typeof authorizationDecisionResultSchema>;
+
+export const mcpAccountContract = defineContract("/mcp", {
+  server: { route: "GET /server", returns: json(mcpServerInfoSchema) },
+  listKeys: { route: "GET /keys", returns: json(z.array(apiKeySchema)) },
+  createKey: {
+    route: "POST /keys",
+    body: createApiKeySchema,
+    returns: json(createdApiKeySchema, 201),
+  },
+  deleteKey: { route: "DELETE /keys/:id", returns: empty },
+  listConnections: { route: "GET /connections", returns: json(z.array(mcpConnectionSchema)) },
+  deleteConnection: { route: "DELETE /connections/:id", returns: empty },
+  authorization: { route: "GET /authorizations/:id", returns: json(authorizationRequestSchema) },
+  decide: {
+    route: "POST /authorizations/:id",
+    body: authorizationDecisionSchema,
+    returns: json(authorizationDecisionResultSchema),
+  },
+});

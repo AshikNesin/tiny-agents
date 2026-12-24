@@ -11,7 +11,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import { generateToken } from "@groot/core/utils/jwt.utils";
+import { signSessionToken } from "@groot/core/session/token";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import {
   bots,
@@ -162,7 +162,7 @@ beforeAll(async () => {
     })
     .returning();
   user = { id: row!.id, email: row!.email };
-  token = await generateToken({ userId: user.id, email: user.email });
+  token = await signSessionToken({ userId: user.id, email: user.email });
 });
 
 beforeEach(async () => {

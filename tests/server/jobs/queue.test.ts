@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { config } from "@groot/core/config";
 import {
@@ -124,6 +124,21 @@ describe("queue + tick", () => {
     );
     expect(new Set(ids).size).toBe(1);
     expect(await db.select().from(jobs).where(eq(jobs.singletonKey, "raced"))).toHaveLength(1);
+  });
+
+  it("queues a job whose singletonKey is freed while the enqueue runs", async () => {
+    registerJobHandler("single", () => undefined);
+    const enqueue = () => addJob("single", {}, { singletonKey: "freed" });
+    const finishHolder = async (turns: number) => {
+      for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
+      await db
+        .update(jobs)
+        .set({ state: "completed" })
+        .where(and(eq(jobs.singletonKey, "freed"), eq(jobs.state, "created")));
+    };
+    const finishes = Array.from({ length: 40 }, (_, turns) => finishHolder(turns));
+    const results = await Promise.allSettled([enqueue(), enqueue(), ...finishes]);
+    expect(results.filter((r) => r.status === "rejected")).toEqual([]);
   });
 
   it("rejects an empty job name; route words are fine as names", async () => {

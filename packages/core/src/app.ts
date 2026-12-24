@@ -1,23 +1,21 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { config } from "./config";
+import { takeFeatures, type Access, type Feature } from "./feature";
 import { defaultBodyLimit } from "./middlewares/body-limit.middleware";
 import { requestLoggerMiddleware } from "./middlewares/request-logger.middleware";
 import { errorHandler, notFoundHandler } from "./middlewares/error-handler.middleware";
 import { cloudflareRateLimitStore } from "./rate-limit/cloudflare";
 import { memoryRateLimitStore, type RateLimitStore } from "./rate-limit/store";
+import { requireAdmin, requireSession } from "./session";
 import type { AppEnv } from "./types";
 import type { ClientAddressResolver } from "./utils/client-ip";
 
 export interface CreateAppOptions {
+  features?: readonly Feature[];
   routes?: (app: Hono<AppEnv>) => void;
   readiness?: () => string | undefined;
   bodyLimitBytes?: number;
-  /**
-   * @deprecated Declare the limit on the route with `routeBodyLimit()`, which holds wherever the
-   * router is mounted; a path here breaks when it moves.
-   */
-  uploadPaths?: string[];
   clientAddress?: ClientAddressResolver;
   rateLimitStore?: RateLimitStore;
   openCorsPaths?: string[];
@@ -35,9 +33,14 @@ export function markShuttingDown(): void {
 
 export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+  const features = options.features ?? [];
+  takeFeatures(features);
   const rateLimitMemory = memoryRateLimitStore();
 
-  const openPaths = options.openCorsPaths ?? [];
+  const openPaths = [
+    ...features.flatMap((feature) => feature.openCorsPaths),
+    ...(options.openCorsPaths ?? []),
+  ];
   const openCors = cors({ origin: "*" });
 
   const appCors = cors({
@@ -56,13 +59,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
   });
   app.use(requestLoggerMiddleware);
   app.use((c, next) => (matchesPath(openPaths, c.req.path) ? openCors(c, next) : appCors(c, next)));
-  const skipPaths = options.uploadPaths ?? [];
-  app.use(
-    "/api/*",
-    defaultBodyLimit(options.bodyLimitBytes ?? 1024 * 1024, (c) =>
-      matchesPath(skipPaths, c.req.path),
-    ),
-  );
+  app.use("/api/*", defaultBodyLimit(options.bodyLimitBytes ?? 1024 * 1024));
 
   const probe = () => {
     if (shuttingDown) return { status: 503 as const, body: { status: "shutting_down" } };
@@ -83,7 +80,19 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
     );
   });
 
+  const mount = (access: Access) => {
+    for (const feature of features) {
+      if (feature.access !== access || !feature.mount) continue;
+      const router = new Hono<AppEnv>();
+      if (access === "admin") router.use(requireAdmin);
+      app.route(feature.mount.path, router.route("/", feature.mount.routes));
+    }
+  };
+  mount("public");
   options.routes?.(app);
+  if (options.features) app.use("/api/v1/*", requireSession);
+  mount("session");
+  mount("admin");
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);

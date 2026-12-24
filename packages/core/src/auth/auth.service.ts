@@ -1,10 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, users, type User } from "../database";
 import { config } from "../config";
 import { Boom } from "../errors";
-import { issueSession } from "../session/token";
 import { hashPassword, needsRehash, verifyPassword } from "../utils/password.utils";
-import type { CreateUserDTO, LoginDTO, SignInResponse } from "./auth.schema";
+import type { CreateUserDTO, LoginDTO } from "./auth.schema";
 
 export type PublicUser = Pick<User, "id" | "email" | "name" | "createdAt"> & { isAdmin: boolean };
 
@@ -50,27 +49,15 @@ export async function authenticate(data: LoginDTO): Promise<PublicUser> {
     await db
       .update(users)
       .set({ password: await hashPassword(data.password) })
-      .where(eq(users.id, user.id));
+      .where(and(eq(users.id, user.id), eq(users.password, user.password)));
   }
   return toPublicUser(user);
-}
-
-/**
- * @deprecated Use `authenticate`, then `startSession` from `@groot/core/session`, which also sets
- * the cookie.
- */
-export async function login(data: LoginDTO): Promise<SignInResponse> {
-  return issueSession(await authenticate(data));
 }
 
 export async function createUser(
   data: CreateUserDTO,
   options: { isAdmin?: boolean } = {},
 ): Promise<PublicUser> {
-  if (await findUserByEmail(data.email)) {
-    throw Boom.conflict("User with this email already exists");
-  }
-
   const [user] = await db
     .insert(users)
     .values({
@@ -79,8 +66,10 @@ export async function createUser(
       name: data.name,
       isAdmin: options.isAdmin ?? false,
     })
+    .onConflictDoNothing({ target: users.email })
     .returning(publicColumns);
-  return user!;
+  if (!user) throw Boom.conflict("User with this email already exists");
+  return user;
 }
 
 export async function hasAnyUser(): Promise<boolean> {
@@ -92,21 +81,19 @@ export async function setupFirstUser(data: CreateUserDTO): Promise<PublicUser> {
   const closed = () => Boom.forbidden("Setup is already complete. Sign in instead.");
   if (await hasAnyUser()) throw closed();
 
-  const user = await createUser(data, { isAdmin: true });
-  const [first] = await db.select({ id: users.id }).from(users).orderBy(users.id).limit(1);
-  if (first?.id !== user.id) {
-    await db.delete(users).where(eq(users.id, user.id));
-    throw closed();
-  }
+  const [user] = await db
+    .insert(users)
+    .values({
+      id: sql`(SELECT min(${users.id}) FROM ${users})`,
+      email: data.email,
+      password: await hashPassword(data.password),
+      name: data.name,
+      isAdmin: true,
+    })
+    .onConflictDoNothing()
+    .returning(publicColumns);
+  if (!user) throw closed();
   return user;
-}
-
-/**
- * @deprecated Use `setupFirstUser`, then `startSession` from `@groot/core/session`, which also sets
- * the cookie.
- */
-export async function createFirstUser(data: CreateUserDTO): Promise<SignInResponse> {
-  return issueSession(await setupFirstUser(data));
 }
 
 export async function getUserById({ userId }: { userId: number }): Promise<PublicUser> {

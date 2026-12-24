@@ -3,7 +3,7 @@ import { Boom, ErrorCode } from "../errors";
 import type { AppContext, AuthUser } from "../types";
 import { defaultClientAddress } from "./client-ip";
 
-function parseInput<S extends ZodType>(input: unknown, schema: S): z.output<S> {
+export function parseInput<S extends ZodType>(input: unknown, schema: S): z.output<S> {
   const result = schema.safeParse(input ?? {});
   if (!result.success) {
     const details: Record<string, string[]> = {};
