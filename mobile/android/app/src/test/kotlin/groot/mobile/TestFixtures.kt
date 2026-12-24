@@ -15,6 +15,7 @@ import groot.mobile.data.api.CatalogModel
 import groot.mobile.data.api.ChatMessage
 import groot.mobile.data.api.ChatState
 import groot.mobile.data.api.Connection
+import groot.mobile.data.api.ConnectionStatus
 import groot.mobile.data.api.Guest
 import groot.mobile.data.api.LiveStatus
 import groot.mobile.data.api.MessageRole
@@ -26,9 +27,12 @@ import groot.mobile.data.api.QuestionOption
 import groot.mobile.data.api.QueuedMessage
 import groot.mobile.data.api.Routine
 import groot.mobile.data.api.RoutineRunCard
+import groot.mobile.data.api.RoutineRunStatus
 import groot.mobile.data.api.Schedule
 import groot.mobile.data.api.Skill
 import groot.mobile.data.api.Source
+import groot.mobile.data.api.TaskOrigin
+import groot.mobile.data.api.TaskState
 import groot.mobile.data.api.TerminalTab
 import groot.mobile.data.api.Takeover
 import groot.mobile.data.api.CredentialField
@@ -236,8 +240,8 @@ fun handedTask(
 ) = task(id, title, status = "in_progress", description = description).copy(
     botId = "b1",
     botName = "Travel",
-    origin = origin,
-    state = state,
+    origin = TaskOrigin.of(origin),
+    state = TaskState.of(state),
     approvals = approvals,
     waitingFor = waitingFor,
     result = result,
@@ -332,7 +336,7 @@ val sampleEditorData = BotEditorData(
         Skill("s1", "Trip checklist", "", "", 1, "local", null, listOf("b1")),
         Skill("s2", "Expense report", "", "", 2, "local", null, emptyList()),
     ),
-    connections = listOf(Connection("k1", "Google Calendar", "https://mcp.example.com/calendar", "oauth", "connected", null, emptyList(), emptyList())),
+    connections = listOf(Connection("k1", "Google Calendar", "https://mcp.example.com/calendar", "oauth", ConnectionStatus.Connected, null, emptyList(), emptyList())),
     guests = listOf(Guest(2, "priya@example.com", "Priya", listOf("b1")), Guest(3, "sam@example.com", null, emptyList())),
 )
 
@@ -352,7 +356,7 @@ fun fakeAvatarStore(): AvatarStore = AvatarStore(
 )
 
 fun routineRun(id: String, name: String, minutesAgo: Long, status: String = "delivered", output: String? = "Nothing new from your key senders.", error: String? = null) =
-    RoutineRunCard(id, "r-$name", name, status, "schedule", 0, FIXED_NOW - minutesAgo * 60_000, output, error)
+    RoutineRunCard(id, "r-$name", name, RoutineRunStatus.of(status), "schedule", 0, FIXED_NOW - minutesAgo * 60_000, output, error)
 
 fun sampleRoutineChatView(): ChatView {
     val runs = (0 until 24).map { i ->

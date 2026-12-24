@@ -21,7 +21,9 @@ import groot.mobile.AppContainer
 import groot.mobile.data.api.NotificationEventDef
 import groot.mobile.data.api.NotificationPrefs
 import groot.mobile.data.api.NotificationSettingsView
+import groot.mobile.data.api.PushoverState
 import groot.mobile.data.api.PushoverStatus
+import groot.mobile.data.api.UNKNOWN_STATE
 import groot.mobile.feature.manage.VaultToggleRow
 import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.Chip
@@ -110,7 +112,7 @@ private fun PushoverDetails(container: AppContainer) {
     LoadableContent(status) { pushover ->
         Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
             Text(pushoverFacts(pushover), style = MaterialTheme.typography.bodyMedium)
-            if (pushover.state == "not_configured") {
+            if (pushover.state == PushoverState.NotConfigured) {
                 Hint("Set ${pushover.requiredEnv.joinToString(" and ")} in the server environment (a Pushover application token and your user key), then restart.")
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
@@ -131,11 +133,12 @@ private fun PushoverDetails(container: AppContainer) {
 
 internal fun pushoverFacts(status: PushoverStatus): String {
     val state = when (status.state) {
-        "connected" -> "Connected"
-        "not_configured" -> "Not configured"
-        "invalid_credentials" -> "Invalid credentials"
-        "over_quota" -> "Over quota"
-        else -> "Not checked yet"
+        PushoverState.Connected -> "Connected"
+        PushoverState.NotConfigured -> "Not configured"
+        PushoverState.InvalidCredentials -> "Invalid credentials"
+        PushoverState.OverQuota -> "Over quota"
+        PushoverState.Unchecked -> "Not checked yet"
+        PushoverState.Unknown -> UNKNOWN_STATE
     }
     val quota = if (status.quotaRemaining != null && status.quotaLimit != null) {
         "${status.quotaRemaining} of ${status.quotaLimit} left this month"

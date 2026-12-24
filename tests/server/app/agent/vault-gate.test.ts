@@ -218,7 +218,7 @@ describe("vault sinks behind the gate", () => {
   }, 20_000);
 
   it("asks every time for every_use items, even when the tool is allowed", async () => {
-    const { broker } = fakeBroker("every_use");
+    const { broker, recorded } = fakeBroker("every_use");
     const calls: { url: string; auth?: string }[] = [];
     const web = webWith(broker, calls);
     const runtime = await openTestRuntime({
@@ -249,6 +249,12 @@ describe("vault sinks behind the gate", () => {
     await until(() => results(events).length === 1, "result");
     expect(results(events)[0]).toMatch(/denied/);
     expect(calls).toEqual([]);
+    expect(recorded).toEqual([
+      {
+        outcome: "denied",
+        use: expect.objectContaining({ target: "api.example.com", readOnly: true }),
+      },
+    ]);
   }, 20_000);
 
   it("refuses a host the item doesn't allow without asking or resolving", async () => {

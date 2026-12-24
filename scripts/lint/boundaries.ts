@@ -622,6 +622,20 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     enabled: true,
   },
   {
+    id: "R35",
+    kind: "plugin",
+    scope: "**",
+    rule: "repo/schema-equals-type",
+    except: [
+      "docs/research-notes/agent-pitfalls-2026-12-23/tools/proto-exact-schema.ts",
+      "packages/ai/src/client.ts",
+      "packages/ai/src/prompt.ts",
+      "packages/ai/src/structured-output.ts",
+      "packages/ui/src/form.tsx",
+    ],
+    enabled: true,
+  },
+  {
     id: "R25",
     kind: "plugin",
     scope: "apps/web/src/server/**",
@@ -674,6 +688,15 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     rule: "repo/listed-file-exists",
     enabled: true,
   },
+  ...["apps/web/src/server/**", "apps/web/src/core-plugins/*/server/**"].map(
+    (scope): BoundaryRule => ({
+      id: "R36",
+      kind: "plugin",
+      scope,
+      rule: "repo/no-raw-update",
+      enabled: true,
+    }),
+  ),
   ...endpointScopes().map(({ scope, allow }): BoundaryRule => ({
     id: "R26",
     kind: "plugin",

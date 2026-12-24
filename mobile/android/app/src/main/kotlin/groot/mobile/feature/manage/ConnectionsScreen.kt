@@ -31,6 +31,8 @@ import groot.kit.theme.S
 import groot.mobile.AppContainer
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.Connection
+import groot.mobile.data.api.ConnectionStatus
+import groot.mobile.data.api.UNKNOWN_STATE
 import groot.mobile.feature.chat.openLink
 import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
@@ -51,17 +53,19 @@ import groot.mobile.ui.components.plural
 import groot.mobile.ui.components.rememberResource
 
 @Composable
-private fun statusColor(status: String): Color = when (status) {
-    "connected" -> Accents.success
-    "connecting", "needs_auth" -> Accents.warning
-    else -> MaterialTheme.colorScheme.error
+private fun statusColor(status: ConnectionStatus): Color = when (status) {
+    ConnectionStatus.Connected -> Accents.success
+    ConnectionStatus.Connecting, ConnectionStatus.NeedsAuth -> Accents.warning
+    ConnectionStatus.Error -> MaterialTheme.colorScheme.error
+    ConnectionStatus.Unknown -> MaterialTheme.colorScheme.outline
 }
 
-private fun statusLabel(status: String): String = when (status) {
-    "connected" -> "Connected"
-    "connecting" -> "Connecting"
-    "needs_auth" -> "Needs sign-in"
-    else -> "Error"
+internal fun statusLabel(status: ConnectionStatus): String = when (status) {
+    ConnectionStatus.Connected -> "Connected"
+    ConnectionStatus.Connecting -> "Connecting"
+    ConnectionStatus.NeedsAuth -> "Needs sign-in"
+    ConnectionStatus.Error -> "Error"
+    ConnectionStatus.Unknown -> UNKNOWN_STATE
 }
 
 @Composable
@@ -163,7 +167,7 @@ private fun ConnectionSheet(
     Sheet(onDismiss = onDismiss, title = connection.name) {
         Text(connection.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            if (connection.status == "needs_auth") {
+            if (connection.status == ConnectionStatus.NeedsAuth) {
                 PrimaryButton("Sign in", icon = AppIcons.External, loading = SIGN_IN in pending, onClick = {
                     onAct(SIGN_IN, "Could not start the sign-in.") {
                         container.api.authorizeConnection(connection.id)?.let { openLink(context, container.session.serverUrl, it) }

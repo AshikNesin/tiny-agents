@@ -6,7 +6,7 @@ import { innerDetails } from "./approvals";
 import { parseStored, toJson } from "./durable-json";
 import type { ChatCredentialRequest } from "./types";
 import { pendingToolTask, sealedAsNotPending, settleOwnerWait, type HostTx } from "./waiting";
-import { record } from "@tiny-agents/std";
+import { record, schemaFor } from "@tiny-agents/std";
 
 export const CREDENTIAL_FIELD_TYPES = [
   "text",
@@ -170,24 +170,26 @@ export function credentialSubject(request: Pick<CredentialRequest, "origin" | "t
   return `${request.title} on ${host}`;
 }
 
-const credentialRequest: z.ZodType<CredentialRequest> = z.object({
-  origin: z.string(),
-  frameOrigin: z.string().optional(),
-  title: z.string(),
-  purpose: z.string(),
-  fields: z.array(
-    z.object({
-      key: z.string(),
-      label: z.string(),
-      type: z.enum(CREDENTIAL_FIELD_TYPES),
-      required: z.boolean(),
-      autocomplete: z.string(),
-      options: z.array(z.string()).optional(),
-      ref: z.string().optional(),
-    }),
-  ),
-  savedHandle: z.string().optional(),
-});
+const credentialRequest = schemaFor<CredentialRequest>()(
+  z.object({
+    origin: z.string(),
+    frameOrigin: z.string().optional(),
+    title: z.string(),
+    purpose: z.string(),
+    fields: z.array(
+      z.object({
+        key: z.string(),
+        label: z.string(),
+        type: z.enum(CREDENTIAL_FIELD_TYPES),
+        required: z.boolean(),
+        autocomplete: z.string(),
+        options: z.array(z.string()).optional(),
+        ref: z.string().optional(),
+      }),
+    ),
+    savedHandle: z.string().optional(),
+  }),
+);
 
 export const storedRequest = (doc: { request: JsonValue }) =>
   parseStored("tiny.credential-request.request", doc.request, credentialRequest.nullable());

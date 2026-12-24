@@ -12,6 +12,7 @@ import groot.mobile.data.api.BotStreamEvent
 import groot.mobile.data.api.Capability
 import groot.mobile.data.api.ChatPage
 import groot.mobile.data.api.Connection
+import groot.mobile.data.api.ConnectionStatus
 import groot.mobile.data.api.FeedEvent
 import groot.mobile.data.api.Guest
 import groot.mobile.data.api.JsonReadListener
@@ -20,27 +21,37 @@ import groot.mobile.data.api.LiveProfileList
 import groot.mobile.data.api.LiveStatus
 import groot.mobile.data.api.MemoryPages
 import groot.mobile.data.api.MessageRole
+import groot.mobile.data.api.MessageStatus
 import groot.mobile.data.api.ModelsResponse
 import groot.mobile.data.api.NotificationSettingsView
 import groot.mobile.data.api.OwnerTask
+import groot.mobile.data.api.PushoverState
 import groot.mobile.data.api.PushoverStatus
 import groot.mobile.data.api.Routine
 import groot.mobile.data.api.RoutineRun
+import groot.mobile.data.api.RoutineRunStatus
 import groot.mobile.data.api.Schedule
 import groot.mobile.data.api.SessionUser
 import groot.mobile.data.api.Skill
 import groot.mobile.data.api.StepUpToken
+import groot.mobile.data.api.TaskOrigin
+import groot.mobile.data.api.TaskState
+import groot.mobile.data.api.TaskWait
 import groot.mobile.data.api.TerminalList
+import groot.mobile.data.api.TerminalStatus
 import groot.mobile.data.api.TerminalTab
+import groot.mobile.data.api.ToolStatus
 import groot.mobile.data.api.UploadText
 import groot.mobile.data.api.VaultItem
 import groot.mobile.data.api.VaultItemDetail
 import groot.mobile.data.api.VaultOverview
 import groot.mobile.data.api.VncTicket
 import groot.mobile.data.api.arr
+import groot.mobile.data.api.jsonOf
 import groot.mobile.data.api.mapObjects
 import groot.mobile.data.api.objOrNull
 import groot.mobile.data.api.string
+import groot.mobile.data.api.strings
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -114,6 +125,16 @@ class WireFixturesTest {
     fun `every fixture the server writes has a parser`() {
         val dir = File(WireFixturesTest::class.java.getResource("/wire")!!.toURI())
         assertEquals(PARSERS.keys, dir.list()!!.map { it.removeSuffix(".json") }.toSet())
+    }
+
+    @Test
+    fun `every state the server can send has its own case`() {
+        val unhandled = parsed<Map<String, List<String>>>("enums").flatMap { (name, values) ->
+            val of = STATES.getValue(name)
+            values.filter { of(it) == of("a state from a newer server") }
+                .map { "$name: the server sends \"$it\", which the app shows as unknown; add it to ${name.replaceFirstChar(Char::uppercase)}, then to each when the compiler names" }
+        }
+        assertEquals("", unhandled.joinToString("\n"))
     }
 
     @Test
@@ -226,8 +247,8 @@ class WireFixturesTest {
         assertEquals("Book flights", task.title)
         assertEquals("high", task.priority)
         assertEquals("todo", task.status)
-        assertEquals("todo", task.state)
-        assertEquals("you", task.origin)
+        assertEquals(TaskState.Todo, task.state)
+        assertEquals(TaskOrigin.You, task.origin)
         assertEquals(null, task.botName)
         assertEquals(0, task.approvals + task.questions)
         assertEquals(emptyList<Any>(), task.code)
@@ -268,7 +289,7 @@ class WireFixturesTest {
         assertEquals(2.0, ticket.scale, 0.0)
 
         val tabs = parsed<TerminalList>("get-terminal-sessions")
-        assertEquals("ready", tabs.status)
+        assertEquals(TerminalStatus.Ready, tabs.status)
         assertEquals(listOf("ta-term-1"), tabs.tabs.map { it.name })
         assertEquals(now, tabs.tabs[0].createdAt)
         assertEquals("ta-term-2", parsed<TerminalTab>("post-terminal-sessions").name)
@@ -297,7 +318,7 @@ class WireFixturesTest {
     fun `connections parse`() {
         val connection = parsed<List<Connection>>("get-connections").single()
         assertEquals("Docs", connection.name)
-        assertEquals("connecting", connection.status)
+        assertEquals(ConnectionStatus.Connecting, connection.status)
         assertTrue(connection.allBots)
         val tool = connection.tools.single()
         assertEquals("mcp__docs__search" to "Search", tool.name to tool.label)
@@ -315,7 +336,7 @@ class WireFixturesTest {
         assertEquals(emptyList<List<String>>(), text.rows)
         assertEquals(FeedEvent.BusySnapshot(emptySet()), parsed<FeedEvent>("get-events"))
         val pushover = parsed<PushoverStatus>("get-notifications-status")
-        assertEquals("not_configured", pushover.state)
+        assertEquals(PushoverState.NotConfigured, pushover.state)
         assertEquals(listOf("PUSHOVER_API_TOKEN", "PUSHOVER_USER_KEY"), pushover.requiredEnv)
     }
 
@@ -333,7 +354,21 @@ class WireFixturesTest {
 
         val NOT_READ_BY_THE_APP: (Any) -> Any? = { null }
 
+        val STATES: Map<String, (String) -> Any> = mapOf(
+            "messageRole" to MessageRole::of,
+            "messageStatus" to MessageStatus::of,
+            "toolStatus" to ToolStatus::of,
+            "routineRunStatus" to RoutineRunStatus::of,
+            "taskState" to TaskState::of,
+            "taskOrigin" to TaskOrigin::of,
+            "taskWait" to { TaskWait.from(jsonOf("kind" to it))::class },
+            "connectionStatus" to ConnectionStatus::of,
+            "pushoverState" to PushoverState::of,
+            "terminalStatus" to TerminalStatus::of,
+        )
+
         val PARSERS: Map<String, (Any) -> Any?> = mapOf(
+            "enums" to obj { json -> STATES.keys.associateWith { json.arr(it).strings() } },
             "endpoints" to list { it.string("method") to it.string("path") },
             "get-auth-me" to obj(SessionUser::from),
             "get-artifacts" to list(ArtifactListItem::from),

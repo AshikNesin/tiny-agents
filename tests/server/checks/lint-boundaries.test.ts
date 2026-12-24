@@ -1,4 +1,4 @@
-import { globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -1108,6 +1108,46 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const year = (d: Date) => d.getUTCFullYear();\n",
     rules: [],
   },
+  "packages/agent/src/r35-annotation-fail.ts": {
+    source:
+      'import { z } from "zod";\ninterface Meta {\n  a: string;\n}\nexport const meta: z.ZodType<Meta> = z.object({ a: z.string() });\n',
+    rules: ["R35"],
+    mentions: "schemaFor<T>()",
+  },
+  "apps/web/src/server/api/r35-spellings-fail.ts": {
+    source: [
+      'import { z, type ZodType, type ZodType as Shape, type Schema } from "zod";',
+      'import * as zod from "zod";',
+      'import type { z as z4 } from "zod/v4";',
+      "import Same = z.ZodType;",
+      "const a = z.string();",
+      "export const named: ZodType<string> = a;",
+      "export const renamed: Shape<string> = a;",
+      "export const namespaced: zod.ZodType<string> = a;",
+      "export const viaV4: z4.ZodType<string> = a;",
+      "export const viaCore: z.core.$ZodType<string> = a;",
+      "export const old: z.ZodSchema<string> = a;",
+      "export const older: z.Schema<string> = a;",
+      "export const oldest: Schema<string> = a;",
+      "export const equals: Same<string> = a;",
+      "export const satisfying = a satisfies z.ZodType<string>;",
+      "export const cast = a as z.ZodType<string>;",
+      "export const list: z.ZodType<string>[] = [a];",
+      "export const inline: import('zod').ZodType<string> = a;",
+      "export type Alias<T> = z.ZodType<T>;",
+      "export interface Extended<T> extends z.ZodType<T> {",
+      "  extra: string;",
+      "}",
+      "export const read = <T,>(schema: z.ZodType<T>): T => schema.parse(1);",
+      "",
+    ].join("\n"),
+    rules: Array.from({ length: 16 }, () => "R35"),
+  },
+  "packages/std/src/r35-pass.ts": {
+    source:
+      'import { z } from "zod";\nimport { Schema } from "./r35-other";\nimport { schemaFor } from "@tiny-agents/std";\nexport const other: Schema<string> = new Schema<string>();\nexport const meta = schemaFor<{ a: string }>()(z.object({ a: z.string() }));\nexport const read = <S extends z.ZodType>(schema: S): z.infer<S> => schema.parse(1);\n',
+    rules: [],
+  },
   "tests/server/r21-elsewhere-pass.test.ts": {
     source: 'import { vi } from "vite-plus/test";\nvi.mock("@/lib/bots-api");\n',
     rules: [],
@@ -1272,6 +1312,30 @@ Object.assign(FIXTURES, {
   },
 } satisfies Record<string, Fixture>);
 
+Object.assign(FIXTURES, {
+  "apps/web/src/server/api/bots/r36-run-fail.ts": {
+    source:
+      'import { sql } from "drizzle-orm";\nimport { db, tasks } from "../../db";\nexport const run = () => db.run(sql`\n  update ${tasks} set status = ${"done"}`);\n',
+    rules: ["R36"],
+    mentions: "transition() from apps/web/src/server/db/transition.ts",
+  },
+  "apps/web/src/core-plugins/tasks/server/r36-prepare-fail.ts": {
+    source:
+      'import { db } from "../../../server/db";\nexport const run = () => db.$client.prepare("UPDATE tasks SET status = \'done\'").run();\n',
+    rules: ["R36"],
+  },
+  "apps/web/src/core-plugins/tasks/server/r36-upsert-fail.ts": {
+    source:
+      'export const upsert = "INSERT INTO tasks (id) VALUES (?) ON CONFLICT DO UPDATE SET status = excluded.status";\n',
+    rules: ["R36"],
+  },
+  "apps/web/src/core-plugins/tasks/server/r36-pass.ts": {
+    source:
+      'export const texts = ["Update your settings", "SELECT 1", "It could not update the set."];\n',
+    rules: [],
+  },
+} satisfies Record<string, Fixture>);
+
 type Diagnostic = { filename: string; message: string; help?: string };
 
 let dir: string;
@@ -1307,5 +1371,13 @@ describe("boundary lint rules", () => {
     const enforced = rules.filter((id) => enforcedRuleIds.has(id));
     expect(fired, texts.join("\n")).toEqual(enforced);
     if (mentions && enforced.length > 0) expect(texts.join("\n")).toContain(mentions);
+  });
+
+  it("excuses from R35 only groot's files and research notes that still need it", () => {
+    const rule = boundaryOverrides("plugin").find((o) => "repo/schema-equals-type" in o.rules);
+    for (const file of rule!.excludeFiles!) {
+      expect(file).toMatch(/^(packages\/(ai|ui)|docs\/research-notes)\//);
+      expect(readFileSync(path.join(repoRoot, file), "utf8"), file).toContain("z.ZodType<");
+    }
   });
 });

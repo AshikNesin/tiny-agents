@@ -38,6 +38,7 @@ import groot.mobile.data.api.AttachmentRef
 import groot.mobile.data.api.ChatMessage
 import groot.mobile.data.api.MessageRole
 import groot.mobile.data.api.MessageStatus
+import groot.mobile.data.api.UNKNOWN_STATE
 import groot.mobile.feature.live.LiveBrowserSlot
 import groot.mobile.data.chat.OutboxEntry
 import groot.mobile.data.chat.ownerText
@@ -75,6 +76,7 @@ fun MessageView(
             }
         MessageRole.Assistant -> AssistantMessage(message, actions, onCopy, modifier)
         MessageRole.Marker -> QuietLine("Earlier messages were summarized to make room", modifier)
+        MessageRole.Unknown -> QuietLine("Unknown message, update the app", modifier)
     }
 }
 
@@ -184,6 +186,7 @@ private fun AssistantMessage(message: ChatMessage, actions: ChatActions, onCopy:
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            MessageStatus.Unknown -> Text(UNKNOWN_STATE, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             MessageStatus.Stopped -> Text("Stopped", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             MessageStatus.Done -> if (message.text.isNotBlank()) {
                 IconBtn(

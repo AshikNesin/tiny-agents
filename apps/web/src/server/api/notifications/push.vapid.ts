@@ -21,7 +21,15 @@ function sealed(privateJwk: JsonWebKey): string {
   return hasSecretsKey() ? seal(json, BINDING) : json;
 }
 
-const jwkSchema: z.ZodType<JsonWebKey> = z.looseObject({ kty: z.string() });
+const jwkSchema = z.object({
+  kty: z.string(),
+  crv: z.string(),
+  x: z.string(),
+  y: z.string(),
+  d: z.string(),
+  ext: z.boolean().optional(),
+  key_ops: z.array(z.string()).optional(),
+});
 
 function opened(stored: StoredVapid): VapidKeys {
   const plain = stored.privateJwk.startsWith("{")

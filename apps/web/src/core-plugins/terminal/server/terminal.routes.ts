@@ -1,5 +1,6 @@
 import { reply, routes } from "../../../server/api/routes";
 import { z } from "zod";
+import { schemaFor } from "@tiny-agents/std";
 import { Boom } from "@groot/core/errors";
 import { parseBody, parseStringParam, requireUser } from "@groot/core/utils/controller.utils";
 import {
@@ -24,10 +25,12 @@ import {
 
 const router = routes();
 
-const createSchema: z.ZodType<TerminalCreateBody> = z.object({
-  cols: z.number().int().min(2).max(500).optional(),
-  rows: z.number().int().min(2).max(300).optional(),
-});
+const createSchema = schemaFor<TerminalCreateBody>()(
+  z.object({
+    cols: z.number().int().min(2).max(500).optional(),
+    rows: z.number().int().min(2).max(300).optional(),
+  }),
+);
 
 const nameParam = (raw: string): SessionName => {
   const parsed = parseSessionName(raw);

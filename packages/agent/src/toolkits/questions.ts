@@ -8,6 +8,7 @@ import {
   type ToolPark,
 } from "@earendil-works/pi-durable";
 import { z } from "zod";
+import { schemaFor } from "@tiny-agents/std";
 import { innerDetails } from "../approvals";
 import type { Capability } from "../capabilities";
 import { parseStored, toJson } from "../durable-json";
@@ -57,19 +58,21 @@ export class InvalidAnswersError extends Error {
   }
 }
 
-const ownerQuestions: z.ZodType<OwnerQuestion[]> = z.array(
-  z.object({
-    question: z.string(),
-    description: z.string().optional(),
-    options: z
-      .array(z.object({ label: z.string(), description: z.string().optional() }))
-      .optional(),
-    multiple: z.boolean().optional(),
-  }),
+const ownerQuestions = schemaFor<OwnerQuestion[]>()(
+  z.array(
+    z.object({
+      question: z.string(),
+      description: z.string().optional(),
+      options: z
+        .array(z.object({ label: z.string(), description: z.string().optional() }))
+        .optional(),
+      multiple: z.boolean().optional(),
+    }),
+  ),
 );
 
-const ownerAnswers: z.ZodType<OwnerAnswer[]> = z.array(
-  z.object({ selected: z.array(z.string()), text: z.string().optional() }),
+const ownerAnswers = schemaFor<OwnerAnswer[]>()(
+  z.array(z.object({ selected: z.array(z.string()), text: z.string().optional() })),
 );
 
 const storedQuestions = (doc: { questions: JsonValue[] }) =>

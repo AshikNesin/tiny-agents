@@ -52,6 +52,8 @@ import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.TaskMessage
+import groot.mobile.data.api.TaskOrigin
+import groot.mobile.data.api.TaskState
 import groot.mobile.data.api.TaskThread
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.api.WatchHookStatus
@@ -66,6 +68,7 @@ import groot.mobile.data.tasks.replyHint
 import groot.mobile.data.tasks.taskLine
 import groot.mobile.feature.chat.OwnerApprovalCard
 import groot.mobile.feature.chat.OwnerQuestionsCard
+import groot.mobile.feature.chat.UnknownWaitLine
 import groot.mobile.feature.chat.openLink
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
@@ -126,7 +129,7 @@ fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
     var hookUrl by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val page = (state as? Loadable.Ready)?.value
-    val busy = page?.thread?.busy == true || page?.task?.state == "working"
+    val busy = page?.thread?.busy == true || page?.task?.state == TaskState.Working
     LaunchedEffect(busy) {
         while (busy) {
             delay(BUSY_POLL_MS)
@@ -166,7 +169,7 @@ fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
         TaskMenuSheet(
             task = task,
             canMove = bots.bots.any { it.id != task.botId },
-            isWatch = task.origin == "watch",
+            isWatch = task.origin == TaskOrigin.Watch,
             onHook = {
                 hookUrl = null
                 resource.act(READ_HOOK, "Could not read the webhook URL.", done = { menu = false }) { hook = container.api.watchHook(taskId) }
@@ -360,6 +363,7 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
                 when (wait) {
                     is TaskWait.Approval -> OwnerApprovalCard(bot, actions.labels, wait.tool, wait.preview, actions.settling[wait.taskId]) { actions.onDecide(wait.taskId, it) }
                     is TaskWait.Question -> OwnerQuestionsCard(bot, wait.taskId, wait.questions, actions.settling[wait.taskId]) { actions.onAnswer(wait.taskId, it) }
+                    is TaskWait.Unknown -> UnknownWaitLine()
                 }
             }
         }

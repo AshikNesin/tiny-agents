@@ -19,7 +19,11 @@ function storedDraftNoLongerFits<T>(empty: T): T {
   return empty;
 }
 
-function parseDraft<T>(raw: string | null, schema: z.ZodType<T>, empty: T): T {
+function parseDraft<S extends z.ZodType>(
+  raw: string | null,
+  schema: S,
+  empty: z.infer<S>,
+): z.infer<S> {
   if (raw === null) return empty;
   try {
     return parseJson("A stored draft", raw, schema);
@@ -28,7 +32,11 @@ function parseDraft<T>(raw: string | null, schema: z.ZodType<T>, empty: T): T {
   }
 }
 
-export function useDraft<T>(key: string, schema: z.ZodType<T>, empty: T): Draft<T> {
+export function useDraft<S extends z.ZodType>(
+  key: string,
+  schema: S,
+  empty: z.infer<S>,
+): Draft<z.infer<S>> {
   const raw = useSyncExternalStore(subscribeStored, () => readStored(key));
   const value = useMemo(() => parseDraft(raw, schema, empty), [raw, schema, empty]);
   const submitting = useUiStore((s) => s.draftsSending.includes(key));

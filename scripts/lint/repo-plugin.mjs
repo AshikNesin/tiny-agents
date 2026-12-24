@@ -107,6 +107,11 @@ const CLIENT_INTERVAL_MESSAGE =
 const JSON_PARSE_CAST_MESSAGE =
   "R22: JSON.parse returns whatever was stored or sent, and a cast compiles any shape. Read it with `parseJson(what, text, schema)` from @tiny-agents/std, and a list of rows with `parseEach`, so a wrong shape fails where it is read.";
 
+const RAW_UPDATE_MESSAGE =
+  "R36: a raw SQL update hides its columns from the types, so it could set a status past its state machine (ADR 0149). Write it with drizzle's update().set(), and move a status with transition() from apps/web/src/server/db/transition.ts.";
+
+const RAW_UPDATE = /(^|[;(]|\bdo\s)\s*(update\s+(\S+\s+)?set|(insert\s+or\s+)?replace\s+into)\b/i;
+
 const CORE_PLUGIN_LIST = "scripts/lint/core-plugin-imports.ts";
 const PLUGIN_SPECIFIER = /^(?:\.|@\/|\$\{).*\bcore-plugins\/([^/]+)/;
 
@@ -385,6 +390,21 @@ const mockAllowed = (specifier, allow) =>
         specifier.endsWith(CLIENT_ROOT + entry.slice(CLIENT_ALIAS.length))),
   );
 
+const SCHEMA_ANNOTATION_MESSAGE =
+  "R35: `ZodType<T>` compiles when the schema lists less than T, so a value added to T is refused or dropped where it is read (ADR 0147). Declare a schema for a type with `schemaFor<T>()(z.object({ ... }))` from @tiny-agents/std, which fails to compile until the two are equal. A function that takes a schema is generic over it: `<S extends z.ZodType>(schema: S): z.infer<S>`.";
+
+const ZOD_MODULE = /^zod($|\/)/;
+const ZOD_TYPE_NAMES = new Set(["ZodType", "ZodSchema", "ZodTypeAny", "ZodMiniType", "$ZodType"]);
+const isZodTypeName = (name) => ZOD_TYPE_NAMES.has(name) || name === "Schema";
+
+const rootOf = (name) => {
+  let root = name;
+  while (root.type === "TSQualifiedName" || root.type === "MemberExpression") {
+    root = root.left ?? root.object;
+  }
+  return root;
+};
+
 const fixedText = (node) => {
   if (node?.type === "Literal") return node.value;
   if (node?.type === "TemplateLiteral" && node.expressions.length === 0)
@@ -401,6 +421,58 @@ const leavesFolder = (specifier, file, folder) => {
 export default {
   meta: { name: "repo" },
   rules: {
+    "schema-equals-type": {
+      create(context) {
+        const fromZod = new Map();
+        const isZodType = (name) => {
+          const own = name.right ?? name.property ?? name;
+          if (own !== name) {
+            return (
+              ZOD_TYPE_NAMES.has(own.name) ||
+              (own.name === "Schema" && fromZod.has(rootOf(name).name))
+            );
+          }
+          return isZodTypeName(fromZod.get(name.name));
+        };
+        const check = (node, name) => {
+          if (node.typeArguments && isZodType(name)) {
+            context.report({ node, message: SCHEMA_ANNOTATION_MESSAGE });
+          }
+        };
+        return {
+          Program(program) {
+            for (const statement of program.body) {
+              if (statement.type === "TSImportEqualsDeclaration") {
+                const target = statement.moduleReference;
+                if (target.type === "TSQualifiedName" && isZodTypeName(target.right.name)) {
+                  fromZod.set(statement.id.name, target.right.name);
+                }
+              }
+              if (statement.type !== "ImportDeclaration") continue;
+              if (!ZOD_MODULE.test(statement.source.value)) continue;
+              for (const { local, imported } of statement.specifiers) {
+                fromZod.set(local.name, imported?.name ?? imported?.value ?? "*");
+              }
+            }
+          },
+          TSTypeReference(node) {
+            check(node, node.typeName);
+          },
+          TSInterfaceHeritage(node) {
+            check(node, node.expression);
+          },
+          TSClassImplements(node) {
+            check(node, node.expression);
+          },
+          TSImportType(node) {
+            const name = node.qualifier && (node.qualifier.right ?? node.qualifier).name;
+            if (node.typeArguments && ZOD_MODULE.test(node.source.value) && isZodTypeName(name)) {
+              context.report({ node, message: SCHEMA_ANNOTATION_MESSAGE });
+            }
+          },
+        };
+      },
+    },
     "declared-imports": {
       meta: { schema: [{ type: "object" }] },
       create(context) {
@@ -821,6 +893,21 @@ export default {
                 message: `R38: this file no longer imports the "${plugin}" plugin. Delete "${plugin}" from its entry in ${CORE_PLUGIN_LIST}, and the entry once it is empty, so the list only shrinks (ADR 0150).`,
               });
             }
+          },
+        };
+      },
+    },
+    "no-raw-update": {
+      create(context) {
+        const check = (node, text) => {
+          if (RAW_UPDATE.test(text)) context.report({ node, message: RAW_UPDATE_MESSAGE });
+        };
+        return {
+          Literal(node) {
+            if (typeof node.value === "string") check(node, node.value);
+          },
+          TemplateLiteral(node) {
+            check(node, node.quasis.map((quasi) => quasi.value.cooked).join("?"));
           },
         };
       },

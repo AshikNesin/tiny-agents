@@ -2,30 +2,30 @@ package groot.mobile.data.tasks
 
 import groot.mobile.data.api.CodeHandoff
 import groot.mobile.data.api.OwnerTask
+import groot.mobile.data.api.TaskOrigin
+import groot.mobile.data.api.TaskState
+import groot.mobile.data.api.UNKNOWN_STATE
 import groot.mobile.ui.components.plural
 
-data class TaskSection(val state: String, val label: String, val tasks: List<OwnerTask>)
+data class TaskSection(val state: TaskState, val label: String, val tasks: List<OwnerTask>)
 
-private val STATE_LABELS = mapOf(
-    "needs_you" to "Needs you",
-    "review" to "Ready for review",
-    "working" to "Working",
-    "waiting" to "Waiting",
-    "suggested" to "Suggested",
-    "todo" to "To do",
-    "done" to "Done",
-)
-
-private val ORDER = listOf("needs_you", "review", "working", "waiting", "suggested", "todo")
-
-fun taskStateLabel(state: String): String = STATE_LABELS[state] ?: state
+fun taskStateLabel(state: TaskState): String = when (state) {
+    TaskState.NeedsYou -> "Needs you"
+    TaskState.Review -> "Ready for review"
+    TaskState.Working -> "Working"
+    TaskState.Waiting -> "Waiting"
+    TaskState.Suggested -> "Suggested"
+    TaskState.Todo -> "To do"
+    TaskState.Done -> "Done"
+    TaskState.Unknown -> UNKNOWN_STATE
+}
 
 fun taskSections(tasks: List<OwnerTask>): List<TaskSection> =
-    ORDER.mapNotNull { state ->
+    TaskState.entries.filter { it != TaskState.Done }.mapNotNull { state ->
         tasks.filter { it.state == state }.takeIf { it.isNotEmpty() }?.let { TaskSection(state, taskStateLabel(state), it) }
     }
 
-fun needsYouCount(tasks: List<OwnerTask>): Int = tasks.count { it.state == "needs_you" }
+fun needsYouCount(tasks: List<OwnerTask>): Int = tasks.count { it.state == TaskState.NeedsYou }
 
 private fun firstLine(text: String): String = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
@@ -41,7 +41,7 @@ private fun handoffLine(handoffs: List<CodeHandoff>): String? {
 fun taskLine(task: OwnerTask): String {
     val bot = task.botName ?: "A bot"
     return when (task.state) {
-        "needs_you" ->
+        TaskState.NeedsYou ->
             if (task.approvals + task.questions > 0) {
                 listOfNotNull(
                     task.approvals.takeIf { it > 0 }?.let { plural(it, "approval") },
@@ -50,20 +50,22 @@ fun taskLine(task: OwnerTask): String {
             } else {
                 task.trouble ?: handoffLine(task.code).orEmpty()
             }
-        "review", "done" -> firstLine(task.result ?: task.description)
-        "working" -> task.code.firstOrNull { it.status == "running" || it.status == "starting" }?.let { "T3 Code: ${it.title}" } ?: "$bot is working on it"
-        "waiting" -> "Waiting on ${task.waitingFor ?: "someone"}"
-        "suggested" -> task.description.ifEmpty { "Suggested by $bot" }
-        else -> firstLine(task.description)
+        TaskState.Review, TaskState.Done -> firstLine(task.result ?: task.description)
+        TaskState.Working -> task.code.firstOrNull { it.status == "running" || it.status == "starting" }?.let { "T3 Code: ${it.title}" } ?: "$bot is working on it"
+        TaskState.Waiting -> "Waiting on ${task.waitingFor ?: "someone"}"
+        TaskState.Suggested -> task.description.ifEmpty { "Suggested by $bot" }
+        TaskState.Todo -> firstLine(task.description)
+        TaskState.Unknown -> UNKNOWN_STATE
     }
 }
 
 fun originLine(task: OwnerTask): String = when (task.origin) {
-    "suggestion" -> "Suggested by ${task.botName ?: "a bot"}"
-    "watch" -> "A watch you set"
-    "bot" -> "Found by a watch"
-    "schedule" -> "Started by a schedule"
-    else -> "Started by you"
+    TaskOrigin.Suggestion -> "Suggested by ${task.botName ?: "a bot"}"
+    TaskOrigin.Watch -> "A watch you set"
+    TaskOrigin.Bot -> "Found by a watch"
+    TaskOrigin.Schedule -> "Started by a schedule"
+    TaskOrigin.You -> "Started by you"
+    TaskOrigin.Unknown -> "Unknown origin, update the app"
 }
 
 fun handedLine(botName: String?, routed: String): String {

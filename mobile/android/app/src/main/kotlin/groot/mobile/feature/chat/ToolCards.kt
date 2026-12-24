@@ -63,6 +63,7 @@ import groot.mobile.data.chat.durationText
 import groot.mobile.data.chat.stepTitle
 import groot.mobile.data.chat.vaultApprovalText
 import groot.mobile.data.chat.viewOf
+import groot.mobile.data.chat.wentWrong
 import groot.mobile.data.chat.workLine
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
@@ -164,7 +165,7 @@ private fun WorkLineRow(line: WorkLine, steps: List<ToolCall>, thought: String?,
         ) {
             if (line.live) CircularProgressIndicator(Modifier.size(Dims.iconSmall), color = muted, strokeWidth = Dims.stroke)
             Text(
-                listOfNotNull(line.title, line.failed, line.duration).joinToString(" "),
+                listOfNotNull(line.title, line.failed, line.unknown, line.duration).joinToString(" "),
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 maxLines = 1,
@@ -266,11 +267,12 @@ private fun TraceLine(call: ToolCall, title: String, actions: ChatActions) {
                 ToolPhase.Waiting -> AppIcon(AppIcons.Clock, null, tint = muted, size = Dims.iconSmall)
                 ToolPhase.Done -> AppIcon(AppIcons.Check, null, tint = muted, size = Dims.iconSmall)
                 ToolPhase.Failed -> AppIcon(
-                    if (call.status.wire == "error") AppIcons.Alert else AppIcons.Ban,
+                    if (wentWrong(call.status)) AppIcons.Alert else AppIcons.Ban,
                     null,
-                    tint = if (call.status.wire == "error") MaterialTheme.colorScheme.error else muted,
+                    tint = if (wentWrong(call.status)) MaterialTheme.colorScheme.error else muted,
                     size = Dims.iconSmall,
                 )
+                ToolPhase.Unknown -> AppIcon(AppIcons.Alert, null, tint = muted, size = Dims.iconSmall)
             }
             Text(
                 text = listOfNotNull(title, note, durationText(call)).joinToString(" · "),
@@ -528,6 +530,11 @@ internal fun OwnerQuestionsCard(
             SecondaryButton("Dismiss", onClick = { onAnswer(null) }, loading = settling == OwnerChoice.Dismiss, enabled = settling == null)
         }
     }
+}
+
+@Composable
+internal fun UnknownWaitLine() {
+    QuietLine("Something here waits for you. Update the app to answer it.")
 }
 
 @Composable
