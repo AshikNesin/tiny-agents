@@ -357,6 +357,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/models/tailnet-gateway"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/notifications/devices"
   },
   {

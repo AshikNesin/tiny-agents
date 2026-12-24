@@ -4,7 +4,16 @@ import { Boom, HttpError } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { PROVIDER_KINDS } from "@groot/ai";
 import { PROVIDER_TEMPLATES, resolveCapabilities, type DiscoveredModel } from "@groot/ai/discovery";
-import { bots, db, modelRoles, models, providers, vaultItems, type ProviderRow } from "../../db";
+import {
+  bots,
+  db,
+  kv,
+  modelRoles,
+  models,
+  providers,
+  vaultItems,
+  type ProviderRow,
+} from "../../db";
 import { fauxMode } from "../../env";
 import { createAppCredential, deleteItemRow } from "../vault/vault.admin.service";
 import { parseObject, providerHost, reloadModels } from "./models.config";
@@ -32,6 +41,8 @@ import {
 } from "./models.endpoint";
 import { kindLabel, type Kind } from "./models.kinds";
 import { detectKind, discoverAt, discoverNew } from "./models.discovery";
+
+export const GATEWAY_DELETED = "MODELS:tailnet-gateway-deleted";
 
 const listsModels = (discovery: string) => discovery === "auto" || discovery === "follow";
 
@@ -438,7 +449,14 @@ export async function deleteAccount(id: string, moveTo: string | undefined): Pro
     await db.select({ id: models.id }).from(models).where(eq(models.providerId, id))
   ).map((m) => m.id);
   await moveOrRefuse(ids, moveTo);
-  await db.delete(providers).where(eq(providers.id, id));
+  db.transaction((tx) => {
+    tx.delete(providers).where(eq(providers.id, id)).run();
+    if (row.kind !== "tiny-ai-gateway") return;
+    tx.insert(kv)
+      .values({ key: GATEWAY_DELETED, value: "true", expiresAt: null })
+      .onConflictDoNothing()
+      .run();
+  });
   if (row.credentialItemId) await removeKey(row.credentialItemId);
   await reloadModels();
   return { deleted: true };

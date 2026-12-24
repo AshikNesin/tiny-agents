@@ -47,6 +47,7 @@ import { createSideCaller, type SideCaller } from "./api/bots/side-call";
 import { attachPlugins, pluginHooks, startPlugins, type StartedPlugins } from "./plugins";
 import { closeSandboxConnections, prepareSandboxPlaces } from "./api/sandbox/sandbox-host";
 import { seedFeatures } from "./api/options/features";
+import { watchTailnetGateway } from "./api/models/models.tailnet";
 import { isAssetRequest } from "./static-assets";
 import { processChannel, startUpdates, SUPERVISED_ENV } from "./api/system/updates.service";
 import { installFixedClock } from "./fixed-clock";
@@ -278,6 +279,16 @@ async function main(): Promise<void> {
     start: () => {
       if (isProduction) notificationService.notify(systemStarted(env.NODE_ENV));
     },
+  });
+
+  let stopGatewayWatch = () => {};
+  add({
+    name: "tailnet gateway",
+    needs: ["agent runtime"],
+    start: () => {
+      if (!fauxMode()) stopGatewayWatch = watchTailnetGateway();
+    },
+    stop: () => stopGatewayWatch(),
   });
 
   let stopUpdates = () => {};

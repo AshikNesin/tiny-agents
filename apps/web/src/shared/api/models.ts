@@ -83,6 +83,10 @@ export interface DiscoveredModels {
   baseUrl?: string;
 }
 
+export interface TailnetGatewayData {
+  gateway: { baseUrl: string; keyless: boolean } | null;
+}
+
 export interface AccountRefreshData {
   account: AccountData;
   available: DiscoveredModel[];
@@ -157,6 +161,7 @@ export interface MoveToQuery {
 
 export const modelEndpoints = {
   accounts: endpoint<AccountList>()("get", "/models/providers"),
+  tailnetGateway: endpoint<TailnetGatewayData>()("get", "/models/tailnet-gateway"),
   discover: endpoint<DiscoveredModels, DetectableEndpoint>()("post", "/models/discover"),
   create: endpoint<Account, AccountCreateBody>()("post", "/models/providers"),
   patch: endpoint<Account, AccountPatchBody>()("patch", "/models/providers/:id"),

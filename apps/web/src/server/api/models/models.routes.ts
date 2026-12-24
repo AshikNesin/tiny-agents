@@ -15,6 +15,7 @@ import {
 } from "./models.schema";
 import * as service from "./models.service";
 import { discover } from "./models.discovery";
+import { tailnetGateway } from "./models.tailnet";
 import { testModel } from "./models.probe";
 import { getRoles, putRoles } from "./models.roles";
 import { assertStepUp } from "../vault/vault.stepup";
@@ -41,6 +42,8 @@ function ifMatch(c: AppContext): number | undefined {
 }
 
 router.on(E.accounts, async (c) => reply(c, await service.listAccounts()));
+
+router.on(E.tailnetGateway, async (c) => reply(c, await tailnetGateway()));
 
 router.on(E.discover, "signedIn", async (c) =>
   reply(c, await discover(await parseBody(c, discoverSchema))),

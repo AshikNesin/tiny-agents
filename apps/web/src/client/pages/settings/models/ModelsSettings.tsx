@@ -5,12 +5,12 @@ import { ErrorState } from "@groot/ui/empty-state";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { StepUpProvider } from "../../../components/vault/StepUp";
 import type { Account, ProviderTemplate } from "../../../../shared/api/models";
-import { useModelSettings } from "../../../queries/models";
+import { useModelSettings, useTailnetGateway } from "../../../queries/models";
 import { AccountCard } from "./AccountCard";
 import { AddModelsDialog } from "./AddModelsDialog";
 import { DefaultModels } from "./DefaultModels";
 import { EditConnectionDialog } from "./EditConnectionDialog";
-import { SETTINGS_ROWS } from "../../../components/SettingsRows";
+import { SettingsRow, SETTINGS_ROWS } from "../../../components/SettingsRows";
 
 function ModelsSettingsBody() {
   const settings = useModelSettings();
@@ -20,6 +20,12 @@ function ModelsSettingsBody() {
   const roles = data?.roles ?? null;
   const [adding, setAdding] = useState<{ template?: ProviderTemplate } | null>(null);
   const [editing, setEditing] = useState<Account | null>(null);
+
+  const gatewayTemplate =
+    accounts !== null && !accounts.some((a) => a.kind === "tiny-ai-gateway")
+      ? templates.find((t) => t.kind === "tiny-ai-gateway")
+      : undefined;
+  const nearby = useTailnetGateway(gatewayTemplate !== undefined).latest?.gateway;
 
   const connected = useMemo(
     () => (accounts ?? []).some((a) => a.enabled && a.status === "ok"),
@@ -54,6 +60,26 @@ function ModelsSettingsBody() {
                 onEdit={() => setEditing(account)}
               />
             ))}
+          </div>
+        )}
+        {gatewayTemplate && nearby && (
+          <div className={SETTINGS_ROWS}>
+            <SettingsRow
+              label="tiny-ai-gateway is on your tailnet"
+              description={
+                nearby.keyless ? nearby.baseUrl : `${nearby.baseUrl} · it asks for a key`
+              }
+            >
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setAdding({ template: { ...gatewayTemplate, baseUrl: nearby.baseUrl } })
+                }
+              >
+                Connect
+              </Button>
+            </SettingsRow>
           </div>
         )}
         {accounts !== null && !connected && (
