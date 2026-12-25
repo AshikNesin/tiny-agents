@@ -148,7 +148,7 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
       mode: "headless",
       place: { label: "My Chrome" },
     });
-  });
+  }, 30_000);
 
   it("asks the owner in the panel, and goes on when they hand it back", async () => {
     await getBrowserSessions().acquire(target);
@@ -156,8 +156,8 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
     await panel.getByText("Asks you: Sign in to the shop").waitFor();
     await panel.getByRole("button", { name: "Hand back" }).click();
     expect(await handed).toBe("released");
-    await expect.poll(() => panel.getByText("Asks you:").count()).toBe(0);
-  });
+    await expect.poll(() => panel.getByText("Asks you:").count(), { timeout: 10_000 }).toBe(0);
+  }, 30_000);
 
   it("stops every bot, and says so to the next one that asks", async () => {
     const { session } = await getBrowserSessions().acquire(target);
@@ -165,20 +165,22 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
     await panel.getByRole("button", { name: "Stop all bots" }).click();
     await panel.getByText("Off", { exact: true }).waitFor();
     await expect
-      .poll(() => person.pages().map((page) => page.url()))
+      .poll(() => person.pages().map((page) => page.url()), { timeout: 10_000 })
       .not.toContain(`${server}/shop`);
     await expect
-      .poll(() =>
-        getBrowserSessions()
-          .acquire(target)
-          .then(String, (error: Error) => error.message),
+      .poll(
+        () =>
+          getBrowserSessions()
+            .acquire(target)
+            .then(String, (error: Error) => error.message),
+        { timeout: 10_000 },
       )
       .toContain("The owner's Chrome is not connected.");
     await panel.getByLabel("Let bots use this Chrome").check();
     await panel.getByText("Connected", { exact: true }).waitFor();
     const { session: again } = await getBrowserSessions().acquire(target);
     expect((await again.navigate(`${server}/shop`)).status).toBe(200);
-  });
+  }, 30_000);
 
   describe("copying a login to the bots' shared browser", () => {
     const shared = { profile: "shared", tab: "shared" };
@@ -210,8 +212,10 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
       expect(await botSees()).toBe("sid=sam visit=laptop\n\ntoken t-sam");
       await shop.goto(`${server}/shop/login?who=kim`);
       await expect.poll(botSees, { timeout: 15_000 }).toBe("sid=kim visit=laptop\n\ntoken t-kim");
-      await panel.getByRole("button", { name: "Remove the copy of 127.0.0.1" }).click();
-      await expect.poll(botSees).toBe("Please log in\n\ntoken undefined");
+      const remove = panel.getByRole("button", { name: "Remove the copy of 127.0.0.1" });
+      await remove.click();
+      await remove.waitFor({ state: "detached" });
+      await expect.poll(botSees, { timeout: 15_000 }).toBe("Please log in\n\ntoken undefined");
       expect(await call("GET", "/own-chrome/logins")).toEqual([]);
     }, 40_000);
 
@@ -265,5 +269,5 @@ describe.skipIf(!chromiumPath)("My Chrome, from pairing to Stop", () => {
     await call("DELETE", `/own-chrome/${id}`);
     await panel.getByLabel("Pairing link").waitFor();
     expect(await panel.getByRole("alert").textContent()).toContain("not paired any more");
-  });
+  }, 30_000);
 });

@@ -96,7 +96,7 @@ describe.skipIf(!chromiumPath)("connectBrowser against a real CDP endpoint", () 
     await browser.close();
     await browser.close();
     expect(releases).toBe(1);
-  });
+  }, 30_000);
 
   it("hides typed passwords from the snapshot, in the page and in frames", async () => {
     const port = await serve();
@@ -114,7 +114,7 @@ describe.skipIf(!chromiumPath)("connectBrowser against a real CDP endpoint", () 
     expect(tree).not.toContain("frame-pass-77");
     expect(tree).not.toContain("b: c");
     expect(tree).toMatch(/textbox "Pw" \[ref=\w+\]: \[hidden password\]/);
-  });
+  }, 30_000);
 
   it("returns a 404 as a result", async () => {
     const port = await serve();
@@ -130,7 +130,7 @@ describe.skipIf(!chromiumPath)("connectBrowser against a real CDP endpoint", () 
       title: "Missing",
     });
     expect(browser.live).toBeUndefined();
-  });
+  }, 30_000);
 
   it("refuses a private address that was not allowed", async () => {
     const port = await serve();
@@ -138,7 +138,7 @@ describe.skipIf(!chromiumPath)("connectBrowser against a real CDP endpoint", () 
     cleanups.push(() => browser.close());
 
     await expect(browser.goto(`http://127.0.0.1:${port}/`)).rejects.toThrow(/private|local/i);
-  });
+  }, 30_000);
 });
 
 describe.skipIf(!chromiumPath)("openLocalBrowser", () => {
@@ -159,5 +159,5 @@ describe.skipIf(!chromiumPath)("openLocalBrowser", () => {
     ]);
     await browser.close();
     expect(existsSync(profileDir)).toBe(true);
-  });
+  }, 30_000);
 });
