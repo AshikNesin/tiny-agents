@@ -19,15 +19,29 @@ const problems = (workflow: Workflow) =>
   });
 
 describe("the Tests workflow", () => {
-  const steps = (workflow: Workflow) => workflow.jobs.ci!.steps!;
+  const steps = (workflow: Workflow, job = "static") => workflow.jobs[job]!.steps!;
 
   it("runs every gate job once, times every phase and drops no shard", () => {
     expect(problems(real())).toEqual([]);
   });
 
+  it("keeps the browser off Static, and the e2e shards in jobs of their own", () => {
+    const workflow = real();
+    const browser = (job: string) =>
+      workflow.jobs[job]!.steps!.find((step) => step.uses === "./.github/actions/setup")!.with!
+        .browser;
+    expect(browser("static")).toBe("false");
+    for (const job of ["build", "tests", "e2e"]) expect(browser(job), job).toBe("true");
+    const runs = workflow.jobs.e2e!.steps!.map((step) => step.run ?? "");
+    expect(runs.some((run) => run.startsWith("pnpm test:e2e"))).toBe(true);
+    expect(
+      runs.some((run) => run.includes("--project server") || run.startsWith("pnpm test:client")),
+    ).toBe(false);
+  });
+
   it("fails when a gate job's step is gone", () => {
     const workflow = real();
-    workflow.jobs.ci!.steps = steps(workflow).filter(
+    workflow.jobs.static!.steps = steps(workflow).filter(
       (step) => step.run !== "pnpm verify:static --job lint",
     );
     expect(problems(workflow)).toContain(
@@ -37,27 +51,27 @@ describe("the Tests workflow", () => {
 
   it("fails when a part is dropped from the matrix", () => {
     const workflow = real();
-    workflow.jobs.ci!.strategy!.matrix!.part = [1];
+    workflow.jobs.tests!.strategy!.matrix!.part = [1];
     expect(problems(workflow)).toContain(
-      `${FILE} job "ci" splits into 2 shards but its matrix lists part [1]. List [1,2], or a shard's files never run.`,
+      `${FILE} job "tests" splits into 2 shards but its matrix lists part [1]. List [1,2], or a shard's files never run.`,
     );
   });
 
   it("fails when a phase's budget check is gone, or runs under another condition", () => {
     const workflow = real();
-    workflow.jobs.ci!.steps = steps(workflow).filter(
+    workflow.jobs.build!.steps = steps(workflow, "build").filter(
       (step) => step.run !== "node scripts/ci-budget.mjs run build",
     );
     const lint = steps(workflow).find(
       (step) => step.run === "node scripts/ci-budget.mjs run lint",
     )!;
-    delete lint.if;
+    lint.if = "always()";
     const found = problems(workflow);
     expect(found).toContain(
       `${FILE} checks the "build" budget (scripts/ci-budget.mjs) in 0 steps. It needs exactly one, after the phase's work.`,
     );
     expect(found).toContain(
-      `${FILE} job "ci" checks the "lint" budget under a different condition than the step before it, so the check can run without its phase or skip it.`,
+      `${FILE} job "static" checks the "lint" budget under a different condition than the step before it, so the check can run without its phase or skip it.`,
     );
   });
 
@@ -71,7 +85,7 @@ describe("the Tests workflow", () => {
 
   it("fails when a job is left out of the check a merge waits for", () => {
     const workflow = real();
-    workflow.jobs["all-checks"]!.needs = ["ci"];
+    workflow.jobs["all-checks"]!.needs = ["static", "build", "tests", "e2e"];
     expect(problems(workflow)).toEqual([
       `${FILE} job "mobile" is not in the \`needs\` of "all-checks", so a pull request could merge while it fails. Add it there.`,
     ]);
@@ -89,9 +103,9 @@ describe("the Tests workflow", () => {
 
   it("fails a post-build check moved before the build", () => {
     const workflow = real();
-    const closure = steps(workflow).findIndex((step) => step.run === "pnpm check:closure");
-    const [step] = steps(workflow).splice(closure, 1);
-    steps(workflow).splice(3, 0, step!);
+    const closure = steps(workflow, "build").findIndex((step) => step.run === "pnpm check:closure");
+    const [step] = steps(workflow, "build").splice(closure, 1);
+    steps(workflow, "build").splice(3, 0, step!);
     expect(
       problems(workflow).some((p) =>
         p.includes('step "Runtime dependency closure" runs `pnpm check:closure` outside'),

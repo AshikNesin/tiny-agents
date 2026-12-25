@@ -21,20 +21,20 @@ concurrency:
   group: tests-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Two jobs, CI (1/2) and CI (2/2), one per runner VM: the runner pool runs two
-# at a time, and every extra job pays its own setup. Each part runs half of the
-# static work and shard i/2 of every test suite, phase after phase, each phase
-# timed against its budget (scripts/ci-budget.mjs). The gates come from
+# Four kinds of job, each on its own runner, so no phase waits on one it does
+# not need (docs/adr/0154): Static (lint, typecheck and the gates), Build (the
+# secret scan, the migrations, the build, its boot and the layout scan), and
+# Tests and E2E, shard i/2 of each suite with files split by recorded duration
+# (tests/sequencer.ts). The tiny-ci pool ran up to eight jobs at once over the
+# three days to 26 Dec 2026, so the jobs run side by side. Each pays its own
+# setup; only Build, Tests and E2E need the browser. Each phase is timed
+# against its budget (scripts/ci-budget.mjs). The gates come from
 # scripts/gates.mjs; `pnpm check:coverage` holds this file to that list.
 jobs:
-  ci:
-    name: CI (${{ matrix.part }}/2)
+  static:
+    name: Static
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: tiny-ci
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2]
     steps:
       - run: echo "CI_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       # Full history without file contents: the gates diff against
@@ -44,75 +44,75 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-      # Part 2 installs again for the pruned boot, so it keeps the pnpm store
-      # warm; part 1 restores node_modules. Both put ripgrep (design tokens)
-      # and gitleaks on PATH.
+      # ripgrep for the design tokens check. No browser: nothing here opens one.
       - uses: ./.github/actions/setup
         with:
-          deps: ${{ matrix.part == 2 && 'store' || 'node_modules' }}
+          deps: node_modules
           tools: "true"
-          browser: "true"
+          browser: "false"
           github-token: ${{ github.token }}
       # tsc's incremental state from the latest run, keyed by content so a
       # fresh checkout reuses it. A miss means a cold check, on its cold budget.
       - id: tsc-cache
-        if: matrix.part == 1
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: node_modules/.cache/tsc
           key: tsc-${{ runner.os }}-${{ github.sha }}
           restore-keys: tsc-${{ runner.os }}-
-      - if: matrix.part == 1 && steps.tsc-cache.outputs.cache-matched-key == ''
+      - if: steps.tsc-cache.outputs.cache-matched-key == ''
         run: echo "CI_CACHE_COLD=1" >> "$GITHUB_ENV"
       - run: node scripts/ci-budget.mjs setup
 
-      # Part 1: lint, typecheck and the other gates.
-      - if: matrix.part == 1
-        run: pnpm verify:static --job lint
-      - if: matrix.part == 1
-        run: node scripts/ci-budget.mjs run lint
+      - run: pnpm verify:static --job lint
+      - run: node scripts/ci-budget.mjs run lint
       # Node sizes its heap from the machine's memory (about 2 GB on 8 GB),
       # and the server project alone takes about 2 GB.
-      - if: matrix.part == 1
-        run: pnpm verify:static --job typecheck
+      - run: pnpm verify:static --job typecheck
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-      - if: matrix.part == 1
-        run: node scripts/ci-budget.mjs run typecheck
-      - if: matrix.part == 1
-        run: pnpm verify:static --job gates
-      - if: matrix.part == 1
-        run: node scripts/ci-budget.mjs run gates
+      - run: node scripts/ci-budget.mjs run typecheck
+      - run: pnpm verify:static --job gates
+      - run: node scripts/ci-budget.mjs run gates
 
-      # Part 2: the secret scan, the migration gates, the build and its boot,
-      # then the layout scan.
+  build:
+    name: Build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: tiny-ci
+    steps:
+      - run: echo "CI_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      # gitleaks for the secret scan, Chromium for the layout scan.
+      - uses: ./.github/actions/setup
+        with:
+          deps: store
+          tools: "true"
+          browser: "true"
+          github-token: ${{ github.token }}
+      - run: node scripts/ci-budget.mjs setup
+
       - name: Secret scan (gitleaks)
-        if: matrix.part == 2
         # The pre-commit hook scans staged changes with the same pinned gitleaks.
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
         run: bash scripts/secret-scan.sh gitleaks "$BASE"
-      - if: matrix.part == 2
-        run: node scripts/ci-budget.mjs run secrets
-      - if: matrix.part == 2
-        run: pnpm verify:static --job migrations
-      - if: matrix.part == 2
-        run: node scripts/ci-budget.mjs run migrations
+      - run: node scripts/ci-budget.mjs run secrets
+      - run: pnpm verify:static --job migrations
+      - run: node scripts/ci-budget.mjs run migrations
       - name: Build (client + Node server)
-        if: matrix.part == 2
         run: pnpm build
       - name: Runtime dependency closure
-        if: matrix.part == 2
         run: pnpm check:closure
       - name: Pruned production boot
-        if: matrix.part == 2
         run: |
           set -euo pipefail
           rm -rf ../pruned-boot && mkdir -p ../pruned-boot
           { git ls-files -z; printf 'dist\0'; } | tar cf - --null -T - | tar xf - -C ../pruned-boot
           (
             cd ../pruned-boot
-            # --offline: from the store the setup restored, never the network.
+            # --offline: from the store the setup filled, never the network.
             pnpm install --frozen-lockfile --prod --ignore-scripts --offline --filter tiny-agents
             pnpm rebuild
             scripts/prune-runtime.sh
@@ -120,18 +120,36 @@ jobs:
           # Exercises browser_run through a real chat turn: the bundle must load
           # quickjs-wasi's wasm at runtime, like the Docker image does.
           SMOKE_BROWSER_RUN=1 node scripts/prod-smoke.mjs ../pruned-boot
-      - if: matrix.part == 2
-        run: node scripts/ci-budget.mjs run build
+      - run: node scripts/ci-budget.mjs run build
       # Every page and settings section at 390px over long unbroken names, in
       # headless Chromium against a faux-model instance (scripts/layout-scan.mjs).
-      - if: matrix.part == 2
-        run: pnpm verify:static --job layout
-      - if: matrix.part == 2
-        run: node scripts/ci-budget.mjs run layout
+      - run: pnpm verify:static --job layout
+      - run: node scripts/ci-budget.mjs run layout
 
-      # Both parts: shard i/2 of each suite, files split by recorded duration
-      # (tests/sequencer.ts). Pull requests run the tests their diff reaches;
-      # every other event runs all of them (scripts/test-selection.mjs).
+  # Shard i/2 of each test suite. Pull requests run the tests their diff
+  # reaches; every other event runs all of them (scripts/test-selection.mjs).
+  # Chromium for the real-Chrome server tests in every shard.
+  tests:
+    name: Tests (${{ matrix.part }}/2)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: tiny-ci
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - run: echo "CI_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+        with:
+          deps: node_modules
+          browser: "true"
+          github-token: ${{ github.token }}
+      - run: node scripts/ci-budget.mjs setup
+
       - id: select
         run: echo "args=$(node scripts/test-selection.mjs)" >> "$GITHUB_OUTPUT"
       - run: pnpm test --project server --project server:isolated --shard=${{ matrix.part }}/2 ${{ steps.select.outputs.args }}
@@ -144,10 +162,34 @@ jobs:
         run: echo "args=$(node scripts/test-selection.mjs repo-typecheck)" >> "$GITHUB_OUTPUT"
       - run: pnpm test:repo-typecheck --shard=${{ matrix.part }}/2 ${{ steps.select-repo-typecheck.outputs.args }}
       - run: node scripts/ci-budget.mjs run repo-typecheck
-      # Shard i/2 of the Playwright e2e suite (tests/e2e), against its own
-      # faux-model dev server on :3000 (playwright.config.ts). A shard takes
-      # about 3 minutes; the limit ends a hang while its log is still kept,
-      # before the runner VM's own cap kills the job and loses the log.
+
+  # Shard i/2 of the Playwright e2e suite (tests/e2e), against its own
+  # faux-model dev server on :3000 (playwright.config.ts), beside the Tests
+  # shards rather than after them: a browser waits on the server, not on the
+  # CPUs. A shard takes about 3 minutes; the limit ends a hang while its log
+  # is still kept, before the runner VM's own cap kills the job and loses the
+  # log.
+  e2e:
+    name: E2E (${{ matrix.part }}/2)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: tiny-ci
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - run: echo "CI_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+        with:
+          deps: node_modules
+          browser: "true"
+          github-token: ${{ github.token }}
+      - run: node scripts/ci-budget.mjs setup
+
       - run: pnpm test:e2e --shard=${{ matrix.part }}/2 --reporter=line
         timeout-minutes: 8
       - run: node scripts/ci-budget.mjs run e2e
@@ -163,7 +205,7 @@ jobs:
   all-checks:
     name: All checks
     if: always()
-    needs: [ci, mobile]
+    needs: [static, build, tests, e2e, mobile]
     runs-on: tiny-ci
     timeout-minutes: 5
     steps:
