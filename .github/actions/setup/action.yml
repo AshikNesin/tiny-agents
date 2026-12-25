@@ -7,7 +7,7 @@ description: >
   CDN, not from actions/cache (docs/adr/0153): tiny-ci's arm64 machines pull
   the Actions cache at 1 to 3 MB/s, where a restore of the two took 4 to 9
   minutes, and the same 958 packages and Chrome for Testing install from
-  their registries in about 95 seconds.
+  their registries in 95 to 135 seconds.
 
 inputs:
   deps:

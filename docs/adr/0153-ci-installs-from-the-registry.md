@@ -27,10 +27,10 @@ on x64; a push to `main`, with every test, 16 to 18.
 The same two things install from their registries in far less time. On an
 arm64 runner with a cold cache (runs 51304319413 and 51453063431, the two
 pull requests that changed the lockfile), `pnpm install --frozen-lockfile`
-took 25 to 45 s for 958 packages, and `playwright install chromium` 42 to 60 s
-for Chrome for Testing and its headless shell from cdn.playwright.dev: about
-95 s, where the warm restore of the same bytes took 230 to 520 s. The arm64
-machines reach the npm registry and the Playwright CDN at about 5 MB/s; only
+took 25 to 52 s for 958 packages, and `playwright install chromium` 42 to 81 s
+for Chrome for Testing and its headless shell from cdn.playwright.dev: 95 to
+135 s, where the warm restore of the same bytes took 230 to 520 s. The arm64
+machines reach the npm registry and the Playwright CDN at 2.5 to 5 MB/s; only
 the path to the cache backend is slow. A cold run also pays nothing in the
 Post step, where a save of both caches took up to 305 s more.
 
@@ -42,20 +42,23 @@ no dependency or browser cache and saves none. `actions/setup-node` keeps its
 package-manager cache off. The one cache left is the CI tools (ripgrep and
 gitleaks, 9 MB), which still pays for its lookup on every machine.
 
-The setup budget is 100 s (`SETUP_BUDGET` in `scripts/ci-budget.mjs`), 150 s
+The setup budget is 150 s (`SETUP_BUDGET` in `scripts/ci-budget.mjs`), 225 s
 on a self-hosted runner. The cold allowance covers a CI tools miss alone.
 
 ## Consequences
 
 - A job's setup no longer depends on which machine the pool hands out, or on
-  whether the last push changed the lockfile. It is about 95 to 160 s
-  everywhere, against 53 to 564 s before.
-- Every job installs, where a cache hit used to link in 5 s. On x64 that costs
-  a job about 40 s more in setup and saves it the 44 to 133 s Post step; on
-  arm64 it saves 150 to 430 s in setup and up to 305 s after.
+  whether the last push changed the lockfile. On arm64 it is 150 to 210 s
+  (186 s and 205 s on the first run of #1018, with a 39 s checkout and a cold
+  Node tool cache), against 293 to 564 s before. On x64, not yet measured: its
+  restore was fast, so the install costs about what the restore did, and the
+  Post step goes.
+- Every job installs, where a cache hit used to link in 5 s. On arm64 the
+  first run of #1018 saved 360 s per job in setup and the Post step (564 s and
+  305 s at the worst before, 205 s and 0 s after).
 - A job pays the install before any phase runs, so splitting the workflow into
-  more, smaller jobs (each with its own setup) costs about two runner minutes
-  per job, against seven to fourteen on arm64 before.
+  more, smaller jobs (each with its own setup) costs about three runner
+  minutes per job on arm64, against seven to fourteen before.
 - The npm registry and cdn.playwright.dev become dependencies of every run, as
   the cache backend was. pnpm retries a failed fetch; `playwright install`
   fails the job, as a cache miss did.
