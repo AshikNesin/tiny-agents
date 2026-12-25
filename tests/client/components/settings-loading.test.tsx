@@ -8,7 +8,7 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { AssistantsSettings } from "../../../apps/web/src/core-plugins/assistants/web/AssistantsSettings";
 import { BrowserSettings } from "@/pages/settings/BrowserSettings";
 import { FeatureSettings } from "@/pages/settings/FeatureSettings";

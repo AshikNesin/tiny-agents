@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { ConnectionsList } from "../../../apps/web/src/core-plugins/connections/web/ConnectionsList";
 import { StepUpProvider } from "@/components/vault/StepUp";
 import { vaultApi } from "@/lib/vault-api";

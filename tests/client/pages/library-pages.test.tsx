@@ -7,9 +7,9 @@
  */
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, RouterProvider, createMemoryRouter } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { SkillsPage } from "../../../apps/web/src/core-plugins/skills/web/Skills";
 import { SkillDetail } from "../../../apps/web/src/core-plugins/skills/web/SkillDetail";
 import { ConnectionDetail } from "../../../apps/web/src/core-plugins/connections/web/ConnectionDetail";
@@ -26,8 +26,6 @@ import type { VaultItem, VaultOverview } from "../../../apps/web/src/shared/api/
 import { FIXED_NOW } from "../../test-clock";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 let api: ReturnType<typeof fakeApi>;
 

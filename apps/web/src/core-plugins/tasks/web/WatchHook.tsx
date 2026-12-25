@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Webhook } from "lucide-react";
-import { Button, Input } from "@groot/ui";
+import { Button } from "@groot/ui/button";
+import { Input } from "@groot/ui/input";
 import {
   Dialog,
   DialogBody,

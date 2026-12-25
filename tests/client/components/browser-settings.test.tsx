@@ -10,7 +10,7 @@ import { render as renderBare, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import type {

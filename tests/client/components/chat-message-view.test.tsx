@@ -16,10 +16,6 @@ import { OwnerActionsProvider } from "@/lib/owner-actions";
 import { ToolImageContext } from "@/lib/tool-images";
 import { AppQueryProvider } from "../query-provider";
 
-vi.mock("streamdown", () => ({
-  Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-}));
-
 function msg(overrides: Partial<ChatMessage>): ChatMessage {
   return {
     id: "m1",

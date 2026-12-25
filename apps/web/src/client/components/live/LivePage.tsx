@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { MonitorOff } from "lucide-react";
-import { Button, EmptyState, ErrorState } from "@groot/ui";
+import { Button } from "@groot/ui/button";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import type { ResizeBody } from "../../../shared/api/live";
 import { errorMessage } from "../../lib/errors";
 import { connectionOf, useLiveView } from "../../lib/live-view";

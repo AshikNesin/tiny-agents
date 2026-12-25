@@ -9,7 +9,7 @@ import { render as renderBare, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { AssistantsSettings } from "../../../apps/web/src/core-plugins/assistants/web/AssistantsSettings";
 import type { Assistant } from "../../../apps/web/src/core-plugins/assistants/contract";

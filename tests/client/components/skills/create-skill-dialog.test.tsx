@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { CreateSkillDialog } from "../../../../apps/web/src/core-plugins/skills/web/CreateSkillDialog";
 import { ImportSkillDialog } from "../../../../apps/web/src/core-plugins/skills/web/ImportSkillDialog";
 import type { Skill } from "../../../../apps/web/src/core-plugins/skills/contract";

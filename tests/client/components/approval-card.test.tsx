@@ -16,10 +16,6 @@ import { OwnerActionsProvider, type OwnerActions } from "@/lib/owner-actions";
 import { NO_TOOL_LABELS, toolAskLabel } from "@/lib/tool-call-text";
 import { Toaster } from "@groot/ui/sonner";
 
-vi.mock("streamdown", () => ({
-  Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-}));
-
 const decideApproval = vi.fn();
 const actions: OwnerActions = {
   decideApproval: (...args) => decideApproval(...args),

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Button } from "@groot/ui";
+import { Button } from "@groot/ui/button";
 import { settingsSectionsFor, type SettingsSectionId } from "../pages/settings/sections";
 
 export function SettingsSectionLink({ section }: { section: SettingsSectionId }) {

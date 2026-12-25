@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, beforeEach, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { MemoryPage } from "../../../apps/web/src/core-plugins/memory/web/Memory";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
 import type {

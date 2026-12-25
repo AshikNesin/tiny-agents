@@ -21,10 +21,6 @@ import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
-vi.mock("streamdown", () => ({
-  Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-}));
-
 const expiresAt = Date.parse(FIXED_NOW) + 10 * 60_000;
 const REQUEST: CredentialRequestView = {
   taskId: 7,

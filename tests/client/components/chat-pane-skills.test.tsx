@@ -4,7 +4,7 @@
 import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { BrowserRouter } from "react-router-dom";
 import { ChatPane } from "@/components/ChatPane";
 import type { ToolChoice } from "../../../apps/web/src/shared/api/bots";
@@ -14,8 +14,6 @@ import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
 import { signedInAs } from "../fakes/viewer";
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 const skill = (id: string, name: string, description: string): Skill => ({
   id,

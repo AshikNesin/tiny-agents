@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render as renderPlain, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
@@ -7,8 +7,6 @@ import { AllowedToolsSection } from "@/components/bot-dialog/AllowedToolsSection
 import type { Bot } from "../../../../apps/web/src/shared/api/bots";
 import { AppQueryProvider } from "../../query-provider";
 import { ApiFailure, fakeApi } from "../../fakes/api";
-
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }));
 
 const render = (ui: React.ReactElement) =>
   renderPlain(ui, {
@@ -69,12 +67,17 @@ const capabilities = [
 ];
 
 let api: ReturnType<typeof fakeApi>;
+let toastError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
-  vi.mocked(toast.error).mockClear();
+  toastError = vi.spyOn(toast, "error");
   api = fakeApi();
   api.get("/capabilities", () => ({ capabilities }));
   api.get("/tool-permissions", () => ({ web_search: "allow" }));
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const options = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -112,7 +115,7 @@ describe("AllowedToolsSection picker", () => {
     expect(
       screen.getByText("Vault fills still need Use in schedules on the vault item."),
     ).toBeInTheDocument();
-    expect(toast.error).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it("takes the chip back and shows the error when the save fails", async () => {
@@ -125,7 +128,7 @@ describe("AllowedToolsSection picker", () => {
     await options(user);
     await user.click(await screen.findByRole("option", { name: "Used the browser" }));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Database is locked"));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Database is locked"));
     const own = screen.getByRole("list", { name: "Ada runs without asking" });
     expect(within(own).queryByText("Used the browser")).toBeNull();
     expect(within(own).getByText("Ran a command")).toBeInTheDocument();

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppWindow, Keyboard } from "lucide-react";
-import { Button, LoadingSpinner } from "@groot/ui";
+import { Button } from "@groot/ui/button";
+import { LoadingSpinner } from "@groot/ui/loading-spinner";
 import {
   DropdownMenu,
   DropdownMenuContent,

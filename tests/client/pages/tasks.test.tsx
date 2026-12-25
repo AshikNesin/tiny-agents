@@ -1,9 +1,9 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { Tasks } from "../../../apps/web/src/core-plugins/tasks/web/Tasks";
 import { useBotsStore } from "@/store/bots";
 import { useUiStore } from "@/store/ui";
@@ -20,8 +20,6 @@ import { ApiFailure, fakeApi } from "../fakes/api";
 import { handoff } from "../fakes/handoff";
 import { AppQueryProvider } from "../query-provider";
 import { botStream } from "../fakes/sse";
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 let api: ReturnType<typeof fakeApi>;
 

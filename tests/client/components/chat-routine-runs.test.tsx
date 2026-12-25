@@ -8,7 +8,7 @@
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { BrowserRouter } from "react-router-dom";
 import { ChatPane } from "@/components/ChatPane";
 import { useBotsStore } from "@/store/bots";
@@ -19,8 +19,6 @@ import type { RoutineRunCard } from "@/lib/chat-types";
 import { botStream } from "../fakes/sse";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 const model: CatalogModel = {
   id: "test-model",

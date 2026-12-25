@@ -1,5 +1,5 @@
 import { ClipboardPaste, Maximize2, Minimize2, RotateCcw, Undo2 } from "lucide-react";
-import { Button } from "@groot/ui";
+import { Button } from "@groot/ui/button";
 import type { Driver, LiveViewKind } from "../../lib/live-view";
 import { AppsMenu, KeysMenu } from "./LivePageMenus";
 import type { LivePageSurface, PageItem } from "./surface";

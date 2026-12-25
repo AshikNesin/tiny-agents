@@ -37,10 +37,6 @@ import { AppQueryProvider } from "../query-provider";
 
 const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: AppQueryProvider });
 
-vi.mock("streamdown", () => ({
-  Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-}));
-
 afterEach(() => cleanup());
 
 const msg = (n: number, extra: Partial<ChatMessage> = {}): ChatMessage => ({

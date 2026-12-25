@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * `ChatMessageView`: a tool row opens to its highlighted input and output, a failed one opens to a destructive output, and copy puts the message text on the clipboard. Markdown is a stand-in.
+ * `ChatMessageView`: a tool row opens to its highlighted input and output, a failed one opens to a destructive output, and copy puts the message text on the clipboard.
  */
 import React from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
@@ -14,12 +14,6 @@ import type { ChatMessage, ChatToolCall } from "@/lib/chat-types";
 import { OwnerActionsProvider, type OwnerActions } from "@/lib/owner-actions";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
-
-vi.mock("streamdown", () => ({
-  Streamdown: ({ children }: { children?: React.ReactNode }) => (
-    <div data-stand-in="streamdown">{children}</div>
-  ),
-}));
 
 const actions: OwnerActions = {
   decideApproval: vi.fn(),

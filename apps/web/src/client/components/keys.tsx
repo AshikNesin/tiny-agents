@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { formatShortcut, useHotkey, useIsMac } from "@groot/ui/hotkeys";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@groot/ui/dialog";
-import { monoClass } from "@groot/ui";
+import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
 import { useApprovalKeys } from "../lib/approval-keys";
 

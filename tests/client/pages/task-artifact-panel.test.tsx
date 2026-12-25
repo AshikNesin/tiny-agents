@@ -1,9 +1,9 @@
 import React from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { TaskPage } from "../../../apps/web/src/core-plugins/tasks/web/TaskPage";
 import { useArtifactPanel } from "../../../apps/web/src/core-plugins/artifacts/web/store";
 import { useBotsStore } from "@/store/bots";
@@ -20,8 +20,6 @@ import {
 import { fakeApi } from "../fakes/api";
 import { openingWith } from "../fakes/sse";
 import { AppQueryProvider } from "../query-provider";
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 const at = "2026-10-01T00:00:00.000Z";
 

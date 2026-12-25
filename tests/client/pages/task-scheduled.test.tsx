@@ -7,7 +7,7 @@ import {
   TaskScheduled,
   useScheduled,
 } from "../../../apps/web/src/core-plugins/tasks/web/TaskScheduled";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
 import type {

@@ -14,14 +14,14 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { BrowserRouter } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { ChatPane } from "@/components/ChatPane";
 import { useBotsStore } from "@/store/bots";
 import { chatSessions } from "@/store/chats";
 import type { Bot, SendMessageBody } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import type { ChatMessage } from "@/lib/chat-types";
-import { botStream } from "../fakes/sse";
+import { botStream, flushSse } from "../fakes/sse";
 import { ApiFailure } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
@@ -32,8 +32,6 @@ import { ShellProvider } from "@groot/shell/lib/shell-config";
 import { NavButton } from "@/components/shell/NavButton";
 
 let api: ReturnType<typeof chatBackend>;
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 const model: CatalogModel = {
   id: "test-model",
@@ -216,6 +214,7 @@ describe("ChatPane transcript", () => {
       done("a1", "assistant", "first unread reply", 2_000),
       done("a2", "assistant", "second unread reply", 3_000),
     ]);
+    await flushSse();
     const divider = screen.getByTestId("unread-divider");
     expect(divider).toHaveTextContent("New messages");
     expect(divider.nextElementSibling).toHaveAttribute("data-message-id", "a1");
@@ -248,6 +247,7 @@ describe("ChatPane transcript", () => {
     seedStore();
     await renderPane();
     snapshot([done("u1", "user", "hi", 1_000)], true);
+    await flushSse();
     expect(screen.getByTestId("typing-indicator")).toBeInTheDocument();
     botStream("host").send({
       type: "upsert",
@@ -259,6 +259,7 @@ describe("ChatPane transcript", () => {
         createdAt: 2_000,
       },
     });
+    await flushSse();
     expect(screen.queryByTestId("typing-indicator")).toBeNull();
   });
 
@@ -271,6 +272,7 @@ describe("ChatPane transcript", () => {
     );
     const composer = await renderPane();
     snapshot([done("u1", "user", "hi", 1_000)], true);
+    await flushSse();
     await user.type(composer, "also this{Enter}");
     expect(
       await screen.findByText("also this", {
@@ -285,6 +287,7 @@ describe("ChatPane transcript", () => {
       type: "queued",
       items: [{ requestId, mode: "steer", text: "also this" }],
     });
+    await flushSse();
     const row = screen.getByTestId("queued-bubble");
     expect(row).toHaveAttribute("data-mode", "steer");
     expect(row).toHaveTextContent("Steeringalso this");
@@ -301,6 +304,7 @@ describe("ChatPane composer — one action button", () => {
     seedStore();
     const composer = await renderPane();
     snapshot([done("u1", "user", "hi", 1_000)], busy);
+    await flushSse();
     return composer;
   }
 

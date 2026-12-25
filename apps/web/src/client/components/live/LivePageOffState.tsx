@@ -1,4 +1,5 @@
-import { Button, EmptyState, ErrorState } from "@groot/ui";
+import { Button } from "@groot/ui/button";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import type { PageItem, PageOffCopy } from "./surface";
 import { cn } from "@groot/ui/lib/utils";
 

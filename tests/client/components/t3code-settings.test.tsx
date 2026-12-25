@@ -10,7 +10,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import type { OptionView } from "../../../apps/web/src/shared/api/options";
 import type { T3CodeStatus } from "../../../apps/web/src/core-plugins/t3code/contract";
