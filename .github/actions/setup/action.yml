@@ -1,16 +1,19 @@
 name: Set up the repository
 description: >
-  Node, pnpm and the dependencies, warm from GitHub's own Actions cache, and
-  optionally the pinned ripgrep and gitleaks binaries. Runners are ephemeral
-  (a fresh VM per job), so everything warm comes from actions/cache.
+  Node, pnpm and the dependencies, installed from the registry on every
+  runner, and optionally the pinned ripgrep and gitleaks binaries and
+  Playwright's Chromium. Runners are ephemeral (a fresh VM per job). The
+  dependencies and the browser come from the npm registry and the Playwright
+  CDN, not from actions/cache (docs/adr/0153): tiny-ci's arm64 machines pull
+  the Actions cache at 1 to 3 MB/s, where a restore of the two took 4 to 9
+  minutes, and the same 958 packages and Chrome for Testing install from
+  their registries in about 95 seconds.
 
 inputs:
   deps:
     description: >
-      node_modules: restore node_modules keyed by the lockfile and skip the
-      install on a hit (fastest). store: restore the pnpm store and install
-      from it, for a job that installs again (the pruned production boot).
-      none: Node only, no pnpm or dependencies (the secret scan).
+      Any value but none installs the dependencies with pnpm (the lockfile is
+      frozen). none: Node only, no pnpm or dependencies (the secret scan).
     default: node_modules
   tools:
     description: Set to "true" to put ripgrep and gitleaks on PATH.
@@ -39,32 +42,21 @@ runs:
       uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
       with:
         node-version: "24"
-        cache: ${{ inputs.deps == 'store' && 'pnpm' || '' }}
-        # v5 caches the store on its own when package.json names a package
-        # manager. Only the store mode wants that: elsewhere it downloads a
-        # store nothing uses, and with no pnpm installed (deps: none) it fails.
-        package-manager-cache: ${{ inputs.deps == 'store' }}
+        # v5 caches the pnpm store on its own when package.json names a
+        # package manager, through the same slow path as actions/cache.
+        package-manager-cache: false
 
-    # node_modules holds compiled native addons (better-sqlite3), so the key
-    # names the OS, the CPU and the Node major along with the lockfile.
-    - name: Restore node_modules
-      if: inputs.deps == 'node_modules'
-      id: node-modules
-      uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
-      with:
-        path: |
-          node_modules
-          apps/*/node_modules
-          packages/*/node_modules
-        key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc', 'patches/**') }}
-
+    # From the registry, every run (docs/adr/0153). The install fills the pnpm
+    # store as well as node_modules, so a job that installs again offline
+    # (the pruned production boot) finds every package in it.
     - name: Install dependencies
-      if: inputs.deps == 'store' || (inputs.deps == 'node_modules' && steps.node-modules.outputs.cache-hit != 'true')
+      if: inputs.deps != 'none'
       shell: bash
       run: pnpm install --frozen-lockfile
 
     # One cache entry holds both binaries; a miss downloads both and checks
-    # each against its pinned sha256 before anything runs.
+    # each against its pinned sha256 before anything runs. At 9 MB it is the
+    # one cache that pays for itself on every runner.
     - name: Restore CI tools
       if: inputs.tools == 'true'
       id: tools
@@ -117,35 +109,24 @@ runs:
         echo "${!gl_sha_var}  $gl_asset" | sha256sum -c -
         tar -xzf "$gl_asset" -C ~/.ci-tools/bin gitleaks
 
-    # Playwright's pinned Chromium, keyed by the lockfile that pins Playwright.
-    # Tests launch chromium.executablePath(), which only the full build
-    # provides; with the headless shell alone they fell back to the runner's
-    # Google Chrome, which Playwright does not pin, whose cold first launch
-    # took about 28 s, so real-Chromium tests timed out at random. Every shard
-    # runs those tests, so every shard installs it.
+    # Playwright's pinned Chromium, from cdn.playwright.dev on every run: the
+    # full build and its headless shell download in 45 to 60 s on an arm64
+    # tiny-ci runner. Tests launch chromium.executablePath(), which only the
+    # full build provides; with the headless shell alone they fell back to the
+    # runner's Google Chrome, which Playwright does not pin, whose cold first
+    # launch took about 28 s, so real-Chromium tests timed out at random. Every
+    # shard runs those tests, so every shard installs it.
     # The runner image carries the libraries Chrome links against, so only the
     # browser build downloads.
-    - name: Restore Playwright Chromium
-      if: inputs.browser == 'true'
-      id: browser
-      uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
-      with:
-        path: ~/.cache/ms-playwright
-        key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}-${{ hashFiles('pnpm-lock.yaml') }}
-
     - name: Install Playwright Chromium
-      if: inputs.browser == 'true' && steps.browser.outputs.cache-hit != 'true'
+      if: inputs.browser == 'true'
       shell: bash
       run: pnpm exec playwright install chromium
 
-    # A missed cache means a cold install or download: the setup budget
+    # A missed CI tools cache means a download: the setup budget
     # (scripts/ci-budget.mjs) uses its cold allowance only then.
     - name: Note a cold cache
-      if: >-
-        (inputs.deps == 'node_modules' && steps.node-modules.outputs.cache-hit != 'true') ||
-        (inputs.deps == 'store' && steps.node.outputs.cache-hit != 'true') ||
-        (inputs.tools == 'true' && steps.tools.outputs.cache-hit != 'true') ||
-        (inputs.browser == 'true' && steps.browser.outputs.cache-hit != 'true')
+      if: inputs.tools == 'true' && steps.tools.outputs.cache-hit != 'true'
       shell: bash
       run: echo "CI_SETUP_COLD=1" >> "$GITHUB_ENV"
 
