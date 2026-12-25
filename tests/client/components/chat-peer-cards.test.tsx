@@ -7,13 +7,9 @@
 import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { ChatMessageView, PeerIncomingCard } from "@/components/ChatMessageView";
 import type { ChatMessage } from "@/lib/chat-types";
-
-vi.mock("streamdown", () => ({
-  Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-}));
 
 function userMsg(text: string, overrides: Partial<ChatMessage> = {}): ChatMessage {
   return { id: "m1", role: "user", text, status: "done", createdAt: 0, ...overrides };

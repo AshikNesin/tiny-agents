@@ -6,7 +6,7 @@
 import React from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { GrootUIProvider } from "@groot/ui/provider";
@@ -18,8 +18,6 @@ import type { Task } from "../../../../apps/web/src/core-plugins/tasks/contract"
 import { fakeApi } from "../../fakes/api";
 import { signedInAs } from "../../fakes/viewer";
 import { AppQueryProvider } from "../../query-provider";
-
-vi.mock("@/lib/sse", async () => (await import("../../fakes/sse")).sseModule);
 
 const LISBON: Task = {
   id: "t-lisbon",

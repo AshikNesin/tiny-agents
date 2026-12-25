@@ -7,7 +7,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { GrootUIProvider } from "@groot/ui/provider";
@@ -21,8 +21,6 @@ import { fakeApi } from "../../fakes/api";
 import { signedInAs } from "../../fakes/viewer";
 import { AppQueryProvider } from "../../query-provider";
 import type { OptionsData } from "../../../../apps/web/src/shared/api/options";
-
-vi.mock("@/lib/sse", async () => (await import("../../fakes/sse")).sseModule);
 
 let api: ReturnType<typeof fakeApi>;
 

@@ -10,7 +10,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { ComputerPage } from "../../../apps/web/src/core-plugins/computer/web/Computer";
 import type {
   Desktop,

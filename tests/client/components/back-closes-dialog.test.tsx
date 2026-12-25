@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { Link, RouterProvider, createBrowserRouter } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { Dialog, DialogContent, DialogTitle } from "@groot/ui/dialog";
 
 function Home() {
@@ -26,12 +26,15 @@ function Home() {
   );
 }
 
+const mounted: ReturnType<typeof createBrowserRouter>[] = [];
+
 function mount() {
   const router = createBrowserRouter([
     { path: "/before", element: <p>Before page</p> },
     { path: "/home", element: <Home /> },
     { path: "/elsewhere", element: <p>Elsewhere page</p> },
   ]);
+  mounted.push(router);
   render(
     <GrootUIProvider>
       <RouterProvider router={router} />
@@ -46,6 +49,11 @@ describe("browser Back with a dialog open", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/before");
     window.history.pushState(null, "", "/home");
+  });
+
+  afterEach(() => {
+    for (const router of mounted.splice(0)) router.dispose();
+    window.history.replaceState(null, "", "/");
   });
 
   it("closes the dialog and stays on the page", async () => {

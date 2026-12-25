@@ -9,7 +9,7 @@
 import React from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { BrowserRouter } from "react-router-dom";
 import { ChatPane } from "@/components/ChatPane";
 import { useBotsStore } from "@/store/bots";
@@ -20,8 +20,6 @@ import type { Bot, SendMessageBody } from "../../../apps/web/src/shared/api/bots
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 let api: ReturnType<typeof chatBackend>;
 const sends = () => api.sent<SendMessageBody>("POST", "/bots/host/messages");

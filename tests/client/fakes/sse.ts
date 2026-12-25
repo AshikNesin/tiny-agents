@@ -8,6 +8,7 @@ import {
   type StreamEvent,
 } from "../../../apps/web/src/shared/api/endpoint";
 import type { BotStreamEvent } from "../../../apps/web/src/client/lib/chat-types";
+import { sseTransport } from "./api";
 
 interface OpenStream {
   onEvent(event: unknown): void;
@@ -69,19 +70,27 @@ export function streamAt<S extends AnyStream>(
   };
   return {
     get isOpen() {
-      return open.has(path);
+      return open.has(path) || sseTransport.isOpen(path);
     },
     send(...events) {
-      act(() => {
-        const stream = current();
-        for (const event of events) stream.onEvent(event);
-      });
+      if (open.has(path)) {
+        act(() => {
+          const stream = current();
+          for (const event of events) stream.onEvent(event);
+        });
+        return;
+      }
+      sseTransport.send(path, events);
     },
     drop() {
       act(() => open.get(path)?.onDrop?.());
     },
     refuse(status) {
-      act(() => current().onRefused?.(status));
+      if (open.has(path)) {
+        act(() => current().onRefused?.(status));
+        return;
+      }
+      sseTransport.refuse(path, status);
     },
   };
 }
@@ -91,7 +100,9 @@ export function openingWith<S extends AnyStream>(
   params: Params,
   ...events: StreamEvent<S>[]
 ): void {
-  opening.set(keyOf(route, params), events);
+  const path = keyOf(route, params);
+  opening.set(path, events);
+  sseTransport.openingWith(path, events);
 }
 
 export function botStream(botId: string) {
@@ -102,9 +113,15 @@ export function botStream(botId: string) {
       return stream.isOpen;
     },
     send(...events: BotStreamEvent[]) {
-      act(() => open.get(path)?.onOpen?.());
+      if (open.has(path)) act(() => open.get(path)?.onOpen?.());
       stream.send(...events);
     },
     refuse: stream.refuse,
   };
+}
+
+export async function flushSse(): Promise<void> {
+  await act(async () => {
+    await sseTransport.flush();
+  });
 }

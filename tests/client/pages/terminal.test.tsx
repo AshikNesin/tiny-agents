@@ -5,7 +5,7 @@ import { describe, beforeEach, expect, it, vi } from "vite-plus/test";
 import { act } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { TerminalPage } from "../../../apps/web/src/core-plugins/terminal/web/Terminal";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import type { TerminalHandle } from "../../../apps/web/src/core-plugins/terminal/web/xterm";
 import type { TerminalConnection } from "@/lib/terminal-ws";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";

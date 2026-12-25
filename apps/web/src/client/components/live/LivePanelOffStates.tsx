@@ -1,5 +1,6 @@
 import { MonitorOff } from "lucide-react";
-import { Button, EmptyState, ErrorState } from "@groot/ui";
+import { Button } from "@groot/ui/button";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import type { Bot } from "../../../shared/api/bots";
 import type { LiveViewKind } from "../../lib/live-view";
 import type { LivePanelSurface, PanelStatus } from "./surface";

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@groot/ui";
+import { Button } from "@groot/ui/button";
 import { copyText } from "../lib/clipboard";
 
 export function CopyButton({ text, label, wide }: { text: string; label: string; wide?: boolean }) {

@@ -1,9 +1,9 @@
 import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { ConnectionToolDetail } from "../../../apps/web/src/core-plugins/connections/web/ConnectionToolDetail";
 import type {
   ConnectionToolDetail as ToolDetail,
@@ -11,8 +11,6 @@ import type {
 } from "../../../apps/web/src/core-plugins/connections/contract";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 const TOOL = "/connections/c1/tools/save_file";
 let api: ReturnType<typeof fakeApi>;

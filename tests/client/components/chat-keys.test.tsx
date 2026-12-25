@@ -8,7 +8,7 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "@groot/ui/sonner";
 import { ChatPane } from "@/components/ChatPane";
@@ -17,14 +17,12 @@ import { useBotsStore } from "@/store/bots";
 import { chatSessions } from "@/store/chats";
 import type { Bot, SendMessageBody } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
-import { botStream } from "../fakes/sse";
+import { botStream, flushSse } from "../fakes/sse";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
 
 let api: ReturnType<typeof chatBackend>;
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 const model: CatalogModel = {
   id: "test-model",
@@ -191,12 +189,11 @@ describe("chat keys", () => {
 
   it("Escape leaves an idle composer, so the next letter is a key again", async () => {
     const composer = await renderPane();
-    act(() => {
-      botStream("host").send({
-        type: "snapshot",
-        state: { messages: [], busy: false, queued: [] },
-      });
+    botStream("host").send({
+      type: "snapshot",
+      state: { messages: [], busy: false, queued: [] },
     });
+    await flushSse();
     await waitFor(() => expect(composer).toHaveFocus());
 
     await userEvent.keyboard("{Escape}j");
@@ -208,9 +205,8 @@ describe("chat keys", () => {
 
   it("Escape in the composer stops a reply first, and leaves the box on the second press", async () => {
     const composer = await renderPane();
-    act(() => {
-      botStream("host").send({ type: "snapshot", state: { messages: [], busy: true, queued: [] } });
-    });
+    botStream("host").send({ type: "snapshot", state: { messages: [], busy: true, queued: [] } });
+    await flushSse();
     await waitFor(() => expect(composer).toHaveFocus());
 
     await userEvent.keyboard("{Escape}");
@@ -224,12 +220,11 @@ describe("chat keys", () => {
 
   it("Escape outside the composer stops a reply", async () => {
     const composer = await renderPane();
-    act(() => {
-      botStream("host").send({
-        type: "snapshot",
-        state: { messages: [], busy: true, queued: [] },
-      });
+    botStream("host").send({
+      type: "snapshot",
+      state: { messages: [], busy: true, queued: [] },
     });
+    await flushSse();
     composer.blur();
     press("Escape");
     await waitFor(() => expect(api.sent("POST", "/bots/host/abort")).toHaveLength(1));
@@ -237,36 +232,36 @@ describe("chat keys", () => {
 });
 
 describe("the last turn", () => {
-  const conversation = () =>
-    act(() => {
-      botStream("host").send({
-        type: "snapshot",
-        state: {
-          messages: [
-            {
-              id: "e1",
-              role: "user",
-              text: "Find flights",
-              status: "done",
-              createdAt: 1,
-            },
-            {
-              id: "e2",
-              role: "assistant",
-              text: "Echo: Find flights",
-              status: "done",
-              createdAt: 2,
-            },
-          ],
-          busy: false,
-          queued: [],
-        },
-      });
+  const conversation = async () => {
+    botStream("host").send({
+      type: "snapshot",
+      state: {
+        messages: [
+          {
+            id: "e1",
+            role: "user",
+            text: "Find flights",
+            status: "done",
+            createdAt: 1,
+          },
+          {
+            id: "e2",
+            role: "assistant",
+            text: "Echo: Find flights",
+            status: "done",
+            createdAt: 2,
+          },
+        ],
+        busy: false,
+        queued: [],
+      },
     });
+    await flushSse();
+  };
 
   it("t runs it again from before it", async () => {
     const composer = await renderPane();
-    conversation();
+    await conversation();
     composer.blur();
     press("t");
 
@@ -291,7 +286,7 @@ describe("the last turn", () => {
       ],
     }));
     const composer = await renderPane();
-    conversation();
+    await conversation();
     composer.blur();
     press("t");
 
@@ -302,7 +297,7 @@ describe("the last turn", () => {
 
   it("e puts it in the composer, and sending goes back to before it with the edit", async () => {
     const composer = await renderPane();
-    conversation();
+    await conversation();
     composer.blur();
     press("e");
 
@@ -323,39 +318,39 @@ describe("the last turn", () => {
 
   it("offers Edit and Retry on the last message itself", async () => {
     await renderPane();
-    conversation();
+    await conversation();
     expect(screen.getByRole("button", { name: "Edit this message" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Run this again" })).toBeInTheDocument();
   });
 });
 
 describe("approvals by key", () => {
-  const waiting = (...taskIds: number[]) =>
-    act(() => {
-      botStream("host").send({
-        type: "snapshot",
-        state: {
-          messages: [
-            {
-              id: "e1",
-              role: "assistant",
-              text: "",
-              status: "streaming",
-              createdAt: 1_000,
-              toolCalls: taskIds.map((taskId) => ({
-                id: `c${taskId}`,
-                name: "pay_invoice",
-                args: { amount: 120 + taskId },
-                status: "awaiting_approval",
-                taskId,
-              })),
-            },
-          ],
-          busy: true,
-          queued: [],
-        },
-      });
+  const waiting = async (...taskIds: number[]) => {
+    botStream("host").send({
+      type: "snapshot",
+      state: {
+        messages: [
+          {
+            id: "e1",
+            role: "assistant",
+            text: "",
+            status: "streaming",
+            createdAt: 1_000,
+            toolCalls: taskIds.map((taskId) => ({
+              id: `c${taskId}`,
+              name: "pay_invoice",
+              args: { amount: 120 + taskId },
+              status: "awaiting_approval",
+              taskId,
+            })),
+          },
+        ],
+        busy: true,
+        queued: [],
+      },
     });
+    await flushSse();
+  };
   const decisions = (taskId: number) =>
     api
       .sent<{ decision: string }>("POST", `/bots/host/approvals/${taskId}`)
@@ -367,7 +362,7 @@ describe("approvals by key", () => {
 
   it("a approves the oldest approval that waits, and its Approve button shows the key", async () => {
     const composer = await renderPane();
-    waiting(3, 4);
+    await waiting(3, 4);
     await userEvent.type(composer, "a");
     expect(composer.value).toBe("a");
     expect(decisions(3)).toEqual([]);
@@ -384,7 +379,7 @@ describe("approvals by key", () => {
 
   it("leaves the composer alone when the chat opens on an approval, so a answers it at once", async () => {
     const composer = await renderPane();
-    waiting(3);
+    await waiting(3);
     await screen.findByRole("button", { name: "Approve" });
     expect(composer).not.toHaveFocus();
 
@@ -396,7 +391,7 @@ describe("approvals by key", () => {
 
   it("d denies it", async () => {
     const composer = await renderPane();
-    waiting(5);
+    await waiting(5);
     composer.blur();
 
     await userEvent.keyboard("d");
@@ -406,7 +401,7 @@ describe("approvals by key", () => {
 
   it("? lists approve and deny while one waits", async () => {
     const composer = await renderPane();
-    waiting(7);
+    await waiting(7);
     composer.blur();
     press("?", { shiftKey: true });
     const keys = screen.getByTestId("code-keys");
@@ -419,19 +414,18 @@ describe("reset context by key", () => {
   it("Shift+R starts the bot on a fresh context", async () => {
     api.post("/bots/host/reset-context", () => ({ ...HOST, conversationId: "c2" }));
     const composer = await renderPane();
-    act(() => {
-      botStream("host").send({
-        type: "snapshot",
-        state: {
-          messages: [
-            { id: "e1", role: "user", text: "Hi", status: "done", createdAt: 1 },
-            { id: "e2", role: "assistant", text: "Hello", status: "done", createdAt: 2 },
-          ],
-          busy: false,
-          queued: [],
-        },
-      });
+    botStream("host").send({
+      type: "snapshot",
+      state: {
+        messages: [
+          { id: "e1", role: "user", text: "Hi", status: "done", createdAt: 1 },
+          { id: "e2", role: "assistant", text: "Hello", status: "done", createdAt: 2 },
+        ],
+        busy: false,
+        queued: [],
+      },
     });
+    await flushSse();
     composer.blur();
 
     await userEvent.keyboard("{Shift>}R{/Shift}");

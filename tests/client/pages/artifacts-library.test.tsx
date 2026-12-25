@@ -6,7 +6,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { ArtifactsPage } from "../../../apps/web/src/core-plugins/artifacts/web/Artifacts";
 import { useArtifactPanel } from "../../../apps/web/src/core-plugins/artifacts/web/store";
 import type {

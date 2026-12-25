@@ -3,13 +3,12 @@
  *
  * `ChatPane` opens an artifact beside the transcript and keeps it in the URL
  * (`?artifact=<id>&v=<seq>`), so a reload reopens it and closing it goes back.
- * The bot stream is a fake (fakes/sse.ts), markdown is a stand-in, and the
- * server is fakeApi().
+ * The bot stream and server run over fakeApi().
  */
 import React from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { ChatPane } from "@/components/ChatPane";
@@ -27,13 +26,6 @@ import { botStream } from "../fakes/sse";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
-
-vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
-vi.mock("streamdown", () => ({
-  Streamdown: ({ children }: { children?: React.ReactNode }) => (
-    <div data-stand-in="streamdown">{children}</div>
-  ),
-}));
 
 const NOW = "2026-10-01T00:00:00.000Z";
 

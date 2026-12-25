@@ -18,9 +18,6 @@ const actions: OwnerActions = {
   decideApproval: vi.fn(),
   answerQuestions: (...args) => answerQuestions(...args),
 };
-vi.mock("streamdown", () => ({
-  Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-}));
 
 const QUESTIONS: OwnerQuestion[] = [
   { question: "Which database?", options: [{ label: "Postgres" }, { label: "SQLite" }] },

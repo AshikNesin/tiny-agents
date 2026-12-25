@@ -3,7 +3,7 @@ import { AppWindow, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
-import { monoClass } from "@groot/ui";
+import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
 import type { CodeHandoff, HandoffPullRequest } from "../contract";
 import { asksOwner, handoffStatusLabels } from "../../../shared/machines/handoff";

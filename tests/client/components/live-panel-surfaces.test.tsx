@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { LivePanel, type LivePanelProps } from "@/components/live/LivePanel";
 import { browserSurface, computerSurface } from "@/components/live/surfaces";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";

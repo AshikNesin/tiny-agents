@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { SkillsPage } from "../../../apps/web/src/core-plugins/skills/web/Skills";
 import type { Skill } from "../../../apps/web/src/core-plugins/skills/contract";
 import { fakeApi } from "../fakes/api";

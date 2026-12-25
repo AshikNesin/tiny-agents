@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button } from "@groot/ui";
+import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
 import type { LiveLayout } from "../../lib/browser-panel";
 import type { Bot } from "../../../shared/api/bots";

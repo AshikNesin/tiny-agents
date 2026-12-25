@@ -16,7 +16,7 @@ import { ChatWorkspace } from "./pages/chats/ChatsLayout";
 import { Login } from "@groot/shell/pages/auth/Login";
 import { Setup } from "@groot/shell/pages/auth/Setup";
 import { Consent } from "@groot/shell/pages/oauth/Consent";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { ShellProvider, type ShellConfig } from "@groot/shell/lib/shell-config";
 import { Settings as SettingsIcon } from "lucide-react";
 import { AppShell } from "./components/shell/AppShell";

@@ -8,7 +8,8 @@ import {
   Image,
   PanelRightOpen,
 } from "lucide-react";
-import { Button, monoClass } from "@groot/ui";
+import { Button } from "@groot/ui/button";
+import { monoClass } from "@groot/ui/typography";
 import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import type { ChatToolCall } from "../../../client/lib/chat-types";
