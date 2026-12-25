@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { chromium, defineConfig, devices } from "@playwright/test";
 
 function chromiumPath(): string | undefined {
@@ -9,6 +10,9 @@ function chromiumPath(): string | undefined {
   return undefined;
 }
 
+export const ciWorkers = (cpus = availableParallelism()) =>
+  process.env.CI ? Math.max(1, Math.min(3, Math.floor(cpus / 2))) : 1;
+
 export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/global-setup.ts",
@@ -16,7 +20,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   globalTimeout: process.env.CI ? 7 * 60_000 : 0,
-  workers: 1,
+  workers: ciWorkers(),
   reporter: "html",
   use: {
     baseURL: "http://localhost:3000",
