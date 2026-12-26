@@ -1,5 +1,11 @@
 # @tiny-agents/agent
 
+## 1.8.1
+
+### Patch Changes
+
+- [#1033](https://github.com/AshikNesin/tiny-agents/pull/1033) [`0315744`](https://github.com/AshikNesin/tiny-agents/commit/03157444db010247bce1eb936cdfe606a919292a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add live voice calls (`apps/web/src/core-plugins/calls/`) behind a self-contained plugin switch, `VoiceLine` port with GPT-Live 1.2 WebRTC/sideband adapter, `ShellBars` and `ChatHeaderActions` page slots, transient `model.before` call context, redial, standby, deterministic voice approvals and `ask_owner` answers, busy-work classification, opening briefings, closing missed-work check, and browser audio ducking.
+
 ## 1.8.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @tiny-agents/plugin
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [[`0315744`](https://github.com/AshikNesin/tiny-agents/commit/03157444db010247bce1eb936cdfe606a919292a)]:
+  - @tiny-agents/agent@1.8.1
+
 ## 0.4.1
 
 ### Patch Changes
