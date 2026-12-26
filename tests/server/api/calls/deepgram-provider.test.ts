@@ -38,7 +38,13 @@ import type {
   VoiceLine,
 } from "../../../../apps/web/src/core-plugins/calls/server/voice-line";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
-import { openTestRuntime, TEST_MODEL } from "../../../../packages/agent/src/testing";
+import {
+  fauxAssistantMessage,
+  fauxText,
+  openTestRuntime,
+  TEST_MODEL,
+} from "../../../../packages/agent/src/testing";
+import { until } from "../../fixtures/until";
 
 class FakeRelayLine implements OpenLine {
   readonly sessionId: string;
@@ -51,6 +57,11 @@ class FakeRelayLine implements OpenLine {
   readonly #signalListeners = new Set<(signal: LineSignal) => void>();
   readonly media: LineMedia;
   closed = false;
+  readonly keepAwakeCalls: boolean[] = [];
+
+  keepAwake(held: boolean): void {
+    this.keepAwakeCalls.push(held);
+  }
 
   constructor(sessionId: string) {
     this.sessionId = sessionId;
@@ -128,10 +139,16 @@ const servers: Server[] = [];
 let ownerId = 0;
 let botId = "";
 
-async function setup(now: () => number = () => Date.now()) {
+async function setup(
+  now: () => number = () => Date.now(),
+  respondWith?: Parameters<typeof openTestRuntime>[0]["respondWith"],
+) {
   const dir = await mkdtemp(join(tmpdir(), "tiny-agents-deepgram-"));
   directories.push(dir);
-  const runtime = await openTestRuntime({ storePath: join(dir, "agent.db") });
+  const runtime = await openTestRuntime({
+    storePath: join(dir, "agent.db"),
+    ...(respondWith ? { respondWith } : {}),
+  });
   runtimes.push(runtime);
   const convId = await runtime.createConversation({
     modelId: TEST_MODEL,
@@ -161,7 +178,7 @@ async function setup(now: () => number = () => Date.now()) {
     resolveKey: async () => undefined,
     timeZone: () => "UTC",
     now,
-    timings: { idleMs: 60_000, pageGoneMs: 60_000 },
+    timings: { idleMs: 60_000, pageGoneMs: 60_000, handoffWaitMs: 20 },
   });
   controllers.push(controller);
   return { controller, deepgram, openai };
@@ -272,6 +289,51 @@ describe("voice calls on the Deepgram provider", () => {
     expect(controller.mediaFor(ownerId, started.callId)).toBeNull();
     expect(spentTodayUsd("UTC", clock)).toBeCloseTo(0.075, 6);
     expect(readCallSettings().provider).toBe("deepgram");
+  });
+
+  it("holds the line awake while the bot works, releases it after, and wakes a sleeping line when work starts", async () => {
+    const finishRuns: ((value: ReturnType<typeof fauxAssistantMessage>) => void)[] = [];
+    const { controller, deepgram } = await setup(
+      () => Date.now(),
+      () => new Promise((resolve) => finishRuns.push(resolve)),
+    );
+    saveCallSettings(DEEPGRAM_SETTINGS);
+    await saveDeepgramKey("dg-live-key-9876");
+    const started = await controller.startCall({ botId, userId: ownerId });
+    const line = deepgram.lines[0]!;
+    expect(line.keepAwakeCalls.at(-1)).toBe(false);
+
+    line.emit({ type: "heard", eventId: "h1", delta: "Add a task" });
+    line.emit({ type: "needsWork", eventId: "n1", delegationId: "fc_1" });
+    await until(
+      () => line.keepAwakeCalls.at(-1) === true,
+      "the line is held awake while the bot works",
+    );
+    expect(controller.snapshot()?.status).toBe("live");
+
+    finishRuns[0]!(fauxAssistantMessage([fauxText("Task created.")]));
+    await until(
+      () => line.keepAwakeCalls.at(-1) === false,
+      "the line is released once the bot is idle",
+    );
+    expect(controller.snapshot()?.status).toBe("live");
+
+    line.emit({ type: "asleep", eventId: "a1" });
+    expect(controller.snapshot()?.status).toBe("asleep");
+    line.emit({ type: "heard", eventId: "h2", delta: "Add another task" });
+    line.emit({ type: "needsWork", eventId: "n2", delegationId: "fc_2" });
+    await until(
+      () => line.keepAwakeCalls.at(-1) === true,
+      "work on a sleeping line holds it awake",
+    );
+    expect(controller.snapshot()?.status).toBe("redialing");
+    expect(deepgram.opened).toHaveLength(1);
+    await controller.redialCall({ callId: started.callId, userId: ownerId });
+    expect(deepgram.opened).toHaveLength(2);
+    expect(controller.snapshot()?.status).toBe("live");
+    for (const finish of finishRuns)
+      finish(fauxAssistantMessage([fauxText("Second task created.")]));
+    await controller.hangUp("owner_hangup");
   });
 
   it("relays browser audio to Deepgram and Deepgram audio back over the ticketed WebSocket", async () => {

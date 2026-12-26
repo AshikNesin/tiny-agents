@@ -651,6 +651,16 @@ describe("voice calls UI", () => {
       }),
     ];
     expect(states).toEqual(["listening", "speaking", "working"]);
+    expect(
+      deriveCallDisplayState({
+        phase: "live",
+        status: "redialing",
+        waking: true,
+        prompt: null,
+        activity: null,
+        speaking: false,
+      }),
+    ).toBe("standing_by");
   });
 
   it("starts on the Deepgram relay without a WebRTC offer, streams mic audio, plays what comes back, and redials with a fresh ticket", async () => {
@@ -745,9 +755,10 @@ describe("voice calls UI", () => {
       startedAt: Date.now(),
     }));
     const redialBodies: unknown[] = [];
+    let finishWake!: (value: unknown) => void;
     api.post("/calls/redial", (req) => {
       redialBodies.push(req.body);
-      return { callId: "call_w1", answer: "", transport: "ws", ticket: "tkt_2" };
+      return new Promise((resolve) => (finishWake = resolve));
     });
     api.post("/calls/hang-up", () => ({ ended: true, callId: "call_w1" }));
 
@@ -767,7 +778,11 @@ describe("voice calls UI", () => {
 
     fakes.levels.mic = 0.3;
     fakes.processors[0]!.onaudioprocess?.({ inputBuffer: { getChannelData: () => loud } });
-    await waitFor(() => expect(redialBodies).toEqual([{ callId: "call_w1" }]));
+    await waitFor(() => expect(redialBodies).toEqual([{ callId: "call_w1", reason: "wake" }]));
+    expect(useCallSession.getState().status).toBe("redialing");
+    expect(useCallSession.getState().displayState).toBe("standing_by");
+    expect(await screen.findByTestId("voice-call-activity")).toHaveTextContent("Standing by");
+    finishWake({ callId: "call_w1", answer: "", transport: "ws", ticket: "tkt_2" });
     await waitFor(() => expect(fakes.sockets).toHaveLength(2));
     expect(fakes.sockets[1]!.url).toMatch(/ticket=tkt_2$/);
     expect(fakes.sockets[1]!.sent).toHaveLength(0);

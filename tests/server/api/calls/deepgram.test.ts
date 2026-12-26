@@ -300,6 +300,26 @@ describe("Deepgram VoiceLine adapter", () => {
     expect(events.map((e) => e.type)).toEqual(["heard", "asleep"]);
   });
 
+  it("never sleeps while the server holds the line awake, and sleeps again once released", async () => {
+    const { sockets, line } = harness({ sleepAfterMs: 15 });
+    const opened = line.open(INPUT);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    sockets[0]!.receiveText('{"type":"SettingsApplied"}');
+    const open = await opened;
+    const events: LineEvent[] = [];
+    open.onEvent((event) => events.push(event));
+
+    open.keepAwake?.(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(events).toEqual([]);
+    expect(sockets[0]!.readyState).toBe(WebSocket.OPEN);
+
+    open.keepAwake?.(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(events.map((e) => e.type)).toEqual(["asleep"]);
+    await open.close();
+  });
+
   it("a presence check alone does not keep the line awake", async () => {
     const { sockets, line } = harness({ sleepAfterMs: 15 });
     const opened = line.open(INPUT);

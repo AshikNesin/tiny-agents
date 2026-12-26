@@ -252,6 +252,7 @@ export interface StartCallResult {
 export interface RedialCallBody {
   callId: string;
   offer?: string;
+  reason?: "wake";
 }
 
 export interface RedialCallResult {

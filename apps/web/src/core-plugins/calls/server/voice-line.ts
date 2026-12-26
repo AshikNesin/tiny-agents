@@ -52,6 +52,7 @@ export interface OpenLine {
   note(text: string, about?: string): void;
   direct(text: string): void;
   undelivered(): readonly PendingSpeech[];
+  keepAwake?(held: boolean): void;
   close(): Promise<void>;
 }
 

@@ -59,7 +59,7 @@ Their bug reports are the most useful part, and three shaped this design:
 | Gemini Live Duplex 1                            | Hears while speaking                                        | Poor fit. Google says to keep tools under 15–20 seconds, and bot runs take minutes. It also ends after 60 idle seconds             | $0.09 (reported)                                 | Not now                                                                     |
 | Our own chain: local speech-to-text → bot → TTS | We would build it: turn-taking, echo, cut-off, backchannels | Yes, but every "mm-hm" waits for a full agent turn                                                                                 | Bot tokens only                                  | Later, as a private mode. This is the "just transcribe" feel you don't want |
 
-The engine sits behind one small interface, `VoiceLine` (below), so a second one can be added without touching the rest. That second one is **Deepgram's Voice Agent API**: Flux speech-to-text waits for a confirmed end of turn before the agent's audio plays, so you can interrupt and backchannel as with GPT-Live. What it lacks: a silent channel for progress notes (they become prompt updates), a pause (it bills by the second the socket is open, so standing by means closing the line after half a minute of quiet and reopening it when you speak), and a browser-safe key (its audio is relayed through the server). Details in [ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md).
+The engine sits behind one small interface, `VoiceLine` (below), so a second one can be added without touching the rest. That second one is **Deepgram's Voice Agent API**: Flux speech-to-text waits for a confirmed end of turn before the agent's audio plays, so you can interrupt and backchannel as with GPT-Live. What it lacks: a silent channel for progress notes (they become prompt updates), a pause (it bills by the second the socket is open, so standing by means closing the line after a minute of quiet (never while the bot is working or waiting on you) and reopening it when you speak), and a browser-safe key (its audio is relayed through the server). Details in [ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md).
 
 ## Architecture
 
@@ -234,7 +234,7 @@ This adds a new outside party that hears you, so building it needs an ADR and a 
 
 The bot's own tokens are extra, and the same as typing. A daily limit in settings, suggested at $5, ends the call with a spoken warning first.
 
-On Deepgram every connected minute costs $0.075. It has no pause, so standing by closes the line after 30 seconds of quiet and reopens it on your first words; that standby is free, and only the half-minute before it closes bills. A 5-minute chat is $0.375. `VOICE_PROVIDER_RATES` in `calls.settings.ts` owns both providers' numbers.
+On Deepgram every connected minute costs $0.075. It has no pause, so standing by closes the line after a minute of quiet and reopens it on your first words; that standby is free, and only the minute before it closes bills. A 5-minute chat is $0.375. `VOICE_PROVIDER_RATES` in `calls.settings.ts` owns both providers' numbers.
 
 ## Build order
 

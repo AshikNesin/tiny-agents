@@ -40,7 +40,8 @@ export { readCallAudioLevels, readCallMeters } from "./call-resources";
 
 const STREAM_LOST_HANGUP_MS = 30_000;
 const MAX_CAPTIONS = 100;
-const WAKE_MIC_LEVEL = 0.04;
+const WAKE_MIC_LEVEL = 0.06;
+const WAKE_MIC_SAMPLES = 3;
 
 export type CallDisplayState =
   | "idle"
@@ -68,6 +69,7 @@ export interface CallSessionState {
   botId: string | null;
   botName: string | null;
   status: VoiceCallStatus | null;
+  waking: boolean;
   displayState: CallDisplayState;
   speaking: boolean;
   startedAt: number | null;
@@ -97,13 +99,14 @@ export interface CallSessionState {
 export function deriveCallDisplayState(input: {
   phase: CallSessionState["phase"];
   status: VoiceCallStatus | null;
+  waking?: boolean;
   prompt: ActiveCallPrompt | null;
   activity: string | null;
   speaking: boolean;
 }): CallDisplayState {
   if (input.phase === "idle") return "idle";
   if (input.phase === "connecting" || input.status === "connecting") return "connecting";
-  if (input.status === "redialing") return "reconnecting";
+  if (input.status === "redialing") return input.waking ? "standing_by" : "reconnecting";
   if (input.status === "asleep") return "standing_by";
   if (input.prompt !== null) return "needs_you";
   if (input.activity !== null) return "working";
@@ -144,6 +147,7 @@ function resetToIdle(note?: { error?: string | null }): void {
     botId: null,
     botName: null,
     status: null,
+    waking: false,
     speaking: false,
     startedAt: null,
     activity: null,
@@ -204,6 +208,7 @@ function applyLevels(levels: { mic: number; bot: number }): void {
 
 function relayCallbacks(attempt: number): Parameters<typeof openRelayMedia>[1] {
   const cancelled = () => media.attempt !== attempt;
+  let loudSamples = 0;
   return {
     isMuted: () => useCallSession.getState().muted,
     isAsleep: () => {
@@ -213,9 +218,10 @@ function relayCallbacks(attempt: number): Parameters<typeof openRelayMedia>[1] {
     onLevels: (levels) => {
       applyLevels(levels);
       const state = useCallSession.getState();
-      if (state.status !== "asleep" || levels.mic < WAKE_MIC_LEVEL) return;
-      if (cancelled() || !state.callId) return;
-      void runRedial(state.callId);
+      loudSamples = state.status === "asleep" && levels.mic >= WAKE_MIC_LEVEL ? loudSamples + 1 : 0;
+      if (loudSamples < WAKE_MIC_SAMPLES || cancelled() || !state.callId) return;
+      loudSamples = 0;
+      void runRedial(state.callId, { wake: true });
     },
     onMeters: (meters) => {
       liveMeters.mic = meters.mic;
@@ -256,14 +262,14 @@ async function waitBackoff(ms: number, cancelled: () => boolean): Promise<boolea
   });
 }
 
-async function runRedial(callId: string): Promise<void> {
+async function runRedial(callId: string, options: { wake?: boolean } = {}): Promise<void> {
   if (media.redialing) return;
   const attempt = media.attempt;
   const cancelled = () => media.attempt !== attempt || useCallSession.getState().callId !== callId;
   if (cancelled()) return;
 
   media.redialing = true;
-  patchCallSession({ status: "redialing" });
+  patchCallSession({ status: "redialing", waking: Boolean(options.wake) });
   try {
     if (!media.stream) {
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -298,7 +304,9 @@ async function runRedial(callId: string): Promise<void> {
       if (media.transport === "ws") {
         if (!media.stream) return;
         try {
-          const redialed = await callsApi.redial({ body: { callId } });
+          const redialed = await callsApi.redial({
+            body: { callId, ...(options.wake ? { reason: "wake" as const } : {}) },
+          });
           if (cancelled()) return;
           if (redialed.transport !== "ws" || !redialed.ticket) {
             throw new Error("The voice provider changed. Reload the page to call again.");
@@ -310,7 +318,7 @@ async function runRedial(callId: string): Promise<void> {
             media.relay = null;
             return;
           }
-          patchCallSession({ phase: "live", status: "live", error: null });
+          patchCallSession({ phase: "live", status: "live", waking: false, error: null });
           return;
         } catch (error) {
           lastError = error;
@@ -414,6 +422,7 @@ function attachStream(callId: string): void {
           botName: event.call.botName,
           startedAt: event.call.startedAt,
           status: event.call.status,
+          waking: false,
           activity: event.call.activity,
           prompt: event.call.prompt,
           captions: event.call.captions,
@@ -435,8 +444,8 @@ function attachStream(callId: string): void {
           patchCallSession({ status: event.status });
           return;
         case "redial":
-          patchCallSession({ status: "redialing" });
-          void runRedial(callId);
+          patchCallSession({ status: "redialing", waking: event.reason === "wake" });
+          void runRedial(callId, event.reason === "wake" ? { wake: true } : {});
           return;
         case "activity":
           patchCallSession({ activity: event.activity });
@@ -468,6 +477,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
   botId: null,
   botName: null,
   status: null,
+  waking: false,
   displayState: "idle",
   speaking: false,
   startedAt: null,
@@ -593,6 +603,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
         botId: started.botId,
         botName: started.botName,
         status: "live",
+        waking: false,
         startedAt: started.startedAt,
         activity: null,
         prompt: null,

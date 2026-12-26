@@ -38,6 +38,7 @@ const redialCallBodySchema = schemaFor<RedialCallBody>()(
   z.object({
     callId: z.string().min(1),
     offer: z.string().min(1).optional(),
+    reason: z.literal("wake").optional(),
   }),
 );
 
@@ -132,6 +133,7 @@ router.on(E.redial, "signedIn", async (c) => {
     callId: parsed.data.callId,
     offer: parsed.data.offer,
     userId,
+    ...(parsed.data.reason ? { reason: parsed.data.reason } : {}),
   });
   return reply(c, result);
 });
