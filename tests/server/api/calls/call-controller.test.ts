@@ -10,6 +10,7 @@ import { db, botGuests, bots, kv, providers, vaultItems } from "../../../../apps
 import { botChannel } from "../../../../apps/web/src/server/api/bots/bots.channel";
 import { publishBotChatEvent } from "../../../../apps/web/src/server/api/bots/bots.events";
 import { isBotWatched } from "../../../../apps/web/src/server/api/bots/bots.viewers";
+import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import { revokeLiveAccess } from "../../../../apps/web/src/server/api/people/live-access";
 import {
   saveCallSettings,
@@ -74,6 +75,10 @@ class FakeOpenLine implements OpenLine {
 
   direct(text: string): void {
     this.directed.push(text);
+  }
+
+  undelivered() {
+    return [];
   }
 
   async close(): Promise<void> {
@@ -164,6 +169,7 @@ function seedOwnerAndAccount(): string {
     voice: "marin",
     speechEagerness: "medium",
     dailyLimitUsd: 5,
+    approveByVoice: true,
   });
   return provider.id;
 }
@@ -178,6 +184,7 @@ async function setupEnv(
     now?: () => number;
     memoryEnabled?: boolean;
     shared?: boolean;
+    sideCaller?: SideCaller;
   } = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), "tiny-agents-calls-"));
@@ -223,6 +230,7 @@ async function setupEnv(
     voiceLine,
     runtime,
     channel: botChannel(runtime),
+    sideCaller: options.sideCaller ?? { complete: async () => undefined },
     resolveKey: async () => "sk-fake-openai-key",
     timeZone: () => "UTC",
     ...(options.now ? { now: options.now } : {}),
@@ -644,6 +652,7 @@ describe("CallController", () => {
       voice: "marin",
       speechEagerness: "medium",
       dailyLimitUsd: 0.5,
+      approveByVoice: true,
     });
     const limitEvents: CallStreamEvent[] = [];
     const unsubLimit = limitEnv.controller.subscribe((event) => limitEvents.push(event));
@@ -716,10 +725,7 @@ describe("CallController", () => {
 
     await runtime.submit(convId, { requestId: "typed-2", text: "Deploy somewhere" });
     await until(
-      () =>
-        line.said.some((s) => s.text === "I have a question for you. Please answer it on screen.")
-          ? true
-          : undefined,
+      () => (line.said.some((s) => s.text === "Question: Which environment?") ? true : undefined),
       "question announced aloud",
     );
     unsub();

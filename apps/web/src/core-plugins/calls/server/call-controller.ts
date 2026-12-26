@@ -8,20 +8,18 @@ import type {
 } from "@tiny-agents/agent";
 import type { Channel } from "@tiny-agents/plugin";
 import { errorText } from "@tiny-agents/std";
-import {
-  conversationRef,
-  findBotRow,
-  submitToBot,
-} from "../../../server/api/bots/bots.conversation";
+import { conversationRef, findBotRow } from "../../../server/api/bots/bots.conversation";
 import { onBotChatEvent } from "../../../server/api/bots/bots.events";
-import { touchBot } from "../../../server/api/bots/bots.service";
 import { watchBot } from "../../../server/api/bots/bots.viewers";
+import { createSideCaller, type SideCaller } from "../../../server/api/bots/side-call";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";
 import { holdLiveAccess } from "../../../server/api/people/live-access";
 import { getBotMemorySnapshot } from "../../memory/server/public";
 import type {
+  ActiveCallPrompt,
   ActiveCallSnapshot,
   CallStreamEvent,
+  RedialCallResult,
   StartCallResult,
   VoiceCallEndReason,
 } from "../contract";
@@ -29,22 +27,44 @@ import { voiceCallMachine } from "../machine";
 import {
   appendCallCaption,
   botExists,
-  buildStatusNoteText,
+  callUsageSeconds,
   DEFAULT_TIMINGS,
   MAX_CAPTIONS_IN_SNAPSHOT,
   MAX_SEEN_EVENTS,
+  queuePendingSpeech,
   readTokenVersion,
   recentLinesForModel,
   type ActiveCall,
   type CallTimings,
 } from "./calls.active";
+import { VoiceWaitManager } from "./calls.approvals";
+import { buildOpeningBriefing } from "./calls.briefing";
 import {
-  applyChatEvents,
-  applyWaitEvent,
-  freshChatWatch,
-  type ChatWatchSink,
-} from "./calls.observer";
+  postCallClosingSummary,
+  runCallHandoff,
+  submitOwnerWords,
+  type HandoffHost,
+} from "./calls.handoff";
+import { applyChatEvents, freshChatWatch, type ChatWatchSink } from "./calls.observer";
 import { admitCall, type AdmittedCall } from "./calls.admission";
+import {
+  clearRedialTimer,
+  performRedial,
+  redialReasonForClose,
+  startServerRedial,
+} from "./calls.redial";
+import {
+  checkDailyLimit,
+  clearIdleTimer,
+  clearStatusTimer,
+  handleAsleepEvent,
+  handleAwakeEvent,
+  noteOnLine,
+  resetIdleTimer,
+  sayOnLine,
+  startStatusTimer,
+  type StandbyHost,
+} from "./calls.standby";
 import { callCostUsd, callsEnabled, spentTodayUsd } from "./calls.settings";
 import {
   cleanupOpenCallRows,
@@ -60,8 +80,6 @@ import {
   buildModelCallNote,
   buildSessionInstructions,
   endReasonMessage,
-  formatCallSummaryPost,
-  scrubAndClamp,
 } from "./calls.text";
 import { VoiceLineError, type LineEvent, type OpenLine, type VoiceLine } from "./voice-line";
 
@@ -69,6 +87,7 @@ export interface CallControllerDeps {
   voiceLine: VoiceLine;
   runtime: AgentRuntime;
   channel: Channel;
+  sideCaller?: SideCaller;
   resolveKey?: (providerId: string) => Promise<string | undefined>;
   timeZone?: () => string;
   now?: () => number;
@@ -84,6 +103,7 @@ export class CallController {
   readonly #voiceLine: VoiceLine;
   readonly #runtime: AgentRuntime;
   readonly #channel: Channel;
+  readonly #sideCaller: SideCaller;
   readonly #resolveKey: ((providerId: string) => Promise<string | undefined>) | undefined;
   readonly #timeZone: () => string;
   readonly #now: () => number;
@@ -96,6 +116,7 @@ export class CallController {
     this.#voiceLine = deps.voiceLine;
     this.#runtime = deps.runtime;
     this.#channel = deps.channel;
+    this.#sideCaller = deps.sideCaller ?? createSideCaller(deps.runtime);
     this.#resolveKey = deps.resolveKey;
     this.#timeZone = deps.timeZone ?? ownerTimeZone;
     this.#now = deps.now ?? (() => Date.now());
@@ -121,6 +142,7 @@ export class CallController {
       status: active.status,
       startedAt: active.startedAt,
       activity: active.activity,
+      prompt: active.prompt,
       captions: active.transcript.slice(-MAX_CAPTIONS_IN_SNAPSHOT),
       warning: active.warning,
     };
@@ -129,7 +151,8 @@ export class CallController {
   spentTodayUsd(): number {
     const active = this.#active;
     if (!active) return spentTodayUsd(this.#timeZone(), this.#now());
-    const running = callCostUsd(this.#activeSecondsOf(active), active.standbySeconds);
+    const usage = callUsageSeconds(active, this.#now());
+    const running = callCostUsd(usage.activeSeconds, usage.standbySeconds);
     return Math.round((active.spentBeforeCallUsd + running) * 10_000) / 10_000;
   }
 
@@ -168,6 +191,31 @@ export class CallController {
           timestamp: this.#now(),
         },
       ],
+    };
+  }
+
+  async redialCall(input: {
+    callId: string;
+    offer: string;
+    userId: number;
+  }): Promise<RedialCallResult> {
+    return performRedial(this.#active, input, this.#standbyHost());
+  }
+
+  #standbyHost(): StandbyHost {
+    return {
+      voiceLine: this.#voiceLine,
+      runtime: this.#runtime,
+      timings: this.#timings,
+      now: this.#now,
+      isCurrent: (active) => this.#active === active,
+      broadcast: (event) => this.#broadcast(event),
+      attachLine: (active, line) => {
+        active.offLine = line.onEvent((event) => this.#onLineEvent(active, event));
+      },
+      endCall: (active, reason) => this.#endCall(active, reason),
+      waitsOnOwner: (active) => this.#waitsOnOwner(active),
+      workRuns: (active) => this.#workRuns(active),
     };
   }
 
@@ -235,6 +283,13 @@ export class CallController {
     const memory = input.bot.memoryEnabled
       ? getBotMemorySnapshot(input.bot.id, input.bot.conversationId)
       : null;
+    const briefingLines = await buildOpeningBriefing({
+      conversationId: input.bot.conversationId,
+      runtime: this.#runtime,
+    }).catch((error: unknown) => {
+      logger.warn({ error, botId: input.bot.id }, "Calls: failed to load opening briefing");
+      return [];
+    });
     const persona = buildSessionInstructions({
       botName: input.bot.name,
       botDescription: input.bot.description,
@@ -242,6 +297,7 @@ export class CallController {
       timeZone: input.tz,
       now: startedAt,
       memory,
+      briefingLines,
     });
     const history = buildHistorySeed(chat.messages);
     const callId = createCallRecord({
@@ -277,6 +333,13 @@ export class CallController {
       callId,
       botId: input.bot.id,
       botName: input.bot.name,
+      botDescription: input.bot.description,
+      botSystemPrompt: input.bot.systemPrompt,
+      botModelId: input.bot.modelId,
+      botMemoryEnabled: input.bot.memoryEnabled,
+      tz: input.tz,
+      apiKey: input.apiKey,
+      settings: input.settings,
       conversationId: input.bot.conversationId,
       userId: input.userId,
       tokenVersion: readTokenVersion(input.userId),
@@ -286,20 +349,35 @@ export class CallController {
       transcript: [],
       captionSeq: 0,
       handedOffIndex: 0,
+      handledLineIds: new Set(),
+      voiceDecisions: [],
       lastHandoffLines: [],
       handoffSeq: 0,
       activeDelegationId: undefined,
       pendingDelegationId: undefined,
       seenEvents: new Set(),
       activity: null,
+      prompt: null,
       warning: null,
       botBusy: chat.busy,
+      cancelRequested: false,
       runStartedAt: startedAt,
-      reportedSeconds: 0,
-      standbySeconds: 0,
+      waitManager: null as unknown as VoiceWaitManager,
+      phaseMode: "active",
+      phaseSince: startedAt,
+      activeMs: 0,
+      standbyMs: 0,
+      priorSessionBilledSeconds: 0,
+      currentSessionReportedSeconds: 0,
       spentBeforeCallUsd: input.spentBefore,
       dailyLimitUsd: input.settings.dailyLimitUsd,
       dailyWarningSent: false,
+      pendingToSpeak: [],
+      redialSeq: 0,
+      redialAttempts: 0,
+      redialStartedAt: null,
+      redialReason: null,
+      redialTimeoutTimer: undefined,
       ...freshChatWatch(),
       chatSub: undefined,
       offLine: () => {},
@@ -316,6 +394,33 @@ export class CallController {
       ending: null,
     };
 
+    active.waitManager = new VoiceWaitManager({
+      callId,
+      botId: input.bot.id,
+      userId: input.userId,
+      runtime: this.#runtime,
+      approvalQuietMs: this.#timings.approvalQuietMs,
+      conversationId: () => active.conversationId,
+      activeDelegationId: () => active.activeDelegationId,
+      isAlive: () => !active.ending && this.#active === active,
+      say: (text, about) => this.#sayLine(active, text, about),
+      setActivity: (activity) => this.#setActivity(active, activity),
+      setPrompt: (prompt) => this.#setPrompt(active, prompt),
+      onWaitAdded: () => resetIdleTimer(active, this.#standbyHost()),
+      onWaitCleared: () => {
+        if (this.#waitsOnOwner(active)) return;
+        this.#setActivity(active, active.botBusy ? "Working…" : null);
+        resetIdleTimer(active, this.#standbyHost());
+      },
+      markLinesHandled: (lineIds) => {
+        for (const id of lineIds) active.handledLineIds.add(id);
+        active.handedOffIndex = active.transcript.length;
+      },
+      recordVoiceDecision: (entry) => active.voiceDecisions.push(entry),
+      submitOwnerMessage: (text, delegationId) =>
+        submitOwnerWords(active, text, delegationId, this.#handoffHost()),
+    });
+
     const sink = this.#watchSink(active);
     this.#active = active;
     active.stopWatchingBot = watchBot(input.bot.id);
@@ -327,7 +432,7 @@ export class CallController {
     active.offLine = line.onEvent((event) => this.#onLineEvent(active, event));
     active.offWait = this.#runtime.onWait((event) => {
       if (!active.ending && this.#active === active) {
-        applyWaitEvent(active, event, this.#runtime, sink);
+        active.waitManager.onWaitEvent(event);
       }
     });
     active.offChatChange = onBotChatEvent(input.bot.id, (event) => {
@@ -344,8 +449,9 @@ export class CallController {
       throw error;
     }
 
-    if (active.botBusy) this.#startStatusTimer(active);
-    else this.#resetIdleTimer(active);
+    const host = this.#standbyHost();
+    if (active.botBusy) startStatusTimer(active, host);
+    else resetIdleTimer(active, host);
     this.#maybeStartPageGoneTimer();
     active.usageTimer = setInterval(() => {
       if (active.ending || this.#active !== active) return;
@@ -353,13 +459,13 @@ export class CallController {
         void this.#endCall(active, "signed_out");
         return;
       }
-      const activeSeconds = this.#activeSecondsOf(active);
+      const usage = callUsageSeconds(active, this.#now());
       saveCallUsage(callId, {
-        activeSeconds,
-        standbySeconds: active.standbySeconds,
-        costUsd: callCostUsd(activeSeconds, active.standbySeconds),
+        activeSeconds: usage.activeSeconds,
+        standbySeconds: usage.standbySeconds,
+        costUsd: callCostUsd(usage.activeSeconds, usage.standbySeconds),
       });
-      this.#checkDailyLimit(active);
+      checkDailyLimit(active, host);
     }, this.#timings.usageCheckMs);
     active.usageTimer.unref?.();
 
@@ -417,11 +523,10 @@ export class CallController {
       note: (text, about) => this.#noteLine(active, text, about),
       setActivity: (activity) => this.#setActivity(active, activity),
       setBusy: (busy) => this.#setBusy(active, busy),
-      onWaitAdded: () => this.#resetIdleTimer(active),
-      onWaitCleared: () => {
-        if (this.#waitsOnOwner(active)) return;
-        this.#setActivity(active, active.botBusy ? "Working…" : null);
-        this.#resetIdleTimer(active);
+      consumeCancelAnnouncement: () => {
+        if (!active.cancelRequested) return false;
+        active.cancelRequested = false;
+        return true;
       },
       now: this.#now,
       progressThrottleMs: this.#timings.progressThrottleMs,
@@ -429,15 +534,11 @@ export class CallController {
   }
 
   #sayLine(active: ActiveCall, text: string, about?: string): void {
-    const clean = scrubAndClamp(text);
-    if (!clean || active.ending) return;
-    active.line.say(clean, about);
+    sayOnLine(active, text, about, this.#standbyHost());
   }
 
   #noteLine(active: ActiveCall, text: string, about?: string): void {
-    const clean = scrubAndClamp(text);
-    if (!clean || active.ending) return;
-    active.line.note(clean, about);
+    noteOnLine(active, text, about);
   }
 
   #onLineEvent(active: ActiveCall, event: LineEvent): void {
@@ -450,28 +551,54 @@ export class CallController {
         if (first !== undefined) active.seenEvents.delete(first);
       }
     }
+    const host = this.#standbyHost();
     switch (event.type) {
-      case "heard":
-        this.#appendCaption(active, "owner", event.delta);
-        this.#resetIdleTimer(active);
+      case "heard": {
+        const line = appendCallCaption(active, "owner", event.delta, this.#now());
+        if (line) this.#broadcast({ type: "caption", callId: active.callId, line });
+        active.waitManager.onOwnerHeard(event, line?.id ?? null);
+        resetIdleTimer(active, host);
         return;
-      case "said":
-        this.#appendCaption(active, "assistant", event.delta);
-        this.#resetIdleTimer(active);
+      }
+      case "said": {
+        const line = appendCallCaption(active, "assistant", event.delta, this.#now());
+        if (line) this.#broadcast({ type: "caption", callId: active.callId, line });
+        active.waitManager.onAssistantSaid(event);
+        resetIdleTimer(active, host);
         return;
+      }
       case "needsWork":
+        if (active.waitManager.onNeedsWork(event.delegationId)) {
+          resetIdleTimer(active, host);
+          return;
+        }
         this.#scheduleHandoff(active, event.delegationId);
-        this.#resetIdleTimer(active);
+        resetIdleTimer(active, host);
+        return;
+      case "asleep":
+        handleAsleepEvent(active, host);
+        return;
+      case "awake":
+        handleAwakeEvent(active, host);
         return;
       case "usage":
-        active.reportedSeconds = Math.max(active.reportedSeconds, Math.ceil(event.seconds));
-        this.#checkDailyLimit(active);
+        active.currentSessionReportedSeconds = Math.max(
+          active.currentSessionReportedSeconds,
+          Math.ceil(event.seconds),
+        );
+        checkDailyLimit(active, host);
         return;
       case "closed":
         if (typeof event.seconds === "number") {
-          active.reportedSeconds = Math.max(active.reportedSeconds, Math.ceil(event.seconds));
+          active.currentSessionReportedSeconds = Math.max(
+            active.currentSessionReportedSeconds,
+            Math.ceil(event.seconds),
+          );
         }
-        void this.#endCall(active, "line_closed");
+        queuePendingSpeech(active, active.line.undelivered());
+        if (!startServerRedial(active, redialReasonForClose(event), host)) {
+          void this.#endCall(active, "line_closed");
+        }
         return;
       case "error":
         logger.warn(
@@ -484,9 +611,18 @@ export class CallController {
     }
   }
 
-  #appendCaption(active: ActiveCall, speaker: "owner" | "assistant", delta: string): void {
-    const line = appendCallCaption(active, speaker, delta, this.#now());
-    if (line) this.#broadcast({ type: "caption", callId: active.callId, line });
+  #handoffHost(): HandoffHost {
+    return {
+      runtime: this.#runtime,
+      channel: this.#channel,
+      sideCaller: this.#sideCaller,
+      timings: this.#timings,
+      now: this.#now,
+      isCurrent: (active) => this.#active === active,
+      workRuns: (active) => this.#workRuns(active),
+      say: (active, text, about) => this.#sayLine(active, text, about),
+      setActivity: (active, activity) => this.#setActivity(active, activity),
+    };
   }
 
   #scheduleHandoff(active: ActiveCall, delegationId: string): void {
@@ -494,52 +630,20 @@ export class CallController {
     if (active.handoffTimer) clearTimeout(active.handoffTimer);
     active.handoffTimer = setTimeout(() => {
       active.handoffTimer = undefined;
-      void this.#runHandoff(active, active.pendingDelegationId ?? delegationId).catch(
-        (error: unknown) => {
-          logger.warn({ error, callId: active.callId }, "Voice call hand-off failed");
-          this.#sayLine(
-            active,
-            `I couldn't pass that along: ${errorText(error)}`,
-            active.activeDelegationId,
-          );
-        },
-      );
+      void runCallHandoff(
+        active,
+        active.pendingDelegationId ?? delegationId,
+        this.#handoffHost(),
+      ).catch((error: unknown) => {
+        logger.warn({ error, callId: active.callId }, "Voice call hand-off failed");
+        this.#sayLine(
+          active,
+          `I couldn't pass that along: ${errorText(error)}`,
+          active.activeDelegationId,
+        );
+      });
     }, this.#timings.handoffWaitMs);
     active.handoffTimer.unref?.();
-  }
-
-  async #runHandoff(active: ActiveCall, delegationId: string): Promise<void> {
-    if (active.ending || this.#active !== active) return;
-    const recent = active.transcript.slice(active.handedOffIndex);
-    const ownerWords = recent
-      .filter((line) => line.speaker === "owner")
-      .map((line) => line.text.trim())
-      .filter(Boolean)
-      .join(" ")
-      .trim();
-    if (!ownerWords) {
-      this.#sayLine(
-        active,
-        "I didn't catch that. Could you repeat what you want me to do?",
-        delegationId,
-      );
-      return;
-    }
-    active.lastHandoffLines = recent.map((line) => ({ ...line }));
-    active.handedOffIndex = active.transcript.length;
-    active.activeDelegationId = delegationId;
-    this.#setActivity(active, "Thinking…");
-    const requestId = `call:${active.callId}:handoff:${++active.handoffSeq}`;
-    await submitToBot(
-      active.botId,
-      {
-        requestId,
-        text: ownerWords,
-        whenBusy: "steer",
-      },
-      this.#runtime,
-    );
-    await touchBot(active.botId, ownerWords);
   }
 
   #waitsOnOwner(active: ActiveCall): boolean {
@@ -550,63 +654,27 @@ export class CallController {
   }
 
   #workRuns(active: ActiveCall): boolean {
-    return active.botBusy && !this.#waitsOnOwner(active);
+    return (
+      this.#runtime.isBusy(conversationRef(active.conversationId)) && !this.#waitsOnOwner(active)
+    );
   }
 
   #setBusy(active: ActiveCall, busy: boolean): void {
     if (active.botBusy === busy) return;
     active.botBusy = busy;
+    const host = this.#standbyHost();
     if (busy) {
       active.runStartedAt = this.#now();
       active.stepCount = 0;
       active.lastStepLabel = null;
-      this.#clearIdleTimer(active);
-      this.#startStatusTimer(active);
+      clearIdleTimer(active);
+      startStatusTimer(active, host);
       if (!active.activity) this.#setActivity(active, "Working…");
     } else {
-      this.#clearStatusTimer(active);
+      clearStatusTimer(active);
       if (!this.#waitsOnOwner(active)) this.#setActivity(active, null);
-      this.#resetIdleTimer(active);
+      resetIdleTimer(active, host);
     }
-  }
-
-  #startStatusTimer(active: ActiveCall): void {
-    this.#clearStatusTimer(active);
-    active.statusTimer = setInterval(() => {
-      if (active.ending || this.#active !== active || !active.botBusy) return;
-      if (this.#waitsOnOwner(active)) {
-        this.#noteLine(active, "Not working right now: waiting for the owner's answer on screen.");
-        return;
-      }
-      this.#noteLine(active, buildStatusNoteText(active, this.#now()), active.activeDelegationId);
-    }, this.#timings.statusNoteMs);
-    active.statusTimer.unref?.();
-  }
-
-  #clearStatusTimer(active: ActiveCall): void {
-    if (active.statusTimer) {
-      clearInterval(active.statusTimer);
-      active.statusTimer = undefined;
-    }
-  }
-
-  #clearIdleTimer(active: ActiveCall): void {
-    if (active.idleTimer) {
-      clearTimeout(active.idleTimer);
-      active.idleTimer = undefined;
-    }
-  }
-
-  #resetIdleTimer(active: ActiveCall): void {
-    this.#clearIdleTimer(active);
-    if (active.ending || this.#workRuns(active)) return;
-    active.idleTimer = setTimeout(() => {
-      active.idleTimer = undefined;
-      if (active.ending || this.#active !== active) return;
-      if (this.#workRuns(active)) return;
-      void this.#endCall(active, "idle");
-    }, this.#timings.idleMs);
-    active.idleTimer.unref?.();
   }
 
   #maybeStartPageGoneTimer(): void {
@@ -621,37 +689,15 @@ export class CallController {
     active.pageGoneTimer.unref?.();
   }
 
-  #activeSecondsOf(active: ActiveCall): number {
-    const wall = Math.max(0, Math.ceil((this.#now() - active.startedAt) / 1000));
-    return Math.max(active.reportedSeconds, wall);
-  }
-
-  #checkDailyLimit(active: ActiveCall): void {
-    if (active.ending || this.#active !== active) return;
-    const elapsed = this.#activeSecondsOf(active);
-    const total = active.spentBeforeCallUsd + callCostUsd(elapsed, active.standbySeconds);
-    if (total < active.dailyLimitUsd) return;
-    if (!active.dailyWarningSent) {
-      active.dailyWarningSent = true;
-      const warning = `Daily voice call limit ($${active.dailyLimitUsd.toFixed(2)}) reached. Ending the call shortly.`;
-      active.warning = warning;
-      this.#broadcast({ type: "warning", callId: active.callId, message: warning });
-      this.#sayLine(
-        active,
-        "We've reached your daily voice call spending limit, so I'm going to hang up in a moment.",
-      );
-      active.dailyLimitTimer = setTimeout(() => {
-        active.dailyLimitTimer = undefined;
-        if (this.#active === active) void this.#endCall(active, "daily_limit");
-      }, this.#timings.dailyWarningLeadMs);
-      active.dailyLimitTimer.unref?.();
-    }
-  }
-
   #setActivity(active: ActiveCall, activity: string | null): void {
     if (active.activity === activity) return;
     active.activity = activity;
     this.#broadcast({ type: "activity", callId: active.callId, activity });
+  }
+
+  #setPrompt(active: ActiveCall, prompt: ActiveCallPrompt | null): void {
+    active.prompt = prompt;
+    this.#broadcast({ type: "prompt", callId: active.callId, prompt });
   }
 
   #broadcast(event: CallStreamEvent): void {
@@ -668,8 +714,11 @@ export class CallController {
     if (active.ending) return active.ending;
     const finish = (async () => {
       if (active.handoffTimer) clearTimeout(active.handoffTimer);
-      this.#clearStatusTimer(active);
-      this.#clearIdleTimer(active);
+      clearRedialTimer(active);
+      active.redialSeq += 1;
+      active.waitManager.stop();
+      clearStatusTimer(active);
+      clearIdleTimer(active);
       if (active.pageGoneTimer) clearTimeout(active.pageGoneTimer);
       if (active.usageTimer) clearInterval(active.usageTimer);
       if (active.dailyLimitTimer) clearTimeout(active.dailyLimitTimer);
@@ -685,8 +734,8 @@ export class CallController {
         logger.warn({ error, callId: active.callId }, "Calls: failed to close voice line");
       });
 
-      const activeSeconds = this.#activeSecondsOf(active);
-      const costUsd = callCostUsd(activeSeconds, active.standbySeconds);
+      const usage = callUsageSeconds(active, this.#now());
+      const costUsd = callCostUsd(usage.activeSeconds, usage.standbySeconds);
       if (voiceCallMachine.can(active.status, "ended")) {
         active.status = "ended";
       }
@@ -695,23 +744,12 @@ export class CallController {
         costUsd,
       });
 
-      const unhandedLines = active.transcript.slice(active.handedOffIndex);
-      const summary = formatCallSummaryPost({
-        durationSeconds: activeSeconds,
-        transcript: active.transcript,
-        unhandedLines,
+      await postCallClosingSummary({
+        active,
+        durationSeconds: usage.activeSeconds + usage.standbySeconds,
         endReason: reason,
+        host: this.#handoffHost(),
       });
-      await this.#channel
-        .post({
-          botId: active.botId,
-          requestId: `call:${active.callId}:summary`,
-          text: summary.text,
-          context: summary.context,
-        })
-        .catch((error: unknown) => {
-          logger.warn({ error, callId: active.callId }, "Calls: failed to post call summary row");
-        });
 
       if (this.#active === active) this.#active = null;
 

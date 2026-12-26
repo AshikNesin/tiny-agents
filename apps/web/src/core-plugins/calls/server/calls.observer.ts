@@ -3,7 +3,6 @@ import {
   type AgentRuntime,
   type ChatEvent,
   type ChatMessage,
-  type WaitEvent,
 } from "@tiny-agents/agent";
 import { gatedCall } from "@tiny-agents/agent/wire";
 import { fallbackToolLabel, formatSpokenAnswer, splitFirstParagraph } from "./calls.text";
@@ -53,8 +52,7 @@ export interface ChatWatchSink {
   note(text: string, about?: string): void;
   setActivity(activity: string | null): void;
   setBusy(busy: boolean): void;
-  onWaitCleared(): void;
-  onWaitAdded(): void;
+  consumeCancelAnnouncement(): boolean;
   now(): number;
   readonly progressThrottleMs: number;
 }
@@ -206,7 +204,9 @@ function inspectMessage(
   if (message.status === "stopped") {
     if (!track.announcedEnd) {
       track.announcedEnd = true;
-      sink.say("I stopped before finishing.", state.activeDelegationId);
+      if (!sink.consumeCancelAnnouncement()) {
+        sink.say("I stopped before finishing.", state.activeDelegationId);
+      }
     }
     return;
   }
@@ -235,32 +235,4 @@ function inspectMessage(
     track.spokeDetailsTail = true;
     sink.say("The details are in the chat.", state.activeDelegationId);
   }
-}
-
-export function applyWaitEvent(
-  state: ChatWatchState,
-  event: WaitEvent,
-  runtime: AgentRuntime,
-  sink: ChatWatchSink,
-): void {
-  if (Number(event.conversation) !== Number(state.conversationId)) return;
-  if (event.change === "added") {
-    sink.onWaitAdded();
-    if (event.kind === "approval") {
-      const labels = readToolLabels(runtime);
-      const toolName = event.tool ?? "do that";
-      const askLabel =
-        labels.ask[toolName] ?? `use ${labels.done[toolName] ?? fallbackToolLabel(toolName)}`;
-      sink.setActivity("Waiting for approval on screen");
-      sink.say(
-        `I need your approval to ${askLabel}. Please answer on screen.`,
-        state.activeDelegationId,
-      );
-    } else {
-      sink.setActivity("Has a question on screen");
-      sink.say("I have a question for you. Please answer it on screen.", state.activeDelegationId);
-    }
-    return;
-  }
-  sink.onWaitCleared();
 }

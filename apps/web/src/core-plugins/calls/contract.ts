@@ -28,6 +28,7 @@ export type SpeechEagerness = (typeof SPEECH_EAGERNESS_VALUES)[number];
 export const DEFAULT_VOICE_CALL_VOICE: VoiceCallVoice = "marin";
 export const DEFAULT_SPEECH_EAGERNESS: SpeechEagerness = "medium";
 export const DEFAULT_DAILY_LIMIT_USD = 5;
+export const DEFAULT_APPROVE_BY_VOICE = true;
 
 export type VoiceCallEndReason =
   | "owner_hangup"
@@ -36,6 +37,7 @@ export type VoiceCallEndReason =
   | "signed_out"
   | "daily_limit"
   | "feature_disabled"
+  | "redial_failed"
   | "line_closed"
   | "line_error"
   | "server_restart"
@@ -59,6 +61,14 @@ export interface CallCaptionLine {
   at: number;
 }
 
+export interface ActiveCallPrompt {
+  kind: "approval" | "question";
+  taskId: number;
+  title: string;
+  detail: string | null;
+  voiceAllowed: boolean;
+}
+
 export interface ActiveCallSnapshot {
   callId: string;
   botId: string;
@@ -66,6 +76,7 @@ export interface ActiveCallSnapshot {
   status: VoiceCallStatus;
   startedAt: number;
   activity: string | null;
+  prompt: ActiveCallPrompt | null;
   captions: CallCaptionLine[];
   warning: string | null;
 }
@@ -73,7 +84,9 @@ export interface ActiveCallSnapshot {
 export type CallStreamEvent =
   | { type: "snapshot"; call: ActiveCallSnapshot | null }
   | { type: "status"; callId: string; status: VoiceCallStatus }
+  | { type: "redial"; callId: string; attempt: number; reason: "dropped" | "wake" | "limit" }
   | { type: "activity"; callId: string; activity: string | null }
+  | { type: "prompt"; callId: string; prompt: ActiveCallPrompt | null }
   | { type: "caption"; callId: string; line: CallCaptionLine }
   | { type: "warning"; callId: string; message: string }
   | { type: "ended"; callId: string; reason: VoiceCallEndReason; message: string | null }
@@ -92,6 +105,7 @@ export interface VoiceCallSettings {
   voice: VoiceCallVoice;
   speechEagerness: SpeechEagerness;
   dailyLimitUsd: number;
+  approveByVoice: boolean;
 }
 
 export interface VoiceCallSettingsData {
@@ -107,6 +121,7 @@ export interface SaveVoiceCallSettingsBody {
   voice: VoiceCallVoice;
   speechEagerness: SpeechEagerness;
   dailyLimitUsd: number;
+  approveByVoice: boolean;
 }
 
 export interface StartCallBody {
@@ -121,6 +136,16 @@ export interface StartCallResult {
   botName: string;
   answer: string;
   startedAt: number;
+}
+
+export interface RedialCallBody {
+  callId: string;
+  offer: string;
+}
+
+export interface RedialCallResult {
+  callId: string;
+  answer: string;
 }
 
 export interface HangUpCallBody {
@@ -140,6 +165,7 @@ export const callEndpoints = {
     "/calls/settings",
   ),
   start: endpoint<StartCallResult, StartCallBody>()("post", "/calls/start"),
+  redial: endpoint<RedialCallResult, RedialCallBody>()("post", "/calls/redial"),
   hangUp: endpoint<HangUpCallResult, HangUpCallBody>()("post", "/calls/hang-up"),
 };
 

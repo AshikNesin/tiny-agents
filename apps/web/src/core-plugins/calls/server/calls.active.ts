@@ -1,11 +1,12 @@
 import { eq } from "drizzle-orm";
 import type { ChatSubscription } from "@tiny-agents/agent";
 import { bots, db, users } from "../../../server/db";
-import type { CallCaptionLine } from "../contract";
+import type { ActiveCallPrompt, CallCaptionLine, VoiceCallSettings } from "../contract";
 import type { VoiceCallStatus } from "../machine";
+import type { VoiceWaitManager } from "./calls.approvals";
 import type { ChatWatchState } from "./calls.observer";
 import { formatCallDuration } from "./calls.text";
-import type { OpenLine } from "./voice-line";
+import type { OpenLine, PendingSpeech } from "./voice-line";
 
 export interface CallTimings {
   handoffWaitMs: number;
@@ -15,6 +16,11 @@ export interface CallTimings {
   pageGoneMs: number;
   dailyWarningLeadMs: number;
   usageCheckMs: number;
+  redialWindowMs: number;
+  maxRedialAttempts: number;
+  approvalQuietMs: number;
+  classifyTimeoutMs: number;
+  closingCheckTimeoutMs: number;
 }
 
 export const DEFAULT_TIMINGS: CallTimings = {
@@ -25,14 +31,28 @@ export const DEFAULT_TIMINGS: CallTimings = {
   pageGoneMs: 30_000,
   dailyWarningLeadMs: 5_000,
   usageCheckMs: 15_000,
+  redialWindowMs: 60_000,
+  maxRedialAttempts: 5,
+  approvalQuietMs: 1_200,
+  classifyTimeoutMs: 1_500,
+  closingCheckTimeoutMs: 2_000,
 };
 
 export const MAX_SEEN_EVENTS = 2_000;
 export const MAX_CAPTIONS_IN_SNAPSHOT = 80;
 
+export type RedialReason = "dropped" | "wake" | "limit";
+
 export interface ActiveCall extends ChatWatchState {
   botId: string;
   botName: string;
+  botDescription: string;
+  botSystemPrompt: string;
+  botModelId: string | null;
+  botMemoryEnabled: boolean;
+  tz: string;
+  apiKey: string;
+  settings: VoiceCallSettings;
   userId: number;
   tokenVersion: number | null;
   status: VoiceCallStatus;
@@ -41,20 +61,35 @@ export interface ActiveCall extends ChatWatchState {
   transcript: CallCaptionLine[];
   captionSeq: number;
   handedOffIndex: number;
+  handledLineIds: Set<string>;
+  voiceDecisions: string[];
   lastHandoffLines: CallCaptionLine[];
   handoffSeq: number;
   activeDelegationId: string | undefined;
   pendingDelegationId: string | undefined;
   seenEvents: Set<string>;
   activity: string | null;
+  prompt: ActiveCallPrompt | null;
   warning: string | null;
   botBusy: boolean;
+  cancelRequested: boolean;
   runStartedAt: number;
-  reportedSeconds: number;
-  standbySeconds: number;
+  waitManager: VoiceWaitManager;
+  phaseMode: "active" | "standby";
+  phaseSince: number;
+  activeMs: number;
+  standbyMs: number;
+  priorSessionBilledSeconds: number;
+  currentSessionReportedSeconds: number;
   spentBeforeCallUsd: number;
   dailyLimitUsd: number;
   dailyWarningSent: boolean;
+  pendingToSpeak: PendingSpeech[];
+  redialSeq: number;
+  redialAttempts: number;
+  redialStartedAt: number | null;
+  redialReason: RedialReason | null;
+  redialTimeoutTimer: ReturnType<typeof setTimeout> | undefined;
   chatSub: ChatSubscription | undefined;
   offLine: () => void;
   offWait: () => void;
@@ -81,6 +116,47 @@ export function readTokenVersion(userId: number): number | null {
 
 export function botExists(botId: string): boolean {
   return db.select({ id: bots.id }).from(bots).where(eq(bots.id, botId)).get() !== undefined;
+}
+
+function flushPhaseTime(active: ActiveCall, now: number): void {
+  const delta = Math.max(0, now - active.phaseSince);
+  if (active.phaseMode === "standby") active.standbyMs += delta;
+  else active.activeMs += delta;
+  active.phaseSince = now;
+}
+
+export function setPhaseMode(active: ActiveCall, mode: "active" | "standby", now: number): void {
+  flushPhaseTime(active, now);
+  active.phaseMode = mode;
+}
+
+export function callUsageSeconds(
+  active: ActiveCall,
+  now: number,
+): { activeSeconds: number; standbySeconds: number } {
+  const delta = Math.max(0, now - active.phaseSince);
+  const standbyMs = active.standbyMs + (active.phaseMode === "standby" ? delta : 0);
+  const activeMs = active.activeMs + (active.phaseMode === "active" ? delta : 0);
+  const standbySeconds = Math.floor(standbyMs / 1000);
+  let activeSeconds = Math.max(0, Math.ceil(activeMs / 1000));
+  const totalReported = active.priorSessionBilledSeconds + active.currentSessionReportedSeconds;
+  if (totalReported > activeSeconds + standbySeconds) {
+    activeSeconds = totalReported - standbySeconds;
+  }
+  return { activeSeconds, standbySeconds };
+}
+
+export function queuePendingSpeech(active: ActiveCall, items: readonly PendingSpeech[]): void {
+  for (const item of items) {
+    const clean = item.text.trim();
+    if (!clean) continue;
+    const exists = active.pendingToSpeak.some(
+      (existing) => existing.text === clean && existing.about === item.about,
+    );
+    if (!exists) {
+      active.pendingToSpeak.push({ text: clean, ...(item.about ? { about: item.about } : {}) });
+    }
+  }
 }
 
 export function appendCallCaption(

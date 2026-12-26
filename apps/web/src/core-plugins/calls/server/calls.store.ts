@@ -151,7 +151,7 @@ export function createCallRecord(input: {
   return callId;
 }
 
-function transitionCallRecord(
+export function transitionCallRecord(
   callId: string,
   to: Exclude<VoiceCallStatus, "ended">,
   patch: Partial<Pick<OpenCallRecord, "providerSessionId" | "conversationId">> = {},

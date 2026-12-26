@@ -6,6 +6,7 @@ import { db, kv, providers } from "../../../server/db";
 import { providerHost, vaultCredentials } from "../../../server/api/models/models.config";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";
 import {
+  DEFAULT_APPROVE_BY_VOICE,
   DEFAULT_DAILY_LIMIT_USD,
   DEFAULT_SPEECH_EAGERNESS,
   DEFAULT_VOICE_CALL_VOICE,
@@ -32,6 +33,7 @@ const voiceCallSettingsSchema = schemaFor<VoiceCallSettings>()(
     voice: z.enum(VOICE_CALL_VOICES),
     speechEagerness: z.enum(SPEECH_EAGERNESS_VALUES),
     dailyLimitUsd: z.number().min(MIN_DAILY_LIMIT_USD).max(MAX_DAILY_LIMIT_USD),
+    approveByVoice: z.boolean(),
   }),
 );
 
@@ -42,6 +44,7 @@ export const saveVoiceCallSettingsSchema = schemaFor<SaveVoiceCallSettingsBody>(
     voice: z.enum(VOICE_CALL_VOICES),
     speechEagerness: z.enum(SPEECH_EAGERNESS_VALUES),
     dailyLimitUsd: z.number().min(MIN_DAILY_LIMIT_USD).max(MAX_DAILY_LIMIT_USD),
+    approveByVoice: z.boolean(),
   }),
 );
 
@@ -51,6 +54,7 @@ const DEFAULT_SETTINGS: VoiceCallSettings = {
   voice: DEFAULT_VOICE_CALL_VOICE,
   speechEagerness: DEFAULT_SPEECH_EAGERNESS,
   dailyLimitUsd: DEFAULT_DAILY_LIMIT_USD,
+  approveByVoice: DEFAULT_APPROVE_BY_VOICE,
 };
 
 export function eligibleOpenAiAccounts(): VoiceCallAccountOption[] {
@@ -96,6 +100,7 @@ export function saveCallSettings(input: SaveVoiceCallSettingsBody): VoiceCallSet
     voice: input.voice,
     speechEagerness: input.speechEagerness,
     dailyLimitUsd: Math.round(input.dailyLimitUsd * 100) / 100,
+    approveByVoice: input.approveByVoice,
   };
   const value = JSON.stringify(next);
   db.insert(kv)

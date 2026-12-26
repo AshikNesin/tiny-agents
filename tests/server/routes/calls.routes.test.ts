@@ -43,6 +43,15 @@ describe("voice calls routes", () => {
       ).status,
     ).toBe(403);
     expect((await api(app, "/api/v1/calls/stream", { token: guestToken })).status).toBe(403);
+    expect(
+      (
+        await api(app, "/api/v1/calls/redial", {
+          method: "POST",
+          token: guestToken,
+          json: { callId: "c1", offer: "v=0" },
+        })
+      ).status,
+    ).toBe(403);
   });
 
   it("lists only enabled OpenAI accounts on api.openai.com with a saved key and saves settings", async () => {
@@ -106,6 +115,7 @@ describe("voice calls routes", () => {
       voice: "marin",
       speechEagerness: "medium",
       dailyLimitUsd: 5,
+      approveByVoice: true,
     });
 
     const saved = await api<VoiceCallSettingsData>(app, "/api/v1/calls/settings", {
@@ -117,6 +127,7 @@ describe("voice calls routes", () => {
         voice: "vesper",
         speechEagerness: "low",
         dailyLimitUsd: 12.5,
+        approveByVoice: false,
       },
     });
     expect(saved.status).toBe(200);
@@ -126,6 +137,7 @@ describe("voice calls routes", () => {
       voice: "vesper",
       speechEagerness: "low",
       dailyLimitUsd: 12.5,
+      approveByVoice: false,
     });
   });
 
@@ -141,5 +153,13 @@ describe("voice calls routes", () => {
     const streamRes = await api(app, "/api/v1/calls/stream", { token: ownerToken });
     expect(streamRes.status).toBe(409);
     expect(JSON.stringify(streamRes.body)).toContain("FEATURE_OFF");
+
+    const redialRes = await api(app, "/api/v1/calls/redial", {
+      method: "POST",
+      token: ownerToken,
+      json: { callId: "c1", offer: "v=0" },
+    });
+    expect(redialRes.status).toBe(409);
+    expect(JSON.stringify(redialRes.body)).toContain("FEATURE_OFF");
   });
 });

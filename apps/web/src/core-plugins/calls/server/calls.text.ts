@@ -9,7 +9,7 @@ import {
   type MemorySnapshot,
 } from "@tiny-agents/agent";
 import type { CallCaptionLine, VoiceCallEndReason } from "../contract";
-import type { SpokenLine } from "./voice-line";
+import type { PendingSpeech, SpokenLine } from "./voice-line";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -68,22 +68,48 @@ export function formatSpokenAnswer(firstParagraph: string, hasMore: boolean): st
   return `${body}${tail}`;
 }
 
-export function buildHistorySeed(messages: readonly ChatMessage[]): SpokenLine[] {
-  const picked: SpokenLine[] = [];
-  let bytes = 0;
-  for (let i = messages.length - 1; i >= 0 && picked.length < MAX_HISTORY_MESSAGES; i--) {
-    const message = messages[i];
-    if (!message || (message.role !== "user" && message.role !== "assistant")) continue;
+export function buildHistorySeed(
+  messages: readonly ChatMessage[],
+  callLines: readonly CallCaptionLine[] = [],
+): SpokenLine[] {
+  const candidates: SpokenLine[] = [];
+  for (const message of messages) {
+    if (message.role !== "user" && message.role !== "assistant") continue;
     if (message.quiet || isSkipReply(message)) continue;
     const raw = secretRedactor.scrub(message.text).trim();
     if (!raw) continue;
-    const clipped = raw.length > 1_200 ? `${raw.slice(0, 1_199).trimEnd()}…` : raw;
+    candidates.push({ role: message.role, text: raw });
+  }
+  for (const line of callLines) {
+    const raw = secretRedactor.scrub(line.text).trim();
+    if (!raw) continue;
+    candidates.push({
+      role: line.speaker === "owner" ? "user" : "assistant",
+      text: raw,
+    });
+  }
+  const picked: SpokenLine[] = [];
+  let bytes = 0;
+  for (let i = candidates.length - 1; i >= 0 && picked.length < MAX_HISTORY_MESSAGES; i--) {
+    const item = candidates[i]!;
+    const clipped =
+      item.text.length > 1_200 ? `${item.text.slice(0, 1_199).trimEnd()}…` : item.text;
     const size = Buffer.byteLength(clipped, "utf8");
     if (bytes + size > MAX_HISTORY_BYTES && picked.length > 0) break;
-    picked.push({ role: message.role, text: clipped });
+    picked.push({ role: item.role, text: clipped });
     bytes += size;
   }
   return picked.reverse();
+}
+
+export function buildRedialDirective(speakFirst: readonly PendingSpeech[]): string | undefined {
+  const lines = speakFirst
+    .map((entry) => scrubAndClamp(entry.text))
+    .filter((text) => text.length > 0);
+  if (lines.length === 0) return undefined;
+  return secretRedactor.scrub(
+    `The voice line just reconnected. Do not greet again. Begin speaking right away to tell the owner the following in your own natural words:\n${lines.join("\n")}`,
+  );
 }
 
 export function buildSessionInstructions(input: {
@@ -93,10 +119,19 @@ export function buildSessionInstructions(input: {
   timeZone: string;
   now: number;
   memory: MemorySnapshot | null;
+  isRedial?: boolean;
+  briefingLines?: readonly string[];
 }): string {
   const localNow = dayjs(input.now).tz(input.timeZone);
   const today = localNow.format("dddd, MMMM D, YYYY, HH:mm");
   const memoryText = input.memory ? renderMemorySnapshot(input.memory) : null;
+  const briefing =
+    !input.isRedial && input.briefingLines ? input.briefingLines.filter(Boolean) : [];
+  const openingRule = input.isRedial
+    ? "This call just reconnected seamlessly. Do not greet the owner again; continue naturally from the conversation so far."
+    : briefing.length > 0
+      ? "Start the call with a brief, natural greeting, mention the most important waiting item below in one short sentence, and listen."
+      : "Start the call with a plain, brief hello and ask how you can help.";
   const sections: string[] = [
     `You are ${input.botName}, speaking aloud on a live voice call with the owner.`,
     input.botDescription.trim() ? `About you: ${input.botDescription.trim()}` : undefined,
@@ -105,7 +140,10 @@ export function buildSessionInstructions(input: {
       : undefined,
     `Current date and time: ${today} (${input.timeZone}).`,
     'Speak naturally as yourself using first person ("I"). Never mention a backend, a delegation system, or another model.',
-    "Start the call with a brief, natural greeting and ask how you can help.",
+    openingRule,
+    briefing.length > 0
+      ? `## Waiting on the owner\n${briefing.map((line) => `- ${line}`).join("\n")}`
+      : undefined,
     "Keep spoken replies short, plain, and conversational. Never claim a task succeeded or invent tool results before the server tells you the result.",
     '## Backchannel policy\nListen attentively. Do not take over the floor on brief pauses or backchannels like "mm-hm", "uh-huh", or coughs.',
     "## Interruption policy\nIf the owner starts talking while you are speaking, stop mid-word, stay silent until they finish, and never talk over them. Stopping speech does not stop work already in progress.",
@@ -153,6 +191,7 @@ const END_REASON_NOTES: Record<VoiceCallEndReason, string> = {
   signed_out: "Ended when you signed out.",
   daily_limit: "Ended after reaching the daily voice spending limit.",
   feature_disabled: "Ended because voice calls were turned off.",
+  redial_failed: "Ended because the voice line could not reconnect.",
   line_closed: "The voice line closed.",
   line_error: "Ended after a voice line error.",
   server_restart: "Ended when the server restarted.",
@@ -168,11 +207,16 @@ export function formatCallSummaryPost(input: {
   transcript: readonly CallCaptionLine[];
   unhandedLines: readonly CallCaptionLine[];
   endReason: VoiceCallEndReason;
+  notPassedToBot?: string | null;
+  voiceDecisions?: readonly string[];
 }): { text: string; context: string } {
   const header = `**Call · ${formatCallDuration(input.durationSeconds)}**`;
   const lines = input.transcript
     .filter((line) => line.text.trim().length > 0)
     .map((line) => `- **${line.speaker === "owner" ? "You" : "Bot"}:** ${line.text.trim()}`);
+  const notPassed = input.notPassedToBot?.trim()
+    ? `\n\nNot passed to the bot: ${input.notPassedToBot.trim()}`
+    : "";
   const body =
     lines.length > 0
       ? `\n\n<details>\n<summary>Transcript (${lines.length} ${lines.length === 1 ? "line" : "lines"})</summary>\n\n${lines.join("\n")}\n\n</details>`
@@ -180,14 +224,19 @@ export function formatCallSummaryPost(input: {
   const unhanded = input.unhandedLines
     .filter((line) => line.text.trim().length > 0)
     .map((line) => `${line.speaker === "owner" ? "Owner" : "Assistant"}: ${line.text.trim()}`);
+  const decisions =
+    input.voiceDecisions && input.voiceDecisions.length > 0
+      ? `Voice approvals recorded during this call:\n${input.voiceDecisions.map((d) => `- ${d}`).join("\n")}`
+      : null;
   const contextParts = [
     `A voice call just ended (${formatCallDuration(input.durationSeconds)}; ${END_REASON_NOTES[input.endReason]})`,
+    ...(decisions ? [decisions] : []),
     unhanded.length > 0
       ? `Lines from the call that were never handed off to you:\n${unhanded.join("\n")}`
       : "Every spoken request from this call was already handed off to you.",
   ];
   return {
-    text: secretRedactor.scrub(`${header}${body}`),
+    text: secretRedactor.scrub(`${header}${notPassed}${body}`),
     context: secretRedactor.scrub(contextParts.join("\n\n")),
   };
 }

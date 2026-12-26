@@ -741,6 +741,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/calls/redial"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/calls/start"
   },
   {

@@ -5,6 +5,11 @@ export interface SpokenLine {
   text: string;
 }
 
+export interface PendingSpeech {
+  readonly text: string;
+  readonly about?: string;
+}
+
 export type LineEvent =
   | { type: "started"; eventId: string }
   | { type: "heard"; eventId: string; delta: string; startMs?: number; endMs?: number }
@@ -20,6 +25,7 @@ export interface OpenVoiceLineInput {
   offer: string;
   persona: string;
   history: readonly SpokenLine[];
+  openingDirective?: string;
   voice: VoiceCallVoice;
   speechEagerness: SpeechEagerness;
   apiKey: string;
@@ -32,6 +38,7 @@ export interface OpenLine {
   say(text: string, about?: string): void;
   note(text: string, about?: string): void;
   direct(text: string): void;
+  undelivered(): readonly PendingSpeech[];
   close(): Promise<void>;
 }
 

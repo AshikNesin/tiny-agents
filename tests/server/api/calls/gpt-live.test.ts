@@ -100,6 +100,8 @@ describe("GPT-Live VoiceLine adapter", () => {
         delegation: { type: "client" },
         audio: { output: { voice: "marin" } },
         speech_eagerness: "low",
+        wake_policy: { type: "speech" },
+        idle_timeout_s: 20,
         input: [
           {
             type: "message",
@@ -117,6 +119,8 @@ describe("GPT-Live VoiceLine adapter", () => {
             allowed_client_events: ["session.close"],
             allowed_server_events: [
               { type: "session.started" },
+              { type: "session.paused" },
+              { type: "session.resumed" },
               { type: "session.input_transcript.delta" },
               { type: "session.output_transcript.delta" },
               { type: "session.closed" },
@@ -250,5 +254,89 @@ describe("GPT-Live VoiceLine adapter", () => {
     });
     expect(serverErr.code).toBe("OPENAI_ERROR");
     expect(serverErr.message).not.toContain(secretKey);
+  });
+
+  it("maps session.paused/resumed, sends openingDirective as developer message, and tracks commentary delivery", async () => {
+    const requests: Record<string, unknown>[] = [];
+    const sockets: FakeSocket[] = [];
+    const voiceLine = createGptLiveVoiceLine({
+      send: async (_url, _addresses, init) => {
+        requests.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        return fakeResponse(201, {
+          session: { id: "sess_live_456" },
+          transport: { type: "webrtc", sdp: "v=0\r\nanswer" },
+        });
+      },
+      createSocket: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        queueMicrotask(() => socket.open());
+        return socket;
+      },
+    });
+
+    const line = await voiceLine.open({
+      offer: "v=0\r\noffer",
+      persona: "You are Atlas.",
+      history: [{ role: "user", text: "Earlier line" }],
+      openingDirective: "Speak this result now without greeting.",
+      voice: "marin",
+      speechEagerness: "medium",
+      apiKey: "sk-test-key",
+    });
+
+    const body = requests[0] as { session: { input: unknown[] } };
+    expect(body.session.input).toEqual([
+      { type: "message", role: "user", content: [{ type: "input_text", text: "Earlier line" }] },
+      {
+        type: "message",
+        role: "developer",
+        content: [{ type: "input_text", text: "Speak this result now without greeting." }],
+      },
+    ]);
+
+    const events: LineEvent[] = [];
+    line.onEvent((event) => events.push(event));
+    const sock = sockets[0]!;
+
+    sock.receive('{"type":"session.paused","event_id":"p1"}');
+    sock.receive('{"type":"session.resumed","event_id":"r1"}');
+    expect(events).toEqual([
+      { type: "asleep", eventId: "p1" },
+      { type: "awake", eventId: "r1" },
+    ]);
+
+    line.say("First delivered answer.", "del_1");
+    line.say("Second incomplete answer.", "del_2");
+    line.say("Third pending answer.", "del_3");
+    const sent = sock.sent.map((raw) => JSON.parse(raw) as { event_id: string });
+    const [firstId, secondId] = sent.map((entry) => entry.event_id);
+
+    sock.receive(
+      JSON.stringify({
+        type: "session.commentary.appended",
+        event_id: "ack_1",
+        client_event_id: firstId,
+      }),
+    );
+    sock.receive(
+      JSON.stringify({
+        type: "error",
+        event_id: "err_2",
+        client_event_id: secondId,
+        error: { code: "context_injection_incomplete", message: "Append not delivered" },
+      }),
+    );
+
+    expect(line.undelivered()).toEqual([
+      { text: "Second incomplete answer.", about: "del_2" },
+      { text: "Third pending answer.", about: "del_3" },
+    ]);
+
+    await line.close();
+    expect(line.undelivered()).toEqual([
+      { text: "Second incomplete answer.", about: "del_2" },
+      { text: "Third pending answer.", about: "del_3" },
+    ]);
   });
 });

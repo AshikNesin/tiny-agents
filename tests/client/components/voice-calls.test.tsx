@@ -17,7 +17,13 @@ import {
   callStreams,
   type VoiceCallSettingsData,
 } from "../../../apps/web/src/core-plugins/calls/contract";
-import { resetCallSessionForTests } from "../../../apps/web/src/core-plugins/calls/web/call-session";
+import {
+  deriveCallDisplayState,
+  readCallAudioLevels,
+  resetCallSessionForTests,
+  useCallSession,
+  type CallDisplayState,
+} from "../../../apps/web/src/core-plugins/calls/web/call-session";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { streamAt } from "../fakes/sse";
 import { signedInAs } from "../fakes/viewer";
@@ -186,6 +192,7 @@ function setupShellApi() {
       voice: "marin",
       speechEagerness: "medium",
       dailyLimitUsd: 5,
+      approveByVoice: true,
     },
     accounts: [{ id: "p1", name: "OpenAI", status: "ok" }],
     spentTodayUsd: 0,
@@ -365,5 +372,135 @@ describe("voice calls UI", () => {
     });
     await user.click(screen.getByRole("button", { name: "Call Atlas" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("End the current call?");
+  });
+
+  it("shows Standing by in standby, redials with the same mic stream keeping mute, and lets hang-up win a redial race", async () => {
+    const user = userEvent.setup();
+    resetCallSessionForTests({ redialBackoffMs: [10, 10] });
+    api.post("/calls/start", () => ({
+      callId: "call_r1",
+      botId: "b1",
+      botName: "Atlas",
+      answer: "v=0\r\nanswer-1",
+      startedAt: Date.now(),
+    }));
+    const redialBodies: unknown[] = [];
+    api.post("/calls/redial", (req) => {
+      redialBodies.push(req.body);
+      return { callId: "call_r1", answer: "v=0\r\nanswer-2" };
+    });
+    const hungUp: unknown[] = [];
+    api.post("/calls/hang-up", (req) => {
+      hungUp.push(req.body);
+      return { ended: true, callId: "call_r1" };
+    });
+
+    renderShellWithChat("/chats/b1");
+    await user.click(await screen.findByRole("button", { name: "Call Atlas" }));
+    await screen.findByTestId("voice-call-bar");
+    expect(readCallAudioLevels()).toEqual({ mic: 0, bot: 0 });
+
+    await user.click(screen.getByTestId("voice-call-mute"));
+    expect(currentTrack.enabled).toBe(false);
+
+    const stream = streamAt(callStreams.state);
+    stream.send({ type: "status", callId: "call_r1", status: "asleep" });
+    expect(await screen.findByTestId("voice-call-status")).toHaveTextContent("Standing by");
+    expect(useCallSession.getState().displayState).toBe("standing_by");
+
+    const getUserMediaMock = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    expect(getUserMediaMock).toHaveBeenCalledTimes(1);
+
+    stream.send({ type: "redial", callId: "call_r1", attempt: 1, reason: "wake" });
+    await waitFor(() => expect(redialBodies).toHaveLength(1));
+    expect(getUserMediaMock).toHaveBeenCalledTimes(1);
+    expect(currentTrack.enabled).toBe(false);
+    expect(currentTrack.stopped).toBe(false);
+    expect(FakePeerConnection.instances).toHaveLength(2);
+    expect(FakePeerConnection.instances[1]?.remoteDescription).toEqual({
+      type: "answer",
+      sdp: "v=0\r\nanswer-2",
+    });
+
+    const approvalCalls: unknown[] = [];
+    api.post("/bots/b1/approvals/42", (req) => {
+      approvalCalls.push(req.body);
+      return { decided: "approved" };
+    });
+    stream.send({
+      type: "prompt",
+      callId: "call_r1",
+      prompt: {
+        kind: "approval",
+        taskId: 42,
+        title: "send mail",
+        detail: "Send invoice to Sam",
+        voiceAllowed: true,
+      },
+    });
+    expect(useCallSession.getState().displayState).toBe("needs_you");
+    await useCallSession.getState().approvePrompt();
+    expect(approvalCalls).toEqual([{ decision: "approved" }]);
+
+    let finishSecondRedial!: (value: unknown) => void;
+    api.post("/calls/redial", () => new Promise((resolve) => (finishSecondRedial = resolve)));
+    stream.send({ type: "redial", callId: "call_r1", attempt: 1, reason: "dropped" });
+    await waitFor(() => expect(finishSecondRedial).toBeTypeOf("function"));
+
+    await user.click(screen.getByTestId("voice-call-hangup"));
+    finishSecondRedial({ callId: "call_r1", answer: "v=0\r\nlate" });
+    await waitFor(() => expect(screen.queryByTestId("voice-call-bar")).not.toBeInTheDocument());
+    expect(currentTrack.stopped).toBe(true);
+    expect(hungUp).toEqual([{ callId: "call_r1", reason: "owner_hangup" }]);
+  });
+
+  it("resumes an active server call after page reload via /calls/redial", async () => {
+    api.get("/calls/settings", (): VoiceCallSettingsData => ({
+      settings: {
+        enabled: true,
+        providerId: "p1",
+        voice: "marin",
+        speechEagerness: "medium",
+        dailyLimitUsd: 5,
+        approveByVoice: true,
+      },
+      accounts: [{ id: "p1", name: "OpenAI", status: "ok" }],
+      spentTodayUsd: 0,
+      activeCall: { callId: "call_reload_1", botId: "b1", botName: "Atlas" },
+    }));
+    const redials: unknown[] = [];
+    api.post("/calls/redial", (req) => {
+      redials.push(req.body);
+      return { callId: "call_reload_1", answer: "v=0\r\nreloaded-answer" };
+    });
+
+    renderShellWithChat("/other");
+    await waitFor(() => expect(redials).toHaveLength(1));
+    expect(await screen.findByTestId("voice-call-bar")).toHaveTextContent("Atlas");
+    expect(useCallSession.getState().status).toBe("live");
+    const states: CallDisplayState[] = [
+      deriveCallDisplayState({
+        phase: "live",
+        status: "live",
+        prompt: null,
+        activity: null,
+        speaking: false,
+      }),
+      deriveCallDisplayState({
+        phase: "live",
+        status: "live",
+        prompt: null,
+        activity: null,
+        speaking: true,
+      }),
+      deriveCallDisplayState({
+        phase: "live",
+        status: "live",
+        prompt: null,
+        activity: "Working…",
+        speaking: false,
+      }),
+    ];
+    expect(states).toEqual(["listening", "speaking", "working"]);
   });
 });

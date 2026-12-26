@@ -8,6 +8,7 @@ import {
   callEndpoints as E,
   callStreams as S,
   type HangUpCallBody,
+  type RedialCallBody,
   type StartCallBody,
   type VoiceCallSettingsData,
 } from "../contract";
@@ -26,6 +27,13 @@ const startCallBodySchema = schemaFor<StartCallBody>()(
     botId: z.string().min(1),
     offer: z.string().min(1),
     replaceCurrent: z.boolean().optional(),
+  }),
+);
+
+const redialCallBodySchema = schemaFor<RedialCallBody>()(
+  z.object({
+    callId: z.string().min(1),
+    offer: z.string().min(1),
   }),
 );
 
@@ -86,6 +94,21 @@ router.on(E.start, "signedIn", async (c) => {
     replaceCurrent: parsed.data.replaceCurrent,
   });
   return reply(c, result, 201);
+});
+
+router.on(E.redial, "signedIn", async (c) => {
+  const userId = requireOwner(c);
+  if (!callsEnabled()) {
+    throw Boom.conflict("Turn on Voice calls in Settings → Features.", undefined, "FEATURE_OFF");
+  }
+  const parsed = redialCallBodySchema.safeParse(await c.req.json());
+  if (!parsed.success) throw Boom.badRequest("Invalid redial request.");
+  const result = await getCallController().redialCall({
+    callId: parsed.data.callId,
+    offer: parsed.data.offer,
+    userId,
+  });
+  return reply(c, result);
 });
 
 router.on(E.hangUp, "signedIn", async (c) => {

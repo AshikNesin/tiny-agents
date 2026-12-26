@@ -49,6 +49,9 @@ class FakeLine implements OpenLine {
   say(): void {}
   note(): void {}
   direct(): void {}
+  undelivered() {
+    return [];
+  }
   async close(): Promise<void> {}
 }
 
@@ -129,6 +132,7 @@ beforeEach(() => {
     voice: "marin",
     speechEagerness: "medium",
     dailyLimitUsd: 5,
+    approveByVoice: true,
   });
 });
 

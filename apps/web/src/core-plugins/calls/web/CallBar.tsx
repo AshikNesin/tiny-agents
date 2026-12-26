@@ -12,7 +12,9 @@ import {
 } from "@groot/ui/dialog";
 import { cn } from "@groot/ui/lib/utils";
 import { useAuthStore } from "@groot/shell/store/auth";
+import { useViewer, viewerRole } from "../../../client/queries/viewer";
 import { useCallSession } from "./call-session";
+import { useCallSettings } from "./queries";
 
 function useTick(running: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -36,6 +38,7 @@ function formatTimer(startedAt: number | null, now: number): string {
 
 export function CallBar() {
   const phase = useCallSession((s) => s.phase);
+  const status = useCallSession((s) => s.status);
   const botId = useCallSession((s) => s.botId);
   const botName = useCallSession((s) => s.botName);
   const startedAt = useCallSession((s) => s.startedAt);
@@ -50,10 +53,13 @@ export function CallBar() {
   const toggleCaptions = useCallSession((s) => s.toggleCaptions);
   const clearError = useCallSession((s) => s.clearError);
   const hangUp = useCallSession((s) => s.hangUp);
+  const resumeActiveCall = useCallSession((s) => s.resumeActiveCall);
   const confirmSwitchCall = useCallSession((s) => s.confirmSwitchCall);
   const dismissSwitchPrompt = useCallSession((s) => s.dismissSwitchPrompt);
 
   const user = useAuthStore((s) => s.user);
+  const owner = viewerRole(useViewer()) === "owner";
+  const settings = useCallSettings(owner && user !== null && phase === "idle");
   const now = useTick(phase === "live");
   const active = phase !== "idle";
 
@@ -68,6 +74,27 @@ export function CallBar() {
       void hangUp();
     }
   }, [active, user, hangUp]);
+
+  useEffect(() => {
+    if (
+      phase === "idle" &&
+      user !== null &&
+      settings.status === "ready" &&
+      settings.data.settings.enabled &&
+      settings.data.activeCall
+    ) {
+      void resumeActiveCall(settings.data.activeCall);
+    }
+  }, [phase, user, settings, resumeActiveCall]);
+
+  const statusLabel =
+    phase === "connecting"
+      ? "Connecting…"
+      : status === "redialing"
+        ? "Reconnecting…"
+        : status === "asleep"
+          ? "Standing by"
+          : null;
 
   return (
     <>
@@ -84,7 +111,13 @@ export function CallBar() {
                 aria-hidden
                 className={cn(
                   "size-1.5 shrink-0 rounded-full",
-                  phase === "connecting" || activity ? "bg-info" : "bg-success",
+                  status === "asleep"
+                    ? "bg-muted-foreground/50"
+                    : phase === "connecting" || status === "redialing"
+                      ? "bg-warning"
+                      : activity
+                        ? "bg-info"
+                        : "bg-success",
                 )}
               />
               {botId ? (
@@ -105,7 +138,15 @@ export function CallBar() {
               >
                 {phase === "connecting" ? "Connecting…" : formatTimer(startedAt, now)}
               </span>
-              {activity && (
+              {statusLabel && phase !== "connecting" && (
+                <span
+                  data-testid="voice-call-status"
+                  className="text-muted-foreground shrink-0 text-xs"
+                >
+                  · {statusLabel}
+                </span>
+              )}
+              {activity && status !== "asleep" && status !== "redialing" && (
                 <span
                   data-testid="voice-call-activity"
                   className="text-muted-foreground min-w-0 truncate text-xs"

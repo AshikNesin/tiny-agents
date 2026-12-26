@@ -11,10 +11,12 @@ import {
   type LineEvent,
   type OpenLine,
   type OpenVoiceLineInput,
+  type PendingSpeech,
   type VoiceLine,
 } from "./voice-line";
 
 export const GPT_LIVE_MODEL = "gpt-live-1.2";
+const STANDBY_IDLE_TIMEOUT_S = 20;
 const SESSIONS_URL = "https://api.openai.com/v1/live/sessions";
 const ATTACH_BASE = "wss://api.openai.com/v1/live/sessions";
 const CLOSE_TIMEOUT_MS = 5_000;
@@ -54,6 +56,7 @@ const serverEventSchema = z
   .object({
     type: z.string(),
     event_id: z.string().optional(),
+    client_event_id: z.string().optional(),
     delta: z.string().optional(),
     start_ms: z.number().optional(),
     end_ms: z.number().optional(),
@@ -74,6 +77,7 @@ const serverEventSchema = z
       .object({
         message: z.string().optional(),
         code: z.string().nullable().optional(),
+        client_event_id: z.string().optional(),
       })
       .optional(),
   })
@@ -138,7 +142,12 @@ function rawToString(data: RawData): string {
   return Buffer.from(data).toString("utf8");
 }
 
-function mapServerEvent(raw: string, apiKey: string): LineEvent | null {
+type ParsedServerMessage =
+  | { kind: "line"; event: LineEvent }
+  | { kind: "commentaryAck"; clientEventId?: string }
+  | { kind: "commentaryIncomplete"; clientEventId?: string; event: LineEvent };
+
+function parseServerMessage(raw: string, apiKey: string): ParsedServerMessage | null {
   if (isAudioMirrorFrame(raw)) return null;
   let event: z.infer<typeof serverEventSchema>;
   try {
@@ -149,60 +158,113 @@ function mapServerEvent(raw: string, apiKey: string): LineEvent | null {
   const eventId = event.event_id ?? randomUUID();
   switch (event.type) {
     case "session.started":
-      return { type: "started", eventId };
+      return { kind: "line", event: { type: "started", eventId } };
+    case "session.paused":
+      return { kind: "line", event: { type: "asleep", eventId } };
+    case "session.resumed":
+      return { kind: "line", event: { type: "awake", eventId } };
+    case "session.commentary.appended":
+      return {
+        kind: "commentaryAck",
+        ...(event.client_event_id ? { clientEventId: event.client_event_id } : {}),
+      };
     case "session.input_transcript.delta":
       return typeof event.delta === "string"
         ? {
-            type: "heard",
-            eventId,
-            delta: event.delta,
-            ...(event.start_ms !== undefined ? { startMs: event.start_ms } : {}),
-            ...(event.end_ms !== undefined ? { endMs: event.end_ms } : {}),
+            kind: "line",
+            event: {
+              type: "heard",
+              eventId,
+              delta: event.delta,
+              ...(event.start_ms !== undefined ? { startMs: event.start_ms } : {}),
+              ...(event.end_ms !== undefined ? { endMs: event.end_ms } : {}),
+            },
           }
         : null;
     case "session.output_transcript.delta":
       return typeof event.delta === "string"
         ? {
-            type: "said",
-            eventId,
-            delta: event.delta,
-            ...(event.start_ms !== undefined ? { startMs: event.start_ms } : {}),
-            ...(event.end_ms !== undefined ? { endMs: event.end_ms } : {}),
+            kind: "line",
+            event: {
+              type: "said",
+              eventId,
+              delta: event.delta,
+              ...(event.start_ms !== undefined ? { startMs: event.start_ms } : {}),
+              ...(event.end_ms !== undefined ? { endMs: event.end_ms } : {}),
+            },
           }
         : null;
     case "session.delegation.created":
       return event.delegation?.id
         ? {
-            type: "needsWork",
-            eventId,
-            delegationId: event.delegation.id,
-            ...(event.offset_ms !== undefined ? { offsetMs: event.offset_ms } : {}),
+            kind: "line",
+            event: {
+              type: "needsWork",
+              eventId,
+              delegationId: event.delegation.id,
+              ...(event.offset_ms !== undefined ? { offsetMs: event.offset_ms } : {}),
+            },
           }
         : null;
     case "session.usage.updated":
       return typeof event.usage?.seconds === "number"
-        ? { type: "usage", eventId, seconds: event.usage.seconds }
+        ? { kind: "line", event: { type: "usage", eventId, seconds: event.usage.seconds } }
         : null;
     case "session.closed":
       return {
-        type: "closed",
-        eventId,
-        ...(typeof event.usage?.seconds === "number" ? { seconds: event.usage.seconds } : {}),
-        ...(event.reason ? { reason: event.reason } : {}),
+        kind: "line",
+        event: {
+          type: "closed",
+          eventId,
+          ...(typeof event.usage?.seconds === "number" ? { seconds: event.usage.seconds } : {}),
+          ...(event.reason ? { reason: event.reason } : {}),
+        },
       };
-    case "error":
-      return {
+    case "error": {
+      const code = event.error?.code ?? undefined;
+      const lineEvent: LineEvent = {
         type: "error",
         eventId,
         message: sanitizeErrorText(event.error?.message ?? "Voice line error", apiKey),
-        ...(event.error?.code ? { code: event.error.code } : {}),
+        ...(code ? { code } : {}),
       };
+      if (code === "context_injection_incomplete") {
+        const clientEventId = event.client_event_id ?? event.error?.client_event_id;
+        return {
+          kind: "commentaryIncomplete",
+          ...(clientEventId ? { clientEventId } : {}),
+          event: lineEvent,
+        };
+      }
+      return { kind: "line", event: lineEvent };
+    }
     default:
       return null;
   }
 }
 
 function buildCreateSessionBody(input: Omit<OpenVoiceLineInput, "apiKey">) {
+  const historyItems: Array<{
+    type: "message";
+    role: "user" | "assistant" | "developer";
+    content: Array<{ type: "input_text" | "output_text"; text: string }>;
+  }> = input.history.map((line) => ({
+    type: "message" as const,
+    role: line.role,
+    content: [
+      {
+        type: line.role === "user" ? ("input_text" as const) : ("output_text" as const),
+        text: line.text,
+      },
+    ],
+  }));
+  if (input.openingDirective?.trim()) {
+    historyItems.push({
+      type: "message",
+      role: "developer",
+      content: [{ type: "input_text", text: input.openingDirective.trim() }],
+    });
+  }
   return {
     session: {
       model: GPT_LIVE_MODEL,
@@ -210,21 +272,16 @@ function buildCreateSessionBody(input: Omit<OpenVoiceLineInput, "apiKey">) {
       delegation: { type: "client" as const },
       audio: { output: { voice: input.voice } },
       speech_eagerness: input.speechEagerness,
-      input: input.history.map((line) => ({
-        type: "message" as const,
-        role: line.role,
-        content: [
-          {
-            type: line.role === "user" ? ("input_text" as const) : ("output_text" as const),
-            text: line.text,
-          },
-        ],
-      })),
+      wake_policy: { type: "speech" as const },
+      idle_timeout_s: STANDBY_IDLE_TIMEOUT_S,
+      input: historyItems,
       client: {
         data_channel: {
           allowed_client_events: ["session.close"],
           allowed_server_events: [
             { type: "session.started" },
+            { type: "session.paused" },
+            { type: "session.resumed" },
             { type: "session.input_transcript.delta" },
             { type: "session.output_transcript.delta" },
             { type: "session.closed" },
@@ -331,6 +388,8 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
       });
       const listeners = new Set<(event: LineEvent) => void>();
       const pending: string[] = [];
+      const pendingSpeech = new Map<string, PendingSpeech>();
+      const incompleteSpeech = new Map<string, PendingSpeech>();
       let open = socket.readyState === WebSocket.OPEN;
       let closed = false;
       let emittedClose = false;
@@ -371,13 +430,34 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
         if (open) onOpen();
         socket.on("open", onOpen);
         socket.on("message", (data) => {
-          const event = mapServerEvent(rawToString(data), input.apiKey);
-          if (!event) return;
-          if (event.type === "closed") {
+          const parsed = parseServerMessage(rawToString(data), input.apiKey);
+          if (!parsed) return;
+          if (parsed.kind === "commentaryAck") {
+            if (parsed.clientEventId) {
+              pendingSpeech.delete(parsed.clientEventId);
+              incompleteSpeech.delete(parsed.clientEventId);
+            } else {
+              const firstKey = pendingSpeech.keys().next().value;
+              if (firstKey !== undefined) pendingSpeech.delete(firstKey);
+            }
+            return;
+          }
+          if (parsed.kind === "commentaryIncomplete") {
+            if (parsed.clientEventId) {
+              const entry = pendingSpeech.get(parsed.clientEventId);
+              if (entry) {
+                pendingSpeech.delete(parsed.clientEventId);
+                incompleteSpeech.set(parsed.clientEventId, entry);
+              }
+            }
+            emit(parsed.event);
+            return;
+          }
+          if (parsed.event.type === "closed") {
             emittedClose = true;
             finalized.resolve();
           }
-          emit(event);
+          emit(parsed.event);
         });
         socket.on("error", (error) => {
           const clean = sanitizeErrorText(errorText(error), input.apiKey);
@@ -433,9 +513,11 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
           return () => void listeners.delete(listener);
         },
         say(text, about) {
+          const eventId = randomUUID();
+          pendingSpeech.set(eventId, { text, ...(about ? { about } : {}) });
           sendPayload({
             type: "session.commentary.append",
-            event_id: randomUUID(),
+            event_id: eventId,
             delegation_id: about ?? null,
             content: text,
           });
@@ -455,6 +537,9 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
             delegation_id: null,
             content: text,
           });
+        },
+        undelivered() {
+          return [...incompleteSpeech.values(), ...pendingSpeech.values()];
         },
         async close() {
           if (closed) return;
