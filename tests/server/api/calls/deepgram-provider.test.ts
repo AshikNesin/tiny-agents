@@ -264,7 +264,7 @@ describe("voice calls on the Deepgram provider", () => {
 
     clock += 60_000;
     expect(controller.spentTodayUsd()).toBeCloseTo(0.075, 6);
-    expect(callCostUsd(60, 120, "deepgram")).toBeCloseTo(0.075 * 3, 6);
+    expect(callCostUsd(60, 120, "deepgram")).toBeCloseTo(0.075, 6);
     expect(VOICE_PROVIDER_RATES.openai.standbyPerSecond).toBeCloseTo(0.02 / 60, 10);
 
     await controller.hangUp("owner_hangup", started.callId);

@@ -40,6 +40,7 @@ export { readCallAudioLevels, readCallMeters } from "./call-resources";
 
 const STREAM_LOST_HANGUP_MS = 30_000;
 const MAX_CAPTIONS = 100;
+const WAKE_MIC_LEVEL = 0.04;
 
 export type CallDisplayState =
   | "idle"
@@ -205,7 +206,17 @@ function relayCallbacks(attempt: number): Parameters<typeof openRelayMedia>[1] {
   const cancelled = () => media.attempt !== attempt;
   return {
     isMuted: () => useCallSession.getState().muted,
-    onLevels: applyLevels,
+    isAsleep: () => {
+      const status = useCallSession.getState().status;
+      return status === "asleep" || status === "redialing" || status === "connecting";
+    },
+    onLevels: (levels) => {
+      applyLevels(levels);
+      const state = useCallSession.getState();
+      if (state.status !== "asleep" || levels.mic < WAKE_MIC_LEVEL) return;
+      if (cancelled() || !state.callId) return;
+      void runRedial(state.callId);
+    },
     onMeters: (meters) => {
       liveMeters.mic = meters.mic;
       liveMeters.bot = meters.bot;
@@ -227,6 +238,7 @@ function connectRelay(ticket: string, attempt: number): Promise<RelayMedia> {
     {
       url: relayUrl(ticket),
       stream: media.stream!,
+      preroll: media.preroll,
       ...media.relayOverrides,
     },
     relayCallbacks(attempt),
@@ -284,8 +296,6 @@ async function runRedial(callId: string): Promise<void> {
       }
 
       if (media.transport === "ws") {
-        media.relay?.close();
-        media.relay = null;
         if (!media.stream) return;
         try {
           const redialed = await callsApi.redial({ body: { callId } });
@@ -293,6 +303,7 @@ async function runRedial(callId: string): Promise<void> {
           if (redialed.transport !== "ws" || !redialed.ticket) {
             throw new Error("The voice provider changed. Reload the page to call again.");
           }
+          media.relay?.close();
           media.relay = await connectRelay(redialed.ticket, attempt);
           if (cancelled()) {
             media.relay.close();

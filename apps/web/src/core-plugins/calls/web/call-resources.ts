@@ -11,6 +11,7 @@ export interface RelayOverrides {
 export interface MediaResources {
   transport: VoiceCallTransport;
   relay: RelayMedia | null;
+  preroll: ArrayBuffer[];
   relayOverrides: RelayOverrides | null;
   pc: RTCPeerConnection | null;
   channel: RTCDataChannel | null;
@@ -31,6 +32,7 @@ export const DEFAULT_REDIAL_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as
 export const media: MediaResources = {
   transport: "webrtc",
   relay: null,
+  preroll: [],
   relayOverrides: null,
   pc: null,
   channel: null,
@@ -104,6 +106,7 @@ export function teardownPeerOnly(sendClose: boolean): void {
 
 export function teardownMedia(): void {
   media.attempt += 1;
+  media.preroll.length = 0;
   media.redialing = false;
   clearStreamLostTimer();
   clearRedialTimer();

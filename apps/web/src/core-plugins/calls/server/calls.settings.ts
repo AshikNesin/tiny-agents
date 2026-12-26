@@ -49,7 +49,7 @@ export interface VoiceProviderRates {
 
 export const VOICE_PROVIDER_RATES: Readonly<Record<VoiceCallProvider, VoiceProviderRates>> = {
   openai: { activePerSecond: 0.05 / 60, standbyPerSecond: 0.02 / 60 },
-  deepgram: { activePerSecond: 0.075 / 60, standbyPerSecond: 0.075 / 60 },
+  deepgram: { activePerSecond: 0.075 / 60, standbyPerSecond: 0 },
 };
 
 function voicesFor(provider: VoiceCallProvider): readonly string[] {

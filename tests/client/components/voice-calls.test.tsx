@@ -248,6 +248,128 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+class FakeRelaySocket {
+  static instances: FakeRelaySocket[] = [];
+  readyState = 0;
+  readonly url: string;
+  readonly sent: ArrayBuffer[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  binaryType = "";
+
+  constructor(url: string) {
+    this.url = url;
+    FakeRelaySocket.instances.push(this);
+  }
+
+  open() {
+    this.readyState = 1;
+    this.onopen?.();
+  }
+
+  send(data: ArrayBuffer) {
+    this.sent.push(data);
+  }
+
+  close() {
+    this.readyState = 3;
+  }
+}
+
+interface FakeProcessor {
+  onaudioprocess: ((event: { inputBuffer: { getChannelData(): Float32Array } }) => void) | null;
+}
+
+interface FakeSource {
+  buffer: { length: number } | null;
+  onended: (() => void) | null;
+  stopped: boolean;
+}
+
+const chain = (target: unknown) => target;
+
+function installRelayFakes() {
+  FakeRelaySocket.instances = [];
+  const sockets = FakeRelaySocket.instances;
+  const processors: FakeProcessor[] = [];
+  const sources: FakeSource[] = [];
+  const levels = { mic: 0 };
+  const context = {
+    sampleRate: 48_000,
+    state: "running",
+    currentTime: 0,
+    destination: {},
+    resume: () => Promise.resolve(),
+    createMediaStreamSource: () => ({ connect: chain, disconnect() {} }),
+    createAnalyser: () => ({
+      fftSize: 256,
+      connect: chain,
+      disconnect() {},
+      getFloatTimeDomainData(out: Float32Array) {
+        out.fill(levels.mic);
+      },
+    }),
+    createScriptProcessor: () => {
+      const node = { connect: chain, disconnect() {}, onaudioprocess: null };
+      processors.push(node);
+      return node;
+    },
+    createGain: () => ({ gain: { value: 1 }, connect: chain, disconnect() {} }),
+    createBuffer: (_channels: number, length: number, sampleRate: number) => ({
+      length,
+      sampleRate,
+      duration: length / sampleRate,
+      copyToChannel() {},
+    }),
+    createBufferSource: () => {
+      const node = {
+        buffer: null,
+        onended: null,
+        stopped: false,
+        connect: chain,
+        start() {},
+        stop() {
+          this.stopped = true;
+        },
+      };
+      sources.push(node);
+      return node;
+    },
+    close: () => Promise.resolve(),
+  };
+  const contexts: (typeof context)[] = [];
+  resetCallSessionForTests({
+    createSocket: (url) => new FakeRelaySocket(url) as unknown as WebSocket,
+    createContext: () => {
+      contexts.push(context);
+      return context as unknown as AudioContext;
+    },
+  });
+  return { sockets, processors, sources, levels, contexts };
+}
+
+const DEEPGRAM_SETTINGS_DATA = (
+  patch: Partial<VoiceCallSettingsData> = {},
+): VoiceCallSettingsData => ({
+  settings: {
+    enabled: true,
+    provider: "deepgram",
+    providerId: null,
+    voice: "flux-kit-en",
+    speechEagerness: "medium",
+    thinkModel: "open_ai/gpt-5-mini",
+    dailyLimitUsd: 5,
+    approveByVoice: true,
+  },
+  accounts: [],
+  deepgramKeyHint: "dg-l…9876",
+  spentTodayUsd: 0,
+  activeCall: null,
+  ...patch,
+});
+
 describe("voice calls UI", () => {
   it("keeps the call bar and WebRTC connection alive across page navigation, toggles mute/captions, and hangs up cleanly", async () => {
     const user = userEvent.setup();
@@ -535,113 +657,11 @@ describe("voice calls UI", () => {
     const user = userEvent.setup();
     installFakeMedia("ok");
 
-    class FakeRelaySocket {
-      static instances: FakeRelaySocket[] = [];
-      static readonly OPEN = 1;
-      readyState = 0;
-      readonly url: string;
-      readonly sent: ArrayBuffer[] = [];
-      onopen: (() => void) | null = null;
-      onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
-      onclose: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      binaryType = "";
+    const fakes = installRelayFakes();
+    const processors = fakes.processors;
+    const sources = fakes.sources;
 
-      constructor(url: string) {
-        this.url = url;
-        FakeRelaySocket.instances.push(this);
-      }
-
-      open() {
-        this.readyState = 1;
-        this.onopen?.();
-      }
-
-      send(data: ArrayBuffer) {
-        this.sent.push(data);
-      }
-
-      close() {
-        this.readyState = 3;
-      }
-    }
-
-    let processors: {
-      onaudioprocess: ((event: { inputBuffer: { getChannelData(): Float32Array } }) => void) | null;
-    }[] = [];
-    let sources: {
-      buffer: { length: number } | null;
-      onended: (() => void) | null;
-      stopped: boolean;
-    }[] = [];
-    const chain = (target: unknown) => target;
-    const ctx = {
-      sampleRate: 48_000,
-      state: "running",
-      currentTime: 0,
-      destination: {},
-      createMediaStreamSource: () => ({ connect: chain, disconnect() {} }),
-      createAnalyser: () => ({
-        fftSize: 256,
-        connect: chain,
-        disconnect() {},
-        getFloatTimeDomainData(out: Float32Array) {
-          out.fill(0);
-        },
-      }),
-      createScriptProcessor: () => {
-        const node = { connect: chain, disconnect() {}, onaudioprocess: null };
-        processors.push(node);
-        return node;
-      },
-      createGain: () => ({ gain: { value: 1 }, connect: chain, disconnect() {} }),
-      createBuffer: (_channels: number, length: number, sampleRate: number) => ({
-        length,
-        sampleRate,
-        duration: length / sampleRate,
-        copyToChannel() {},
-      }),
-      createBufferSource: () => {
-        const node = {
-          buffer: null,
-          onended: null,
-          stopped: false,
-          connect: chain,
-          start() {},
-          stop() {
-            this.stopped = true;
-          },
-        };
-        sources.push(node);
-        return node;
-      },
-      close: () => Promise.resolve(),
-    };
-    const createdContexts: (typeof ctx)[] = [];
-    resetCallSessionForTests({
-      createSocket: (url) => new FakeRelaySocket(url) as unknown as WebSocket,
-      createContext: () => {
-        createdContexts.push(ctx);
-        return ctx as unknown as AudioContext;
-      },
-    });
-
-    api.get("/calls/settings", (): VoiceCallSettingsData => ({
-      settings: {
-        enabled: true,
-        provider: "deepgram",
-        providerId: null,
-        voice: "flux-kit-en",
-        speechEagerness: "medium",
-        thinkModel: "open_ai/gpt-5-mini",
-        dailyLimitUsd: 5,
-        approveByVoice: true,
-      },
-      accounts: [],
-      deepgramKeyHint: "dg-l…9876",
-      spentTodayUsd: 0,
-      activeCall: null,
-    }));
+    api.get("/calls/settings", () => DEEPGRAM_SETTINGS_DATA());
     const startBodies: unknown[] = [];
     api.post("/calls/start", (req) => {
       startBodies.push(req.body);
@@ -668,10 +688,10 @@ describe("voice calls UI", () => {
 
     renderShellWithChat("/chats/b1");
     await user.click(await screen.findByRole("button", { name: "Call Atlas" }));
-    await waitFor(() => expect(FakeRelaySocket.instances).toHaveLength(1));
+    await waitFor(() => expect(fakes.sockets).toHaveLength(1));
     expect(startBodies).toEqual([{ botId: "b1" }]);
     expect(FakePeerConnection.instances).toHaveLength(0);
-    const first = FakeRelaySocket.instances[0]!;
+    const first = fakes.sockets[0]!;
     expect(first.url).toMatch(/^ws:\/\/localhost(:\d+)?\/api\/v1\/calls\/ws\?ticket=tkt_1$/);
     await screen.findByTestId("voice-call-bar");
     expect(useCallSession.getState()).toMatchObject({
@@ -701,12 +721,62 @@ describe("voice calls UI", () => {
     first.onclose?.();
     await waitFor(() => expect(redialBodies).toEqual([{ callId: "call_d1" }]));
     await waitFor(() => expect(FakeRelaySocket.instances).toHaveLength(2));
-    expect(FakeRelaySocket.instances[1]!.url).toMatch(/ticket=tkt_2$/);
+    expect(fakes.sockets[1]!.url).toMatch(/ticket=tkt_2$/);
     expect(useCallSession.getState().status).toBe("live");
 
     await user.click(screen.getByTestId("voice-call-hangup"));
     await waitFor(() => expect(hungUp).toEqual([{ callId: "call_d1", reason: "owner_hangup" }]));
-    expect(FakeRelaySocket.instances[1]!.readyState).toBe(3);
+    expect(fakes.sockets[1]!.readyState).toBe(3);
     expect(currentTrack.stopped).toBe(true);
+  });
+
+  it("wakes a sleeping Deepgram line when the owner speaks, feeding it the words said during reconnect", async () => {
+    const user = userEvent.setup();
+    installFakeMedia("ok");
+    const fakes = installRelayFakes();
+    api.get("/calls/settings", () => DEEPGRAM_SETTINGS_DATA());
+    api.post("/calls/start", () => ({
+      callId: "call_w1",
+      botId: "b1",
+      botName: "Atlas",
+      answer: "",
+      transport: "ws",
+      ticket: "tkt_1",
+      startedAt: Date.now(),
+    }));
+    const redialBodies: unknown[] = [];
+    api.post("/calls/redial", (req) => {
+      redialBodies.push(req.body);
+      return { callId: "call_w1", answer: "", transport: "ws", ticket: "tkt_2" };
+    });
+    api.post("/calls/hang-up", () => ({ ended: true, callId: "call_w1" }));
+
+    renderShellWithChat("/chats/b1");
+    await user.click(await screen.findByRole("button", { name: "Call Atlas" }));
+    await waitFor(() => expect(fakes.sockets).toHaveLength(1));
+    fakes.sockets[0]!.open();
+    const stream = streamAt(callStreams.state);
+
+    stream.send({ type: "status", callId: "call_w1", status: "asleep" });
+    await waitFor(() => expect(useCallSession.getState().status).toBe("asleep"));
+    expect(await screen.findByTestId("voice-call-activity")).toHaveTextContent("Standing by");
+
+    const loud = new Float32Array(4096).fill(0.5);
+    fakes.processors[0]!.onaudioprocess?.({ inputBuffer: { getChannelData: () => loud } });
+    expect(fakes.sockets[0]!.sent).toHaveLength(0);
+
+    fakes.levels.mic = 0.3;
+    fakes.processors[0]!.onaudioprocess?.({ inputBuffer: { getChannelData: () => loud } });
+    await waitFor(() => expect(redialBodies).toEqual([{ callId: "call_w1" }]));
+    await waitFor(() => expect(fakes.sockets).toHaveLength(2));
+    expect(fakes.sockets[1]!.url).toMatch(/ticket=tkt_2$/);
+    expect(fakes.sockets[1]!.sent).toHaveLength(0);
+    fakes.processors.at(-1)!.onaudioprocess?.({ inputBuffer: { getChannelData: () => loud } });
+    expect(fakes.sockets[1]!.sent).toHaveLength(0);
+    fakes.sockets[1]!.open();
+    expect(fakes.sockets[1]!.sent.length).toBeGreaterThan(0);
+    await waitFor(() => expect(useCallSession.getState().status).toBe("live"));
+
+    await user.click(screen.getByTestId("voice-call-hangup"));
   });
 });

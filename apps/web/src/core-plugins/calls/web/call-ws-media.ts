@@ -5,6 +5,7 @@ const PROCESSOR_SIZE = 4_096;
 const LEVEL_INTERVAL_MS = 50;
 const AUDIO_CONTEXT_TAIL = "Could not close the call audio context";
 const MAX_PLAYBACK_LAG_S = 1;
+const MAX_PREROLL_CHUNKS = 24;
 
 export function relayUrl(ticket: string, origin = window.location.origin): string {
   const scheme = origin.startsWith("https:") ? "wss:" : "ws:";
@@ -14,12 +15,14 @@ export function relayUrl(ticket: string, origin = window.location.origin): strin
 export interface RelayMediaInput {
   url: string;
   stream: MediaStream;
+  preroll?: ArrayBuffer[];
   createSocket?: (url: string) => WebSocket;
   createContext?: () => AudioContext;
 }
 
 export interface RelayMediaCallbacks {
   isMuted(): boolean;
+  isAsleep(): boolean;
   onLevels(levels: { mic: number; bot: number }): void;
   onMeters(meters: CallMeters): void;
   onUserStartedSpeaking(): void;
@@ -66,7 +69,10 @@ function int16ToFloat(bytes: Uint8Array): Float32Array {
 }
 
 export async function openRelayMedia(
-  input: RelayMediaInput,
+  input: RelayMediaInput & {
+    createSocket?: (url: string) => WebSocket;
+    createContext?: () => AudioContext;
+  },
   cb: RelayMediaCallbacks,
 ): Promise<RelayMedia> {
   const AudioCtor = input.createContext ?? (() => new AudioContext());
@@ -114,9 +120,17 @@ export async function openRelayMedia(
     const inputBuffer = event.inputBuffer.getChannelData(0);
     if (!connected || cb.isMuted()) return;
     const pcm = floatToInt16(resample(inputBuffer, ctx.sampleRate, VOICE_RELAY_SAMPLE_RATE));
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(pcm.buffer.slice(0) as ArrayBuffer);
+    const frame = pcm.buffer.slice(0) as ArrayBuffer;
+    if (cb.isAsleep() || socket.readyState !== WebSocket.OPEN) {
+      const preroll = input.preroll;
+      if (preroll) {
+        preroll.push(frame);
+        if (preroll.length > MAX_PREROLL_CHUNKS)
+          preroll.splice(0, preroll.length - MAX_PREROLL_CHUNKS);
+      }
+      return;
     }
+    socket.send(frame);
   };
 
   let levelTimer: ReturnType<typeof setTimeout> | null = null;
@@ -161,6 +175,7 @@ export async function openRelayMedia(
   socket.binaryType = "arraybuffer";
   socket.onopen = () => {
     connected = true;
+    for (const frame of input.preroll?.splice(0) ?? []) socket.send(frame);
   };
   socket.onmessage = (message) => {
     if (typeof message.data === "string") {

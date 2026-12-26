@@ -20,9 +20,11 @@ Two things differ from GPT-Live and shape the design:
   redials it, closes it on sign-out and boot, and reads its usage.
 - **Its conversation model is thinner.** There is one client-side function
   (`delegate_to_bot`), an append-only `UpdatePrompt`, and `InjectAgentMessage`
-  for anything the server wants said. There is no silent thinking channel and
-  no standby state: the socket is billed for every connected minute until it
-  closes or hits the two-hour cap.
+  for anything the server wants said. There is no silent thinking channel.
+- **It bills socket time and has no pause.** Usage is "WebSocket connection
+  time"; the 14 client messages include no standby, and `KeepAlive` exists to
+  keep an idle socket open (and billed). The only way to stop billing is to
+  close the socket.
 
 ## Decision
 
@@ -54,8 +56,15 @@ Two things differ from GPT-Live and shape the design:
   answers each `FunctionCallRequest` at once with a fixed acknowledgement. A
   hand-off therefore becomes a `needsWork` event exactly as with GPT-Live, and
   results come back as `InjectAgentMessage`. Progress notes degrade to
-  `UpdatePrompt` lines marked as replacing each other; there is no standby
-  event, so a quiet call ends on the idle timer rather than pausing.
+  `UpdatePrompt` lines marked as replacing each other.
+- **Standby closes the line; the browser wakes it.** After
+  `DEEPGRAM_SLEEP_AFTER_MS` (30 s) without the owner speaking, the bot working,
+  or anything to say, `deepgram.ts` emits `asleep`, closes the Deepgram socket
+  (no `closed` event, so it is not treated as a drop), and bills nothing. The
+  page keeps analysing the microphone, holds the last two seconds of audio,
+  and on speech calls the existing `POST /calls/redial`, which opens a fresh
+  session seeded with the transcript and flushes the held audio into it. A
+  Deepgram `presence_check` does not count as activity.
 - **Cost is per provider.** `VOICE_PROVIDER_RATES` in `calls.settings.ts` owns
   the numbers: OpenAI $0.05/$0.02 per minute, Deepgram $0.075 for every
   connected minute. The daily limit, warning and end-of-call accounting read
@@ -66,9 +75,10 @@ Two things differ from GPT-Live and shape the design:
 - A Deepgram call adds one server hop for audio. On a LAN or same-box
   deployment this is a few milliseconds; it is the price of keeping the key
   off the client. GPT-Live keeps its direct WebRTC path.
-- Deepgram bills while the line is open even when nobody talks, so the idle
-  hang-up (5 minutes) and the daily limit matter more there than with
-  GPT-Live's standby rate.
+- Standing by on Deepgram is free but audible: the first words of a wake go
+  through a reconnect (ticket, socket, Settings) before Deepgram hears them,
+  so the opening of the first sentence after a long quiet may clip. The
+  half-minute before sleep still bills.
 - Deepgram's `Error` events end the session; `redialReasonForClose` treats a
   `MAXIMUM_SESSION_LENGTH_REACHED` close as the `"limit"` reason, so a two-hour
   call redials with its history rather than ending.

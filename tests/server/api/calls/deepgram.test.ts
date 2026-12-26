@@ -60,7 +60,9 @@ const INPUT: OpenVoiceLineInput = {
   apiKey: "dg-secret-key-1234",
 };
 
-function harness(options: { keepAliveMs?: number; now?: () => number } = {}) {
+function harness(
+  options: { keepAliveMs?: number; now?: () => number; sleepAfterMs?: number } = {},
+) {
   const sockets: FakeSocket[] = [];
   const line = createDeepgramVoiceLine({
     createSocket: () => {
@@ -71,6 +73,7 @@ function harness(options: { keepAliveMs?: number; now?: () => number } = {}) {
     },
     ...(options.keepAliveMs ? { keepAliveMs: options.keepAliveMs } : {}),
     ...(options.now ? { now: options.now } : {}),
+    ...(options.sleepAfterMs ? { sleepAfterMs: options.sleepAfterMs } : {}),
   });
   return { sockets, line };
 }
@@ -267,6 +270,50 @@ describe("Deepgram VoiceLine adapter", () => {
     expect(error).toBeInstanceOf(VoiceLineError);
     expect(error).toMatchObject({ code: "ACCOUNT_LOCKED", status: 409 });
     expect(socket.readyState).toBe(WebSocket.CLOSED);
+  });
+
+  it("closes the socket after quiet so standby is not billed, then says nothing until reopened", async () => {
+    const { sockets, line } = harness({ sleepAfterMs: 15 });
+    const opened = line.open(INPUT);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const socket = sockets[0]!;
+    socket.receiveText('{"type":"SettingsApplied"}');
+    const open = await opened;
+    const events: LineEvent[] = [];
+    open.onEvent((event) => events.push(event));
+
+    socket.receiveText('{"type":"UserStartedSpeaking"}');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    socket.receiveText('{"type":"ConversationText","role":"user","content":"Still here"}');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(events.map((e) => e.type)).toEqual(["heard"]);
+
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(events.at(-1)).toEqual({ type: "asleep", eventId: expect.any(String) });
+    expect(socket.readyState).toBe(WebSocket.CLOSED);
+
+    const sentBefore = socket.sent.length;
+    open.say("Queued for the wake");
+    expect(socket.sent).toHaveLength(sentBefore);
+    expect(open.undelivered()).toEqual([{ text: "Queued for the wake" }]);
+    await open.close();
+    expect(events.map((e) => e.type)).toEqual(["heard", "asleep"]);
+  });
+
+  it("a presence check alone does not keep the line awake", async () => {
+    const { sockets, line } = harness({ sleepAfterMs: 15 });
+    const opened = line.open(INPUT);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    sockets[0]!.receiveText('{"type":"SettingsApplied"}');
+    const open = await opened;
+    const events: LineEvent[] = [];
+    open.onEvent((event) => events.push(event));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    sockets[0]!.receiveText(
+      '{"type":"ConversationText","role":"assistant","content":"Are you still there?","conversational_behavior":"presence_check"}',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(events.map((e) => e.type)).toEqual(["said", "asleep"]);
   });
 
   it("sends KeepAlive while no audio is streaming, and none right after audio", async () => {

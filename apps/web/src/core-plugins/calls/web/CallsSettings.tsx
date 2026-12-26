@@ -78,7 +78,7 @@ const PROVIDER_COPY: Record<
   deepgram: {
     label: "Deepgram Voice Agent",
     description:
-      "Call audio, recent chat, the bot's memory and its spoken answers go to Deepgram, and its reasoning model is the one you pick below. About $0.075 a minute for as long as the line is open; there is no standby rate.",
+      "Call audio, recent chat, the bot's memory and its spoken answers go to Deepgram, and its reasoning model is the one you pick below. About $0.075 a minute while you talk or the bot works. After half a minute of quiet the line closes and reopens when you speak, so standing by is free.",
     switch:
       "Talk to a bot in real time over the Deepgram Voice Agent API while it works in the chat. Audio runs through this server so the Deepgram key stays here.",
   },

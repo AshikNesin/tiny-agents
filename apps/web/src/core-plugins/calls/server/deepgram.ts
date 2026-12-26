@@ -21,6 +21,7 @@ const DELEGATE_RESPONSE =
   "Delegated. The owner's assistant agent is on it and its result will arrive as a system message. Acknowledge in a few words, then wait.";
 const KEEP_ALIVE_MS = 8_000;
 const CONNECT_TIMEOUT_MS = 10_000;
+const DEEPGRAM_SLEEP_AFTER_MS = 30_000;
 const MAX_PROMPT_CHARS = 25_000;
 
 export interface MediaSocket {
@@ -39,6 +40,7 @@ export interface DeepgramOptions {
   keepAliveMs?: number;
   connectTimeoutMs?: number;
   now?: () => number;
+  sleepAfterMs?: number;
 }
 
 const serverMessageSchema = z.looseObject({
@@ -46,6 +48,7 @@ const serverMessageSchema = z.looseObject({
   request_id: z.string().optional(),
   role: z.string().optional(),
   content: z.string().optional(),
+  conversational_behavior: z.string().optional(),
   code: z.string().optional(),
   description: z.string().optional(),
   functions: z
@@ -182,6 +185,7 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
   const openSocket = options.createSocket ?? defaultSocket;
   const keepAliveMs = options.keepAliveMs ?? KEEP_ALIVE_MS;
   const now = options.now ?? (() => Date.now());
+  const sleepAfterMs = options.sleepAfterMs ?? DEEPGRAM_SLEEP_AFTER_MS;
 
   return {
     async open(input: OpenVoiceLineInput): Promise<OpenLine> {
@@ -196,6 +200,31 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
       let sessionId: string = randomUUID();
       let lastAudioSentAt = now();
       let keepAlive: ReturnType<typeof setInterval> | undefined;
+      let asleep = false;
+      let standingBy = false;
+      let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+
+      const sleep = () => {
+        if (closed || asleep) return;
+        asleep = true;
+        standingBy = true;
+        if (sleepTimer) clearTimeout(sleepTimer);
+        if (keepAlive) clearInterval(keepAlive);
+        emit({ type: "asleep", eventId: randomUUID() });
+        closed = true;
+        try {
+          socket.close(1000, "standby");
+        } catch (error) {
+          logger.debug({ error, sessionId }, "Deepgram socket close on standby failed");
+        }
+      };
+
+      const stayAwake = () => {
+        if (!ready || asleep || closed) return;
+        if (sleepTimer) clearTimeout(sleepTimer);
+        sleepTimer = setTimeout(sleep, sleepAfterMs);
+        sleepTimer.unref?.();
+      };
 
       const emit = (event: LineEvent) => {
         for (const listener of [...listeners]) {
@@ -251,11 +280,13 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
                   if (now() - lastAudioSentAt >= keepAliveMs) send({ type: "KeepAlive" });
                 }, keepAliveMs);
                 keepAlive.unref?.();
+                stayAwake();
                 resolve();
               }
               return;
             case "ConversationText":
               if (typeof message.content !== "string" || !message.content.trim()) return;
+              if (message.conversational_behavior !== "presence_check") stayAwake();
               emit(
                 message.role === "user"
                   ? { type: "heard", eventId: randomUUID(), delta: message.content }
@@ -263,6 +294,7 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
               );
               return;
             case "UserStartedSpeaking":
+              stayAwake();
               signal("userStartedSpeaking");
               return;
             case "AgentStartedSpeaking":
@@ -273,6 +305,7 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
               signal("agentAudioDone");
               return;
             case "FunctionCallRequest":
+              stayAwake();
               for (const call of message.functions ?? []) {
                 const id = call.id ?? randomUUID();
                 if (call.name === DEEPGRAM_DELEGATE_FUNCTION) {
@@ -372,6 +405,7 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
             return;
           }
           closed = true;
+          if (standingBy) return;
           emit({
             type: "closed",
             reason: reason.length > 0 ? reason.toString("utf8") : `code_${code}`,
@@ -405,17 +439,20 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
           return () => void listeners.delete(listener);
         },
         say(text, about) {
+          stayAwake();
           const entry: PendingSpeech = { text, ...(about ? { about } : {}) };
           pendingSpeech.push(entry);
           send({ type: "InjectAgentMessage", message: text, behavior: "queue" });
         },
         note(text) {
+          stayAwake();
           send({
             type: "UpdatePrompt",
             prompt: `[Background update. Later updates replace this one.] ${text}`,
           });
         },
         direct(text) {
+          stayAwake();
           send({ type: "UpdatePrompt", prompt: text });
         },
         undelivered() {
@@ -424,6 +461,7 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
         async close() {
           if (closed) return;
           closed = true;
+          if (sleepTimer) clearTimeout(sleepTimer);
           if (keepAlive) clearInterval(keepAlive);
           try {
             socket.close(1000, "owner_hangup");
