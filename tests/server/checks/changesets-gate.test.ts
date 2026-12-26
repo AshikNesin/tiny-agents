@@ -404,7 +404,7 @@ describe("changesets gate", () => {
       exports: { ".": "./src/index.ts", "./feature-flags": "./src/feature-flags/index.ts" },
     });
     expect(gate.pkgJsonChangeIsReleaseRelevant(before, after)).toBe(true);
-    const { state } = await collectFixture(
+    await collectFixture(
       { "packages/core/package.json": CORE_PKG },
       ["packages/core/package.json"],
       [],
@@ -428,7 +428,6 @@ describe("changesets gate", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-    void state;
   }, 20_000);
 
   it("ignores a version-only package.json bump", async () => {

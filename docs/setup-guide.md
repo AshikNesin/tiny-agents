@@ -20,10 +20,11 @@ pnpm dev
 ```
 
 Every environment variable has a development default, so no `.env` is needed.
-To override, copy `.env.example` to `.env` (git-ignored); `pnpm dev`,
-`pnpm db:seed`, `pnpm db:migrate` and `entry.node.ts` load it with
-`process.loadEnvFile` when present. Sign in with
-`demo@example.com` / `demo@example.com`.
+Unset development secrets are generated randomly per process. To override,
+copy `.env.example` to `.env` (git-ignored); `pnpm dev`, `pnpm db:seed`,
+`pnpm db:migrate` and `entry.node.ts` load it with `process.loadEnvFile` when
+present. No account is seeded: on a fresh database `/login` sends you to
+`/setup` to create the first user.
 
 ## Environment variables
 
@@ -146,10 +147,12 @@ handler model are in `packages/jobs`.
 
 ```bash
 BASE=https://tiny-agents.localhost   # http://localhost:3000 under PORTLESS=0
+EMAIL=you@example.com                # the account you created at /setup
+PASSWORD=                            # and the password you chose for it
 curl $BASE/health
 TOKEN=$(curl -s -X POST $BASE/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"demo@example.com","password":"demo@example.com"}' | jq -r .data.token)
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" | jq -r .data.token)
 curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/tasks
 ```
 

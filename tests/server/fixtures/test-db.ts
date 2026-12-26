@@ -24,10 +24,13 @@ export async function freshTestDatabase(
   install = installDatabase;
   if (!image) {
     const template = createAppDb(":memory:", { migrationsFolder: "apps/web/drizzle" });
-    install(asCoreDatabase(template));
-    await seed();
-    image = sqliteConnection(template).serialize();
-    sqliteConnection(template).close();
+    try {
+      install(asCoreDatabase(template));
+      await seed();
+      image = sqliteConnection(template).serialize();
+    } finally {
+      sqliteConnection(template).close();
+    }
   }
   return openCopy();
 }

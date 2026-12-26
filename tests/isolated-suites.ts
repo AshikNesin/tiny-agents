@@ -7,6 +7,8 @@ const TEST_FILE = /\.test\.tsx?$/;
 
 export const MODULE_MOCK = /\bvi\.(mock|doMock|unmock|doUnmock|resetModules)\(/;
 
+export const PROCESS_REGISTRY_AUDIT = /\b(listedFeatures|jobRunner\.unregistered)\(/;
+
 export const MODULE_MOCK_OR_FAKE_TIMERS =
   /\bvi\.(mock|doMock|unmock|doUnmock|resetModules|useFakeTimers)\(/;
 

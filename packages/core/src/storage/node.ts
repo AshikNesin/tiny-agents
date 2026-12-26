@@ -16,6 +16,8 @@ import path from "node:path";
 import {
   bodyToBytes,
   listKeys,
+  pageEntries,
+  type ListEntry,
   type ListOptions,
   type ListResult,
   type StorageAdapter,
@@ -136,6 +138,23 @@ export function localStorage(root: string = LOCAL_UPLOADS_ROOT): StorageAdapter 
 
     async list(options: ListOptions = {}): Promise<ListResult> {
       const prefix = options.prefix ?? "";
+      if (options.delimiter === "/" && (prefix === "" || prefix.endsWith("/"))) {
+        const dir = prefix ? resolve(prefix) : absoluteRoot;
+        let entries: import("node:fs").Dirent[];
+        try {
+          entries = await readdir(dir, { withFileTypes: true });
+        } catch {
+          entries = [];
+        }
+        const direct: ListEntry[] = entries.map((entry) =>
+          entry.isDirectory()
+            ? { key: `${prefix}${entry.name}/`, prefix: true }
+            : { key: `${prefix}${entry.name}`, prefix: false },
+        );
+        const page = pageEntries(direct, options);
+        const objects = await Promise.all(page.keys.map(async (key) => (await headKey(key))!));
+        return { objects, prefixes: page.prefixes, cursor: page.cursor };
+      }
       const dirPart = prefix.slice(0, prefix.lastIndexOf("/") + 1);
       const page = listKeys(await walk(dirPart ? resolve(dirPart) : absoluteRoot), options);
       const objects = await Promise.all(page.keys.map(async (key) => (await headKey(key))!));

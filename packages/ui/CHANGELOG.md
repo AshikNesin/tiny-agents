@@ -1,11 +1,102 @@
 # @groot/ui
 
+## 3.0.0
+
+### Major Changes
+
+- [#215](https://github.com/AshikNesin/groot/pull/215) [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Breaking:** `@groot/ui/command`, deprecated in ui 1.3, is gone, and its ten names also leave the root `@groot/ui`. They are replaced by the command menu, from `@groot/ui/command-menu`, which takes its rows as data:
+
+  - `Command`: `CommandMenu`, with the rows in `items`.
+  - `CommandDialog`: `CommandMenuDialog` around a `CommandMenu`.
+  - `CommandInput`: `CommandMenuInput`.
+  - `CommandList`: `CommandMenuList`.
+  - `CommandEmpty`: `CommandMenuEmpty`.
+  - `CommandGroup`: the `group` of an item.
+  - `CommandItem`: an entry of `items`, with `onSelect`. For a row of your own, `CommandMenuItem` in the list's `renderItem`.
+  - `CommandShortcut`: the `shortcut` of an item, such as `"mod+p"`.
+  - `CommandSeparator`: nothing. Groups are set apart by their headings.
+  - `CommandFooter`: `CommandMenuFooter`.
+
+  A searchable picker in a form is `SearchSelect` from `@groot/ui/search-select`, which looks and works as before.
+
+### Minor Changes
+
+- [#216](https://github.com/AshikNesin/groot/pull/216) [`39c9c1c`](https://github.com/AshikNesin/groot/commit/39c9c1c5f2a9a3ba5d8b2203eeb6eda4df95671a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A page cannot show a failed or loading request as an empty one. Load data with `usePageQuery` and show it with `<QueryView>`, both from `@groot/shell/lib/query-view`. The query has no `data` to read, and the view requires a loading state, a `subject` that a failure names and, for a list, an empty state. A failure shows the server's message, or the offline sentence, with a Retry button. A failed refetch keeps the data on screen under a line that says so. When the app answers `403`, `404` or `410`, the failure replaces the data. With `neverStale`, any failure does.
+
+  The Retry button of `ErrorState` is now `RetryButton` (`@groot/ui/empty-state`): when `onRetry` returns a promise, it is busy until the promise settles, ignores a second click and keeps the keyboard focus.
+
+  Pages that showed nothing, or the wrong thing, on a failed request now say so: Configuration settings ("No settings yet"), the job counts (a skeleton forever), the scheduled jobs (no panel), the queue filter (no button), the job-type picker (an empty menu) and the todo counts ("0 total"). `JobDetail` and the app-connection page report "not found" only when the server says so. A request made while the browser is offline fails at once instead of loading until it is back. The form that adds a passkey now shows while the passkey list loads.
+
+  **Breaking: hooks return the query, not its data.**
+
+  | Hook                                                        | Was                                                                         | Now                                                                                                                                                 |
+  | ----------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `useAppSettingsData()`                                      | `settings: AppSetting[]`, `isLoading`, `isError`, `get`                     | `settings` is a `PageQuery`; the other three are gone. For `get(key)`, use `list.find((s) => s.key === key)` on the list that `QueryView` hands you |
+  | `useStorageFiles(folder)`                                   | React Query result                                                          | `PageQuery`                                                                                                                                         |
+  | `useStorageBrowser()`                                       | `files`, `isLoading`, `loadError`, `selection`, `actions.removeSelection()` | `listing` (a `PageQuery`), `selectionIn(files)`, `selectionIn(files).remove()`                                                                      |
+  | `useJobs()`                                                 | `jobs: Job[]`, `total`, `loading`, `error`                                  | `jobs` is a `PageQuery` of `{ jobs, total }`                                                                                                        |
+  | `useJobDetail()`                                            | `job`, `logs`, `loading`, `error`                                           | `PageQuery` of `{ job, logs }`                                                                                                                      |
+  | `useJobStats()`, `useScheduledJobs()`, `useAvailableJobs()` | React Query result, or `string[]`                                           | `PageQuery`                                                                                                                                         |
+
+  `JobsTable` no longer takes `loading`, `error` and `onErrorRetry`: render it inside a `QueryView`.
+
+  Upgrade a child project:
+
+  1. New lint rule R16: `pnpm check` fails on an import of `useQuery`, `useQueries`, `useInfiniteQuery`, their suspense variants or a query observer from `@tanstack/react-query`. Expect one finding for each file that loads data: groot had 9 files with 13 queries. For each one:
+     - replace `useQuery` with `usePageQuery` and return its result from your hook as it is;
+     - replace the `isLoading` / `isError` / `length === 0` branches with `<QueryView query={…} subject="todos" loading={…} empty={…}>{(data) => …}</QueryView>`, one prop for each branch;
+     - move anything computed from `data` into the children function, or into a component it renders.
+  2. `pnpm typecheck` then names each option `usePageQuery` refuses. For `enabled`, move the call into a component that is rendered once the query can run. Drop `initialData`, and any `placeholderData` other than `keepPreviousData`.
+  3. Set `neverStale` on data a person grants something on, such as a consent or a permission.
+  4. An infinite query has no wrapper yet. Import `useInfiniteQuery` in its own statement, under `// oxlint-disable-next-line no-restricted-imports -- <why>`, and render its failed state yourself.
+
+- [#193](https://github.com/AshikNesin/groot/pull/193) [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - UI improvements from tiny-agents:
+
+  - Browser Back closes an open dialog or command menu instead of leaving the page (`useBackToClose` in `@groot/ui/use-back-to-close`; `Dialog` takes `closeOnBack={false}` to opt out).
+  - `ErrorState` takes `onRetry` for a Retry button; the Storage page shows "Couldn't load files" with Retry instead of an empty folder when the listing fails.
+  - `DialogFooter` takes `start` for secondary actions on its left edge; the job dialogs keep Cancel and Save pinned in the footer while their body scrolls.
+  - The command menu leads with "Best matches" (labels that start with the query) while typing.
+  - Focus rings are solid (`ring-2 ring-ring`) so they meet 3:1 contrast, and `Loading…` has one spelling; `pnpm check:tokens` enforces both.
+  - Dropdown menus are as wide as their items, not their trigger.
+  - Concurrent `checkAuth()` calls share one `/auth/me` request.
+
+### Patch Changes
+
+- [#202](https://github.com/AshikNesin/groot/pull/202) [`2367dbb`](https://github.com/AshikNesin/groot/commit/2367dbb2975c05b298659efa2823c4faa8410194) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fixes found while syncing a child project.
+
+  - `SearchSelect` takes an `id`, so a `<label htmlFor>` can name its trigger.
+  - `check:action-pinning` also checks actions in a sub-path of their repo
+    (`gradle/actions/setup-gradle@v4`), which it skipped.
+  - The synced setup tests no longer call the jobs API, which not every child
+    project mounts.
+  - The comments on `CORS_ALLOWED_ORIGINS` and the docs on `logout()` match what
+    the code does.
+
+- [#208](https://github.com/AshikNesin/groot/pull/208) [`40af159`](https://github.com/AshikNesin/groot/commit/40af15969531f6e4797b84d1c54a6938282c0f41) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `pnpm check` fails on a promise nobody awaits, a Drizzle statement included.
+
+  - `no-floating-promises` (with `checkThenables`) and `no-misused-promises` are
+    on, through Vite+'s type-aware lint. `pnpm check` takes a few seconds longer.
+  - Type-aware linting also turns on other rules as warnings, such as
+    `await-thenable` and `no-array-delete`. A warning does not fail the gate.
+  - `Form` shows a "Something went wrong" toast when `onSubmit` rejects. It used
+    to do nothing. If your `onSubmit` already toasts its own failure, catch the
+    rejection or use `useAction`. Otherwise the person sees two toasts.
+  - `useUploadFiles`, `useDeleteFiles`, `useCreateFolder`, `useDeleteFolder` and
+    `useRenameFile` stay pending, and `mutateAsync` settles, only once the listing
+    has refetched.
+
+  Child projects: `pnpm check` may report existing code. Await or return the
+  promise. Use `void` only for a call that reports its own failure, such as
+  `useAction`'s `run`, React Query's `refetch` or `navigate`.
+
+- [#244](https://github.com/AshikNesin/groot/pull/244) [`2ba972a`](https://github.com/AshikNesin/groot/commit/2ba972a54707e66a8e34a5c185e26385789a6d35) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Upgrade Vite+ from 1.5.0 to 1.12.0 (Vite 8.4.5, Rolldown 1.5.1, Oxlint 1.99, Oxfmt 0.84, Vitest 5.1.2, tsrs 7.1). Type-aware lint now runs on tsrs, and `pnpm typecheck` uses `tsrs --fast` instead of `tsc`. Storage and query helpers await action results directly, and the fluid shape transition still forces a layout read before it animates.
+
 ## 2.1.0
 
 ### Minor Changes
 
 - [#826](https://github.com/AshikNesin/tiny-agents/pull/826) [`49dde09`](https://github.com/AshikNesin/tiny-agents/commit/49dde0909dae5f9454f03893c9ab4b8015e7543b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Redesign the web UI from first principles as a quiet, work-first workbench (documented in `docs/design/ui.md`).
-  
+
   - Monochrome theme tokens, 6px base radius, hairline dividers instead of card wrappers, and colour reserved for status (`apps/web/src/client/app.css`).
   - Unified 48px page title bar (`packages/shell/src/components/layout/PageLayout.tsx`) and a single collapsible sidebar with app and settings modes (`apps/web/src/client/components/shell/AppSidebar.tsx`, `SettingsSidebar.tsx`), moving Skills, Memory, Connections and Vault into the settings navigation (`apps/web/src/client/pages/settings/sections.ts`).
   - Restyled Home/Tasks, Chat transcripts and composer, Code threads, Artifacts, Library, Settings, Auth, and live tool views to match the minimal layout and density rules.
@@ -25,7 +116,7 @@
 ### Patch Changes
 
 - [#178](https://github.com/AshikNesin/groot/pull/178) [`05e6aef`](https://github.com/AshikNesin/groot/commit/05e6aefa150ed6dba7beb5c4a77ad518089dd8d9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Smaller fixes, each with a test that failed before it.
-  
+
   - **R2 `copy()` no longer reads the whole source object into memory.** It
     called `arrayBuffer()` before writing, which a large object cannot fit in a
     Workers isolate. It now hands `put` the source's stream, which R2 streams
@@ -61,7 +152,7 @@
 ### Minor Changes
 
 - [#165](https://github.com/AshikNesin/groot/pull/165) [`d9fcc26`](https://github.com/AshikNesin/groot/commit/d9fcc26278342e6ae725c6cda497400782548715) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(shell): a ⌘K tab lists its own group, even when another shares its heading
-  
+
   - **`@groot/shell`:** the palette's group tabs filtered rows by heading, so
     two `CommandGroupEntry`s with the same `heading` but different `id`s showed
     each other's rows under both tabs. Tabs now filter by the group's id
@@ -74,7 +165,7 @@
     in the next major.
 
 - [#165](https://github.com/AshikNesin/groot/pull/165) [`82718e6`](https://github.com/AshikNesin/groot/commit/82718e6c579bae0269f16d42f4e2a74c4ecdde3b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(ui): one hotkeys module, `@groot/ui/hotkeys`, with one precedence
-  
+
   - **`@groot/ui/hotkeys`** holds the shortcut grammar (`parseShortcut`,
     `matchesShortcut`, `hasModifier`, `formatShortcut`, `isMacPlatform`,
     `useIsMac`), one `isEditable`, `isDialogOpen` and
@@ -102,7 +193,7 @@
 ### Minor Changes
 
 - [#154](https://github.com/AshikNesin/groot/pull/154) [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(kit): upstream the kit fixes and features made first in tiny-agents
-  
+
   - **`@groot/ui`: Fluid motion in the primitives.** New `@groot/ui/motion`
     entry (`spring` tiers, `useModalPresence`, `FluidHighlight`). `Dialog` and
     `AlertDialog` spring in and stay mounted through their exit; `DialogContent`
@@ -145,17 +236,17 @@
 ### Patch Changes
 
 - [#154](https://github.com/AshikNesin/groot/pull/154) [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - chore(deps): take the latest compatible releases
-  
+
   Vite+ 1.5 with Vitest 5.1, hono 4.13, jose 6.2.15, motion 14.10, Tailwind
   4.3.5, wrangler 4.158 and jsdom 31. `@earendil-works/pi-ai` stays at 1.4.0:
   1.5.0 drops `Type`, `TSchema` and `Static` from its `compat` entry, which
   `@groot/ai` imports.
 
 - [#154](https://github.com/AshikNesin/groot/pull/154) [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - chore(deps): upgrade dependencies to the versions tiny-agents runs
-  
+
   Every dependency groot shares with tiny-agents now matches its version, so a
   sync no longer conflicts on version ranges.
-  
+
   - **Majors.** Vite+ 1.4 with Vitest 5, Sentry 11 (`@sentry/node`,
     `@sentry/cloudflare` and the build plugins), SimpleWebAuthn 14,
     better-sqlite3 13, jsdom 30, `@testing-library/jest-dom` 7,
@@ -173,7 +264,7 @@
     release workflow).
 
 - [#158](https://github.com/AshikNesin/groot/pull/158) [`b2ecb45`](https://github.com/AshikNesin/groot/commit/b2ecb452ac2ee6429a6d4c9b460a5df45b7b4a27) Thanks [@AshikNesin](https://github.com/AshikNesin)! - chore(deps): `@hookform/resolvers` 7
-  
+
   7.0's breaking changes are all in the typebox resolver; `zodResolver`, the
   only one `@groot/ui/form` uses, is unchanged.
 
@@ -202,7 +293,7 @@
 ### Minor Changes
 
 - [#212](https://github.com/AshikNesin/tiny-agents/pull/212) [`dfca2ee`](https://github.com/AshikNesin/tiny-agents/commit/dfca2ee485c4928fa911174e2a9ee613a2c4ca3f) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Synced groot 3.1 (b1661dd).
-  
+
   - **Command palette.** The ⌘K palette is now groot's Fluid command menu (`@groot/ui/command-menu`), with tabs per group and keyboard shortcuts. tiny-agents still passes `commandBuiltIns={false}`, so its own Navigation, Theme and Account groups appear once.
   - **Session guard and client address.** The fixes upstreamed from tiny-agents now come back from groot, so the next sync has nothing to merge in these files. The shell declares the `SESSION_INVALID` literal itself instead of importing a type from core. On Workers, `clientIp()` falls back to `cf-connecting-ip`.
   - **Kept local.** tiny-agents' versions and changelogs, its CI gates, its first-run setup page (`min-dvh`), its login page and its client docs stay as they were.
@@ -213,7 +304,7 @@
 
 - [#189](https://github.com/AshikNesin/tiny-agents/pull/189) [`6ed0fa4`](https://github.com/AshikNesin/tiny-agents/commit/6ed0fa4337bd0852bdb7580ffe740f4a898eaf48) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Render every breadcrumb through one component, so a list item can't land
   inside another one again (40a8092, e017985).
-  
+
   - `@groot/ui`: new `Breadcrumbs` in `@groot/ui/breadcrumb`. Its children are
     the ancestor crumbs, each a link or button element, and `page` is the
     current page: `<Breadcrumbs page={job.name}><Link to="/jobs">Jobs</Link></Breadcrumbs>`.
@@ -246,7 +337,7 @@
 - [#137](https://github.com/AshikNesin/tiny-agents/pull/137) [`a0fb7fd`](https://github.com/AshikNesin/tiny-agents/commit/a0fb7fdb53bca28ae63c984f6356cfefb33345da) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Rebuild the remaining kit components on Fluid Functionalism's design, with
   their APIs unchanged. New `@groot/ui/motion` entry exports the shared
   `spring` tiers, `useModalPresence` and `FluidHighlight`.
-  
+
   - `TabsList` slides its selected pill (or `line` underline) between tabs and
     shows a hover pill.
   - `Tooltip` is an inverted chip that springs in and fades out; the provider's
@@ -270,7 +361,7 @@
   Prisma, a table-backed job queue instead of honker, code config instead of
   config.yml and varlock. tiny-agents stays on Node (Chromium, ssh2 and the
   pi-durable store run in-process).
-  
+
   - **Your data moves over on the first boot.** A database from the Prisma
     build is renamed to `app.db.prisma-backup-<time>` and every row is copied
     into the new layout: users, passkeys, bots, past chats, skills, connections,
@@ -296,7 +387,7 @@
 ### Patch Changes
 
 - [`f68af60`](https://github.com/AshikNesin/tiny-agents/commit/f68af60207a704ffc54b797ddb06b19f3403c842) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Button: instant hover colors and a press scale
-  
+
   The button animated every property (`transition-all`), so hover colors faded
   in, against the DLS rule of instant color hover. It now transitions only
   `transform`: pressing scales it to 0.97 over 150ms on a strong ease-out

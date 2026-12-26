@@ -116,12 +116,10 @@ function notJsonText(): null {
 
 function formatJsonText(raw: string): string | null {
   const trimmed = raw.trim();
-  if (
-    !(
-      (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
-      (trimmed.startsWith("[") && trimmed.endsWith("]"))
-    )
-  ) {
+  if (!(
+    (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
+    (trimmed.startsWith("[") && trimmed.endsWith("]"))
+  )) {
     return null;
   }
   try {

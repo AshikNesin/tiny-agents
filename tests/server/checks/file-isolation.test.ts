@@ -65,6 +65,8 @@ describe("isolation between server test files", () => {
     ["env.probe.ts", "process.env.ISOLATION_PROBE_LEAK changed: set it with vi.stubEnv"],
     ["global.probe.ts", "globalThis.isolationProbeLeak added: set it with vi.stubGlobal"],
     ["server.probe.ts", "1 TCP server still listening"],
+    ["socket.probe.ts", "TCP socket still open"],
+    ["child.probe.ts", "1 child process still running"],
     ["timer.probe.ts", "1 timer (setTimeout/setInterval) still due"],
   ])("fails %s, naming what it left: %s", (file, leak) => {
     const result = results.get(file);

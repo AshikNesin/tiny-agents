@@ -288,6 +288,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["../../tests/client/setup.ts"],
     alias: aliases,
+    pool: "threads",
     projects: [
       {
         extends: true,

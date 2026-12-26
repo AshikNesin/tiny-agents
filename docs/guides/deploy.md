@@ -113,8 +113,9 @@ limited to one dedicated vault (read-only, and read and write) and set
 to 1Password through its SDK, so there is no second service to deploy (see
 the vault guide's [1Password section](../features/vault.md#1password)).
 
-The server refuses to start in production when a value is wrong, and lists
-what is wrong. `ADMIN_AUTH_KEY` is in `secrets.json` when the app made it.
+The server refuses to start in production with any required secret unset or
+too short, or with any other required variable missing, and lists what is
+wrong. `ADMIN_AUTH_KEY` is in `secrets.json` when the app made it.
 tiny-agents' own variables (sandbox, models' vault key, browser, computer) are listed in
 `.env.example`. To run the sandbox on an AWS Lambda MicroVM instead of a VM of
 your own, see [the MicroVM sandbox guide](./microvm-sandbox.md).

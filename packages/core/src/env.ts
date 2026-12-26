@@ -3,10 +3,16 @@ import { PRIVATE_NETWORKS, proxyEntryProblem } from "./utils/client-address";
 
 export const LOG_LEVELS = ["trace", "debug", "info", "warn", "error", "fatal", "silent"] as const;
 
+function randomSecret(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export const DEV_DEFAULTS = {
-  JWT_SECRET_KEY: "dev-only-jwt-secret-change-me-before-you-ship-0000",
-  ADMIN_AUTH_KEY: "dev-only-admin-key",
-} as const;
+  JWT_SECRET_KEY: randomSecret(),
+  ADMIN_AUTH_KEY: randomSecret(),
+};
 
 export function defaultDatabaseUrl(nodeEnv?: string): string {
   return nodeEnv === "production" ? "file:/data/prod.db" : "file:./data/dev.db";
