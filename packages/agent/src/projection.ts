@@ -75,11 +75,16 @@ export class ChatProjection {
   #queued: readonly QueuedMessage[] = [];
   readonly #unanswered = new Map<number, string>();
   readonly #window: number | undefined;
+  readonly #dropOrphanCompaction: boolean;
   #from: string | undefined;
   #shown: ChatState;
 
-  constructor(snapshot: ProjectionSnapshot, options: { window?: number } = {}) {
+  constructor(
+    snapshot: ProjectionSnapshot,
+    options: { window?: number; dropOrphanCompaction?: boolean } = {},
+  ) {
     this.#window = options.window;
+    this.#dropOrphanCompaction = options.dropOrphanCompaction ?? false;
     this.#load(snapshot);
     this.#shown = this.#windowed(true)!;
   }
@@ -97,7 +102,7 @@ export class ChatProjection {
   }
 
   observe(entries: readonly EntryRecord[], live: LiveState | undefined): void {
-    for (const entry of entries) this.#entries.set(Number(entry.id), entry);
+    this.#mergeEntries(entries);
     const message = live?.generation?.message as AssistantMessage | undefined;
     this.#live = message ? structuredClone(message) : undefined;
     this.#busy = live?.run !== undefined;
@@ -118,8 +123,27 @@ export class ChatProjection {
     return events;
   }
 
+  #mergeEntries(entries: readonly EntryRecord[]): void {
+    if (!this.#dropOrphanCompaction) {
+      for (const entry of entries) this.#entries.set(Number(entry.id), entry);
+      return;
+    }
+    const known = new Set<number>(this.#entries.keys());
+    for (const entry of entries) known.add(Number(entry.id));
+    for (const entry of entries) {
+      if (
+        entry.kind === "pi.compaction" &&
+        entry.head !== undefined &&
+        !known.has(Number(entry.head))
+      ) {
+        continue;
+      }
+      this.#entries.set(Number(entry.id), entry);
+    }
+  }
+
   #load(snapshot: ProjectionSnapshot): void {
-    for (const entry of snapshot.entries) this.#entries.set(Number(entry.id), entry);
+    this.#mergeEntries(snapshot.entries);
     this.#live = snapshot.live ? structuredClone(snapshot.live) : undefined;
     this.#busy = snapshot.busy;
     this.#tools = liveTools(snapshot.tools, snapshot.nestedTools);

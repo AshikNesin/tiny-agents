@@ -6,6 +6,7 @@ import {
   type Conversation,
   type ConversationView,
   type ConversationId,
+  type Cursor,
   type EntryRecord,
   type Extension,
   type Harness,
@@ -21,7 +22,15 @@ import type { Capability } from "../capabilities";
 import type { GateUserMessage } from "../policy";
 import { ChatProjection, unansweredOf, type ProjectionSnapshot } from "../projection";
 import { REVIEW_ENTRY_LOOKBACK } from "../reviewer";
-import { CHAT_POST_ENTRY, CHAT_USER_ENTRY, queuedOf, userMessagesOf } from "../transcript";
+import {
+  CHAT_POST_ENTRY,
+  CHAT_USER_ENTRY,
+  deriveChat,
+  queuedOf,
+  resetsTranscriptState,
+  userMessagesOf,
+  withoutOrphanCompaction,
+} from "../transcript";
 import type {
   ChatEvent,
   ChatState,
@@ -165,15 +174,33 @@ export class PiEngine {
     const conversation = await this.#conversation(ref);
     const watch = await conversation.watch(ctx);
     const first = liveOf(watch.value);
+    const history =
+      options.window === undefined
+        ? undefined
+        : await this.#windowHistory(
+            conversation,
+            watch.value.entries,
+            options.window,
+            first?.generation?.message !== undefined,
+          );
     const projection = new ChatProjection(
-      await this.#snapshot(conversation, ref, {
-        entries: watch.value.entries,
-        generation: first?.generation,
-        run: first?.run,
-        tools: first?.tools ?? [],
-        nestedTools: first?.nestedTools ?? [],
-      }),
-      options,
+      await this.#snapshot(
+        conversation,
+        ref,
+        {
+          entries: watch.value.entries,
+          generation: first?.generation,
+          run: first?.run,
+          tools: first?.tools ?? [],
+          nestedTools: first?.nestedTools ?? [],
+        },
+        history?.entries,
+        history?.truncated ?? false,
+      ),
+      {
+        ...options,
+        ...(history?.truncated ? { dropOrphanCompaction: true } : {}),
+      },
     );
     const initial = projection.state;
     let stopped = false;
@@ -218,6 +245,52 @@ export class PiEngine {
     await Promise.allSettled([...this.#chats].map((chat) => chat.stop()));
   }
 
+  async #windowHistory(
+    conversation: Conversation,
+    liveEntries: readonly EntryRecord[],
+    window: number,
+    hasLive: boolean,
+  ): Promise<{ entries: EntryRecord[]; truncated: boolean }> {
+    const PAGE = 500;
+    const history: EntryRecord[] = [];
+    let cursor: Cursor | undefined;
+    let boundaryId: number | undefined;
+    let derivedFor: number | undefined;
+    const noteBoundary = (entry: EntryRecord): void => {
+      if (!resetsTranscriptState(entry)) return;
+      const id = Number(entry.id);
+      if (boundaryId === undefined || id < boundaryId) boundaryId = id;
+    };
+    for (const entry of liveEntries) noteBoundary(entry);
+    for (;;) {
+      const page = await conversation.entries({ order: "descending" }, PAGE, cursor, ctx);
+      history.push(...page.items);
+      cursor = page.next;
+      const complete = cursor === undefined;
+      for (const entry of page.items) noteBoundary(entry);
+      if (!complete && boundaryId === undefined) continue;
+      if (!complete && boundaryId === derivedFor) continue;
+      const merged = new Map<number, EntryRecord>();
+      for (const entry of history) merged.set(Number(entry.id), entry);
+      for (const entry of liveEntries) merged.set(Number(entry.id), entry);
+      const allEntries = [...merged.values()].sort(
+        (left, right) => Number(left.id) - Number(right.id),
+      );
+      const entries = complete ? allEntries : withoutOrphanCompaction(allEntries);
+      const messages = deriveChat({
+        entries,
+        busy: false,
+        unanswered: new Map(),
+      });
+      if (complete) return { entries, truncated: false };
+      derivedFor = boundaryId;
+      if (boundaryId === undefined) continue;
+      const at = messages.findIndex((message) => message.id === `e${boundaryId}`);
+      const after = at < 0 ? 0 : messages.length - at + (hasLive ? 1 : 0);
+      if (after > window) return { entries, truncated: true };
+    }
+  }
+
   async #snapshot(
     conversation: Conversation,
     ref: ConversationRef,
@@ -229,10 +302,16 @@ export class PiEngine {
       tools: ProjectionSnapshot["tools"];
       nestedTools?: ProjectionSnapshot["nestedTools"];
     },
+    history?: readonly EntryRecord[],
+    dropOrphanCompaction = false,
   ): Promise<ProjectionSnapshot> {
     const entries = new Map<number, EntryRecord>();
-    for (const entry of await loadHistory(conversation)) entries.set(Number(entry.id), entry);
+    for (const entry of history ?? (await loadHistory(conversation))) {
+      entries.set(Number(entry.id), entry);
+    }
     for (const entry of live.entries) entries.set(Number(entry.id), entry);
+    const merged = [...entries.values()];
+    const kept = dropOrphanCompaction ? withoutOrphanCompaction(merged) : merged;
     const inspection = await this.#harness.inspect(ctx);
     const records = inspection.submissions.filter(
       (record) => Number(record.conversationId) === ref,
@@ -240,7 +319,7 @@ export class PiEngine {
     const inbox = await this.#harness.snapshot(InboxDoc, ref as ConversationId, ctx);
     const items = inbox?.items ?? [];
     return {
-      entries: [...entries.values()],
+      entries: kept,
       live: live.generation?.message,
       busy: live.busy ?? live.run !== undefined,
       tools: live.tools,
