@@ -133,7 +133,6 @@ export interface ChatMessage {
   quiet?: true;
   sent?: string[];
   posted?: true;
-  spoken?: true;
 }
 
 export interface QueuedMessage {
@@ -143,7 +142,6 @@ export interface QueuedMessage {
   createdAt?: number;
   attachments?: AttachmentRef[];
   author?: ChatAuthor;
-  spoken?: true;
 }
 
 export interface ChatState {

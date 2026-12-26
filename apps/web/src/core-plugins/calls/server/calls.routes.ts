@@ -3,7 +3,6 @@ import { Boom } from "@groot/core/errors";
 import { requireUser } from "@groot/core/utils/controller.utils";
 import { parseJson, schemaFor } from "@tiny-agents/std";
 import { reply, routes } from "../../../server/api/routes";
-import { featureOn } from "../../../server/api/options/features";
 import { openSse } from "../../../server/api/streams/streams.sse";
 import {
   callEndpoints as E,
@@ -14,6 +13,7 @@ import {
 } from "../contract";
 import { getCallController, peekCallController } from "./calls.instance";
 import {
+  callsEnabled,
   eligibleOpenAiAccounts,
   readCallSettings,
   saveCallSettings,
@@ -66,12 +66,15 @@ router.on(E.saveSettings, "signedIn", async (c) => {
   const parsed = saveVoiceCallSettingsSchema.safeParse(await c.req.json());
   if (!parsed.success) throw Boom.badRequest("Invalid voice call settings.");
   saveCallSettings(parsed.data);
+  if (!parsed.data.enabled) {
+    await peekCallController()?.hangUp("feature_disabled");
+  }
   return reply(c, settingsData());
 });
 
 router.on(E.start, "signedIn", async (c) => {
   const userId = requireOwner(c);
-  if (!featureOn("voiceCalls")) {
+  if (!callsEnabled()) {
     throw Boom.conflict("Turn on Voice calls in Settings → Features.", undefined, "FEATURE_OFF");
   }
   const parsed = startCallBodySchema.safeParse(await c.req.json());
@@ -105,6 +108,9 @@ router.on(E.hangUp, "signedIn", async (c) => {
 
 router.on(S.state, (c) => {
   requireOwner(c);
+  if (!callsEnabled()) {
+    throw Boom.conflict("Turn on Voice calls in Settings → Features.", undefined, "FEATURE_OFF");
+  }
   return openSse(c, (sse) => {
     const unsubscribe = getCallController().subscribe((event) => sse.write(event));
     sse.onClose(unsubscribe);

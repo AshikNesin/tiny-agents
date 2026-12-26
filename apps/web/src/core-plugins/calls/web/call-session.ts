@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { ApiError } from "@groot/shell/lib/api";
 import { errorMessage } from "../../../client/lib/errors";
 import { subscribeSse, type SseConnection } from "../../../client/lib/sse";
-import type { VoiceCallStatus } from "../../../shared/machines/voice-call";
+import type { VoiceCallStatus } from "../machine";
 import {
   callStreams,
   type CallCaptionLine,

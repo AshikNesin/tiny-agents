@@ -56,7 +56,7 @@ export interface SaveOptionBody {
   value: string;
 }
 
-export type FeatureName = "sandbox" | "browser" | "computer" | "webSearch" | "voice" | "voiceCalls";
+export type FeatureName = "sandbox" | "browser" | "computer" | "webSearch" | "voice";
 
 export type Features = Record<FeatureName, boolean>;
 

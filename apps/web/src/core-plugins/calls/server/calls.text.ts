@@ -118,20 +118,21 @@ export function buildSessionInstructions(input: {
     : full;
 }
 
-export function buildSpokenContext(recentLines: readonly CallCaptionLine[]): string {
+export function buildModelCallNote(recentLines: readonly CallCaptionLine[]): string {
   const transcriptLines = recentLines
     .filter((line) => line.text.trim().length > 0)
     .slice(-16)
     .map((line) => `${line.speaker === "owner" ? "Owner" : "You"}: ${line.text.trim()}`);
   const parts = [
-    "[Voice call context]",
+    "[App note — added by tiny-agents, not the owner's words]",
+    "You are on a live voice call with the owner.",
     ...(transcriptLines.length > 0
       ? ["Recent call lines since the last hand-off:", ...transcriptLines]
       : []),
-    "This message was transcribed from live speech. Names, spellings, and numbers may be wrong; double-check before acting on them.",
-    "Begin with what you would say aloud: one or two plain sentences with no markdown or lists. Then a blank line, then anything worth reading in the chat.",
+    "The owner's message was transcribed from live speech. Names, spellings, and numbers may be wrong; double-check before acting on them.",
+    "Begin your reply with what you would say aloud: one or two plain sentences with no markdown or lists. Then a blank line, then anything worth reading in the chat.",
   ];
-  return parts.join("\n");
+  return secretRedactor.scrub(parts.join("\n"));
 }
 
 export function formatCallDuration(seconds: number): string {
@@ -151,6 +152,7 @@ const END_REASON_NOTES: Record<VoiceCallEndReason, string> = {
   page_gone: "Ended after the browser disconnected.",
   signed_out: "Ended when you signed out.",
   daily_limit: "Ended after reaching the daily voice spending limit.",
+  feature_disabled: "Ended because voice calls were turned off.",
   line_closed: "The voice line closed.",
   line_error: "Ended after a voice line error.",
   server_restart: "Ended when the server restarted.",

@@ -5,7 +5,6 @@ import { requireSession } from "@groot/core/session";
 import appLinksRouter from "./api/system/app-links";
 import oidcRouter from "./api/system/oidc";
 import { guestGuard } from "./api/people/guest.guard";
-import { revokeLiveAccess } from "./api/people/live-access";
 import { FEATURES } from "./api/features";
 import { plugins, replacedRoutes } from "./plugins";
 import { readPushoverCredentials } from "@groot/core/notification/notification.service";
@@ -37,13 +36,6 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
         streamsRoutes((request, env) => app.fetch(request, env as AppEnv["Bindings"])),
       );
       const guards = [requireSession, guestGuard()];
-      app.use("/api/v1/auth/logout", async (c, next) => {
-        await next();
-        const userId = c.get("user")?.userId;
-        if (c.req.method === "POST" && c.res.ok && userId !== undefined) {
-          revokeLiveAccess({ userId });
-        }
-      });
       app.use("/api/v1/*", replacedRoutes("open", guards));
       api.use(replacedRoutes("signedIn", guards));
       for (const feature of FEATURES) {

@@ -1,8 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import { like } from "drizzle-orm";
-import { db, kv, providers, vaultItems } from "../../../apps/web/src/server/db";
-import { setFeature } from "../../../apps/web/src/server/api/options/features";
-import { guests } from "../../../apps/web/src/server/db";
+import { db, guests, kv, providers, vaultItems } from "../../../apps/web/src/server/db";
 import type { VoiceCallSettingsData } from "../../../apps/web/src/core-plugins/calls/contract";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
@@ -18,7 +16,6 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
-  setFeature("voiceCalls", true);
   db.delete(providers).run();
   db.delete(vaultItems).run();
   db.delete(kv).where(like(kv.key, "CALLS:%")).run();
@@ -104,6 +101,7 @@ describe("voice calls routes", () => {
       { id: eligible.id, name: "OpenAI Direct", status: "ok" },
     ]);
     expect(initial.body.data?.settings).toEqual({
+      enabled: false,
       providerId: null,
       voice: "marin",
       speechEagerness: "medium",
@@ -114,6 +112,7 @@ describe("voice calls routes", () => {
       method: "PUT",
       token: ownerToken,
       json: {
+        enabled: true,
         providerId: eligible.id,
         voice: "vesper",
         speechEagerness: "low",
@@ -122,6 +121,7 @@ describe("voice calls routes", () => {
     });
     expect(saved.status).toBe(200);
     expect(saved.body.data?.settings).toEqual({
+      enabled: true,
       providerId: eligible.id,
       voice: "vesper",
       speechEagerness: "low",
@@ -129,14 +129,17 @@ describe("voice calls routes", () => {
     });
   });
 
-  it("refuses starting a call while the Voice calls switch is off", async () => {
-    setFeature("voiceCalls", false);
-    const res = await api(app, "/api/v1/calls/start", {
+  it("refuses starting a call and opening the stream while voice calls are off", async () => {
+    const startRes = await api(app, "/api/v1/calls/start", {
       method: "POST",
       token: ownerToken,
       json: { botId: "b1", offer: "v=0" },
     });
-    expect(res.status).toBe(409);
-    expect(JSON.stringify(res.body)).toContain("FEATURE_OFF");
+    expect(startRes.status).toBe(409);
+    expect(JSON.stringify(startRes.body)).toContain("FEATURE_OFF");
+
+    const streamRes = await api(app, "/api/v1/calls/stream", { token: ownerToken });
+    expect(streamRes.status).toBe(409);
+    expect(JSON.stringify(streamRes.body)).toContain("FEATURE_OFF");
   });
 });

@@ -131,8 +131,8 @@ export const SERVER_HOST: Readonly<Record<string, () => Promise<unknown>>> = {
   "~/shared/machines/handoff": () => import("../shared/machines/handoff"),
   "~/shared/machines/self-heal": () => import("../shared/machines/self-heal"),
   "~/shared/machines/task": () => import("../shared/machines/task"),
-  "~/shared/machines/voice-call": () => import("../shared/machines/voice-call"),
   "~/shared/plugin-host-keys.gen": () => import("../shared/plugin-host-keys.gen"),
+  "~/shared/state-machine": () => import("../shared/state-machine"),
   "~/shared/task-state": () => import("../shared/task-state"),
   "~/shared/time-zone": () => import("../shared/time-zone"),
 };

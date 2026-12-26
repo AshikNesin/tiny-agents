@@ -32,7 +32,6 @@ import {
   botCheckins,
   botSelfStarts,
   sandboxRuns,
-  voiceCalls,
 } from "../../db";
 import { revokeLiveAccess } from "../people/live-access";
 import { forgetBotInVault } from "../vault/vault.admin.service";
@@ -138,7 +137,6 @@ export const BOT_RESOURCES = {
     assistants.botId,
     botCheckins.botId,
     botSelfStarts.botId,
-    voiceCalls.botId,
   ),
   chat: released({
     capture: { shape: z.string(), read: (bot) => bot.conversationId },

@@ -1,5 +1,5 @@
 import { endpoint, stream } from "../../shared/api/endpoint";
-import type { VoiceCallStatus } from "../../shared/machines/voice-call";
+import type { VoiceCallStatus } from "./machine";
 
 export const VOICE_CALL_VOICES = [
   "marin",
@@ -35,6 +35,7 @@ export type VoiceCallEndReason =
   | "page_gone"
   | "signed_out"
   | "daily_limit"
+  | "feature_disabled"
   | "line_closed"
   | "line_error"
   | "server_restart"
@@ -86,6 +87,7 @@ export interface VoiceCallAccountOption {
 }
 
 export interface VoiceCallSettings {
+  enabled: boolean;
   providerId: string | null;
   voice: VoiceCallVoice;
   speechEagerness: SpeechEagerness;
@@ -100,6 +102,7 @@ export interface VoiceCallSettingsData {
 }
 
 export interface SaveVoiceCallSettingsBody {
+  enabled: boolean;
   providerId: string | null;
   voice: VoiceCallVoice;
   speechEagerness: SpeechEagerness;

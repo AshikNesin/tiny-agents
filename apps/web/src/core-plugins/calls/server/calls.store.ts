@@ -1,72 +1,220 @@
-import { eq, inArray } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import dayjs from "dayjs";
+import timezone from "dayjs/plugin/timezone.js";
+import utc from "dayjs/plugin/utc.js";
+import { eq, like } from "drizzle-orm";
+import { z } from "zod";
 import { logger } from "@groot/core/logger";
-import { db, transition, voiceCalls } from "../../../server/db";
-import { OPEN_VOICE_CALL_STATES } from "../../../shared/machines/voice-call";
-import type { CallCaptionLine, VoiceCallEndReason } from "../contract";
+import { parseJson } from "@tiny-agents/std";
+import { db, kv } from "../../../server/db";
+import { voiceCallMachine, type VoiceCallStatus } from "../machine";
 import { chosenOpenAiAccountId, readCallSettings, resolveOpenAiCallKey } from "./calls.settings";
 import type { VoiceLine } from "./voice-line";
 
-export function createCallRow(input: {
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+const OPEN_CALL_PREFIX = "CALLS:open:";
+const DAILY_SPEND_KEY = "CALLS:daily-spend";
+const SPEND_RETENTION_DAYS = 7;
+
+interface OpenCallRecord {
+  callId: string;
+  botId: string;
+  conversationId: string;
+  providerSessionId: string | null;
+  status: VoiceCallStatus;
+  startedAt: number;
+  dayKey: string;
+  activeSeconds: number;
+  standbySeconds: number;
+  costUsd: number;
+}
+
+const openCallSchema = z.object({
+  callId: z.string().min(1),
+  botId: z.string().min(1),
+  conversationId: z.string().min(1),
+  providerSessionId: z.string().nullable(),
+  status: z.enum(voiceCallMachine.states),
+  startedAt: z.number(),
+  dayKey: z.string().min(1),
+  activeSeconds: z.number(),
+  standbySeconds: z.number(),
+  costUsd: z.number(),
+});
+
+const dailySpendSchema = z.record(z.string(), z.number());
+
+function openKey(callId: string): string {
+  return `${OPEN_CALL_PREFIX}${callId}`;
+}
+
+export function localDayKey(timeZone: string, now: number): string {
+  return dayjs(now).tz(timeZone).format("YYYY-MM-DD");
+}
+
+function writeKv(key: string, value: unknown): void {
+  const encoded = JSON.stringify(value);
+  db.insert(kv)
+    .values({ key, value: encoded, expiresAt: null })
+    .onConflictDoUpdate({ target: kv.key, set: { value: encoded, expiresAt: null } })
+    .run();
+}
+
+function readOpenRecord(callId: string): OpenCallRecord | null {
+  const row = db
+    .select({ value: kv.value })
+    .from(kv)
+    .where(eq(kv.key, openKey(callId)))
+    .get();
+  if (!row) return null;
+  try {
+    return parseJson("Open voice call", row.value, openCallSchema);
+  } catch {
+    return null;
+  }
+}
+
+function readAllOpenRecords(): OpenCallRecord[] {
+  const rows = db
+    .select({ value: kv.value })
+    .from(kv)
+    .where(like(kv.key, `${OPEN_CALL_PREFIX}%`))
+    .all();
+  const records: OpenCallRecord[] = [];
+  for (const row of rows) {
+    try {
+      records.push(parseJson("Open voice call", row.value, openCallSchema));
+    } catch {
+      continue;
+    }
+  }
+  return records;
+}
+
+function readDailySpendMap(): Record<string, number> {
+  const row = db.select({ value: kv.value }).from(kv).where(eq(kv.key, DAILY_SPEND_KEY)).get();
+  if (!row) return {};
+  try {
+    return parseJson("Voice call daily spend", row.value, dailySpendSchema);
+  } catch {
+    return {};
+  }
+}
+
+function pruneDailySpend(
+  spend: Record<string, number>,
+  referenceDay: string,
+): Record<string, number> {
+  const cutoff = dayjs(referenceDay).subtract(SPEND_RETENTION_DAYS, "day");
+  const next: Record<string, number> = {};
+  for (const [day, amount] of Object.entries(spend)) {
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    const parsed = dayjs(day);
+    if (!parsed.isValid() || parsed.isBefore(cutoff, "day")) continue;
+    next[day] = Math.round(amount * 10_000) / 10_000;
+  }
+  return next;
+}
+
+function addDailySpend(dayKey: string, costUsd: number): void {
+  const spend = readDailySpendMap();
+  if (costUsd > 0) {
+    spend[dayKey] = Math.round(((spend[dayKey] ?? 0) + costUsd) * 10_000) / 10_000;
+  }
+  writeKv(DAILY_SPEND_KEY, pruneDailySpend(spend, dayKey));
+}
+
+export function createCallRecord(input: {
   botId: string;
   conversationId: string;
   startedAt: number;
+  dayKey: string;
+  callId?: string;
+  providerSessionId?: string | null;
 }): string {
-  const inserted = db
-    .insert(voiceCalls)
-    .values({
-      botId: input.botId,
-      conversationId: input.conversationId,
-      status: "connecting",
-      startedAt: new Date(input.startedAt),
-    })
-    .returning({ id: voiceCalls.id })
-    .get();
-  return inserted.id;
+  const callId = input.callId ?? randomUUID();
+  const record: OpenCallRecord = {
+    callId,
+    botId: input.botId,
+    conversationId: input.conversationId,
+    providerSessionId: input.providerSessionId ?? null,
+    status: "connecting",
+    startedAt: input.startedAt,
+    dayKey: input.dayKey,
+    activeSeconds: 0,
+    standbySeconds: 0,
+    costUsd: 0,
+  };
+  writeKv(openKey(callId), record);
+  return callId;
+}
+
+function transitionCallRecord(
+  callId: string,
+  to: Exclude<VoiceCallStatus, "ended">,
+  patch: Partial<Pick<OpenCallRecord, "providerSessionId" | "conversationId">> = {},
+): boolean {
+  const current = readOpenRecord(callId);
+  if (!current || !voiceCallMachine.can(current.status, to)) return false;
+  writeKv(openKey(callId), { ...current, ...patch, status: to });
+  return true;
 }
 
 export function markCallLive(callId: string, providerSessionId: string): boolean {
-  return transition(db, voiceCalls, "live", eq(voiceCalls.id, callId), {
-    providerSessionId,
-  });
+  return transitionCallRecord(callId, "live", { providerSessionId });
 }
 
 export function saveCallUsage(
   callId: string,
-  usage: { activeSeconds: number; costUsd: number },
+  usage: { activeSeconds: number; standbySeconds?: number; costUsd: number },
 ): void {
-  db.update(voiceCalls).set(usage).where(eq(voiceCalls.id, callId)).run();
+  const current = readOpenRecord(callId);
+  if (!current) return;
+  writeKv(openKey(callId), {
+    ...current,
+    activeSeconds: usage.activeSeconds,
+    ...(usage.standbySeconds !== undefined ? { standbySeconds: usage.standbySeconds } : {}),
+    costUsd: usage.costUsd,
+  });
 }
 
-export function markCallEnded(input: {
-  callId: string;
-  endedAt: number;
-  endReason: VoiceCallEndReason;
-  activeSeconds?: number;
-  standbySeconds?: number;
-  costUsd?: number;
-  transcript?: readonly CallCaptionLine[];
-}): boolean {
-  return transition(db, voiceCalls, "ended", eq(voiceCalls.id, input.callId), {
-    endedAt: new Date(input.endedAt),
-    endReason: input.endReason,
-    ...(input.activeSeconds !== undefined ? { activeSeconds: input.activeSeconds } : {}),
-    ...(input.standbySeconds !== undefined ? { standbySeconds: input.standbySeconds } : {}),
-    ...(input.costUsd !== undefined ? { costUsd: input.costUsd } : {}),
-    ...(input.transcript !== undefined ? { transcriptJson: JSON.stringify(input.transcript) } : {}),
+export function updateCallConversation(callId: string, conversationId: string): void {
+  const current = readOpenRecord(callId);
+  if (!current) return;
+  writeKv(openKey(callId), { ...current, conversationId });
+}
+
+export function markCallEnded(input: { callId: string; costUsd?: number }): boolean {
+  const current = readOpenRecord(input.callId);
+  if (!current || !voiceCallMachine.can(current.status, "ended")) return false;
+  const finalCost = input.costUsd ?? current.costUsd;
+  db.transaction(() => {
+    addDailySpend(current.dayKey, finalCost);
+    db.delete(kv)
+      .where(eq(kv.key, openKey(input.callId)))
+      .run();
   });
+  return true;
+}
+
+export function readSpentTodayUsd(timeZone: string, now: number): number {
+  const today = localDayKey(timeZone, now);
+  const spend = readDailySpendMap();
+  let total = spend[today] ?? 0;
+  for (const record of readAllOpenRecords()) {
+    if (record.dayKey === today) total += record.costUsd;
+  }
+  return Math.round(total * 10_000) / 10_000;
 }
 
 export async function cleanupOpenCallRows(input: {
   voiceLine: VoiceLine;
   resolveKey?: (providerId: string) => Promise<string | undefined>;
-  now: () => number;
 }): Promise<number> {
-  const openRows = db
-    .select()
-    .from(voiceCalls)
-    .where(inArray(voiceCalls.status, [...OPEN_VOICE_CALL_STATES]))
-    .all();
-  if (openRows.length === 0) return 0;
+  const openRecords = readAllOpenRecords();
+  if (openRecords.length === 0) return 0;
   const settings = readCallSettings();
   const accountId = chosenOpenAiAccountId(settings);
   const apiKey =
@@ -77,18 +225,13 @@ export async function cleanupOpenCallRows(input: {
         })
       : undefined;
   let closed = 0;
-  for (const row of openRows) {
+  for (const row of openRecords) {
     if (row.providerSessionId && apiKey && input.voiceLine.closeSession) {
       await input.voiceLine.closeSession(row.providerSessionId, apiKey).catch((error: unknown) => {
-        logger.warn({ error, callId: row.id }, "Calls boot cleanup: failed to close remote line");
+        logger.warn({ error, callId: row.callId }, "Calls boot cleanup: failed to close line");
       });
     }
-    const moved = markCallEnded({
-      callId: row.id,
-      endedAt: input.now(),
-      endReason: "server_restart",
-    });
-    if (moved) closed += 1;
+    if (markCallEnded({ callId: row.callId, costUsd: row.costUsd })) closed += 1;
   }
   return closed;
 }

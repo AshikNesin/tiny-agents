@@ -1,17 +1,17 @@
 import { Phone, PhoneOff } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import type { ChatHeaderActionProps } from "../../../client/lib/web-slots";
-import { useFeatureFlags } from "../../../client/queries/options";
 import { useCallSession } from "./call-session";
+import { useCallSettings } from "./queries";
 
 export function CallButton({ bot, guest }: ChatHeaderActionProps) {
-  const features = useFeatureFlags();
+  const settings = useCallSettings(!guest);
   const phase = useCallSession((s) => s.phase);
   const activeBotId = useCallSession((s) => s.botId);
   const startCall = useCallSession((s) => s.startCall);
   const hangUp = useCallSession((s) => s.hangUp);
 
-  if (guest || !features?.voiceCalls) return null;
+  if (guest || settings.status !== "ready" || !settings.data.settings.enabled) return null;
 
   const shared = (bot.guestIds?.length ?? 0) > 0;
   const onThisBot = phase !== "idle" && activeBotId === bot.id;

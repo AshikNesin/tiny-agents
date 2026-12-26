@@ -24,7 +24,6 @@ const OFF: Features = {
   computer: false,
   webSearch: false,
   voice: false,
-  voiceCalls: false,
 };
 
 function serve(features: Partial<Features>) {

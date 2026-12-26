@@ -3,24 +3,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Context as PiContext } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { eq, like } from "drizzle-orm";
+import { eq, like, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { until } from "../../fixtures/until";
-import {
-  db,
-  botGuests,
-  bots,
-  kv,
-  providers,
-  vaultItems,
-  voiceCalls,
-} from "../../../../apps/web/src/server/db";
+import { db, botGuests, bots, kv, providers, vaultItems } from "../../../../apps/web/src/server/db";
 import { botChannel } from "../../../../apps/web/src/server/api/bots/bots.channel";
 import { publishBotChatEvent } from "../../../../apps/web/src/server/api/bots/bots.events";
 import { isBotWatched } from "../../../../apps/web/src/server/api/bots/bots.viewers";
-import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import { revokeLiveAccess } from "../../../../apps/web/src/server/api/people/live-access";
-import { saveCallSettings } from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
+import {
+  saveCallSettings,
+  spentTodayUsd,
+} from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
+import {
+  createCallRecord,
+  markCallLive,
+  saveCallUsage,
+} from "../../../../apps/web/src/core-plugins/calls/server/calls.store";
 import { CallController } from "../../../../apps/web/src/core-plugins/calls/server/call-controller";
 import type {
   LineEvent,
@@ -160,6 +159,7 @@ function seedOwnerAndAccount(): string {
     .returning({ id: providers.id })
     .get();
   saveCallSettings({
+    enabled: true,
     providerId: provider.id,
     voice: "marin",
     speechEagerness: "medium",
@@ -182,8 +182,15 @@ async function setupEnv(
 ) {
   const dir = await mkdtemp(join(tmpdir(), "tiny-agents-calls-"));
   directories.push(dir);
+  let controllerRef: CallController | undefined;
   const runtime = await openTestRuntime({
     storePath: join(dir, "agent.db"),
+    hooks: () => [
+      {
+        id: "calls",
+        beforeModel: (request) => controllerRef?.beforeModel(request),
+      },
+    ],
     ...(options.respondWith ? { respondWith: options.respondWith } : {}),
     ...(options.capabilities ? { capabilities: options.capabilities } : {}),
   });
@@ -230,12 +237,12 @@ async function setupEnv(
       ...options.timings,
     },
   });
+  controllerRef = controller;
   controllers.push(controller);
   return { runtime, bot, convId, voiceLine, controller };
 }
 
 beforeEach(() => {
-  setFeature("voiceCalls", true);
   openAiProviderId = seedOwnerAndAccount();
 });
 
@@ -246,7 +253,6 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   }
   secretRedactor.clear();
-  db.delete(voiceCalls).run();
   db.delete(botGuests).run();
   db.delete(bots).run();
   db.delete(providers).run();
@@ -260,15 +266,15 @@ describe("CallController", () => {
     const { runtime, bot, convId, voiceLine, controller } = await setupEnv({
       memoryEnabled: true,
       respondWith: (ctx) => {
-        const last = ctx.messages.at(-1);
-        const text =
-          last && typeof last.content === "string"
-            ? last.content
-            : last && Array.isArray(last.content)
-              ? last.content
+        const text = ctx.messages
+          .map((message) =>
+            typeof message.content === "string"
+              ? message.content
+              : message.content
                   .map((b) => ("text" in b && typeof b.text === "string" ? b.text : ""))
-                  .join("")
-              : "";
+                  .join(""),
+          )
+          .join("\n");
         modelContexts.push(text);
         return fauxAssistantMessage([
           fauxText(
@@ -325,10 +331,9 @@ describe("CallController", () => {
     expect(userMsg).toMatchObject({
       role: "user",
       text: "What meetings do I have today?",
-      spoken: true,
     });
     expect(modelContexts[0]).toContain("What meetings do I have today?");
-    expect(modelContexts[0]).toContain("Begin with what you would say aloud");
+    expect(modelContexts[0]).toContain("Begin your reply with what you would say aloud");
 
     await controller.hangUp("owner_hangup");
     expect(isBotWatched(bot.id)).toBe(false);
@@ -568,17 +573,21 @@ describe("CallController", () => {
     const chat = await runtime.readChat(convId);
     const callPost = chat.messages.find((m) => m.posted && m.text.startsWith("**Call · "));
     expect(callPost?.text).toContain("Remember to ping Sam tomorrow");
-
-    const row = db.select().from(voiceCalls).where(eq(voiceCalls.id, started.callId)).get();
-    expect(row?.status).toBe("ended");
-    expect(row?.endReason).toBe("owner_hangup");
+    expect(
+      db
+        .select()
+        .from(kv)
+        .where(eq(kv.key, `CALLS:open:${started.callId}`))
+        .get(),
+    ).toBeUndefined();
     unsub();
   });
 
-  it("hangs up on idle, page gone, sign-out, daily limit with spoken warning, and cleans up stale sessions on boot", async () => {
+  it("hangs up on idle, page gone, sign-out (tokenVersion bump), daily limit with spoken warning, and cleans up stale sessions on boot", async () => {
     const idleEnv = await setupEnv({ timings: { idleMs: 60 } });
-    const unsubIdle = idleEnv.controller.subscribe(() => {});
-    const idleStarted = await idleEnv.controller.startCall({
+    const idleEvents: CallStreamEvent[] = [];
+    const unsubIdle = idleEnv.controller.subscribe((event) => idleEvents.push(event));
+    await idleEnv.controller.startCall({
       botId: idleEnv.bot.id,
       offer: "v=0",
       userId: ownerId,
@@ -587,14 +596,12 @@ describe("CallController", () => {
       () => (idleEnv.controller.activeSummary() === null ? true : undefined),
       "idle hangup",
     );
-    expect(
-      db.select().from(voiceCalls).where(eq(voiceCalls.id, idleStarted.callId)).get()?.endReason,
-    ).toBe("idle");
+    expect(idleEvents.some((e) => e.type === "ended" && e.reason === "idle")).toBe(true);
     unsubIdle();
     db.delete(bots).where(eq(bots.id, idleEnv.bot.id)).run();
 
     const goneEnv = await setupEnv({ timings: { pageGoneMs: 50, idleMs: 10_000 } });
-    const goneStarted = await goneEnv.controller.startCall({
+    await goneEnv.controller.startCall({
       botId: goneEnv.bot.id,
       offer: "v=0",
       userId: ownerId,
@@ -603,26 +610,28 @@ describe("CallController", () => {
       () => (goneEnv.controller.activeSummary() === null ? true : undefined),
       "page gone",
     );
-    expect(
-      db.select().from(voiceCalls).where(eq(voiceCalls.id, goneStarted.callId)).get()?.endReason,
-    ).toBe("page_gone");
+    expect(goneEnv.voiceLine.lines[0]?.closed).toBe(true);
     db.delete(bots).where(eq(bots.id, goneEnv.bot.id)).run();
 
-    const signOutEnv = await setupEnv({ timings: { idleMs: 10_000, pageGoneMs: 10_000 } });
-    const unsubSignOut = signOutEnv.controller.subscribe(() => {});
-    const signOutStarted = await signOutEnv.controller.startCall({
+    const signOutEnv = await setupEnv({
+      timings: { idleMs: 10_000, pageGoneMs: 10_000, usageCheckMs: 25 },
+    });
+    const signOutEvents: CallStreamEvent[] = [];
+    const unsubSignOut = signOutEnv.controller.subscribe((event) => signOutEvents.push(event));
+    await signOutEnv.controller.startCall({
       botId: signOutEnv.bot.id,
       offer: "v=0",
       userId: ownerId,
     });
-    revokeLiveAccess({ userId: ownerId });
+    db.update(users)
+      .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
+      .where(eq(users.id, ownerId))
+      .run();
     await until(
       () => (signOutEnv.controller.activeSummary() === null ? true : undefined),
       "sign-out hangup",
     );
-    expect(
-      db.select().from(voiceCalls).where(eq(voiceCalls.id, signOutStarted.callId)).get()?.endReason,
-    ).toBe("signed_out");
+    expect(signOutEvents.some((e) => e.type === "ended" && e.reason === "signed_out")).toBe(true);
     unsubSignOut();
     db.delete(bots).where(eq(bots.id, signOutEnv.bot.id)).run();
 
@@ -630,13 +639,15 @@ describe("CallController", () => {
       timings: { idleMs: 10_000, pageGoneMs: 10_000, dailyWarningLeadMs: 30, usageCheckMs: 30 },
     });
     saveCallSettings({
+      enabled: true,
       providerId: openAiProviderId,
       voice: "marin",
       speechEagerness: "medium",
       dailyLimitUsd: 0.5,
     });
-    const unsubLimit = limitEnv.controller.subscribe(() => {});
-    const limitStarted = await limitEnv.controller.startCall({
+    const limitEvents: CallStreamEvent[] = [];
+    const unsubLimit = limitEnv.controller.subscribe((event) => limitEvents.push(event));
+    await limitEnv.controller.startCall({
       botId: limitEnv.bot.id,
       offer: "v=0",
       userId: ownerId,
@@ -650,28 +661,30 @@ describe("CallController", () => {
     expect(limitLine.said.some((s) => s.text.includes("daily voice call spending limit"))).toBe(
       true,
     );
-    expect(
-      db.select().from(voiceCalls).where(eq(voiceCalls.id, limitStarted.callId)).get()?.endReason,
-    ).toBe("daily_limit");
+    expect(limitEvents.some((e) => e.type === "ended" && e.reason === "daily_limit")).toBe(true);
     unsubLimit();
 
-    const stale = db
-      .insert(voiceCalls)
-      .values({
-        botId: limitEnv.bot.id,
-        conversationId: limitEnv.bot.conversationId,
-        providerSessionId: "sess_stale_99",
-        status: "live",
-      })
-      .returning({ id: voiceCalls.id })
-      .get();
+    const staleCallId = createCallRecord({
+      botId: limitEnv.bot.id,
+      conversationId: limitEnv.bot.conversationId,
+      startedAt: Date.now(),
+      dayKey: "2026-12-26",
+    });
+    markCallLive(staleCallId, "sess_stale_99");
+    saveCallUsage(staleCallId, { activeSeconds: 120, costUsd: 0.1 });
     const cleaned = await limitEnv.controller.cleanupStaleSessions();
     expect(cleaned).toBe(1);
     expect(limitEnv.voiceLine.closedSessions).toEqual(["sess_stale_99"]);
-    expect(db.select().from(voiceCalls).where(eq(voiceCalls.id, stale.id)).get()).toMatchObject({
-      status: "ended",
-      endReason: "server_restart",
-    });
+    expect(
+      db
+        .select()
+        .from(kv)
+        .where(eq(kv.key, `CALLS:open:${staleCallId}`))
+        .get(),
+    ).toBeUndefined();
+    expect(spentTodayUsd("UTC", Date.parse("2026-12-26T12:00:00.000Z"))).toBeGreaterThanOrEqual(
+      0.1,
+    );
   });
 
   it("speaks replies to messages typed during the call, announces ask_owner questions on screen, and clamps long spoken text to 500 UTF-8 bytes", async () => {
@@ -764,8 +777,9 @@ describe("CallController", () => {
         stopReason: "toolUse" as const,
       }),
     });
-    const unsub = controller.subscribe(() => {});
-    const { callId } = await controller.startCall({
+    const events: CallStreamEvent[] = [];
+    const unsub = controller.subscribe((event) => events.push(event));
+    await controller.startCall({
       botId: bot.id,
       offer: "v=0",
       userId: ownerId,
@@ -779,9 +793,7 @@ describe("CallController", () => {
     expect(line.noted.map((note) => note.text)).toContain(
       "Not working right now: waiting for the owner's answer on screen.",
     );
-    expect(db.select().from(voiceCalls).where(eq(voiceCalls.id, callId)).get()?.endReason).toBe(
-      "idle",
-    );
+    expect(events.some((e) => e.type === "ended" && e.reason === "idle")).toBe(true);
     expect(runtime.pendingApprovals(convId)).toBe(1);
     unsub();
   });
@@ -811,24 +823,53 @@ describe("CallController", () => {
     unsub();
   });
 
-  it("saves the cost of a running call, so a crash cannot hide it from the daily limit", async () => {
+  it("saves the cost of a running call in kv, prunes old spend days, and ends the call when the bot is deleted", async () => {
     let clock = Date.parse("2026-12-26T12:00:00.000Z");
+    db.insert(kv)
+      .values({
+        key: "CALLS:daily-spend",
+        value: JSON.stringify({ "2026-12-01": 1.25, "2026-12-25": 0.75 }),
+        expiresAt: null,
+      })
+      .run();
     const { bot, controller } = await setupEnv({
       timings: { idleMs: 10_000, usageCheckMs: 20 },
       now: () => clock,
     });
-    const unsub = controller.subscribe(() => {});
+    const events: CallStreamEvent[] = [];
+    const unsub = controller.subscribe((event) => events.push(event));
     const { callId } = await controller.startCall({
       botId: bot.id,
       offer: "v=0",
       userId: ownerId,
     });
     clock += 10 * 60_000;
-    const row = await until(() => {
-      const saved = db.select().from(voiceCalls).where(eq(voiceCalls.id, callId)).get();
-      return saved && saved.costUsd > 0 ? saved : undefined;
+    const saved = await until(() => {
+      const row = db
+        .select()
+        .from(kv)
+        .where(eq(kv.key, `CALLS:open:${callId}`))
+        .get();
+      if (!row) return undefined;
+      const parsed = JSON.parse(row.value) as {
+        status: string;
+        activeSeconds: number;
+        costUsd: number;
+      };
+      return parsed.costUsd > 0 ? parsed : undefined;
     }, "usage saved");
-    expect(row).toMatchObject({ status: "live", activeSeconds: 600, costUsd: 0.5 });
+    expect(saved).toMatchObject({ status: "live", activeSeconds: 600, costUsd: 0.5 });
+    expect(spentTodayUsd("UTC", clock)).toBe(0.5);
+
+    db.delete(bots).where(eq(bots.id, bot.id)).run();
+    revokeLiveAccess({ botId: bot.id });
+    await until(() => (controller.activeSummary() === null ? true : undefined), "bot deleted");
+    expect(events.some((e) => e.type === "ended" && e.reason === "bot_deleted")).toBe(true);
+    const spendRow = db.select().from(kv).where(eq(kv.key, "CALLS:daily-spend")).get();
+    const spendMap = JSON.parse(spendRow!.value) as Record<string, number>;
+    expect(spendMap["2026-12-01"]).toBeUndefined();
+    expect(spendMap["2026-12-25"]).toBe(0.75);
+    expect(spendMap["2026-12-26"]).toBe(0.5);
     unsub();
   });
 });

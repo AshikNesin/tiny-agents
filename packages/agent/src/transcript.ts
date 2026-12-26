@@ -71,24 +71,12 @@ function postedOf(entry: EntryRecord): ChatMessage | undefined {
   };
 }
 
-function ownerTextOf(entry: EntryRecord): string {
-  if (entry.kind === CHAT_USER_ENTRY) {
-    const ownerText = record(entry.data)?.ownerText;
-    if (typeof ownerText === "string") return ownerText;
-  }
-  return textOf(entry.model?.[0]?.content);
-}
-
-function spokenOf(entry: EntryRecord): boolean {
-  return entry.kind === CHAT_USER_ENTRY && record(entry.data)?.spoken === true;
-}
-
 export function userMessagesOf(entries: readonly EntryRecord[]): GateUserMessage[] {
   return entries
     .filter((entry) => entry.kind === "pi.user" || entry.kind === CHAT_USER_ENTRY)
     .map((entry) =>
       gateUserMessage({
-        text: ownerTextOf(entry),
+        text: textOf(entry.model?.[0]?.content),
         peer: peerOf(entry),
         author: authorOf(entry),
       }),
@@ -220,16 +208,13 @@ export function queuedOf(
     if (data?.peer) continue;
     const attachments = attachmentsOfData(data);
     const author = authorOfData(data);
-    const spoken = data?.spoken === true;
-    const rawText = typeof data?.ownerText === "string" ? data.ownerText : textOf(item.content);
     out.push({
       requestId: records.get(String(item.id))?.requestId ?? String(item.id),
       mode: item.mode,
-      text: withoutAuthor(rawText, author),
+      text: withoutAuthor(textOf(item.content), author),
       ...(typeof data?.sentAt === "number" ? { createdAt: data.sentAt } : {}),
       ...(attachments ? { attachments } : {}),
       ...(author ? { author } : {}),
-      ...(spoken ? { spoken: true as const } : {}),
     });
   }
   return out;
@@ -465,18 +450,16 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
       const peer = peerOf(entry);
       const requestId = requestIdOf(entry);
       const author = entry.kind === CHAT_USER_ENTRY ? authorOfData(record(entry.data)) : undefined;
-      const spoken = spokenOf(entry);
       quiet = isQuietPeer(peer) && (quiet || !afterUser);
       afterUser = true;
       out.push({
         id: `e${entry.id}`,
         role: "user",
-        text: withoutAuthor(ownerTextOf(entry), author),
+        text: withoutAuthor(textOf(message.content), author),
         ...(attachments ? { attachments } : {}),
         ...(requestId ? { requestId } : {}),
         ...(peer ? { peer } : {}),
         ...(author ? { author } : {}),
-        ...(spoken ? { spoken: true as const } : {}),
         status: "done",
         createdAt: message.timestamp ?? 0,
       });

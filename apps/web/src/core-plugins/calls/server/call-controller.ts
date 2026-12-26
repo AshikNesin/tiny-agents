@@ -1,6 +1,11 @@
 import { Boom, HttpError } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import type { AgentRuntime, ChatSubscription } from "@tiny-agents/agent";
+import type {
+  AgentRuntime,
+  ChatSubscription,
+  ModelMessage,
+  ModelRequest,
+} from "@tiny-agents/agent";
 import type { Channel } from "@tiny-agents/plugin";
 import { errorText } from "@tiny-agents/std";
 import {
@@ -11,105 +16,54 @@ import {
 import { onBotChatEvent } from "../../../server/api/bots/bots.events";
 import { touchBot } from "../../../server/api/bots/bots.service";
 import { watchBot } from "../../../server/api/bots/bots.viewers";
-import { featureOn } from "../../../server/api/options/features";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";
 import { holdLiveAccess } from "../../../server/api/people/live-access";
-import type { VoiceCallStatus } from "../../../shared/machines/voice-call";
 import { getBotMemorySnapshot } from "../../memory/server/public";
 import type {
   ActiveCallSnapshot,
-  CallCaptionLine,
   CallStreamEvent,
   StartCallResult,
   VoiceCallEndReason,
 } from "../contract";
+import { voiceCallMachine } from "../machine";
+import {
+  appendCallCaption,
+  botExists,
+  buildStatusNoteText,
+  DEFAULT_TIMINGS,
+  MAX_CAPTIONS_IN_SNAPSHOT,
+  MAX_SEEN_EVENTS,
+  readTokenVersion,
+  recentLinesForModel,
+  type ActiveCall,
+  type CallTimings,
+} from "./calls.active";
 import {
   applyChatEvents,
   applyWaitEvent,
   freshChatWatch,
   type ChatWatchSink,
-  type ChatWatchState,
 } from "./calls.observer";
 import { admitCall, type AdmittedCall } from "./calls.admission";
-import { callCostUsd, spentTodayUsd } from "./calls.settings";
+import { callCostUsd, callsEnabled, spentTodayUsd } from "./calls.settings";
 import {
   cleanupOpenCallRows,
-  createCallRow,
+  createCallRecord,
+  localDayKey,
   markCallEnded,
   markCallLive,
   saveCallUsage,
+  updateCallConversation,
 } from "./calls.store";
 import {
   buildHistorySeed,
+  buildModelCallNote,
   buildSessionInstructions,
-  buildSpokenContext,
   endReasonMessage,
-  formatCallDuration,
   formatCallSummaryPost,
   scrubAndClamp,
 } from "./calls.text";
 import { VoiceLineError, type LineEvent, type OpenLine, type VoiceLine } from "./voice-line";
-
-export interface CallTimings {
-  handoffWaitMs: number;
-  progressThrottleMs: number;
-  statusNoteMs: number;
-  idleMs: number;
-  pageGoneMs: number;
-  dailyWarningLeadMs: number;
-  usageCheckMs: number;
-}
-
-const DEFAULT_TIMINGS: CallTimings = {
-  handoffWaitMs: 700,
-  progressThrottleMs: 4_000,
-  statusNoteMs: 30_000,
-  idleMs: 5 * 60_000,
-  pageGoneMs: 30_000,
-  dailyWarningLeadMs: 5_000,
-  usageCheckMs: 15_000,
-};
-
-const MAX_SEEN_EVENTS = 2_000;
-const MAX_CAPTIONS_IN_SNAPSHOT = 80;
-
-interface ActiveCall extends ChatWatchState {
-  botId: string;
-  botName: string;
-  userId: number;
-  status: VoiceCallStatus;
-  startedAt: number;
-  line: OpenLine;
-  transcript: CallCaptionLine[];
-  captionSeq: number;
-  handedOffIndex: number;
-  handoffSeq: number;
-  activeDelegationId: string | undefined;
-  pendingDelegationId: string | undefined;
-  seenEvents: Set<string>;
-  activity: string | null;
-  warning: string | null;
-  botBusy: boolean;
-  runStartedAt: number;
-  reportedSeconds: number;
-  standbySeconds: number;
-  spentBeforeCallUsd: number;
-  dailyLimitUsd: number;
-  dailyWarningSent: boolean;
-  chatSub: ChatSubscription | undefined;
-  offLine: () => void;
-  offWait: () => void;
-  offChatChange: () => void;
-  stopWatchingBot: () => void;
-  releaseLiveAccess: () => void;
-  handoffTimer: ReturnType<typeof setTimeout> | undefined;
-  statusTimer: ReturnType<typeof setInterval> | undefined;
-  idleTimer: ReturnType<typeof setTimeout> | undefined;
-  pageGoneTimer: ReturnType<typeof setTimeout> | undefined;
-  usageTimer: ReturnType<typeof setInterval> | undefined;
-  dailyLimitTimer: ReturnType<typeof setTimeout> | undefined;
-  ending: Promise<void> | null;
-}
 
 export interface CallControllerDeps {
   voiceLine: VoiceLine;
@@ -196,8 +150,25 @@ export class CallController {
     return cleanupOpenCallRows({
       voiceLine: this.#voiceLine,
       resolveKey: this.#resolveKey,
-      now: this.#now,
     });
+  }
+
+  beforeModel(request: ModelRequest): { messages: readonly ModelMessage[] } | undefined {
+    const active = this.#active;
+    if (!active || active.ending || Number(active.conversationId) !== request.conversationId) {
+      return undefined;
+    }
+    const note = buildModelCallNote(recentLinesForModel(active));
+    return {
+      messages: [
+        ...request.messages,
+        {
+          role: "user",
+          content: note,
+          timestamp: this.#now(),
+        },
+      ],
+    };
   }
 
   async startCall(input: {
@@ -206,7 +177,7 @@ export class CallController {
     userId: number;
     replaceCurrent?: boolean;
   }): Promise<StartCallResult> {
-    if (!featureOn("voiceCalls")) {
+    if (!callsEnabled()) {
       throw Boom.conflict("Turn on Voice calls in Settings → Features.", undefined, "FEATURE_OFF");
     }
     if (this.#starting) {
@@ -273,10 +244,11 @@ export class CallController {
       memory,
     });
     const history = buildHistorySeed(chat.messages);
-    const callId = createCallRow({
+    const callId = createCallRecord({
       botId: input.bot.id,
       conversationId: input.bot.conversationId,
       startedAt,
+      dayKey: localDayKey(input.tz, startedAt),
     });
 
     let line: OpenLine;
@@ -290,11 +262,16 @@ export class CallController {
         apiKey: input.apiKey,
       });
     } catch (error) {
-      markCallEnded({ callId, endedAt: this.#now(), endReason: "line_error" });
+      markCallEnded({ callId, costUsd: 0 });
       throw toHttpError(error);
     }
 
-    markCallLive(callId, line.sessionId);
+    if (!markCallLive(callId, line.sessionId)) {
+      await line.close().catch((closeError: unknown) => {
+        logger.debug({ error: closeError, callId }, "Calls: failed to close line after live move");
+      });
+      throw Boom.conflict("Call could not move to live state.");
+    }
 
     const active: ActiveCall = {
       callId,
@@ -302,12 +279,14 @@ export class CallController {
       botName: input.bot.name,
       conversationId: input.bot.conversationId,
       userId: input.userId,
+      tokenVersion: readTokenVersion(input.userId),
       status: "live",
       startedAt,
       line,
       transcript: [],
       captionSeq: 0,
       handedOffIndex: 0,
+      lastHandoffLines: [],
       handoffSeq: 0,
       activeDelegationId: undefined,
       pendingDelegationId: undefined,
@@ -341,7 +320,9 @@ export class CallController {
     this.#active = active;
     active.stopWatchingBot = watchBot(input.bot.id);
     active.releaseLiveAccess = holdLiveAccess({ userId: input.userId, botId: input.bot.id }, () => {
-      if (this.#active === active) void this.hangUp("signed_out");
+      if (this.#active === active) {
+        void this.hangUp(botExists(active.botId) ? "signed_out" : "bot_deleted");
+      }
     });
     active.offLine = line.onEvent((event) => this.#onLineEvent(active, event));
     active.offWait = this.#runtime.onWait((event) => {
@@ -367,9 +348,15 @@ export class CallController {
     else this.#resetIdleTimer(active);
     this.#maybeStartPageGoneTimer();
     active.usageTimer = setInterval(() => {
+      if (active.ending || this.#active !== active) return;
+      if (active.tokenVersion !== null && readTokenVersion(active.userId) !== active.tokenVersion) {
+        void this.#endCall(active, "signed_out");
+        return;
+      }
       const activeSeconds = this.#activeSecondsOf(active);
       saveCallUsage(callId, {
         activeSeconds,
+        standbySeconds: active.standbySeconds,
         costUsd: callCostUsd(activeSeconds, active.standbySeconds),
       });
       this.#checkDailyLimit(active);
@@ -400,6 +387,7 @@ export class CallController {
     if (active.ending || active.conversationId === conversationId) return;
     const left = active.chatSub;
     Object.assign(active, freshChatWatch(), { conversationId, chatSub: undefined });
+    updateCallConversation(active.callId, conversationId);
     await left?.stop();
     this.#setBusy(active, false);
     this.#setActivity(active, null);
@@ -497,25 +485,8 @@ export class CallController {
   }
 
   #appendCaption(active: ActiveCall, speaker: "owner" | "assistant", delta: string): void {
-    if (!delta) return;
-    const last = active.transcript.at(-1);
-    const canExtend =
-      last !== undefined &&
-      last.speaker === speaker &&
-      (speaker === "assistant" || active.transcript.length - 1 >= active.handedOffIndex);
-    if (canExtend) {
-      last.text += delta;
-      this.#broadcast({ type: "caption", callId: active.callId, line: { ...last } });
-      return;
-    }
-    const line: CallCaptionLine = {
-      id: `c${++active.captionSeq}`,
-      speaker,
-      text: delta,
-      at: this.#now(),
-    };
-    active.transcript.push(line);
-    this.#broadcast({ type: "caption", callId: active.callId, line: { ...line } });
+    const line = appendCallCaption(active, speaker, delta, this.#now());
+    if (line) this.#broadcast({ type: "caption", callId: active.callId, line });
   }
 
   #scheduleHandoff(active: ActiveCall, delegationId: string): void {
@@ -554,7 +525,7 @@ export class CallController {
       );
       return;
     }
-    const context = buildSpokenContext(recent);
+    active.lastHandoffLines = recent.map((line) => ({ ...line }));
     active.handedOffIndex = active.transcript.length;
     active.activeDelegationId = delegationId;
     this.#setActivity(active, "Thinking…");
@@ -565,7 +536,6 @@ export class CallController {
         requestId,
         text: ownerWords,
         whenBusy: "steer",
-        spoken: { context },
       },
       this.#runtime,
     );
@@ -608,18 +578,7 @@ export class CallController {
         this.#noteLine(active, "Not working right now: waiting for the owner's answer on screen.");
         return;
       }
-      const elapsedSec = Math.max(1, Math.round((this.#now() - active.runStartedAt) / 1000));
-      const elapsed = formatCallDuration(elapsedSec);
-      const steps =
-        active.stepCount > 0
-          ? `, ${active.stepCount} ${active.stepCount === 1 ? "step" : "steps"}`
-          : "";
-      const last = active.lastStepLabel ? `, last step: ${active.lastStepLabel}` : "";
-      this.#noteLine(
-        active,
-        `Still working (${elapsed} elapsed${steps}${last}).`,
-        active.activeDelegationId,
-      );
+      this.#noteLine(active, buildStatusNoteText(active, this.#now()), active.activeDelegationId);
     }, this.#timings.statusNoteMs);
     active.statusTimer.unref?.();
   }
@@ -728,14 +687,12 @@ export class CallController {
 
       const activeSeconds = this.#activeSecondsOf(active);
       const costUsd = callCostUsd(activeSeconds, active.standbySeconds);
+      if (voiceCallMachine.can(active.status, "ended")) {
+        active.status = "ended";
+      }
       markCallEnded({
         callId: active.callId,
-        endedAt: this.#now(),
-        activeSeconds,
-        standbySeconds: active.standbySeconds,
         costUsd,
-        endReason: reason,
-        transcript: active.transcript,
       });
 
       const unhandedLines = active.transcript.slice(active.handedOffIndex);

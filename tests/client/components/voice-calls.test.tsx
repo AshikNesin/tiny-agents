@@ -11,10 +11,12 @@ import { GrootUIProvider } from "@groot/ui/provider";
 import { useAuthStore } from "@groot/shell/store/auth";
 import { AppShell } from "@/components/shell/AppShell";
 import { ChatPaneHeader } from "@/components/chat-pane/ChatPaneHeader";
-import { UserMessage } from "@/components/chat-message/UserMessage";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { FeaturesData } from "../../../apps/web/src/shared/api/options";
-import { callStreams } from "../../../apps/web/src/core-plugins/calls/contract";
+import {
+  callStreams,
+  type VoiceCallSettingsData,
+} from "../../../apps/web/src/core-plugins/calls/contract";
 import { resetCallSessionForTests } from "../../../apps/web/src/core-plugins/calls/web/call-session";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { streamAt } from "../fakes/sse";
@@ -170,13 +172,24 @@ function setupShellApi() {
       computer: false,
       webSearch: false,
       voice: false,
-      voiceCalls: true,
     },
     switches: [],
     plugins: [],
     sandboxPlaces: [],
     browserPlaces: [],
     botBrowserPlaces: [],
+  }));
+  api.get("/calls/settings", (): VoiceCallSettingsData => ({
+    settings: {
+      enabled: true,
+      providerId: "p1",
+      voice: "marin",
+      speechEagerness: "medium",
+      dailyLimitUsd: 5,
+    },
+    accounts: [{ id: "p1", name: "OpenAI", status: "ok" }],
+    spentTodayUsd: 0,
+    activeCall: null,
   }));
 }
 
@@ -352,25 +365,5 @@ describe("voice calls UI", () => {
     });
     await user.click(screen.getByRole("button", { name: "Call Atlas" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("End the current call?");
-  });
-
-  it("shows a phone mark on spoken user messages", () => {
-    render(
-      <UserMessage
-        message={{
-          id: "e1",
-          role: "user",
-          text: "Check my inbox",
-          spoken: true,
-          status: "done",
-          createdAt: Date.now(),
-        }}
-        text="Check my inbox"
-        failed={false}
-      />,
-      { wrapper: AppQueryProvider },
-    );
-    expect(screen.getByRole("img", { name: "Spoken on a voice call" })).toBeInTheDocument();
-    expect(screen.getByText("Check my inbox")).toBeInTheDocument();
   });
 });

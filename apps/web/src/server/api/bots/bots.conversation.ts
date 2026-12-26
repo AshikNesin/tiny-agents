@@ -11,7 +11,6 @@ import {
   type BotAgentConfig,
   type ChatMessage,
   type ConversationRef,
-  type EngineSubmission,
   type ToolPermission,
 } from "@tiny-agents/agent";
 import { db, bots } from "../../db";
@@ -308,7 +307,6 @@ export interface BotSubmission {
   peer?: ChatMessage["peer"];
   author?: ChatMessage["author"];
   whenBusy?: "steer" | "followUp";
-  spoken?: EngineSubmission["spoken"];
 }
 
 function refusedByPlugin(error: unknown): never {
@@ -347,7 +345,6 @@ export async function submitToBot(
       ...(submission.peer ? { peer: submission.peer } : {}),
       ...(submission.author ? { author: submission.author } : {}),
       ...(submission.whenBusy ? { whenBusy: submission.whenBusy } : {}),
-      ...(submission.spoken ? { spoken: submission.spoken } : {}),
     })
     .catch(refusedByPlugin);
   return {

@@ -17,7 +17,6 @@ import { pushSubscriptionMachine } from "../../shared/machines/push-subscription
 import { routineRunMachine } from "../../shared/machines/routine-run";
 import { fixMachine, problemMachine } from "../../shared/machines/self-heal";
 import { taskMachine } from "../../shared/machines/task";
-import { voiceCallMachine } from "../../shared/machines/voice-call";
 import type { StateMachine } from "../../shared/state-machine";
 import type * as schema from "./schema";
 
@@ -54,7 +53,6 @@ const STATE_MACHINES = {
   self_heal_problems: { column: "state", machine: problemMachine },
   tasks: { column: "status", machine: taskMachine },
   uploads: { column: "extractStatus", machine: extractionMachine },
-  voice_calls: { column: "status", machine: voiceCallMachine },
 } as const satisfies {
   [Name in keyof Tables as NamedLikeAState<Tables[Name]> extends never ? never : Name]: MachineOf<
     Tables[Name]

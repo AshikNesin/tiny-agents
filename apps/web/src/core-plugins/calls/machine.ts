@@ -1,4 +1,4 @@
-import { defineMachine } from "../state-machine";
+import { defineMachine } from "../../shared/state-machine";
 
 export const voiceCallMachine = defineMachine({
   name: "voice call",
@@ -14,10 +14,3 @@ export const voiceCallMachine = defineMachine({
 });
 
 export type VoiceCallStatus = (typeof voiceCallMachine.states)[number];
-
-export const OPEN_VOICE_CALL_STATES: readonly VoiceCallStatus[] = [
-  "connecting",
-  "live",
-  "asleep",
-  "redialing",
-];
