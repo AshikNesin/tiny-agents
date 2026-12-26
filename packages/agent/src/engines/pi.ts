@@ -58,16 +58,21 @@ export class PiEngine {
 
   async submit(ref: ConversationRef, input: EngineSubmission): Promise<"accepted"> {
     const conversation = await this.#conversation(ref);
+    const spokenContext =
+      typeof input.spoken === "object" && input.spoken?.context?.trim()
+        ? input.spoken.context.trim()
+        : undefined;
+    const modelText = spokenContext ? `${input.text}\n\n${spokenContext}` : input.text;
     const content = input.images?.length
       ? [
-          ...(input.text ? [{ type: "text" as const, text: input.text }] : []),
+          ...(modelText ? [{ type: "text" as const, text: modelText }] : []),
           ...input.images.map((image) => ({
             type: "image" as const,
             data: image.data,
             mimeType: image.mimeType,
           })),
         ]
-      : input.text;
+      : modelText;
     await conversation.submit(
       {
         type: "input",
@@ -80,6 +85,7 @@ export class PiEngine {
           data: toJson({
             requestId: input.requestId,
             sentAt: Date.now(),
+            ...(input.spoken ? { spoken: true, ownerText: input.text } : {}),
             ...(input.peer ? { peer: input.peer } : {}),
             ...(input.author ? { author: { id: input.author.id, name: input.author.name } } : {}),
             ...(input.attachments?.length

@@ -14,6 +14,10 @@ export interface CompiledConversation {
   permissions?: Permissions;
 }
 
+export interface SpokenSubmission {
+  context?: string;
+}
+
 export interface EngineSubmission {
   requestId: string;
   text: string;
@@ -22,6 +26,7 @@ export interface EngineSubmission {
   peer?: ChatMessage["peer"];
   author?: ChatMessage["author"];
   whenBusy?: "steer" | "followUp";
+  spoken?: true | SpokenSubmission;
 }
 
 export interface EnginePost {

@@ -7,7 +7,12 @@ export {
   QuestionNotPendingError,
 } from "./runtime";
 export { finishedReplyOf, finishedReplyTo, lastTurnOf } from "./replies";
-export type { CompiledConversation, EnginePost, EngineSubmission } from "./engine";
+export type {
+  CompiledConversation,
+  EnginePost,
+  EngineSubmission,
+  SpokenSubmission,
+} from "./engine";
 export type {
   HarnessToolCall,
   HarnessToolResult,

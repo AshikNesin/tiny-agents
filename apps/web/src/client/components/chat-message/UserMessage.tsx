@@ -5,7 +5,7 @@ import { Message } from "../ui/message";
 import { useAuthStore } from "@groot/shell/store/auth";
 import { LastTurnButtons } from "./last-turn";
 import { MessageEnter, MessageMeta, isFresh } from "./message-chrome";
-import { Wrench } from "lucide-react";
+import { Phone, Wrench } from "lucide-react";
 import { splitToolPicks } from "../../../shared/tool-picks";
 import { sentToolName } from "../../lib/slash-menu";
 import { cn } from "@groot/ui/lib/utils";
@@ -52,7 +52,17 @@ export function UserMessage({
         )}
         {text && (
           <div className={other ? OTHER_PILL : USER_PILL}>
-            <p className="whitespace-pre-wrap">{text}</p>
+            {message.spoken && (
+              <span
+                role="img"
+                className="text-muted-foreground mr-1.5 inline-flex align-middle"
+                title="Spoken on a voice call"
+                aria-label="Spoken on a voice call"
+              >
+                <Phone className="size-3" aria-hidden />
+              </span>
+            )}
+            <p className={cn("whitespace-pre-wrap", message.spoken && "inline")}>{text}</p>
           </div>
         )}
         {failed && (
