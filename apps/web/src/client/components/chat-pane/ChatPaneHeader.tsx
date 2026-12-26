@@ -7,7 +7,7 @@ import { BotAvatar } from "../BotAvatar";
 import { BotMenu } from "../BotMenu";
 import { PageHeader } from "@groot/shell/components/layout/PageHeader";
 import { useSlot } from "../../lib/use-owner-web-plugins";
-import { ChatHeaderActions } from "../../lib/web-slots";
+import { ChatHeaderActions, slotCardKey } from "../../lib/web-slots";
 import type { LiveViews } from "./live-views";
 
 const ACTION = "text-muted-foreground hover:text-foreground";
@@ -84,8 +84,8 @@ export function ChatPaneHeader({
               )}
             </Button>
           )}
-          {pluginActions.map(({ card: Action }, index) => (
-            <Suspense key={index} fallback={null}>
+          {pluginActions.map(({ card: Action }) => (
+            <Suspense key={slotCardKey(Action)} fallback={null}>
               <Action bot={bot} guest={guest} />
             </Suspense>
           ))}

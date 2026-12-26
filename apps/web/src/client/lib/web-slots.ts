@@ -76,6 +76,17 @@ export interface PluginChatHeaderAction {
 }
 
 export const Nav = slot<PluginNavItem>("shell.nav");
+
+const cardKeys = new WeakMap<object, string>();
+let nextCardKey = 1;
+
+export function slotCardKey(card: object): string {
+  const known = cardKeys.get(card);
+  if (known) return known;
+  const key = `slot-card-${nextCardKey++}`;
+  cardKeys.set(card, key);
+  return key;
+}
 export const Pages = slot<PluginPage>("shell.pages");
 export const ShellBars = slot<PluginShellBar>("shell.bar");
 export const SettingsSections = slot<PluginSettingsSection>("shell.settings");

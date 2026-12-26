@@ -50,7 +50,7 @@ import {
 } from "../../lib/scroll-memory";
 import { SCHEDULED_PATH } from "../../../shared/app-links";
 import { useSlot } from "../../lib/use-owner-web-plugins";
-import { ShellBars } from "../../lib/web-slots";
+import { ShellBars, slotCardKey } from "../../lib/web-slots";
 
 function useHistoryEntry(): HistoryEntry {
   const { key } = useLocation();
@@ -314,8 +314,8 @@ function Shell() {
           <div className={cn("text-foreground flex min-h-full flex-col", fullHeight && "h-full")}>
             <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
             <div className="sticky top-0 z-30 shrink-0">
-              {shellBars.map(({ card: Bar }, index) => (
-                <Suspense key={index} fallback={null}>
+              {shellBars.map(({ card: Bar }) => (
+                <Suspense key={slotCardKey(Bar)} fallback={null}>
                   <Bar />
                 </Suspense>
               ))}

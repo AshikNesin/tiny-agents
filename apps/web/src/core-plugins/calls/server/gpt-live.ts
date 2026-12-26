@@ -52,36 +52,34 @@ const openAiErrorSchema = z.object({
     .optional(),
 });
 
-const serverEventSchema = z
-  .object({
-    type: z.string(),
-    event_id: z.string().optional(),
-    client_event_id: z.string().optional(),
-    delta: z.string().optional(),
-    start_ms: z.number().optional(),
-    end_ms: z.number().optional(),
-    offset_ms: z.number().optional(),
-    reason: z.string().optional(),
-    delegation: z
-      .object({
-        id: z.string(),
-        target: z.string().optional(),
-      })
-      .optional(),
-    usage: z
-      .object({
-        seconds: z.number().optional(),
-      })
-      .optional(),
-    error: z
-      .object({
-        message: z.string().optional(),
-        code: z.string().nullable().optional(),
-        client_event_id: z.string().optional(),
-      })
-      .optional(),
-  })
-  .passthrough();
+const serverEventSchema = z.looseObject({
+  type: z.string(),
+  event_id: z.string().optional(),
+  client_event_id: z.string().optional(),
+  delta: z.string().optional(),
+  start_ms: z.number().optional(),
+  end_ms: z.number().optional(),
+  offset_ms: z.number().optional(),
+  reason: z.string().optional(),
+  delegation: z
+    .object({
+      id: z.string(),
+      target: z.string().optional(),
+    })
+    .optional(),
+  usage: z
+    .object({
+      seconds: z.number().optional(),
+    })
+    .optional(),
+  error: z
+    .object({
+      message: z.string().optional(),
+      code: z.string().nullable().optional(),
+      client_event_id: z.string().optional(),
+    })
+    .optional(),
+});
 
 function sanitizeErrorText(raw: string, apiKey: string): string {
   const withoutKey = apiKey ? raw.split(apiKey).join("[redacted]") : raw;
