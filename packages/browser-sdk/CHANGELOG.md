@@ -1,5 +1,25 @@
 # @tiny-agents/browser-sdk
 
+## 0.3.1
+
+### Patch Changes
+
+- [#1008](https://github.com/AshikNesin/tiny-agents/pull/1008) [`d5a192d`](https://github.com/AshikNesin/tiny-agents/commit/d5a192da49ef6060af54cffc1d6f4f823bd0b95d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A bot's click on a link that should open a new tab now waits two seconds for the tab, not five, when no tab ever comes.
+
+- [#986](https://github.com/AshikNesin/tiny-agents/pull/986) [`e88a73f`](https://github.com/AshikNesin/tiny-agents/commit/e88a73fbec27ce6a5f65227bcaf8c7f6539a3fa4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A bot's click on a link that opens a new tab now waits for that tab, and a tab that opens late at a private address is closed. Before, a tab that took longer than half a second to appear was not checked. The browser guard also stops waiting on a tab as soon as it closes, and the T3 Code client no longer builds its fetch while the app is still loading.
+
+- [#993](https://github.com/AshikNesin/tiny-agents/pull/993) [`175b358`](https://github.com/AshikNesin/tiny-agents/commit/175b358f7d161b7c1c25a86c8a71ecb95cce3a88) Thanks [@AshikNesin](https://github.com/AshikNesin)! - When a bot in your own Chrome clicks a link to a site you blocked, the click now ends as soon as the extension has closed the new tab. Before, the bot waited five seconds for a tab that was already gone. Reload the extension to get this.
+
+- [#988](https://github.com/AshikNesin/tiny-agents/pull/988) [`d8efcd1`](https://github.com/AshikNesin/tiny-agents/commit/d8efcd1852b3ff6f8745ed2fb04d2aa55db7715a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Tidying with nothing new on screen. A plugin now keeps the code only it uses
+  in its own folder (ADR 0143), and the browser and computer session files sit
+  with the live-view routes. If you wrote your own plugin and it imports
+  `~/shared/task-protocol`, `~/shared/task-report`, `~/shared/brief`,
+  `~/shared/handoff-link`, `~/shared/routines-schedule`,
+  `~/shared/machines/routine` or a `~/server/api/bots/browser…` or
+  `computer.sessions` path, it must import the new path or it will not load.
+- Updated dependencies [[`6ea5dee`](https://github.com/AshikNesin/tiny-agents/commit/6ea5dee567cf7893ca24c97c753744f82d4ab451)]:
+  - @tiny-agents/sandbox-sdk@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes

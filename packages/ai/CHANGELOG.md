@@ -1,5 +1,11 @@
 # @groot/ai
 
+## 1.3.0
+
+### Minor Changes
+
+- [#1012](https://github.com/AshikNesin/tiny-agents/pull/1012) [`2265ebe`](https://github.com/AshikNesin/tiny-agents/commit/2265ebed584c971239ba3a6e078c90694b1a4e65) Thanks [@AshikNesin](https://github.com/AshikNesin)! - With no model provider set, the app finds a tiny-ai-gateway on your tailnet that needs no key and connects it, with every model it lists. When you already have a provider, or the gateway asks for a key, Settings → Models offers it with one Connect button.
+
 ## 1.2.0
 
 ### Minor Changes
