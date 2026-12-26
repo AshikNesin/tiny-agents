@@ -620,7 +620,11 @@ export class CallController {
         return;
       case "error":
         logger.warn(
-          { callId: active.callId, code: event.code, message: event.message },
+          {
+            callId: active.callId,
+            ...(event.code ? { code: event.code } : {}),
+            error: { name: "VoiceLineError", message: event.message },
+          },
           "Voice line reported an error; the call goes on",
         );
         return;
