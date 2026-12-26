@@ -232,7 +232,6 @@ function attachStream(callId: string): void {
       media.streamLostTimer = setTimeout(() => {
         media.streamLostTimer = null;
         if (useCallSession.getState().callId === callId) {
-          toast.error("Lost connection to the server. Ending the call.");
           resetToIdle({ error: "Lost connection to the server." });
         }
       }, STREAM_LOST_HANGUP_MS);
@@ -321,13 +320,11 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       const message = "This browser does not support microphone access for voice calls.";
       set({ error: message });
-      toast.error(message);
       return;
     }
     if (typeof RTCPeerConnection === "undefined") {
       const message = "This browser does not support WebRTC voice calls.";
       set({ error: message });
-      toast.error(message);
       return;
     }
 
@@ -340,7 +337,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       botId: bot.id,
       botName: bot.name,
       status: "connecting",
-      activity: "Connecting…",
+      activity: null,
       warning: null,
       error: null,
       switchPrompt: null,
@@ -363,7 +360,6 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       if (cancelled()) return;
       const message = micErrorMessage(error);
       resetToIdle({ error: message });
-      toast.error(message);
       return;
     }
 
@@ -376,7 +372,6 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
     pc.onconnectionstatechange = () => {
       if (pc.connectionState !== "failed" || media.pc !== pc) return;
       const message = "The voice connection dropped. Call again to carry on.";
-      toast.error(message);
       void get()
         .hangUp()
         .then(() => {
@@ -417,7 +412,6 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       if (cancelled()) return;
       const message = errorMessage(error, "Could not prepare the voice connection.");
       resetToIdle({ error: message });
-      toast.error(message);
       return;
     }
 
@@ -474,7 +468,6 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
         return;
       }
       resetToIdle({ error: mapped.message });
-      toast.error(mapped.message);
     }
   },
 

@@ -109,7 +109,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
     <form onSubmit={(event) => void onSubmit(event)}>
       <SettingsGroup
         title="Voice calls"
-        description="Audio, recent chat and spoken answers go straight to OpenAI on your chosen account."
+        description="Call audio, recent chat, the bot's memory and its spoken answers go to OpenAI on the account you choose. About $0.05 a minute."
       >
         <div className={SETTINGS_ROW}>
           <div className="space-y-4">
