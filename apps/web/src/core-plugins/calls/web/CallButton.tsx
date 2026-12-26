@@ -24,7 +24,11 @@ export function CallButton({ bot, guest }: ChatHeaderActionProps) {
       disabled={shared}
       onClick={() => {
         if (onThisBot) void hangUp();
-        else void startCall({ id: bot.id, name: bot.name });
+        else
+          void startCall(
+            { id: bot.id, name: bot.name },
+            { provider: settings.data.settings.provider },
+          );
       }}
       aria-label={
         shared

@@ -7,9 +7,10 @@ import { z } from "zod";
 import { logger } from "@groot/core/logger";
 import { parseJson } from "@tiny-agents/std";
 import { db, kv } from "../../../server/db";
+import { VOICE_CALL_PROVIDERS, type VoiceCallProvider } from "../contract";
 import { voiceCallMachine, type VoiceCallStatus } from "../machine";
 import { chosenOpenAiAccountId, readCallSettings, resolveOpenAiCallKey } from "./calls.settings";
-import type { VoiceLine } from "./voice-line";
+import type { VoiceLines } from "./calls.lines";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -22,6 +23,7 @@ interface OpenCallRecord {
   callId: string;
   botId: string;
   conversationId: string;
+  provider: VoiceCallProvider;
   providerSessionId: string | null;
   status: VoiceCallStatus;
   startedAt: number;
@@ -35,6 +37,7 @@ const openCallSchema = z.object({
   callId: z.string().min(1),
   botId: z.string().min(1),
   conversationId: z.string().min(1),
+  provider: z.enum(VOICE_CALL_PROVIDERS).catch("openai"),
   providerSessionId: z.string().nullable(),
   status: z.enum(voiceCallMachine.states),
   startedAt: z.number(),
@@ -131,6 +134,7 @@ export function createCallRecord(input: {
   conversationId: string;
   startedAt: number;
   dayKey: string;
+  provider?: VoiceCallProvider;
   callId?: string;
   providerSessionId?: string | null;
 }): string {
@@ -139,6 +143,7 @@ export function createCallRecord(input: {
     callId,
     botId: input.botId,
     conversationId: input.conversationId,
+    provider: input.provider ?? "openai",
     providerSessionId: input.providerSessionId ?? null,
     status: "connecting",
     startedAt: input.startedAt,
@@ -210,28 +215,35 @@ export function readSpentTodayUsd(timeZone: string, now: number): number {
 }
 
 export async function cleanupOpenCallRows(input: {
-  voiceLine: VoiceLine;
+  voiceLines: VoiceLines;
   resolveKey?: (providerId: string) => Promise<string | undefined>;
 }): Promise<number> {
   const openRecords = readAllOpenRecords();
   if (openRecords.length === 0) return 0;
-  const settings = readCallSettings();
-  const accountId = chosenOpenAiAccountId(settings);
-  const apiKey =
-    accountId && input.voiceLine.closeSession
-      ? await resolveOpenAiCallKey(accountId, input.resolveKey).catch((error: unknown) => {
-          logger.warn({ error }, "Calls boot cleanup: could not resolve OpenAI key");
-          return undefined;
-        })
-      : undefined;
+  const apiKey = input.voiceLines.openai.closeSession
+    ? await resolveOpenAiBootKey(input.resolveKey)
+    : undefined;
   let closed = 0;
   for (const row of openRecords) {
-    if (row.providerSessionId && apiKey && input.voiceLine.closeSession) {
-      await input.voiceLine.closeSession(row.providerSessionId, apiKey).catch((error: unknown) => {
-        logger.warn({ error, callId: row.callId }, "Calls boot cleanup: failed to close line");
-      });
+    if (row.providerSessionId && row.provider !== "deepgram" && apiKey) {
+      await input.voiceLines.openai
+        .closeSession?.(row.providerSessionId, apiKey)
+        .catch((error: unknown) => {
+          logger.warn({ error, callId: row.callId }, "Calls boot cleanup: failed to close line");
+        });
     }
     if (markCallEnded({ callId: row.callId, costUsd: row.costUsd })) closed += 1;
   }
   return closed;
+}
+
+async function resolveOpenAiBootKey(
+  resolveKey: ((providerId: string) => Promise<string | undefined>) | undefined,
+): Promise<string | undefined> {
+  const accountId = chosenOpenAiAccountId(readCallSettings());
+  if (!accountId) return undefined;
+  return resolveOpenAiCallKey(accountId, resolveKey).catch((error: unknown) => {
+    logger.warn({ error }, "Calls boot cleanup: could not resolve OpenAI key");
+    return undefined;
+  });
 }

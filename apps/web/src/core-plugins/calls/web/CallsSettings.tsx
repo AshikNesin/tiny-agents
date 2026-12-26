@@ -9,14 +9,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SETTINGS_ROW, SettingsGroup, SwitchRow } from "../../../client/components/SettingsRows";
 import { errorMessage } from "../../../client/lib/errors";
 import {
+  DEFAULT_DEEPGRAM_VOICE,
+  DEFAULT_VOICE_CALL_VOICE,
+  DEEPGRAM_THINK_PRESETS,
+  DEEPGRAM_VOICES,
   SPEECH_EAGERNESS_VALUES,
   VOICE_CALL_VOICES,
+  type DeepgramThinkPreset,
   type SpeechEagerness,
+  type VoiceCallProvider,
   type VoiceCallSettings,
   type VoiceCallSettingsData,
   type VoiceCallVoice,
 } from "../contract";
-import { useCallSettings, useSaveCallSettings } from "./queries";
+import {
+  useCallSettings,
+  useDeleteDeepgramKey,
+  useSaveCallSettings,
+  useSaveDeepgramKey,
+} from "./queries";
 
 const EAGERNESS_LABELS: Record<SpeechEagerness, string> = {
   low: "Patient (waits longer during pauses)",
@@ -44,10 +55,41 @@ const VOICE_LABELS: Record<VoiceCallVoice, string> = {
 
 const AUTO_ACCOUNT = "__auto__";
 
+const DEEPGRAM_VOICE_LABELS: Record<(typeof DEEPGRAM_VOICES)[number], string> = Object.fromEntries(
+  DEEPGRAM_VOICES.map((voice) => {
+    const match = /^(aura-2|flux)-([a-z]+)-en$/.exec(voice);
+    const name = (match?.[2] ?? voice).replace(/^./, (c) => c.toUpperCase());
+    const family = match?.[1] === "aura-2" ? "Aura 2" : "Flux";
+    return [voice, `${name} (${family}, English${voice === "flux-kit-en" ? ", default" : ""})`];
+  }),
+) as Record<(typeof DEEPGRAM_VOICES)[number], string>;
+
+const PROVIDER_COPY: Record<
+  VoiceCallProvider,
+  { label: string; description: string; switch: string }
+> = {
+  openai: {
+    label: "OpenAI GPT-Live",
+    description:
+      "Call audio, recent chat, the bot's memory and its spoken answers go to OpenAI on the account you choose. About $0.05 a minute active, $0.02 on standby.",
+    switch:
+      "Talk to a bot in real time over OpenAI GPT-Live while it works in the chat. Uses your own OpenAI key.",
+  },
+  deepgram: {
+    label: "Deepgram Voice Agent",
+    description:
+      "Call audio, recent chat, the bot's memory and its spoken answers go to Deepgram, and its reasoning model is the one you pick below. About $0.075 a minute while you talk or the bot works. After half a minute of quiet the line closes and reopens when you speak, so standing by is free.",
+    switch:
+      "Talk to a bot in real time over the Deepgram Voice Agent API while it works in the chat. Audio runs through this server so the Deepgram key stays here.",
+  },
+};
+
 function sameSettings(a: VoiceCallSettings, b: VoiceCallSettings): boolean {
   return (
     a.enabled === b.enabled &&
+    a.provider === b.provider &&
     a.providerId === b.providerId &&
+    a.thinkModel === b.thinkModel &&
     a.voice === b.voice &&
     a.speechEagerness === b.speechEagerness &&
     a.dailyLimitUsd === b.dailyLimitUsd &&
@@ -71,6 +113,10 @@ export function CallsSettings() {
 
 function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
   const save = useSaveCallSettings();
+  const saveKey = useSaveDeepgramKey();
+  const deleteKey = useDeleteDeepgramKey();
+  const [keyText, setKeyText] = useState("");
+  const keyBusy = saveKey.isPending || deleteKey.isPending;
   const [draft, setDraft] = useState<VoiceCallSettings | null>(null);
   const [limitText, setLimitText] = useState<string | null>(null);
   const form = draft ?? data.settings;
@@ -85,6 +131,33 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
 
   const edit = (patch: Partial<VoiceCallSettings>) => {
     setDraft({ ...nextForm, ...patch });
+  };
+
+  const chooseProvider = (provider: VoiceCallProvider) => {
+    setKeyText("");
+    edit({
+      provider,
+      voice: provider === "deepgram" ? DEFAULT_DEEPGRAM_VOICE : DEFAULT_VOICE_CALL_VOICE,
+    });
+  };
+
+  const saveDeepgramKey = async () => {
+    try {
+      await saveKey.mutateAsync({ apiKey: keyText.trim() });
+      setKeyText("");
+      toast.success("Deepgram key saved");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not save the Deepgram key"));
+    }
+  };
+
+  const removeDeepgramKey = async () => {
+    try {
+      await deleteKey.mutateAsync();
+      toast.success("Deepgram key removed");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not remove the Deepgram key"));
+    }
   };
 
   const toggleEnabled = async (enabled: boolean) => {
@@ -116,13 +189,10 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
 
   return (
     <form onSubmit={(event) => void onSubmit(event)}>
-      <SettingsGroup
-        title="Voice calls"
-        description="Call audio, recent chat, the bot's memory and its spoken answers go to OpenAI on the account you choose. About $0.05 a minute active, $0.02 on standby."
-      >
+      <SettingsGroup title="Voice calls" description={PROVIDER_COPY[form.provider].description}>
         <SwitchRow
           label="Voice calls"
-          description="Talk to a bot in real time over OpenAI GPT-Live while it works in the chat. Uses your own OpenAI key."
+          description={PROVIDER_COPY[form.provider].switch}
           checked={data.settings.enabled}
           disabled={save.isPending}
           onChange={(enabled) => void toggleEnabled(enabled)}
@@ -145,60 +215,147 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                 </p>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="calls-account">OpenAI account</Label>
-                  {data.accounts.length === 0 ? (
-                    <p className="text-muted-foreground text-xs">
-                      No OpenAI account on api.openai.com with a saved API key was found. Add one in{" "}
-                      <Link to="/settings/models" className="text-foreground underline">
-                        Settings → Models
-                      </Link>
-                      .
-                    </p>
-                  ) : (
-                    <Select
-                      value={form.providerId ?? AUTO_ACCOUNT}
-                      onValueChange={(value) => {
-                        if (typeof value !== "string") return;
-                        edit({ providerId: value === AUTO_ACCOUNT ? null : value });
-                      }}
+                  <Label htmlFor="calls-provider">Voice provider</Label>
+                  <Select
+                    value={form.provider}
+                    onValueChange={(value) => {
+                      if (typeof value !== "string") return;
+                      if (value === "openai" || value === "deepgram") chooseProvider(value);
+                    }}
+                  >
+                    <SelectTrigger
+                      id="calls-provider"
+                      aria-label="Voice provider"
+                      className="w-full max-w-xs"
                     >
-                      <SelectTrigger
-                        id="calls-account"
-                        aria-label="OpenAI account"
-                        className="w-full max-w-xs"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {data.accounts.length === 1 && (
-                          <SelectItem value={AUTO_ACCOUNT}>
-                            Automatic ({data.accounts[0]!.name})
-                          </SelectItem>
-                        )}
-                        {data.accounts.map((account) => (
-                          <SelectItem key={account.id} value={account.id}>
-                            {account.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  <p className="text-muted-foreground text-xs">
-                    Only OpenAI accounts pointing at api.openai.com with a saved API key appear
-                    here.
-                  </p>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="openai">{PROVIDER_COPY.openai.label}</SelectItem>
+                      <SelectItem value="deepgram">{PROVIDER_COPY.deepgram.label}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
+
+                {form.provider === "deepgram" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="calls-deepgram-key">Deepgram API key</Label>
+                    <p
+                      className="text-muted-foreground text-xs"
+                      data-testid="calls-deepgram-key-status"
+                    >
+                      {data.deepgramKeyHint
+                        ? `Saved key ${data.deepgramKeyHint}. It stays in the vault on this server.`
+                        : "No Deepgram key saved yet. Add one to call with Deepgram."}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        id="calls-deepgram-key"
+                        type="password"
+                        autoComplete="off"
+                        className="w-full max-w-xs"
+                        placeholder={
+                          data.deepgramKeyHint ? "Replace with a new key" : "Paste your API key"
+                        }
+                        value={keyText}
+                        onChange={(event) => setKeyText(event.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={keyBusy || keyText.trim().length < 10}
+                        onClick={() => void saveDeepgramKey()}
+                      >
+                        {saveKey.isPending ? "Checking…" : "Save key"}
+                      </Button>
+                      {data.deepgramKeyHint && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={keyBusy}
+                          onClick={() => void removeDeepgramKey()}
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                      The key is checked against Deepgram once, then kept in the vault. Browsers
+                      never see it: call audio is relayed through this server.
+                    </p>
+                  </div>
+                )}
+
+                {form.provider === "openai" && data.accounts.length === 0 && (
+                  <p className="text-muted-foreground text-xs">
+                    No OpenAI account on api.openai.com with a saved API key was found. Add one in{" "}
+                    <Link to="/settings/models" className="text-foreground underline">
+                      Settings → Models
+                    </Link>
+                    .
+                  </p>
+                )}
+
+                {form.provider === "openai" && data.accounts.length > 0 && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="calls-account">OpenAI account</Label>
+                    {data.accounts.length === 0 ? (
+                      <p className="text-muted-foreground text-xs">
+                        No OpenAI account on api.openai.com with a saved API key was found. Add one
+                        in{" "}
+                        <Link to="/settings/models" className="text-foreground underline">
+                          Settings → Models
+                        </Link>
+                        .
+                      </p>
+                    ) : (
+                      <Select
+                        value={form.providerId ?? AUTO_ACCOUNT}
+                        onValueChange={(value) => {
+                          if (typeof value !== "string") return;
+                          edit({ providerId: value === AUTO_ACCOUNT ? null : value });
+                        }}
+                      >
+                        <SelectTrigger
+                          id="calls-account"
+                          aria-label="OpenAI account"
+                          className="w-full max-w-xs"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {data.accounts.length === 1 && (
+                            <SelectItem value={AUTO_ACCOUNT}>
+                              Automatic ({data.accounts[0]!.name})
+                            </SelectItem>
+                          )}
+                          {data.accounts.map((account) => (
+                            <SelectItem key={account.id} value={account.id}>
+                              {account.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    <p className="text-muted-foreground text-xs">
+                      Only OpenAI accounts pointing at api.openai.com with a saved API key appear
+                      here.
+                    </p>
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="calls-voice">Voice</Label>
                   <Select
                     value={form.voice}
                     onValueChange={(value) => {
+                      if (typeof value !== "string") return;
                       if (
-                        typeof value === "string" &&
-                        VOICE_CALL_VOICES.includes(value as VoiceCallVoice)
+                        form.provider === "deepgram"
+                          ? DEEPGRAM_VOICES.includes(value as (typeof DEEPGRAM_VOICES)[number])
+                          : VOICE_CALL_VOICES.includes(value as VoiceCallVoice)
                       ) {
-                        edit({ voice: value as VoiceCallVoice });
+                        edit({ voice: value });
                       }
                     }}
                   >
@@ -206,14 +363,54 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {VOICE_CALL_VOICES.map((voice) => (
-                        <SelectItem key={voice} value={voice}>
-                          {VOICE_LABELS[voice]}
-                        </SelectItem>
-                      ))}
+                      {(form.provider === "deepgram" ? DEEPGRAM_VOICES : VOICE_CALL_VOICES).map(
+                        (voice) => (
+                          <SelectItem key={voice} value={voice}>
+                            {form.provider === "deepgram"
+                              ? DEEPGRAM_VOICE_LABELS[voice as (typeof DEEPGRAM_VOICES)[number]]
+                              : VOICE_LABELS[voice as VoiceCallVoice]}
+                          </SelectItem>
+                        ),
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
+
+                {form.provider === "deepgram" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="calls-think">Reasoning model</Label>
+                    <Select
+                      value={form.thinkModel}
+                      onValueChange={(value) => {
+                        if (
+                          typeof value === "string" &&
+                          DEEPGRAM_THINK_PRESETS.some((preset) => preset.id === value)
+                        ) {
+                          edit({ thinkModel: value });
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        id="calls-think"
+                        aria-label="Reasoning model"
+                        className="w-full max-w-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DEEPGRAM_THINK_PRESETS.map((preset: DeepgramThinkPreset) => (
+                          <SelectItem key={preset.id} value={preset.id}>
+                            {preset.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-muted-foreground text-xs">
+                      Deepgram runs the conversation with this model. Your bot's own model still
+                      does the work in the chat.
+                    </p>
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="calls-eagerness">Reply timing</Label>

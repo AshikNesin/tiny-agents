@@ -2,7 +2,7 @@
 
 **The design in one line:** a voice model holds the conversation, and your bot does the work. The two run at the same time, so you can keep talking, interrupt, or change your mind while the bot is busy.
 
-- Status: approved by the owner on 2026-12-26. Steps 1 and 2 are implemented (`apps/web/src/core-plugins/calls/`); Step 3 is next.
+- Status: approved by the owner on 2026-12-26. Steps 1 and 2 are implemented (`apps/web/src/core-plugins/calls/`); Step 3 is next. Deepgram was added as a second provider on 2026-12-27 ([ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md)); its live test is still to run.
 - Evidence: [notes/prior-art.md](notes/prior-art.md) and the live test in [notes/step-0-results.md](notes/step-0-results.md). Anything still marked **(test first)** is a guess.
 
 ## Decisions the owner made
@@ -12,6 +12,7 @@
 | 1   | Call audio, recent chat, the bot's memory and spoken answers may go to OpenAI, on the owner's own OpenAI Platform key. It costs $0.05 a minute while active and $0.02 on standby. tiny-ai-gateway can't carry this API today, so the key goes straight to OpenAI. |
 | 2   | The owner may approve actions by saying "yes": sending, posting and running commands. Never deletes, vault items, passwords or "Always allow".                                                                                                                    |
 | 3   | Web first. Android comes later, because it needs a WebRTC library, a foreground service and a size-budget exception. Until then, the web app in a phone browser should work with the screen on **(test first)**.                                                  |
+| 4   | Deepgram may be the voice instead of OpenAI. Its key stays in the vault on the server, so call audio for Deepgram calls passes through the tiny-agents server. It costs $0.075 a minute for as long as the line is open, with no standby rate.                    |
 
 ## What "feels like a real call" means
 
@@ -58,7 +59,7 @@ Their bug reports are the most useful part, and three shaped this design:
 | Gemini Live Duplex 1                            | Hears while speaking                                        | Poor fit. Google says to keep tools under 15–20 seconds, and bot runs take minutes. It also ends after 60 idle seconds             | $0.09 (reported)                                 | Not now                                                                     |
 | Our own chain: local speech-to-text → bot → TTS | We would build it: turn-taking, echo, cut-off, backchannels | Yes, but every "mm-hm" waits for a full agent turn                                                                                 | Bot tokens only                                  | Later, as a private mode. This is the "just transcribe" feel you don't want |
 
-The engine sits behind one small interface, `VoiceLine` (below), so a second one can be added without touching the rest.
+The engine sits behind one small interface, `VoiceLine` (below), so a second one can be added without touching the rest. That second one is **Deepgram's Voice Agent API**: Flux speech-to-text waits for a confirmed end of turn before the agent's audio plays, so you can interrupt and backchannel as with GPT-Live. What it lacks: a silent channel for progress notes (they become prompt updates), a pause (it bills by the second the socket is open, so standing by means closing the line after half a minute of quiet and reopening it when you speak), and a browser-safe key (its audio is relayed through the server). Details in [ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md).
 
 ## Architecture
 
@@ -205,19 +206,21 @@ connecting → live ⇄ asleep
 ```
 
 - Endpoints: start (offer in, answer out), redial, hang up, settings, and one call-state stream on the tab's shared connection. All are owner-only.
+- Deepgram calls add one WebSocket, `GET /api/v1/calls/ws?ticket=…`. The ticket is single use and issued with the call's start or redial result. The browser streams 24 kHz 16-bit PCM up it and plays what comes back; the server holds the Deepgram socket and its key.
 - One call at a time. Starting a second asks "End the current call?", as Grok does.
 - While you are on a call with a bot, that chat counts as watched, so your phone doesn't buzz with the same news.
 
 ## Safety and privacy
 
-| Risk                                                        | Control                                                                                                                                                                                                      |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Someone else in the room, or a video, says "yes"            | Strict wording, only while a question is open, echo ignored, dangerous actions on screen only, and a switch to turn spoken approvals off                                                                     |
-| A web page tells the bot to trick you into approving        | The intent line is written by the bot, so a bot that was fooled could word it wrongly. That is why anything hard to undo is screen only, where the card shows the real arguments                             |
-| A secret is read aloud or sent to OpenAI                    | Everything sent to the voice goes through the existing `secretRedactor`. The voice gets step names, the intent line and the bot's spoken paragraph. It never gets vault values, raw arguments or tool output |
-| A forgotten open mic                                        | The browser's mic indicator, a visible bar, idle hang-up, and a spending limit per day                                                                                                                       |
-| The server restarts mid-call and the voice carries on alone | The page hangs up if it loses the call stream for 30 seconds. On boot the server closes any session it had left open                                                                                         |
-| Guests on a shared bot                                      | No calls on shared bots in this design. Guests would read your spoken words in the chat                                                                                                                      |
+| Risk                                                        | Control                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Someone else in the room, or a video, says "yes"            | Strict wording, only while a question is open, echo ignored, dangerous actions on screen only, and a switch to turn spoken approvals off                                                                                                                                            |
+| A web page tells the bot to trick you into approving        | The intent line is written by the bot, so a bot that was fooled could word it wrongly. That is why anything hard to undo is screen only, where the card shows the real arguments                                                                                                    |
+| A secret is read aloud or sent to OpenAI                    | Everything sent to the voice goes through the existing `secretRedactor`. The voice gets step names, the intent line and the bot's spoken paragraph. It never gets vault values, raw arguments or tool output                                                                        |
+| A forgotten open mic                                        | The browser's mic indicator, a visible bar, idle hang-up, and a spending limit per day                                                                                                                                                                                              |
+| The server restarts mid-call and the voice carries on alone | The page hangs up if it loses the call stream for 30 seconds. On boot the server closes any session it had left open                                                                                                                                                                |
+| Guests on a shared bot                                      | No calls on shared bots in this design. Guests would read your spoken words in the chat                                                                                                                                                                                             |
+| The Deepgram key, or call audio, leaks through the relay    | The key lives in the vault and never reaches the browser. The relay is owner-only, needs a single-use ticket bound to the call, checks the origin like every other WebSocket, and carries audio only ([ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md)) |
 
 This adds a new outside party that hears you, so building it needs an ADR and a row in the threat model. Sessions are created with `store: false`, OpenAI's default, so no recording is kept for replay. I did not check OpenAI's wider retention terms.
 
@@ -230,6 +233,8 @@ This adds a new outside party that hears you, so building it needs an ADR and a 
 | The same hour with no standby                        | $3.00      |
 
 The bot's own tokens are extra, and the same as typing. A daily limit in settings, suggested at $5, ends the call with a spoken warning first.
+
+On Deepgram every connected minute costs $0.075. It has no pause, so standing by closes the line after 30 seconds of quiet and reopens it on your first words; that standby is free, and only the half-minute before it closes bills. A 5-minute chat is $0.375. `VOICE_PROVIDER_RATES` in `calls.settings.ts` owns both providers' numbers.
 
 ## Build order
 
@@ -255,7 +260,7 @@ The bot's own tokens are extra, and the same as typing. A daily limit in setting
 ## Rejected
 
 - **Give the voice model the bot's tools directly.** Fewer moving parts, but it would be a second brain with its own permissions, outside the gate that protects you.
-- **Relay audio through our server.** It would allow recording and custom audio, but adds delay and load to a small server for no gain with GPT-Live.
+- **Relay audio through our server.** It would allow recording and custom audio, but adds delay and load to a small server for no gain with GPT-Live. Reversed for Deepgram only, whose key cannot go to the browser ([ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md)).
 - **Give each call its own conversation.** Cleaner history, but the bot would not know what you just discussed. One bot, one ongoing chat is how the rest of the app works.
 - **Extend the dictation plugin.** It shares only the microphone.
 - **Pipecat or LiveKit.** Good for phone lines and many callers. Here they would add a second service to run beside a single Node process.

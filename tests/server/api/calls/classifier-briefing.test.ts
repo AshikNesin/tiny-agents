@@ -30,6 +30,7 @@ import {
 class FakeLine implements OpenLine {
   readonly sessionId: string;
   readonly answer = "v=0\r\nfake";
+  readonly transport = "webrtc" as const;
   readonly said: { text: string; about?: string }[] = [];
   readonly noted: { text: string; about?: string }[] = [];
   closed = false;
@@ -104,9 +105,11 @@ beforeEach(() => {
     .get();
   saveCallSettings({
     enabled: true,
+    provider: "openai",
     providerId: provider.id,
     voice: "marin",
     speechEagerness: "medium",
+    thinkModel: "open_ai/gpt-5-mini",
     dailyLimitUsd: 5,
     approveByVoice: true,
   });

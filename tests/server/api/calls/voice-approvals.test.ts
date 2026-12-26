@@ -37,6 +37,7 @@ import {
 class FakeLine implements OpenLine {
   readonly sessionId = "sess_app_1";
   readonly answer = "v=0\r\nfake";
+  readonly transport = "webrtc" as const;
   readonly said: { text: string; about?: string }[] = [];
   readonly noted: { text: string; about?: string }[] = [];
   closed = false;
@@ -109,9 +110,11 @@ beforeEach(() => {
   providerId = provider.id;
   saveCallSettings({
     enabled: true,
+    provider: "openai",
     providerId,
     voice: "marin",
     speechEagerness: "medium",
+    thinkModel: "open_ai/gpt-5-mini",
     dailyLimitUsd: 5,
     approveByVoice: true,
   });
@@ -634,9 +637,11 @@ describe("voice approvals and questions in CallController", () => {
 
     saveCallSettings({
       enabled: true,
+      provider: "openai",
       providerId,
       voice: "marin",
       speechEagerness: "medium",
+      thinkModel: "open_ai/gpt-5-mini",
       dailyLimitUsd: 5,
       approveByVoice: false,
     });
@@ -676,9 +681,11 @@ describe("voice approvals and questions in CallController", () => {
 
     saveCallSettings({
       enabled: true,
+      provider: "openai",
       providerId,
       voice: "marin",
       speechEagerness: "medium",
+      thinkModel: "open_ai/gpt-5-mini",
       dailyLimitUsd: 5,
       approveByVoice: true,
     });

@@ -18,6 +18,7 @@ import { getBotMemorySnapshot } from "../../memory/server/public";
 import type {
   ActiveCallPrompt,
   ActiveCallSnapshot,
+  ActiveCallSummary,
   CallStreamEvent,
   RedialCallResult,
   StartCallResult,
@@ -27,9 +28,10 @@ import { voiceCallMachine } from "../machine";
 import {
   appendCallCaption,
   botExists,
+  callSnapshot,
+  callSummary,
   callUsageSeconds,
   DEFAULT_TIMINGS,
-  MAX_CAPTIONS_IN_SNAPSHOT,
   MAX_SEEN_EVENTS,
   queuePendingSpeech,
   readTokenVersion,
@@ -49,6 +51,7 @@ import { applyChatEvents, freshChatWatch, type ChatWatchSink } from "./calls.obs
 import { admitCall, type AdmittedCall } from "./calls.admission";
 import {
   clearRedialTimer,
+  lineResult,
   performRedial,
   redialReasonForClose,
   startServerRedial,
@@ -79,13 +82,19 @@ import {
 import {
   buildHistorySeed,
   buildModelCallNote,
+  buildOpeningGreeting,
   buildSessionInstructions,
   endReasonMessage,
 } from "./calls.text";
 import type { LineEvent, OpenLine, VoiceLine } from "./voice-line";
+import type { CallMediaTicket } from "./calls.ws";
+import { relayMediaFor, voiceLineFor, type VoiceLines } from "./calls.lines";
 
 export interface CallControllerDeps {
   voiceLine: VoiceLine;
+  deepgramVoiceLine?: VoiceLine;
+  issueMediaTicket?: (input: CallMediaTicket) => string;
+  resolveDeepgramKey?: () => Promise<string | undefined>;
   runtime: AgentRuntime;
   channel: Channel;
   sideCaller?: SideCaller;
@@ -96,7 +105,9 @@ export interface CallControllerDeps {
 }
 
 export class CallController {
-  readonly #voiceLine: VoiceLine;
+  readonly #voiceLines: VoiceLines;
+  readonly #issueMediaTicket: ((input: CallMediaTicket) => string) | undefined;
+  readonly #resolveDeepgramKey: (() => Promise<string | undefined>) | undefined;
   readonly #runtime: AgentRuntime;
   readonly #channel: Channel;
   readonly #sideCaller: SideCaller;
@@ -109,7 +120,12 @@ export class CallController {
   #starting = false;
 
   constructor(deps: CallControllerDeps) {
-    this.#voiceLine = deps.voiceLine;
+    this.#voiceLines = {
+      openai: deps.voiceLine,
+      ...(deps.deepgramVoiceLine ? { deepgram: deps.deepgramVoiceLine } : {}),
+    };
+    this.#issueMediaTicket = deps.issueMediaTicket;
+    this.#resolveDeepgramKey = deps.resolveDeepgramKey;
     this.#runtime = deps.runtime;
     this.#channel = deps.channel;
     this.#sideCaller = deps.sideCaller ?? createSideCaller(deps.runtime);
@@ -119,36 +135,27 @@ export class CallController {
     this.#timings = { ...DEFAULT_TIMINGS, ...deps.timings };
   }
 
-  activeSummary(): { callId: string; botId: string; botName: string } | null {
-    if (!this.#active) return null;
-    return {
-      callId: this.#active.callId,
-      botId: this.#active.botId,
-      botName: this.#active.botName,
-    };
+  activeSummary(): ActiveCallSummary | null {
+    return callSummary(this.#active);
+  }
+
+  mediaFor(userId: number, callId: string) {
+    return relayMediaFor(this.#active, userId, callId);
   }
 
   snapshot(): ActiveCallSnapshot | null {
-    const active = this.#active;
-    if (!active) return null;
-    return {
-      callId: active.callId,
-      botId: active.botId,
-      botName: active.botName,
-      status: active.status,
-      startedAt: active.startedAt,
-      activity: active.activity,
-      prompt: active.prompt,
-      captions: active.transcript.slice(-MAX_CAPTIONS_IN_SNAPSHOT),
-      warning: active.warning,
-    };
+    return callSnapshot(this.#active);
   }
 
   spentTodayUsd(): number {
     const active = this.#active;
     if (!active) return spentTodayUsd(this.#timeZone(), this.#now());
     const usage = callUsageSeconds(active, this.#now());
-    const running = callCostUsd(usage.activeSeconds, usage.standbySeconds);
+    const running = callCostUsd(
+      usage.activeSeconds,
+      usage.standbySeconds,
+      active.settings.provider,
+    );
     return Math.round((active.spentBeforeCallUsd + running) * 10_000) / 10_000;
   }
 
@@ -167,7 +174,7 @@ export class CallController {
 
   async cleanupStaleSessions(): Promise<number> {
     return cleanupOpenCallRows({
-      voiceLine: this.#voiceLine,
+      voiceLines: this.#voiceLines,
       resolveKey: this.#resolveKey,
     });
   }
@@ -192,7 +199,7 @@ export class CallController {
 
   async redialCall(input: {
     callId: string;
-    offer: string;
+    offer?: string;
     userId: number;
   }): Promise<RedialCallResult> {
     return performRedial(this.#active, input, this.#standbyHost());
@@ -200,7 +207,13 @@ export class CallController {
 
   #standbyHost(): StandbyHost {
     return {
-      voiceLine: this.#voiceLine,
+      voiceLineFor: (provider) => voiceLineFor(this.#voiceLines, provider),
+      ...(this.#issueMediaTicket
+        ? {
+            issueMediaTicket: (active: ActiveCall) =>
+              this.#issueMediaTicket!({ userId: active.userId, callId: active.callId }),
+          }
+        : {}),
       runtime: this.#runtime,
       timings: this.#timings,
       now: this.#now,
@@ -217,7 +230,7 @@ export class CallController {
 
   async startCall(input: {
     botId: string;
-    offer: string;
+    offer?: string;
     userId: number;
     replaceCurrent?: boolean;
   }): Promise<StartCallResult> {
@@ -241,7 +254,7 @@ export class CallController {
 
   async #startCall(input: {
     botId: string;
-    offer: string;
+    offer?: string;
     userId: number;
     replaceCurrent?: boolean;
   }): Promise<StartCallResult> {
@@ -259,6 +272,7 @@ export class CallController {
       timeZone: tz,
       now: this.#now(),
       resolveKey: this.#resolveKey,
+      ...(this.#resolveDeepgramKey ? { resolveDeepgramKey: this.#resolveDeepgramKey } : {}),
     });
     if (this.#active && input.replaceCurrent) {
       await this.hangUp("owner_hangup");
@@ -268,7 +282,7 @@ export class CallController {
 
   async #openCall(
     input: AdmittedCall & {
-      offer: string;
+      offer?: string;
       userId: number;
       tz: string;
     },
@@ -296,21 +310,27 @@ export class CallController {
       briefingLines,
     });
     const history = buildHistorySeed(chat.messages);
+    const provider = input.settings.provider;
     const callId = createCallRecord({
       botId: input.bot.id,
       conversationId: input.bot.conversationId,
       startedAt,
       dayKey: localDayKey(input.tz, startedAt),
+      provider,
     });
 
     let line: OpenLine;
     try {
-      line = await this.#voiceLine.open({
-        offer: input.offer,
+      line = await voiceLineFor(this.#voiceLines, provider).open({
+        ...(input.offer ? { offer: input.offer } : {}),
         persona,
         history,
+        ...(provider === "deepgram"
+          ? { greeting: buildOpeningGreeting(input.bot.name, briefingLines) }
+          : {}),
         voice: input.settings.voice,
         speechEagerness: input.settings.speechEagerness,
+        thinkModel: input.settings.thinkModel,
         apiKey: input.apiKey,
       });
     } catch (error) {
@@ -459,7 +479,7 @@ export class CallController {
       saveCallUsage(callId, {
         activeSeconds: usage.activeSeconds,
         standbySeconds: usage.standbySeconds,
-        costUsd: callCostUsd(usage.activeSeconds, usage.standbySeconds),
+        costUsd: callCostUsd(usage.activeSeconds, usage.standbySeconds, active.settings.provider),
       });
       checkDailyLimit(active, host);
     }, this.#timings.usageCheckMs);
@@ -471,6 +491,8 @@ export class CallController {
       botId: input.bot.id,
       botName: input.bot.name,
       answer: line.answer,
+      transport: line.transport,
+      ticket: lineResult(active, line, this.#standbyHost()).ticket,
       startedAt,
     };
   }
@@ -731,7 +753,11 @@ export class CallController {
       });
 
       const usage = callUsageSeconds(active, this.#now());
-      const costUsd = callCostUsd(usage.activeSeconds, usage.standbySeconds);
+      const costUsd = callCostUsd(
+        usage.activeSeconds,
+        usage.standbySeconds,
+        active.settings.provider,
+      );
       if (voiceCallMachine.can(active.status, "ended")) {
         active.status = "ended";
       }

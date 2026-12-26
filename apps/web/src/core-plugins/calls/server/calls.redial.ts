@@ -3,7 +3,12 @@ import { logger } from "@groot/core/logger";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import { conversationRef } from "../../../server/api/bots/bots.conversation";
 import { getBotMemorySnapshot } from "../../memory/server/public";
-import type { CallStreamEvent, RedialCallResult, VoiceCallEndReason } from "../contract";
+import type {
+  CallStreamEvent,
+  RedialCallResult,
+  VoiceCallEndReason,
+  VoiceCallProvider,
+} from "../contract";
 import { voiceCallMachine } from "../machine";
 import {
   callUsageSeconds,
@@ -20,7 +25,8 @@ import { buildHistorySeed, buildRedialDirective, buildSessionInstructions } from
 import { VoiceLineError, type LineEvent, type OpenLine, type VoiceLine } from "./voice-line";
 
 export interface RedialHost {
-  readonly voiceLine: VoiceLine;
+  voiceLineFor(provider: VoiceCallProvider): VoiceLine;
+  issueMediaTicket?(active: ActiveCall): string;
   readonly runtime: AgentRuntime;
   readonly timings: CallTimings;
   now(): number;
@@ -50,7 +56,12 @@ export function clearRedialTimer(active: ActiveCall): void {
 
 export function redialReasonForClose(event: Extract<LineEvent, { type: "closed" }>): RedialReason {
   const reason = (event.reason ?? "").toLowerCase();
-  if (reason.includes("limit") || reason.includes("duration") || reason.includes("timeout")) {
+  if (
+    reason.includes("limit") ||
+    reason.includes("duration") ||
+    reason.includes("timeout") ||
+    reason.includes("length")
+  ) {
     return "limit";
   }
   return "dropped";
@@ -109,7 +120,7 @@ export function cancelWakeRedialOnAwake(active: ActiveCall, host: RedialHost): b
 
 export async function performRedial(
   active: ActiveCall | null,
-  input: { callId: string; offer: string; userId: number },
+  input: { callId: string; offer?: string; userId: number },
   host: RedialHost,
 ): Promise<RedialCallResult> {
   if (!callsEnabled()) {
@@ -128,7 +139,8 @@ export async function performRedial(
   const now = host.now();
   const usage = callUsageSeconds(active, now);
   if (
-    active.spentBeforeCallUsd + callCostUsd(usage.activeSeconds, usage.standbySeconds) >=
+    active.spentBeforeCallUsd +
+      callCostUsd(usage.activeSeconds, usage.standbySeconds, active.settings.provider) >=
     active.dailyLimitUsd
   ) {
     await host.endCall(active, "daily_limit");
@@ -163,7 +175,11 @@ export async function performRedial(
     elapsed >= host.timings.redialWindowMs
   ) {
     await host.endCall(active, "redial_failed");
-    throw Boom.conflict("Could not reconnect the voice line.", undefined, "OPENAI_ERROR");
+    throw Boom.conflict(
+      "Could not reconnect the voice line.",
+      undefined,
+      lineErrorCode(active.settings.provider),
+    );
   }
 
   active.redialAttempts += 1;
@@ -204,13 +220,15 @@ export async function performRedial(
 
   let newLine: OpenLine;
   try {
-    newLine = await host.voiceLine.open({
-      offer: input.offer,
+    newLine = await host.voiceLineFor(active.settings.provider).open({
+      ...(input.offer ? { offer: input.offer } : {}),
       persona,
       history,
       ...(openingDirective ? { openingDirective } : {}),
+      openingSpeech: active.pendingToSpeak.slice(0, speakFirstCount),
       voice: active.settings.voice,
       speechEagerness: active.settings.speechEagerness,
+      thinkModel: active.settings.thinkModel,
       apiKey: active.apiKey,
     });
   } catch (error) {
@@ -264,5 +282,25 @@ export async function performRedial(
   }
 
   host.broadcast({ type: "status", callId: active.callId, status: "live" });
-  return { callId: active.callId, answer: newLine.answer };
+  return lineResult(active, newLine, host);
+}
+
+function lineErrorCode(provider: VoiceCallProvider): "OPENAI_ERROR" | "DEEPGRAM_ERROR" {
+  return provider === "deepgram" ? "DEEPGRAM_ERROR" : "OPENAI_ERROR";
+}
+
+export function lineResult(
+  active: ActiveCall,
+  line: OpenLine,
+  host: Pick<RedialHost, "issueMediaTicket">,
+): RedialCallResult {
+  return {
+    callId: active.callId,
+    answer: line.answer,
+    transport: line.transport,
+    ticket:
+      line.transport === "ws" && line.media && host.issueMediaTicket
+        ? host.issueMediaTicket(active)
+        : null,
+  };
 }

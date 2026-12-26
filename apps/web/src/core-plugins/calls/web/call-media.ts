@@ -29,12 +29,13 @@ export function startErrorMessage(error: unknown): { code?: VoiceCallErrorCode; 
       case "NO_ACCOUNT":
         return {
           code,
-          message: "Choose an OpenAI account in Settings → Features before starting a call.",
+          message: "Add a voice provider key in Settings → Features before starting a call.",
         };
       case "ACCOUNT_LOCKED":
         return {
           code,
-          message: "Your saved OpenAI key was rejected or locked. Check Settings → Models.",
+          message:
+            "Your saved voice provider key was rejected or locked. Check Settings → Features and Settings → Models.",
         };
       case "NO_CREDIT":
         return {

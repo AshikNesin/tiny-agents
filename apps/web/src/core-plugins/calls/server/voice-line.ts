@@ -1,4 +1,4 @@
-import type { SpeechEagerness, VoiceCallErrorCode, VoiceCallVoice } from "../contract";
+import type { SpeechEagerness, VoiceCallErrorCode, VoiceCallTransport } from "../contract";
 
 export interface SpokenLine {
   role: "user" | "assistant";
@@ -22,18 +22,31 @@ export type LineEvent =
   | { type: "error"; eventId?: string; message: string; code?: string };
 
 export interface OpenVoiceLineInput {
-  offer: string;
+  offer?: string;
   persona: string;
   history: readonly SpokenLine[];
   openingDirective?: string;
-  voice: VoiceCallVoice;
+  greeting?: string;
+  openingSpeech?: readonly PendingSpeech[];
+  voice: string;
   speechEagerness: SpeechEagerness;
+  thinkModel?: string;
   apiKey: string;
+}
+
+export type LineSignal = "userStartedSpeaking" | "agentStartedSpeaking" | "agentAudioDone";
+
+export interface LineMedia {
+  sendAudio(chunk: Uint8Array): void;
+  onAudio(listener: (chunk: Buffer) => void): () => void;
+  onSignal(listener: (signal: LineSignal) => void): () => void;
 }
 
 export interface OpenLine {
   readonly sessionId: string;
   readonly answer: string;
+  readonly transport: VoiceCallTransport;
+  readonly media?: LineMedia;
   onEvent(listener: (event: LineEvent) => void): () => void;
   say(text: string, about?: string): void;
   note(text: string, about?: string): void;

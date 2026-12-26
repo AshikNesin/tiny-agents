@@ -506,6 +506,7 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
       return {
         sessionId,
         answer,
+        transport: "webrtc",
         onEvent(listener) {
           listeners.add(listener);
           return () => void listeners.delete(listener);

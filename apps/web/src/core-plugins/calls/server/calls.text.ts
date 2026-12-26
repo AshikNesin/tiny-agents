@@ -156,6 +156,15 @@ export function buildSessionInstructions(input: {
     : full;
 }
 
+export function buildOpeningGreeting(botName: string, briefingLines: readonly string[]): string {
+  const first = briefingLines.map((line) => line.trim()).find(Boolean);
+  return secretRedactor.scrub(
+    first
+      ? `Hi, it's ${botName}. ${first}. How can I help?`
+      : `Hi, it's ${botName}. How can I help?`,
+  );
+}
+
 export function buildModelCallNote(recentLines: readonly CallCaptionLine[]): string {
   const transcriptLines = recentLines
     .filter((line) => line.text.trim().length > 0)
