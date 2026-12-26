@@ -28,6 +28,11 @@ class FakeSocket extends EventEmitter implements LiveSocket {
 
   send(data: string): void {
     this.sent.push(data);
+    if (data.includes('"session.close"')) {
+      queueMicrotask(() =>
+        this.receive('{"type":"session.closed","event_id":"ev_end","reason":"close_requested"}'),
+      );
+    }
   }
 
   close(): void {

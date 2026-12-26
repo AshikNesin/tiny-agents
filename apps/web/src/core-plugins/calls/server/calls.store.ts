@@ -30,6 +30,13 @@ export function markCallLive(callId: string, providerSessionId: string): boolean
   });
 }
 
+export function saveCallUsage(
+  callId: string,
+  usage: { activeSeconds: number; costUsd: number },
+): void {
+  db.update(voiceCalls).set(usage).where(eq(voiceCalls.id, callId)).run();
+}
+
 export function markCallEnded(input: {
   callId: string;
   endedAt: number;

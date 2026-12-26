@@ -18,6 +18,7 @@ export const GPT_LIVE_MODEL = "gpt-live-1.2";
 const SESSIONS_URL = "https://api.openai.com/v1/live/sessions";
 const ATTACH_BASE = "wss://api.openai.com/v1/live/sessions";
 const CLOSE_TIMEOUT_MS = 5_000;
+const FINALIZE_TIMEOUT_MS = 3_000;
 
 export interface LiveSocket {
   readonly readyState: number;
@@ -333,6 +334,7 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
       let open = socket.readyState === WebSocket.OPEN;
       let closed = false;
       let emittedClose = false;
+      const finalized = Promise.withResolvers<void>();
 
       const emit = (event: LineEvent) => {
         for (const listener of [...listeners]) {
@@ -371,7 +373,10 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
         socket.on("message", (data) => {
           const event = mapServerEvent(rawToString(data), input.apiKey);
           if (!event) return;
-          if (event.type === "closed") emittedClose = true;
+          if (event.type === "closed") {
+            emittedClose = true;
+            finalized.resolve();
+          }
           emit(event);
         });
         socket.on("error", (error) => {
@@ -395,6 +400,7 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
         socket.on("close", () => {
           closed = true;
           open = false;
+          finalized.resolve();
           if (!attached) {
             attached = true;
             void closeSession(sessionId, input.apiKey).catch((closeError: unknown) =>
@@ -457,6 +463,9 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
           try {
             if (socket.readyState === WebSocket.OPEN) {
               socket.send(JSON.stringify({ type: "session.close", event_id: randomUUID() }));
+              const giveUp = setTimeout(finalized.resolve, FINALIZE_TIMEOUT_MS);
+              await finalized.promise;
+              clearTimeout(giveUp);
             }
           } finally {
             try {

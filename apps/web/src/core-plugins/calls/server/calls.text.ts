@@ -16,7 +16,7 @@ dayjs.extend(timezone);
 
 const MAX_APPEND_BYTES = 500;
 const MAX_HISTORY_MESSAGES = 128;
-const MAX_HISTORY_CHARS = 24_000;
+const MAX_HISTORY_BYTES = 16_000;
 const MAX_INSTRUCTIONS_CHARS = 48_000;
 const ELLIPSIS = "…";
 
@@ -58,8 +58,9 @@ export function splitFirstParagraph(text: string): SplitParagraph {
 }
 
 export function formatSpokenAnswer(firstParagraph: string, hasMore: boolean): string {
-  const tail = hasMore ? " The details are in the chat." : "";
   const scrubbed = secretRedactor.scrub(firstParagraph).trim();
+  const tooLong = Buffer.byteLength(scrubbed, "utf8") > MAX_APPEND_BYTES;
+  const tail = hasMore || tooLong ? " The details are in the chat." : "";
   if (!scrubbed) return tail.trim();
   if (!tail) return clampUtf8(scrubbed);
   const tailBytes = Buffer.byteLength(tail, "utf8");
@@ -69,7 +70,7 @@ export function formatSpokenAnswer(firstParagraph: string, hasMore: boolean): st
 
 export function buildHistorySeed(messages: readonly ChatMessage[]): SpokenLine[] {
   const picked: SpokenLine[] = [];
-  let chars = 0;
+  let bytes = 0;
   for (let i = messages.length - 1; i >= 0 && picked.length < MAX_HISTORY_MESSAGES; i--) {
     const message = messages[i];
     if (!message || (message.role !== "user" && message.role !== "assistant")) continue;
@@ -77,9 +78,10 @@ export function buildHistorySeed(messages: readonly ChatMessage[]): SpokenLine[]
     const raw = secretRedactor.scrub(message.text).trim();
     if (!raw) continue;
     const clipped = raw.length > 1_200 ? `${raw.slice(0, 1_199).trimEnd()}…` : raw;
-    if (chars + clipped.length > MAX_HISTORY_CHARS && picked.length > 0) break;
+    const size = Buffer.byteLength(clipped, "utf8");
+    if (bytes + size > MAX_HISTORY_BYTES && picked.length > 0) break;
     picked.push({ role: message.role, text: clipped });
-    chars += clipped.length;
+    bytes += size;
   }
   return picked.reverse();
 }
@@ -106,7 +108,7 @@ export function buildSessionInstructions(input: {
     "Start the call with a brief, natural greeting and ask how you can help.",
     "Keep spoken replies short, plain, and conversational. Never claim a task succeeded or invent tool results before the server tells you the result.",
     '## Backchannel policy\nListen attentively. Do not take over the floor on brief pauses or backchannels like "mm-hm", "uh-huh", or coughs.',
-    "## Interruption policy\nIf the owner starts talking while you are speaking, stop speaking immediately and listen to what they say. Stopping speech does not stop work already in progress.",
+    "## Interruption policy\nIf the owner starts talking while you are speaking, stop mid-word, stay silent until they finish, and never talk over them. Stopping speech does not stop work already in progress.",
     '## Delegation policy\nWhenever the owner asks you to look something up, check data, run tools, change files, send messages, or do real work, delegate immediately and give a brief acknowledgment such as "Let me check." Do not promise work without delegating. While work is running, answer small talk or status questions honestly using only the notes you receive.',
     memoryText ? memoryText : undefined,
   ].filter((part): part is string => Boolean(part));

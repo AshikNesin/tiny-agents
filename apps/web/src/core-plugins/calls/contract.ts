@@ -3,15 +3,20 @@ import type { VoiceCallStatus } from "../../shared/machines/voice-call";
 
 export const VOICE_CALL_VOICES = [
   "marin",
-  "cedar",
-  "alloy",
-  "ash",
-  "ballad",
-  "coral",
-  "echo",
-  "sage",
-  "shimmer",
-  "verse",
+  "gleam",
+  "meridian",
+  "delta",
+  "cinder",
+  "aabha",
+  "nira",
+  "halo",
+  "vesper",
+  "willow",
+  "stone",
+  "pearl",
+  "quartz",
+  "ripple",
+  "beacon",
 ] as const;
 
 export type VoiceCallVoice = (typeof VOICE_CALL_VOICES)[number];

@@ -16,6 +16,7 @@ import {
   voiceCalls,
 } from "../../../../apps/web/src/server/db";
 import { botChannel } from "../../../../apps/web/src/server/api/bots/bots.channel";
+import { publishBotChatEvent } from "../../../../apps/web/src/server/api/bots/bots.events";
 import { isBotWatched } from "../../../../apps/web/src/server/api/bots/bots.viewers";
 import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import { revokeLiveAccess } from "../../../../apps/web/src/server/api/people/live-access";
@@ -698,7 +699,7 @@ describe("CallController", () => {
     await runtime.submit(convId, { requestId: "typed-1", text: "Show euro string" });
     await until(() => (line.said.length > 0 ? true : undefined), "typed reply spoken");
     expect(Buffer.byteLength(line.said[0]!.text, "utf8")).toBeLessThanOrEqual(500);
-    expect(line.said[0]!.text.endsWith("…")).toBe(true);
+    expect(line.said[0]!.text.endsWith("€… The details are in the chat.")).toBe(true);
 
     await runtime.submit(convId, { requestId: "typed-2", text: "Deploy somewhere" });
     await until(
@@ -708,6 +709,126 @@ describe("CallController", () => {
           : undefined,
       "question announced aloud",
     );
+    unsub();
+  });
+
+  it("keeps the call when the voice service reports a rejected command", async () => {
+    const { bot, voiceLine, controller } = await setupEnv({ timings: { idleMs: 10_000 } });
+    const unsub = controller.subscribe(() => {});
+    await controller.startCall({ botId: bot.id, offer: "v=0", userId: ownerId });
+    voiceLine.lines[0]!.emit({
+      type: "error",
+      eventId: "err_1",
+      code: "context_injection_incomplete",
+      message: "The append was not used",
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(controller.activeSummary()?.botName).toBe("Atlas");
+    expect(voiceLine.lines[0]!.closed).toBe(false);
+    unsub();
+  });
+
+  it("opens one paid session when two starts arrive together", async () => {
+    const { bot, voiceLine, controller } = await setupEnv({ timings: { idleMs: 10_000 } });
+    const unsub = controller.subscribe(() => {});
+    const start = () => controller.startCall({ botId: bot.id, offer: "v=0", userId: ownerId });
+    const results = await Promise.allSettled([start(), start()]);
+    expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
+    expect(voiceLine.opened).toHaveLength(1);
+    unsub();
+  });
+
+  it("hangs up on a quiet owner while an approval waits, and says it is waiting instead of working", async () => {
+    const { runtime, bot, convId, voiceLine, controller } = await setupEnv({
+      timings: { handoffWaitMs: 10, idleMs: 250, statusNoteMs: 40 },
+      capabilities: [
+        defineToolkit({
+          id: "self-improve",
+          name: "Mail",
+          description: "Mail",
+          tools: [
+            tool({
+              name: "send_mail",
+              label: "Sent mail",
+              askLabel: "send mail",
+              summary: "Send mail",
+              description: "Send mail",
+              parameters: Type.Object({}),
+              execute: async () => ok("sent"),
+            }),
+          ],
+        }),
+      ],
+      respondWith: () => ({
+        ...fauxAssistantMessage([fauxToolCall("send_mail", {})]),
+        stopReason: "toolUse" as const,
+      }),
+    });
+    const unsub = controller.subscribe(() => {});
+    const { callId } = await controller.startCall({
+      botId: bot.id,
+      offer: "v=0",
+      userId: ownerId,
+    });
+    const line = voiceLine.lines[0]!;
+    line.emit({ type: "heard", eventId: "h1", delta: "Mail Sam" });
+    line.emit({ type: "needsWork", eventId: "n1", delegationId: "del_1" });
+    await until(() => (runtime.pendingApprovals(convId) === 1 ? true : undefined), "approval");
+    await until(() => (controller.activeSummary() === null ? true : undefined), "idle hang-up");
+
+    expect(line.noted.map((note) => note.text)).toContain(
+      "Not working right now: waiting for the owner's answer on screen.",
+    );
+    expect(db.select().from(voiceCalls).where(eq(voiceCalls.id, callId)).get()?.endReason).toBe(
+      "idle",
+    );
+    expect(runtime.pendingApprovals(convId)).toBe(1);
+    unsub();
+  });
+
+  it("follows the bot into a new chat during the call", async () => {
+    const { runtime, bot, voiceLine, controller } = await setupEnv({
+      timings: { handoffWaitMs: 10, idleMs: 10_000 },
+      respondWith: () => fauxAssistantMessage([fauxText("Hello from the new chat.")]),
+    });
+    const unsub = controller.subscribe(() => {});
+    await controller.startCall({ botId: bot.id, offer: "v=0", userId: ownerId });
+    const fresh = await runtime.createConversation({
+      modelId: TEST_MODEL,
+      systemPrompt: "You are Atlas.",
+    });
+    db.update(bots)
+      .set({ conversationId: String(fresh) })
+      .where(eq(bots.id, bot.id))
+      .run();
+    publishBotChatEvent(bot.id, { type: "chat-changed" });
+
+    const line = voiceLine.lines[0]!;
+    line.emit({ type: "heard", eventId: "h1", delta: "Say hello" });
+    line.emit({ type: "needsWork", eventId: "n1", delegationId: "del_1" });
+    await until(() => (line.said.length > 0 ? true : undefined), "answer from the new chat");
+    expect(line.said).toEqual([{ text: "Hello from the new chat.", about: "del_1" }]);
+    unsub();
+  });
+
+  it("saves the cost of a running call, so a crash cannot hide it from the daily limit", async () => {
+    let clock = Date.parse("2026-12-26T12:00:00.000Z");
+    const { bot, controller } = await setupEnv({
+      timings: { idleMs: 10_000, usageCheckMs: 20 },
+      now: () => clock,
+    });
+    const unsub = controller.subscribe(() => {});
+    const { callId } = await controller.startCall({
+      botId: bot.id,
+      offer: "v=0",
+      userId: ownerId,
+    });
+    clock += 10 * 60_000;
+    const row = await until(() => {
+      const saved = db.select().from(voiceCalls).where(eq(voiceCalls.id, callId)).get();
+      return saved && saved.costUsd > 0 ? saved : undefined;
+    }, "usage saved");
+    expect(row).toMatchObject({ status: "live", activeSeconds: 600, costUsd: 0.5 });
     unsub();
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Captions, Mic, MicOff, PhoneOff, X } from "lucide-react";
 import { Button } from "@groot/ui/button";
@@ -56,6 +56,12 @@ export function CallBar() {
   const user = useAuthStore((s) => s.user);
   const now = useTick(phase === "live");
   const active = phase !== "idle";
+
+  const captionsBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = captionsBox.current;
+    if (captionsOpen && box) box.scrollTop = box.scrollHeight;
+  }, [captions, captionsOpen]);
 
   useEffect(() => {
     if (active && user === null) {
@@ -156,6 +162,7 @@ export function CallBar() {
 
           {captionsOpen && (
             <div
+              ref={captionsBox}
               data-testid="voice-call-captions"
               className="border-border bg-background/60 max-h-40 space-y-1 overflow-y-auto border-t px-3 py-2 text-xs sm:px-4"
             >

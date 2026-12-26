@@ -115,7 +115,7 @@ describe("voice calls routes", () => {
       token: ownerToken,
       json: {
         providerId: eligible.id,
-        voice: "cedar",
+        voice: "vesper",
         speechEagerness: "low",
         dailyLimitUsd: 12.5,
       },
@@ -123,7 +123,7 @@ describe("voice calls routes", () => {
     expect(saved.status).toBe(200);
     expect(saved.body.data?.settings).toEqual({
       providerId: eligible.id,
-      voice: "cedar",
+      voice: "vesper",
       speechEagerness: "low",
       dailyLimitUsd: 12.5,
     });

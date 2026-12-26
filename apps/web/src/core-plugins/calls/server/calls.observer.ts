@@ -17,7 +17,7 @@ interface ReplyTrack {
 
 export interface ChatWatchState {
   readonly callId: string;
-  readonly conversationId: string;
+  conversationId: string;
   readonly activeDelegationId: string | undefined;
   stepCount: number;
   lastStepLabel: string | null;
@@ -31,13 +31,30 @@ export interface ChatWatchState {
   pendingLiveTransfer: ReplyTrack | null;
 }
 
+type ChatWatchProgress = Omit<ChatWatchState, "callId" | "conversationId" | "activeDelegationId">;
+
+export function freshChatWatch(): ChatWatchProgress {
+  return {
+    stepCount: 0,
+    lastStepLabel: null,
+    lastProgressNoteAt: 0,
+    baselineMessageIds: new Set(),
+    baselineLoaded: false,
+    messages: new Map(),
+    seenToolCalls: new Set(),
+    announcedUnanswered: new Set(),
+    replies: new Map(),
+    pendingLiveTransfer: null,
+  };
+}
+
 export interface ChatWatchSink {
   say(text: string, about?: string): void;
   note(text: string, about?: string): void;
   setActivity(activity: string | null): void;
   setBusy(busy: boolean): void;
   onWaitCleared(): void;
-  pauseIdle(): void;
+  onWaitAdded(): void;
   now(): number;
   readonly progressThrottleMs: number;
 }
@@ -155,7 +172,7 @@ function inspectMessage(
     if (!track.spokeFirst && message.text.trim()) {
       track.spokeFirst = true;
       const split = splitFirstParagraph(message.text);
-      sink.say(formatSpokenAnswer(split.spoken, split.hasMore), state.activeDelegationId);
+      sink.say(formatSpokenAnswer(split.spoken, split.hasMore));
     }
     return;
   }
@@ -228,7 +245,7 @@ export function applyWaitEvent(
 ): void {
   if (Number(event.conversation) !== Number(state.conversationId)) return;
   if (event.change === "added") {
-    sink.pauseIdle();
+    sink.onWaitAdded();
     if (event.kind === "approval") {
       const labels = readToolLabels(runtime);
       const toolName = event.tool ?? "do that";

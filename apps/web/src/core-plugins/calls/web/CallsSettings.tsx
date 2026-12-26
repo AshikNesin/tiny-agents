@@ -25,6 +25,24 @@ const EAGERNESS_LABELS: Record<SpeechEagerness, string> = {
   high: "Quick (replies faster)",
 };
 
+const VOICE_LABELS: Record<VoiceCallVoice, string> = {
+  marin: "Marin (default)",
+  gleam: "Gleam, North American, feminine",
+  meridian: "Meridian, North American, masculine",
+  delta: "Delta, Southern U.S., feminine",
+  cinder: "Cinder, Southern U.S., masculine",
+  aabha: "Aabha, Indian English, feminine",
+  nira: "Nira, Hindi, feminine",
+  halo: "Halo, British, feminine",
+  vesper: "Vesper, British, masculine",
+  willow: "Willow, Irish, feminine",
+  stone: "Stone, Irish, masculine",
+  pearl: "Pearl, Australian, feminine",
+  quartz: "Quartz, Australian, feminine",
+  ripple: "Ripple, Australian, masculine",
+  beacon: "Beacon, Filipino English, masculine",
+};
+
 const AUTO_ACCOUNT = "__auto__";
 
 function sameSettings(a: VoiceCallSettings, b: VoiceCallSettings): boolean {
@@ -163,7 +181,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                 <SelectContent>
                   {VOICE_CALL_VOICES.map((voice) => (
                     <SelectItem key={voice} value={voice}>
-                      {voice[0]!.toUpperCase() + voice.slice(1)}
+                      {VOICE_LABELS[voice]}
                     </SelectItem>
                   ))}
                 </SelectContent>

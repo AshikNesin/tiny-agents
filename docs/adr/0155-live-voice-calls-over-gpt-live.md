@@ -64,6 +64,15 @@ that survives navigation across pages.
   `apps/web/src/core-plugins/calls/web/call-session.ts`, so navigating between
   pages keeps the call open.
 
+- An `error` event from GPT-Live is a refused command, not the end of the call.
+  Only a closed session or sideband ends it.
+- A call that waits on the owner's answer is quiet, not working, so the idle
+  hang-up applies: an unanswered approval must not keep a paid line open.
+- A line the voice cannot say in one append is cut and points to the chat.
+- A call still ends when its connection drops. Redial, standby and spoken
+  approvals are in `docs/research-notes/voice-calls/design.md`, and
+  `notes/step-0-results.md` beside it has what a real call measured.
+
 ## Alternatives considered
 
 - **Give the voice model the bot's tools directly.** Rejected because it would

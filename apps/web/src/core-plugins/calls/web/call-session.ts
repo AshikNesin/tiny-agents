@@ -56,6 +56,7 @@ interface MediaResources {
   audio: HTMLAudioElement | null;
   sse: SseConnection | null;
   streamLostTimer: ReturnType<typeof setTimeout> | null;
+  attempt: number;
 }
 
 const media: MediaResources = {
@@ -65,6 +66,7 @@ const media: MediaResources = {
   audio: null,
   sse: null,
   streamLostTimer: null,
+  attempt: 0,
 };
 
 function clearStreamLostTimer(): void {
@@ -75,6 +77,7 @@ function clearStreamLostTimer(): void {
 }
 
 function teardownMedia(): void {
+  media.attempt += 1;
   clearStreamLostTimer();
   media.sse?.close();
   media.sse = null;
@@ -209,6 +212,13 @@ function resetToIdle(note?: { error?: string | null }): void {
   });
 }
 
+function endOnServer(callId: string): Promise<void> {
+  return callsApi.hangUp({ body: { callId, reason: "owner_hangup" } }).then(
+    () => undefined,
+    (error: unknown) => console.warn("Could not tell the server the call ended", error),
+  );
+}
+
 function attachStream(callId: string): void {
   media.sse?.close();
   media.sse = subscribeSse(callStreams.state, {
@@ -336,6 +346,10 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       switchPrompt: null,
     });
 
+    media.attempt += 1;
+    const attempt = media.attempt;
+    const cancelled = () => media.attempt !== attempt;
+
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -346,13 +360,29 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
         },
       });
     } catch (error) {
+      if (cancelled()) return;
       const message = micErrorMessage(error);
       resetToIdle({ error: message });
       toast.error(message);
       return;
     }
 
+    if (cancelled()) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+
     const pc = new RTCPeerConnection();
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState !== "failed" || media.pc !== pc) return;
+      const message = "The voice connection dropped. Call again to carry on.";
+      toast.error(message);
+      void get()
+        .hangUp()
+        .then(() => {
+          if (get().phase === "idle") set({ error: message });
+        });
+    };
     media.stream = stream;
     media.pc = pc;
 
@@ -384,12 +414,16 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       offerSdp = pc.localDescription?.sdp ?? offer.sdp ?? "";
       if (!offerSdp) throw new Error("Could not build a WebRTC offer.");
     } catch (error) {
+      if (cancelled()) return;
       const message = errorMessage(error, "Could not prepare the voice connection.");
       resetToIdle({ error: message });
       toast.error(message);
       return;
     }
 
+    if (cancelled()) return;
+
+    let startedCallId: string | null = null;
     try {
       const started = await callsApi.start({
         body: {
@@ -398,7 +432,16 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
           ...(options?.replaceCurrent ? { replaceCurrent: true } : {}),
         },
       });
+      if (cancelled()) {
+        await endOnServer(started.callId);
+        return;
+      }
+      startedCallId = started.callId;
       await pc.setRemoteDescription({ type: "answer", sdp: started.answer });
+      if (cancelled()) {
+        await endOnServer(started.callId);
+        return;
+      }
       set({
         phase: "live",
         callId: started.callId,
@@ -414,6 +457,8 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       });
       attachStream(started.callId);
     } catch (error) {
+      if (startedCallId !== null) void endOnServer(startedCallId);
+      if (cancelled()) return;
       const mapped = startErrorMessage(error);
       if (mapped.code === "ALREADY_ON_CALL" && !options?.replaceCurrent) {
         teardownMedia();
@@ -465,12 +510,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
   async hangUp() {
     const callId = get().callId;
     resetToIdle();
-    if (!callId) return;
-    try {
-      await callsApi.hangUp({ body: { callId, reason: "owner_hangup" } });
-    } catch (error) {
-      console.warn("Could not tell the server the call ended", error);
-    }
+    if (callId) await endOnServer(callId);
   },
 }));
 

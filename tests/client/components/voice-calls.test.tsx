@@ -284,6 +284,34 @@ describe("voice calls UI", () => {
     expect(hungUp).toEqual([{ callId: "call_1", reason: "owner_hangup" }]);
   });
 
+  it("turns the microphone off and ends the server's call when hung up while connecting", async () => {
+    const user = userEvent.setup();
+    let answer!: (value: unknown) => void;
+    api.post("/calls/start", () => new Promise((resolve) => (answer = resolve)));
+    const hungUp: unknown[] = [];
+    api.post("/calls/hang-up", (req) => {
+      hungUp.push(req.body);
+      return { ended: true, callId: "call_late" };
+    });
+    renderShellWithChat("/chats/b1");
+    await user.click(await screen.findByRole("button", { name: "Call Atlas" }));
+    await waitFor(() => expect(answer).toBeTypeOf("function"));
+
+    await user.click(screen.getByTestId("voice-call-hangup"));
+    expect(currentTrack.stopped).toBe(true);
+    answer({
+      callId: "call_late",
+      botId: "b1",
+      botName: "Atlas",
+      answer: "v=0",
+      startedAt: Date.now(),
+    });
+
+    await waitFor(() => expect(hungUp).toEqual([{ callId: "call_late", reason: "owner_hangup" }]));
+    expect(screen.queryByTestId("voice-call-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("voice-call-error")).not.toBeInTheDocument();
+  });
+
   it("shows clear errors for denied mic permission, no OpenAI account, no credit, rate limit, and already on a call", async () => {
     const user = userEvent.setup();
     installFakeMedia("denied");

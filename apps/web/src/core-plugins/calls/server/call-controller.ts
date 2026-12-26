@@ -7,8 +7,8 @@ import {
   conversationRef,
   findBotRow,
   submitToBot,
-  type BotWithLinks,
 } from "../../../server/api/bots/bots.conversation";
+import { onBotChatEvent } from "../../../server/api/bots/bots.events";
 import { touchBot } from "../../../server/api/bots/bots.service";
 import { watchBot } from "../../../server/api/bots/bots.viewers";
 import { featureOn } from "../../../server/api/options/features";
@@ -26,18 +26,19 @@ import type {
 import {
   applyChatEvents,
   applyWaitEvent,
+  freshChatWatch,
   type ChatWatchSink,
   type ChatWatchState,
 } from "./calls.observer";
+import { admitCall, type AdmittedCall } from "./calls.admission";
+import { callCostUsd, spentTodayUsd } from "./calls.settings";
 import {
-  callCostUsd,
-  chosenOpenAiAccountId,
-  eligibleOpenAiAccounts,
-  readCallSettings,
-  resolveOpenAiCallKey,
-  spentTodayUsd,
-} from "./calls.settings";
-import { cleanupOpenCallRows, createCallRow, markCallEnded, markCallLive } from "./calls.store";
+  cleanupOpenCallRows,
+  createCallRow,
+  markCallEnded,
+  markCallLive,
+  saveCallUsage,
+} from "./calls.store";
 import {
   buildHistorySeed,
   buildSessionInstructions,
@@ -98,6 +99,7 @@ interface ActiveCall extends ChatWatchState {
   chatSub: ChatSubscription | undefined;
   offLine: () => void;
   offWait: () => void;
+  offChatChange: () => void;
   stopWatchingBot: () => void;
   releaseLiveAccess: () => void;
   handoffTimer: ReturnType<typeof setTimeout> | undefined;
@@ -117,7 +119,6 @@ export interface CallControllerDeps {
   timeZone?: () => string;
   now?: () => number;
   timings?: Partial<CallTimings>;
-  requireFeatureFlag?: boolean;
 }
 
 function toHttpError(error: unknown): unknown {
@@ -133,7 +134,6 @@ export class CallController {
   readonly #timeZone: () => string;
   readonly #now: () => number;
   readonly #timings: CallTimings;
-  readonly #requireFeatureFlag: boolean;
   readonly #subscribers = new Set<(event: CallStreamEvent) => void>();
   #active: ActiveCall | null = null;
   #starting = false;
@@ -146,7 +146,6 @@ export class CallController {
     this.#timeZone = deps.timeZone ?? ownerTimeZone;
     this.#now = deps.now ?? (() => Date.now());
     this.#timings = { ...DEFAULT_TIMINGS, ...deps.timings };
-    this.#requireFeatureFlag = deps.requireFeatureFlag ?? true;
   }
 
   activeSummary(): { callId: string; botId: string; botName: string } | null {
@@ -174,11 +173,10 @@ export class CallController {
   }
 
   spentTodayUsd(): number {
-    const stored = spentTodayUsd(this.#timeZone(), this.#now());
     const active = this.#active;
-    if (!active) return stored;
-    const elapsed = this.#activeSecondsOf(active);
-    return Math.round((stored + callCostUsd(elapsed, active.standbySeconds)) * 10_000) / 10_000;
+    if (!active) return spentTodayUsd(this.#timeZone(), this.#now());
+    const running = callCostUsd(this.#activeSecondsOf(active), active.standbySeconds);
+    return Math.round((active.spentBeforeCallUsd + running) * 10_000) / 10_000;
   }
 
   subscribe(listener: (event: CallStreamEvent) => void): () => void {
@@ -208,7 +206,7 @@ export class CallController {
     userId: number;
     replaceCurrent?: boolean;
   }): Promise<StartCallResult> {
-    if (this.#requireFeatureFlag && !featureOn("voiceCalls")) {
+    if (!featureOn("voiceCalls")) {
       throw Boom.conflict("Turn on Voice calls in Settings → Features.", undefined, "FEATURE_OFF");
     }
     if (this.#starting) {
@@ -218,6 +216,20 @@ export class CallController {
         "ALREADY_ON_CALL",
       );
     }
+    this.#starting = true;
+    try {
+      return await this.#startCall(input);
+    } finally {
+      this.#starting = false;
+    }
+  }
+
+  async #startCall(input: {
+    botId: string;
+    offer: string;
+    userId: number;
+    replaceCurrent?: boolean;
+  }): Promise<StartCallResult> {
     const existing = this.#active;
     if (existing && !input.replaceCurrent) {
       throw Boom.conflict(
@@ -226,80 +238,27 @@ export class CallController {
         "ALREADY_ON_CALL",
       );
     }
-    const bot = await findBotRow(input.botId);
-    if ((bot.guests?.length ?? 0) > 0) {
-      throw Boom.forbidden(
-        "Voice calls are disabled on bots shared with guests.",
-        undefined,
-        "SHARED_BOT",
-      );
-    }
-    const settings = readCallSettings();
-    const accountId = chosenOpenAiAccountId(settings, eligibleOpenAiAccounts());
-    if (!accountId) {
-      throw Boom.conflict(
-        "Pick an OpenAI account with a saved API key in Settings → Features.",
-        undefined,
-        "NO_ACCOUNT",
-      );
-    }
-    const apiKey = await resolveOpenAiCallKey(accountId, this.#resolveKey);
-    if (!apiKey) {
-      throw Boom.conflict(
-        "Could not read the saved OpenAI key. Check Settings → Models.",
-        undefined,
-        "ACCOUNT_LOCKED",
-      );
-    }
     const tz = this.#timeZone();
-    const spentBefore = spentTodayUsd(tz, this.#now());
-    if (spentBefore >= settings.dailyLimitUsd) {
-      throw Boom.conflict(
-        `You reached your $${settings.dailyLimitUsd.toFixed(2)} daily voice call limit. Raise it in Settings → Features or try again tomorrow.`,
-        undefined,
-        "DAILY_LIMIT",
-      );
+    const admitted = await admitCall({
+      botId: input.botId,
+      timeZone: tz,
+      now: this.#now(),
+      resolveKey: this.#resolveKey,
+    });
+    if (this.#active && input.replaceCurrent) {
+      await this.hangUp("owner_hangup");
     }
-
-    this.#starting = true;
-    try {
-      if (this.#active && input.replaceCurrent) {
-        await this.hangUp("owner_hangup");
-      }
-      return await this.#openCall({
-        bot,
-        offer: input.offer,
-        userId: input.userId,
-        apiKey,
-        voice: settings.voice,
-        speechEagerness: settings.speechEagerness,
-        spentBefore,
-        dailyLimitUsd: settings.dailyLimitUsd,
-        tz,
-      });
-    } finally {
-      this.#starting = false;
-    }
+    return this.#openCall({ ...admitted, offer: input.offer, userId: input.userId, tz });
   }
 
-  async #openCall(input: {
-    bot: BotWithLinks;
-    offer: string;
-    userId: number;
-    apiKey: string;
-    voice: ReturnType<typeof readCallSettings>["voice"];
-    speechEagerness: ReturnType<typeof readCallSettings>["speechEagerness"];
-    spentBefore: number;
-    dailyLimitUsd: number;
-    tz: string;
-  }): Promise<StartCallResult> {
+  async #openCall(
+    input: AdmittedCall & {
+      offer: string;
+      userId: number;
+      tz: string;
+    },
+  ): Promise<StartCallResult> {
     const startedAt = this.#now();
-    const callId = createCallRow({
-      botId: input.bot.id,
-      conversationId: input.bot.conversationId,
-      startedAt,
-    });
-
     const convRef = conversationRef(input.bot.conversationId);
     const chat = await this.#runtime.readChat(convRef);
     const memory = input.bot.memoryEnabled
@@ -314,6 +273,11 @@ export class CallController {
       memory,
     });
     const history = buildHistorySeed(chat.messages);
+    const callId = createCallRow({
+      botId: input.bot.id,
+      conversationId: input.bot.conversationId,
+      startedAt,
+    });
 
     let line: OpenLine;
     try {
@@ -321,8 +285,8 @@ export class CallController {
         offer: input.offer,
         persona,
         history,
-        voice: input.voice,
-        speechEagerness: input.speechEagerness,
+        voice: input.settings.voice,
+        speechEagerness: input.settings.speechEagerness,
         apiKey: input.apiKey,
       });
     } catch (error) {
@@ -352,24 +316,16 @@ export class CallController {
       warning: null,
       botBusy: chat.busy,
       runStartedAt: startedAt,
-      stepCount: 0,
-      lastStepLabel: null,
-      lastProgressNoteAt: 0,
       reportedSeconds: 0,
       standbySeconds: 0,
       spentBeforeCallUsd: input.spentBefore,
-      dailyLimitUsd: input.dailyLimitUsd,
+      dailyLimitUsd: input.settings.dailyLimitUsd,
       dailyWarningSent: false,
-      baselineMessageIds: new Set(),
-      baselineLoaded: false,
-      messages: new Map(),
-      seenToolCalls: new Set(),
-      announcedUnanswered: new Set(),
-      replies: new Map(),
-      pendingLiveTransfer: null,
+      ...freshChatWatch(),
       chatSub: undefined,
       offLine: () => {},
       offWait: () => {},
+      offChatChange: () => {},
       stopWatchingBot: () => {},
       releaseLiveAccess: () => {},
       handoffTimer: undefined,
@@ -393,12 +349,15 @@ export class CallController {
         applyWaitEvent(active, event, this.#runtime, sink);
       }
     });
-    try {
-      active.chatSub = await this.#runtime.watchChat(convRef, (events) => {
-        if (!active.ending && this.#active === active) {
-          applyChatEvents(active, events, this.#runtime, sink);
-        }
+    active.offChatChange = onBotChatEvent(input.bot.id, (event) => {
+      if (event.type !== "chat-changed" || active.ending) return;
+      void this.#followNewChat(active, sink).catch((error: unknown) => {
+        logger.warn({ error, callId }, "Calls: could not follow the bot's new chat");
+        void this.#endCall(active, "line_error");
       });
+    });
+    try {
+      active.chatSub = await this.#watchChat(active, sink);
     } catch (error) {
       await this.#endCall(active, "line_error");
       throw error;
@@ -407,10 +366,14 @@ export class CallController {
     if (active.botBusy) this.#startStatusTimer(active);
     else this.#resetIdleTimer(active);
     this.#maybeStartPageGoneTimer();
-    active.usageTimer = setInterval(
-      () => this.#checkDailyLimit(active),
-      this.#timings.usageCheckMs,
-    );
+    active.usageTimer = setInterval(() => {
+      const activeSeconds = this.#activeSecondsOf(active);
+      saveCallUsage(callId, {
+        activeSeconds,
+        costUsd: callCostUsd(activeSeconds, active.standbySeconds),
+      });
+      this.#checkDailyLimit(active);
+    }, this.#timings.usageCheckMs);
     active.usageTimer.unref?.();
 
     this.#broadcast({ type: "snapshot", call: this.snapshot() });
@@ -421,6 +384,28 @@ export class CallController {
       answer: line.answer,
       startedAt,
     };
+  }
+
+  #watchChat(active: ActiveCall, sink: ChatWatchSink): Promise<ChatSubscription> {
+    const conversationId = active.conversationId;
+    return this.#runtime.watchChat(conversationRef(conversationId), (events) => {
+      if (active.ending || this.#active !== active) return;
+      if (active.conversationId !== conversationId) return;
+      applyChatEvents(active, events, this.#runtime, sink);
+    });
+  }
+
+  async #followNewChat(active: ActiveCall, sink: ChatWatchSink): Promise<void> {
+    const { conversationId } = await findBotRow(active.botId);
+    if (active.ending || active.conversationId === conversationId) return;
+    const left = active.chatSub;
+    Object.assign(active, freshChatWatch(), { conversationId, chatSub: undefined });
+    await left?.stop();
+    this.#setBusy(active, false);
+    this.#setActivity(active, null);
+    const followed = await this.#watchChat(active, sink);
+    if (active.ending) await followed.stop();
+    else active.chatSub = followed;
   }
 
   async hangUp(
@@ -444,12 +429,11 @@ export class CallController {
       note: (text, about) => this.#noteLine(active, text, about),
       setActivity: (activity) => this.#setActivity(active, activity),
       setBusy: (busy) => this.#setBusy(active, busy),
-      pauseIdle: () => this.#clearIdleTimer(active),
+      onWaitAdded: () => this.#resetIdleTimer(active),
       onWaitCleared: () => {
-        if (!this.#hasPendingWork(active)) {
-          this.#setActivity(active, null);
-          this.#resetIdleTimer(active);
-        }
+        if (this.#waitsOnOwner(active)) return;
+        this.#setActivity(active, active.botBusy ? "Working…" : null);
+        this.#resetIdleTimer(active);
       },
       now: this.#now,
       progressThrottleMs: this.#timings.progressThrottleMs,
@@ -504,9 +488,8 @@ export class CallController {
       case "error":
         logger.warn(
           { callId: active.callId, code: event.code, message: event.message },
-          "Voice line error",
+          "Voice line reported an error; the call goes on",
         );
-        void this.#endCall(active, "line_error");
         return;
       default:
         return;
@@ -589,13 +572,15 @@ export class CallController {
     await touchBot(active.botId, ownerWords);
   }
 
-  #hasPendingWork(active: ActiveCall): boolean {
+  #waitsOnOwner(active: ActiveCall): boolean {
     const convRef = conversationRef(active.conversationId);
     return (
-      active.botBusy ||
-      this.#runtime.pendingApprovals(convRef) > 0 ||
-      this.#runtime.pendingQuestions(convRef) > 0
+      this.#runtime.pendingApprovals(convRef) > 0 || this.#runtime.pendingQuestions(convRef) > 0
     );
+  }
+
+  #workRuns(active: ActiveCall): boolean {
+    return active.botBusy && !this.#waitsOnOwner(active);
   }
 
   #setBusy(active: ActiveCall, busy: boolean): void {
@@ -610,10 +595,8 @@ export class CallController {
       if (!active.activity) this.#setActivity(active, "Working…");
     } else {
       this.#clearStatusTimer(active);
-      if (!this.#hasPendingWork(active)) {
-        this.#setActivity(active, null);
-        this.#resetIdleTimer(active);
-      }
+      if (!this.#waitsOnOwner(active)) this.#setActivity(active, null);
+      this.#resetIdleTimer(active);
     }
   }
 
@@ -621,6 +604,10 @@ export class CallController {
     this.#clearStatusTimer(active);
     active.statusTimer = setInterval(() => {
       if (active.ending || this.#active !== active || !active.botBusy) return;
+      if (this.#waitsOnOwner(active)) {
+        this.#noteLine(active, "Not working right now: waiting for the owner's answer on screen.");
+        return;
+      }
       const elapsedSec = Math.max(1, Math.round((this.#now() - active.runStartedAt) / 1000));
       const elapsed = formatCallDuration(elapsedSec);
       const steps =
@@ -653,11 +640,11 @@ export class CallController {
 
   #resetIdleTimer(active: ActiveCall): void {
     this.#clearIdleTimer(active);
-    if (active.ending || this.#hasPendingWork(active)) return;
+    if (active.ending || this.#workRuns(active)) return;
     active.idleTimer = setTimeout(() => {
       active.idleTimer = undefined;
       if (active.ending || this.#active !== active) return;
-      if (this.#hasPendingWork(active)) return;
+      if (this.#workRuns(active)) return;
       void this.#endCall(active, "idle");
     }, this.#timings.idleMs);
     active.idleTimer.unref?.();
@@ -729,6 +716,7 @@ export class CallController {
       if (active.dailyLimitTimer) clearTimeout(active.dailyLimitTimer);
       active.offLine();
       active.offWait();
+      active.offChatChange();
       active.stopWatchingBot();
       active.releaseLiveAccess();
       await active.chatSub?.stop().catch((error: unknown) => {

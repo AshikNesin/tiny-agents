@@ -313,11 +313,13 @@ function Shell() {
         >
           <div className={cn("text-foreground flex min-h-full flex-col", fullHeight && "h-full")}>
             <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
-            {shellBars.map(({ card: Bar }, index) => (
-              <Suspense key={index} fallback={null}>
-                <Bar />
-              </Suspense>
-            ))}
+            <div className="sticky top-0 z-30 shrink-0">
+              {shellBars.map(({ card: Bar }, index) => (
+                <Suspense key={index} fallback={null}>
+                  <Bar />
+                </Suspense>
+              ))}
+            </div>
             <main
               id="main"
               tabIndex={-1}
