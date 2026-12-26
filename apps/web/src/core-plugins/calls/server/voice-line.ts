@@ -1,0 +1,59 @@
+import type { SpeechEagerness, VoiceCallErrorCode, VoiceCallVoice } from "../contract";
+
+export interface SpokenLine {
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface PendingSpeech {
+  readonly text: string;
+  readonly about?: string;
+}
+
+export type LineEvent =
+  | { type: "started"; eventId: string }
+  | { type: "heard"; eventId: string; delta: string; startMs?: number; endMs?: number }
+  | { type: "said"; eventId: string; delta: string; startMs?: number; endMs?: number }
+  | { type: "needsWork"; eventId: string; delegationId: string; offsetMs?: number }
+  | { type: "usage"; eventId: string; seconds: number }
+  | { type: "asleep"; eventId: string }
+  | { type: "awake"; eventId: string }
+  | { type: "closed"; eventId?: string; seconds?: number; reason?: string }
+  | { type: "error"; eventId?: string; message: string; code?: string };
+
+export interface OpenVoiceLineInput {
+  offer: string;
+  persona: string;
+  history: readonly SpokenLine[];
+  openingDirective?: string;
+  voice: VoiceCallVoice;
+  speechEagerness: SpeechEagerness;
+  apiKey: string;
+}
+
+export interface OpenLine {
+  readonly sessionId: string;
+  readonly answer: string;
+  onEvent(listener: (event: LineEvent) => void): () => void;
+  say(text: string, about?: string): void;
+  note(text: string, about?: string): void;
+  direct(text: string): void;
+  undelivered(): readonly PendingSpeech[];
+  close(): Promise<void>;
+}
+
+export interface VoiceLine {
+  open(input: OpenVoiceLineInput): Promise<OpenLine>;
+  closeSession?(sessionId: string, apiKey: string): Promise<void>;
+}
+
+export class VoiceLineError extends Error {
+  constructor(
+    readonly code: VoiceCallErrorCode,
+    message: string,
+    readonly status: 400 | 402 | 409 | 429 | 502 = 502,
+  ) {
+    super(message);
+    this.name = "VoiceLineError";
+  }
+}

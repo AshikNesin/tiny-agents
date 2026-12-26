@@ -1,5 +1,6 @@
 import type { ComponentType, RefObject } from "react";
 import { slot } from "@tiny-agents/plugin/web";
+import type { Bot } from "../../shared/api/bots";
 import type { ChatToolCall } from "./chat-types";
 import type { AppNavItem } from "../components/shell/nav";
 import type { SettingsSectionId, SettingsSectionInfo } from "../pages/settings/sections";
@@ -61,10 +62,36 @@ export interface PluginSettingsCard {
   browserPlace?: string;
 }
 
+export interface PluginShellBar {
+  card: ComponentType;
+}
+
+export interface ChatHeaderActionProps {
+  bot: Bot;
+  guest: boolean;
+}
+
+export interface PluginChatHeaderAction {
+  card: ComponentType<ChatHeaderActionProps>;
+}
+
 export const Nav = slot<PluginNavItem>("shell.nav");
+
+const cardKeys = new WeakMap<object, string>();
+let nextCardKey = 1;
+
+export function slotCardKey(card: object): string {
+  const known = cardKeys.get(card);
+  if (known) return known;
+  const key = `slot-card-${nextCardKey++}`;
+  cardKeys.set(card, key);
+  return key;
+}
 export const Pages = slot<PluginPage>("shell.pages");
+export const ShellBars = slot<PluginShellBar>("shell.bar");
 export const SettingsSections = slot<PluginSettingsSection>("shell.settings");
 export const SettingsCards = slot<PluginSettingsCard>("shell.settings-card");
+export const ChatHeaderActions = slot<PluginChatHeaderAction>("chat.header-action");
 export const ToolCards = slot<PluginToolCard>("chat.tool-card");
 export const ComposerActions = slot<PluginComposerAction>("chat.composer-action");
 export const ComposerControls = slot<PluginComposerControl>("chat.composer-control");

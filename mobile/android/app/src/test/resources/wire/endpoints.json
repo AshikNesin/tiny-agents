@@ -241,6 +241,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/calls/settings"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/calls/stream"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/capabilities"
   },
   {
@@ -729,6 +737,18 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/calls/hang-up"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/calls/redial"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/calls/start"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/computer/:profile/apps"
   },
   {
@@ -1094,6 +1114,10 @@
   {
     "method": "PUT",
     "path": "/api/v1/bots/:id/yolo"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/calls/settings"
   },
   {
     "method": "PUT",

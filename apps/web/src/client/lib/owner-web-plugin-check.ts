@@ -4,6 +4,7 @@ import type { Gift, WebPlugin } from "@tiny-agents/plugin/web";
 import { containedCard, containedIcon, containedPage } from "../components/PluginBoundary";
 import {
   BotSections,
+  ChatHeaderActions,
   ComposerActions,
   ComposerControls,
   MessageActions,
@@ -11,6 +12,7 @@ import {
   Pages,
   SettingsCards,
   SettingsSections,
+  ShellBars,
   ToolCards,
 } from "./web-slots";
 
@@ -102,12 +104,14 @@ function checkedSettingsCard(plugin: string, value: unknown): Fields {
   };
 }
 
-function checkedComposerControl(plugin: string, value: unknown): Fields {
-  const { card } = fieldsOf(value, "What ComposerControls.give gets");
-  if (!isComponent<object>(card)) {
-    throw new Error("ComposerControls.give: card must be a component.");
-  }
-  return { card: containedCard(plugin, card) };
+function checkedCard(slot: string) {
+  return (plugin: string, value: unknown): Fields => {
+    const { card } = fieldsOf(value, `What ${slot}.give gets`);
+    if (!isComponent<object>(card)) {
+      throw new Error(`${slot}.give: card must be a component.`);
+    }
+    return { card: containedCard(plugin, card) };
+  };
 }
 
 function checkedToolCard(plugin: string, value: unknown): Fields {
@@ -147,11 +151,13 @@ function shared(plugin: string, given: Fields): Fields {
 const CHECKS: Readonly<Record<string, (plugin: string, value: unknown) => Fields>> = {
   [Nav.id]: checkedNav,
   [Pages.id]: checkedPage,
+  [ShellBars.id]: checkedCard("ShellBars"),
   [SettingsSections.id]: checkedSection,
   [SettingsCards.id]: checkedSettingsCard,
+  [ChatHeaderActions.id]: checkedCard("ChatHeaderActions"),
   [ToolCards.id]: checkedToolCard,
   [BotSections.id]: checkedBotSection,
-  [ComposerControls.id]: checkedComposerControl,
+  [ComposerControls.id]: checkedCard("ComposerControls"),
   [ComposerActions.id]: checkedAction("ComposerActions"),
   [MessageActions.id]: checkedAction("MessageActions"),
 };

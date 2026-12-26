@@ -25,12 +25,14 @@ import { OwnerPages } from "@/App";
 import { libraryNav, primaryNav } from "@/components/shell/nav";
 import {
   BotSections,
+  ChatHeaderActions,
   ComposerControls,
   SettingsCards,
   ComposerActions,
   MessageActions,
   Nav,
   Pages,
+  ShellBars,
   ToolCards,
 } from "@/lib/web-slots";
 import { MessageMeta } from "@/components/chat-message/message-chrome";
@@ -506,6 +508,7 @@ describe("an owner plugin's page half", () => {
     const door = await offeredToPlugins(["@tiny-agents/app"]);
     expect(Object.keys(door["@tiny-agents/app"] as object).toSorted()).toEqual([
       "BotSections",
+      "ChatHeaderActions",
       "ComposerActions",
       "ComposerControls",
       "MessageActions",
@@ -514,6 +517,7 @@ describe("an owner plugin's page half", () => {
       "Pages",
       "SettingsCards",
       "SettingsSections",
+      "ShellBars",
       "ToolCards",
       "defineWebPlugin",
     ]);
@@ -607,6 +611,20 @@ describe("a page half that gives something broken to the chat or a bot's setting
     expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
   });
 
+  it("shows a message in place of a shell bar that throws", async () => {
+    const loaded = await load([ShellBars.give({ card: Broken })]);
+    const [{ card: Bar }] = webGifts(ShellBars, loaded);
+    renderBare(<Bar />);
+    expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
+  });
+
+  it("shows a message in place of a chat header action that throws", async () => {
+    const loaded = await load([ChatHeaderActions.give({ card: Broken })]);
+    const [{ card: Action }] = webGifts(ChatHeaderActions, loaded);
+    renderBare(<Action bot={{ id: "b1", name: "Helper" } as never} guest={false} />);
+    expect(screen.getByText('The plugin "reading" stopped working')).toBeTruthy();
+  });
+
   it.each([
     ["a composer item with no run", ComposerActions.give({ label: "Add", icon: Star } as never)],
     ["a message button with no label", MessageActions.give({ icon: Star, run() {} } as never)],
@@ -614,6 +632,8 @@ describe("a page half that gives something broken to the chat or a bot's setting
     ["a tool card with no tool", ToolCards.give({ card: Broken } as never)],
     ["a settings card with no section", SettingsCards.give({ card: Broken } as never)],
     ["a composer control with no card", ComposerControls.give({} as never)],
+    ["a shell bar with no card", ShellBars.give({} as never)],
+    ["a chat header action with no card", ChatHeaderActions.give({} as never)],
   ])("leaves out a plugin that gives %s", async (_name, gift) => {
     expect(
       await load([Nav.give({ group: "library", label: "R", icon: Star, to: "/r" }), gift]),

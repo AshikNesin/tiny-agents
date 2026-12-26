@@ -112,6 +112,7 @@ export interface App {
   selfHeal?: SelfHealLoop;
   modelRuntime?: Pick<AgentRuntime, "applyModelConfig">;
   modelListeners: Set<() => void>;
+  pluginState: Map<string, unknown>;
   updatesChannel?: SupervisorChannel;
   updateStatus: UpdateStatus | null;
   updatesUnlisten: () => void;
@@ -162,6 +163,7 @@ function emptyApp(): App {
     upgradePatterns: new WeakMap(),
     sandboxKeyFiles: new Map(),
     modelListeners: new Set(),
+    pluginState: new Map(),
     updateStatus: null,
     updatesUnlisten: () => {},
     webPush: { activeDevices: 0 },
