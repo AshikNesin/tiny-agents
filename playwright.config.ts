@@ -1,13 +1,5 @@
-import { existsSync } from "node:fs";
-import { chromium, defineConfig, devices } from "@playwright/test";
-
-function chromiumPath(): string | undefined {
-  const explicit = process.env.PLAYWRIGHT_CHROMIUM_PATH;
-  if (explicit) return explicit;
-  const preinstalled = "/opt/pw-browsers/chromium";
-  if (!existsSync(chromium.executablePath()) && existsSync(preinstalled)) return preinstalled;
-  return undefined;
-}
+import { defineConfig, devices } from "@playwright/test";
+import { chromiumPath } from "./tests/e2e/helpers/chromium";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -16,6 +8,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   globalTimeout: process.env.CI ? 7 * 60_000 : 0,
+  ...(process.env.CI ? { timeout: 60_000 } : {}),
   workers: 1,
   reporter: "html",
   use: {
