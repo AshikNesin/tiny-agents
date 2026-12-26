@@ -166,9 +166,10 @@ jobs:
   # Shard i/2 of the Playwright e2e suite (tests/e2e), against its own
   # faux-model dev server on :3000 (playwright.config.ts), beside the Tests
   # shards rather than after them: a browser waits on the server, not on the
-  # CPUs. A shard takes about 3 minutes; the limit ends a hang while its log
-  # is still kept, before the runner VM's own cap kills the job and loses the
-  # log.
+  # CPUs. A shard takes about 2 minutes on a 10-CPU runner and 5 to 9 on a
+  # 2-CPU one under load, against Playwright's 10 minute globalTimeout; the
+  # step's limit sits above that so a hang ends with its log and summary
+  # kept, before the runner VM's own cap kills the job and loses the log.
   e2e:
     name: E2E (${{ matrix.part }}/2)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -197,7 +198,7 @@ jobs:
         run: echo "run=$(node scripts/test-selection.mjs e2e)" >> "$GITHUB_OUTPUT"
       - if: steps.select.outputs.run == 'true'
         run: pnpm test:e2e --shard=${{ matrix.part }}/2 --reporter=line
-        timeout-minutes: 8
+        timeout-minutes: 12
       - if: steps.select.outputs.run == 'true'
         run: node scripts/ci-budget.mjs run e2e
 
