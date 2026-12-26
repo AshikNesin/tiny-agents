@@ -51,6 +51,7 @@ import { selfHealPlugin } from "../core-plugins/self-heal/plugin";
 import { backupPlugin } from "../core-plugins/backup/plugin";
 import { observabilityPlugin } from "../core-plugins/observability/plugin";
 import { dictationPlugin } from "../core-plugins/dictation/plugin";
+import { callsPlugin } from "../core-plugins/calls/plugin";
 import { vaultPlugin } from "../core-plugins/vault/plugin";
 import { terminalPlugin } from "../core-plugins/terminal/plugin";
 import { tasksPlugin } from "../core-plugins/tasks/plugin";
@@ -128,6 +129,7 @@ function builtInPlugins(): readonly AppPlugin[] {
     backupPlugin,
     observabilityPlugin,
     dictationPlugin,
+    callsPlugin,
   ];
 }
 

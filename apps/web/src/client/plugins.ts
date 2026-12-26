@@ -10,6 +10,7 @@ import { skillsWeb } from "../core-plugins/skills/web";
 import { backupWeb } from "../core-plugins/backup/web";
 import { observabilityWeb } from "../core-plugins/observability/web";
 import { dictationWeb } from "../core-plugins/dictation/web";
+import { callsWeb } from "../core-plugins/calls/web";
 import { vaultWeb } from "../core-plugins/vault/web";
 import { terminalWeb } from "../core-plugins/terminal/web";
 import { assistantsWeb } from "../core-plugins/assistants/web";
@@ -32,6 +33,7 @@ const builtIn: readonly WebPlugin[] = checkWebPlugins([
   backupWeb,
   observabilityWeb,
   dictationWeb,
+  callsWeb,
   assistantsWeb,
   t3codeWeb,
   ownChromeWeb,

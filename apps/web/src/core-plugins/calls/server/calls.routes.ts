@@ -1,0 +1,114 @@
+import { z } from "zod";
+import { Boom } from "@groot/core/errors";
+import { requireUser } from "@groot/core/utils/controller.utils";
+import { parseJson, schemaFor } from "@tiny-agents/std";
+import { reply, routes } from "../../../server/api/routes";
+import { featureOn } from "../../../server/api/options/features";
+import { openSse } from "../../../server/api/streams/streams.sse";
+import {
+  callEndpoints as E,
+  callStreams as S,
+  type HangUpCallBody,
+  type StartCallBody,
+  type VoiceCallSettingsData,
+} from "../contract";
+import { getCallController, peekCallController } from "./calls.instance";
+import {
+  eligibleOpenAiAccounts,
+  readCallSettings,
+  saveCallSettings,
+  saveVoiceCallSettingsSchema,
+  spentTodayUsd,
+} from "./calls.settings";
+
+const startCallBodySchema = schemaFor<StartCallBody>()(
+  z.object({
+    botId: z.string().min(1),
+    offer: z.string().min(1),
+    replaceCurrent: z.boolean().optional(),
+  }),
+);
+
+const hangUpBodySchema = schemaFor<HangUpCallBody>()(
+  z.object({
+    callId: z.string().min(1).optional(),
+    reason: z.literal("owner_hangup").optional(),
+  }),
+);
+
+function requireOwner(c: Parameters<typeof requireUser>[0]): number {
+  const viewer = c.get("viewer");
+  if (viewer && viewer.kind !== "owner") {
+    throw Boom.forbidden("Only the owner can use voice calls.");
+  }
+  return requireUser(c).userId;
+}
+
+function settingsData(): VoiceCallSettingsData {
+  const controller = peekCallController();
+  return {
+    settings: readCallSettings(),
+    accounts: eligibleOpenAiAccounts(),
+    spentTodayUsd: controller ? controller.spentTodayUsd() : spentTodayUsd(),
+    activeCall: controller ? controller.activeSummary() : null,
+  };
+}
+
+const router = routes();
+
+router.on(E.settings, (c) => {
+  requireOwner(c);
+  return reply(c, settingsData());
+});
+
+router.on(E.saveSettings, "signedIn", async (c) => {
+  requireOwner(c);
+  const parsed = saveVoiceCallSettingsSchema.safeParse(await c.req.json());
+  if (!parsed.success) throw Boom.badRequest("Invalid voice call settings.");
+  saveCallSettings(parsed.data);
+  return reply(c, settingsData());
+});
+
+router.on(E.start, "signedIn", async (c) => {
+  const userId = requireOwner(c);
+  if (!featureOn("voiceCalls")) {
+    throw Boom.conflict("Turn on Voice calls in Settings → Features.", undefined, "FEATURE_OFF");
+  }
+  const parsed = startCallBodySchema.safeParse(await c.req.json());
+  if (!parsed.success) throw Boom.badRequest("Invalid call request.");
+  const result = await getCallController().startCall({
+    botId: parsed.data.botId,
+    offer: parsed.data.offer,
+    userId,
+    replaceCurrent: parsed.data.replaceCurrent,
+  });
+  return reply(c, result, 201);
+});
+
+router.on(E.hangUp, "signedIn", async (c) => {
+  requireOwner(c);
+  const raw = (await c.req.text()).trim();
+  let body: HangUpCallBody = {};
+  if (raw) {
+    try {
+      body = parseJson("Hang-up request", raw, hangUpBodySchema);
+    } catch {
+      throw Boom.badRequest("Invalid hang-up request.");
+    }
+  }
+  const controller = peekCallController();
+  const callId = controller
+    ? await controller.hangUp(body.reason ?? "owner_hangup", body.callId)
+    : null;
+  return reply(c, { ended: callId !== null, callId });
+});
+
+router.on(S.state, (c) => {
+  requireOwner(c);
+  return openSse(c, (sse) => {
+    const unsubscribe = getCallController().subscribe((event) => sse.write(event));
+    sse.onClose(unsubscribe);
+  });
+});
+
+export default router.hono;

@@ -13,6 +13,7 @@ export const PAGE_HOST: Readonly<Record<(typeof PAGE_HOST_KEYS)[number], () => P
     "@groot/shell/lib/theme": () => import("@groot/shell/lib/theme"),
     "@groot/shell/lib/utils": () => import("@groot/shell/lib/utils"),
     "@groot/shell/services/mcp": () => import("@groot/shell/services/mcp"),
+    "@groot/shell/store/auth": () => import("@groot/shell/store/auth"),
     "@groot/ui": () => import("@groot/ui"),
     "@groot/ui/alert": () => import("@groot/ui/alert"),
     "@groot/ui/badge": () => import("@groot/ui/badge"),

@@ -7,6 +7,7 @@ export const PAGE_HOST_KEYS = [
   "@groot/shell/lib/theme",
   "@groot/shell/lib/utils",
   "@groot/shell/services/mcp",
+  "@groot/shell/store/auth",
   "@groot/ui",
   "@groot/ui/alert",
   "@groot/ui/badge",
