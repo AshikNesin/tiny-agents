@@ -46,6 +46,28 @@ runs:
         # package manager, through the same slow path as actions/cache.
         package-manager-cache: false
 
+    # Minimal ephemeral VMs (e.g. ssh.gift) may lack native addon build tools
+    # needed by node-gyp (better-sqlite3) when no prebuild matches. Zero-op on
+    # runners that already have python3, make, and g++.
+    - name: Ensure native build tools
+      if: inputs.deps != 'none'
+      shell: bash
+      run: |
+        set -euo pipefail
+        missing=()
+        command -v python3 >/dev/null 2>&1 || missing+=(python3)
+        command -v make >/dev/null 2>&1 || missing+=(make)
+        command -v g++ >/dev/null 2>&1 || missing+=(g++)
+        if [ "${#missing[@]}" -eq 0 ]; then exit 0; fi
+        if command -v apt-get >/dev/null 2>&1; then
+          SUDO=""
+          if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+        else
+          echo "::warning::Missing build tools (${missing[*]}) and apt-get is unavailable."
+        fi
+
     # From the registry, every run (docs/adr/0153). The install fills the pnpm
     # store as well as node_modules, so a job that installs again offline
     # (the pruned production boot) finds every package in it.
@@ -118,10 +140,21 @@ runs:
     # shard runs those tests, so every shard installs it.
     # The runner image carries the libraries Chrome links against, so only the
     # browser build downloads.
+    # Ensure Chromium's OS shared libraries are present on minimal runners
+    # (zero-op on runners whose image already ships them).
     - name: Install Playwright Chromium
       if: inputs.browser == 'true'
       shell: bash
-      run: pnpm exec playwright install chromium
+      run: |
+        set -euo pipefail
+        if ! (ldconfig -p 2>/dev/null | grep -q 'libnss3\.so' && ldconfig -p 2>/dev/null | grep -q 'libgbm\.so\.1'); then
+          if command -v apt-get >/dev/null 2>&1; then
+            SUDO=""
+            if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
+            $SUDO env DEBIAN_FRONTEND=noninteractive "$(command -v pnpm)" exec playwright install-deps chromium
+          fi
+        fi
+        pnpm exec playwright install chromium
 
     # A missed CI tools cache means a download: the setup budget
     # (scripts/ci-budget.mjs) uses its cold allowance only then.

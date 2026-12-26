@@ -78,7 +78,8 @@ jobs:
   build:
     name: Build
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: tiny-ci
+    runs-on: tiny-ci-fast
+    timeout-minutes: 10
     steps:
       - run: echo "CI_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -133,7 +134,8 @@ jobs:
   tests:
     name: Tests (${{ matrix.part }}/2)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: tiny-ci
+    runs-on: tiny-ci-fast
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -174,7 +176,8 @@ jobs:
   e2e:
     name: E2E (${{ matrix.part }}/2)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: tiny-ci
+    runs-on: tiny-ci-fast
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -199,7 +202,7 @@ jobs:
         run: echo "run=$(node scripts/test-selection.mjs e2e)" >> "$GITHUB_OUTPUT"
       - if: steps.select.outputs.run == 'true'
         run: pnpm test:e2e --shard=${{ matrix.part }}/2 --reporter=line
-        timeout-minutes: 12
+        timeout-minutes: 9
       - if: steps.select.outputs.run == 'true'
         run: node scripts/ci-budget.mjs run e2e
 
