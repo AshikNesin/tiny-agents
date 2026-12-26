@@ -1,5 +1,17 @@
 # tiny-agents
 
+## 1.22.0
+
+### Minor Changes
+
+- [#1035](https://github.com/AshikNesin/tiny-agents/pull/1035) [`85c5a7c`](https://github.com/AshikNesin/tiny-agents/commit/85c5a7c3652e260f8e4cf440191ca9f5178dabb4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add Deepgram's Voice Agent API as a second voice call provider behind a provider picker in Settings → Features. Call audio for it runs through a ticketed WebSocket relay in the `calls` plugin (`/api/v1/calls/ws`), so the Deepgram key stays in the vault; the GPT-Live path is unchanged.
+
+### Patch Changes
+
+- [#1037](https://github.com/AshikNesin/tiny-agents/pull/1037) [`7c8a8a6`](https://github.com/AshikNesin/tiny-agents/commit/7c8a8a673f44252a7ee099a0d553870347f5ebc3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Deepgram voice calls: standing by closes the provider line (free) and wakes it from the browser on sustained speech; the line is held open while the bot works or waits on the owner, so it no longer reconnects on every pause.
+
+- [#1038](https://github.com/AshikNesin/tiny-agents/pull/1038) [`a6d597f`](https://github.com/AshikNesin/tiny-agents/commit/a6d597ff28f8942f8a90285c4e100a0a26badeaf) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Surface voice-line error details to self-heal reports, so a rejected call command's cause and provider code are kept with the warning.
+
 ## 1.21.0
 
 ### Minor Changes
