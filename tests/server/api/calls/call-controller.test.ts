@@ -103,6 +103,7 @@ const controllers: CallController[] = [];
 const directories: string[] = [];
 let ownerId = 1;
 let guestId = 2;
+let openAiProviderId = "";
 
 function seedOwnerAndAccount(): string {
   const existing = db.select().from(users).all();
@@ -234,7 +235,7 @@ async function setupEnv(
 
 beforeEach(() => {
   setFeature("voiceCalls", true);
-  seedOwnerAndAccount();
+  openAiProviderId = seedOwnerAndAccount();
 });
 
 afterEach(async () => {
@@ -628,7 +629,7 @@ describe("CallController", () => {
       timings: { idleMs: 10_000, pageGoneMs: 10_000, dailyWarningLeadMs: 30, usageCheckMs: 30 },
     });
     saveCallSettings({
-      providerId: db.select().from(providers).get()!.id,
+      providerId: openAiProviderId,
       voice: "marin",
       speechEagerness: "medium",
       dailyLimitUsd: 0.5,
