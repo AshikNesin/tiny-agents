@@ -59,6 +59,15 @@ servers, run routines on a schedule, and hand coding work to T3 Code.
 - [Vault](docs/features/vault.md): logins, cards, one-time codes and API keys
 - [Quick start guide](docs/quick-start.md) and [setup guide](docs/setup-guide.md)
 
+## Screenshots
+
+| Screenshot                                                           | What it shows                                      |
+| -------------------------------------------------------------------- | -------------------------------------------------- |
+| ![Browser: a bot's Chrome, live](docs/screenshots/browser.png)       | Browser: watch a bot's Chrome live, or take over.  |
+| ![Computer: a bot's desktop, live](docs/screenshots/computer.png)    | Computer: a full desktop the bots share with you.  |
+| ![Terminal: shells on the sandbox VM](docs/screenshots/terminal.png) | Terminal: shells on the sandbox that keep running. |
+| ![Routines run a bot on a schedule](docs/screenshots/routines.png)   | Routines: run a bot on a schedule.                 |
+
 ## Android app
 
 The Android app lets you chat with your bots and approve their requests from
