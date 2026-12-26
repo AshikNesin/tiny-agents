@@ -1,6 +1,8 @@
 export interface WorkflowStep {
   name?: string;
   if?: string;
+  uses?: string;
+  with?: Record<string, string>;
   run?: string;
 }
 
