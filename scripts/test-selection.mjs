@@ -32,11 +32,36 @@ const REPO_TYPECHECK_INPUTS = [
   /^packages\/ui\/src\/breadcrumb\.tsx$/,
 ];
 
-const SUITES = { tests: RUN_EVERYTHING, "repo-typecheck": REPO_TYPECHECK_INPUTS };
+const E2E_UNREACHED =
+  /^(?:docs\/|\.changeset\/|\.groot\/|mobile\/|site\/|store-assets\/|tests\/(?!e2e\/)|(?:[^/]+\/)*[^/]*\.md$)/;
+
+const SUITES = {
+  tests: RUN_EVERYTHING,
+  "repo-typecheck": REPO_TYPECHECK_INPUTS,
+  e2e: E2E_UNREACHED,
+};
 
 export function selection({ event, mergeBase, changedFiles, suite = "tests" }) {
   if (event !== "pull_request") {
-    return { args: [], reason: `Full run: a ${event} event runs every test.` };
+    return { run: true, args: [], reason: `Full run: a ${event} event runs every test.` };
+  }
+  if (suite === "e2e") {
+    const reached =
+      changedFiles.length === 0
+        ? "git could not list the changed files"
+        : changedFiles.find((file) => !E2E_UNREACHED.test(file));
+    if (reached) {
+      return {
+        run: true,
+        args: [],
+        reason: `Full run: ${reached} changed, so the e2e suite may see it.`,
+      };
+    }
+    return {
+      run: false,
+      args: [],
+      reason: `Skipped: none of the ${changedFiles.length} changed file(s) is under apps, packages, scripts or tests/e2e, the only trees the e2e suite loads.`,
+    };
   }
   const trigger = changedFiles.find((file) => SUITES[suite].some((pattern) => pattern.test(file)));
   if (trigger) {
@@ -65,11 +90,11 @@ function main() {
     mergeBase = git("merge-base", `origin/${process.env.GITHUB_BASE_REF}`, "HEAD");
     changedFiles = git("diff", "--name-only", mergeBase, "HEAD").split("\n").filter(Boolean);
   }
-  const { args, reason } = selection({ event, mergeBase, changedFiles, suite });
+  const { args, run, reason } = selection({ event, mergeBase, changedFiles, suite });
   console.error(reason);
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${reason}\n`);
-  console.log(args.join(" "));
+  console.log(suite === "e2e" ? String(run) : args.join(" "));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main();

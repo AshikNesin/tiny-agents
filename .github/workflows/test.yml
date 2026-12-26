@@ -190,9 +190,16 @@ jobs:
           github-token: ${{ github.token }}
       - run: node scripts/ci-budget.mjs setup
 
-      - run: pnpm test:e2e --shard=${{ matrix.part }}/2 --reporter=line
+      # A pull request that changes nothing the suite loads skips it
+      # (scripts/test-selection.mjs); every other event, and a diff git cannot
+      # list, runs it.
+      - id: select
+        run: echo "run=$(node scripts/test-selection.mjs e2e)" >> "$GITHUB_OUTPUT"
+      - if: steps.select.outputs.run == 'true'
+        run: pnpm test:e2e --shard=${{ matrix.part }}/2 --reporter=line
         timeout-minutes: 8
-      - run: node scripts/ci-budget.mjs run e2e
+      - if: steps.select.outputs.run == 'true'
+        run: node scripts/ci-budget.mjs run e2e
 
   # The Android app. It decides for itself whether the change touches it.
   mobile:
