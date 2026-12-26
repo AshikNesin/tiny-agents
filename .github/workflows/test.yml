@@ -34,7 +34,8 @@ jobs:
   static:
     name: Static
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: tiny-ci
+    runs-on: tiny-ci-fast
+    timeout-minutes: 10
     steps:
       - run: echo "CI_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       # Full history without file contents: the gates diff against
@@ -214,7 +215,7 @@ jobs:
     name: All checks
     if: always()
     needs: [static, build, tests, e2e, mobile]
-    runs-on: tiny-ci
+    runs-on: tiny-ci-fast
     timeout-minutes: 5
     steps:
       - env:

@@ -14,7 +14,7 @@ permissions:
 jobs:
   changes:
     name: Changed paths
-    runs-on: tiny-ci
+    runs-on: tiny-ci-fast
     timeout-minutes: 5
     outputs:
       mobile: ${{ steps.diff.outputs.mobile }}
@@ -41,7 +41,7 @@ jobs:
     name: Repo checks
     needs: changes
     if: needs.changes.outputs.mobile != 'false'
-    runs-on: tiny-ci
+    runs-on: tiny-ci-fast
     timeout-minutes: 10
     defaults:
       run:
