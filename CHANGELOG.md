@@ -1,5 +1,52 @@
 # tiny-agents
 
+## 1.20.0
+
+### Minor Changes
+
+- [#1015](https://github.com/AshikNesin/tiny-agents/pull/1015) [`3952edf`](https://github.com/AshikNesin/tiny-agents/commit/3952edfbd213214fd85bc57e3f5120ab5ad9efc2) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Home is now a decision inbox. The first tab, Needs you, lists only what waits on you: what a bot is blocked on, results to read, suggestions and your own to-dos. Running and waiting work moved to a new In progress tab. Every row is one line that says who it is from, what it is and what it wants. Groups fold to one line, Ready for review has Mark all done and Suggested has Dismiss all. Enter does the highlighted row's next step (open, start or mark done), `o` always opens it, and `h` snoozes it until later; a snoozed item waits under In progress and comes back on its own. Snoozes are kept in this browser only.
+
+- [#987](https://github.com/AshikNesin/tiny-agents/pull/987) [`f8c96d2`](https://github.com/AshikNesin/tiny-agents/commit/f8c96d253b41b17ea0dc01312f61bccd7932771e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Routines, tasks, T3 Code and self-heal define their own notifications and give them to the core through one slot (ADR 0142). The Assistants, T3 Code and My Chrome settings cards are slot gifts too, so they sit above their sections' own rows. The `vault` tool is removed: its fill, request and capture actions never had anything behind them, and `vault_list`, `browser_fill_secret`, `computer_fill_secret`, `request_credentials` and `browser_save_secret` do each job. The hand-over box on Tasks uses the composer's suggestion menu. An owner plugin that imports `~/server/api/notifications/notifications.events` or `notifications.wiring` for a plugin's event must import that plugin's own notifications file.
+
+- [#1012](https://github.com/AshikNesin/tiny-agents/pull/1012) [`2265ebe`](https://github.com/AshikNesin/tiny-agents/commit/2265ebed584c971239ba3a6e078c90694b1a4e65) Thanks [@AshikNesin](https://github.com/AshikNesin)! - With no model provider set, the app finds a tiny-ai-gateway on your tailnet that needs no key and connects it, with every model it lists. When you already have a provider, or the gateway asks for a key, Settings → Models offers it with one Connect button.
+
+- [#991](https://github.com/AshikNesin/tiny-agents/pull/991) [`f56d55a`](https://github.com/AshikNesin/tiny-agents/commit/f56d55a230d9b4ffe0107b03a4913b8a8aed7f79) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A bot's autonomy dial now applies in its own chat, not only in its tasks. At **Do the safe part** the bot writes files, drafts and memory without an approval card; at **Do it, tell me** it also sends, posts and runs commands without one. Deleting, new credentials and vault use still ask, and so does anything a guest, another bot or a scheduled run started. Before, every such call in the chat went to auto-review and then to a card.
+
+- [#984](https://github.com/AshikNesin/tiny-agents/pull/984) [`514888d`](https://github.com/AshikNesin/tiny-agents/commit/514888d0462be4d3d2f10d813f7ee8554ded5df6) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A change to a plugin can be undone. The app keeps the last versions of each plugin that ran; "Undo last change" on the plugin's row, in Settings or in the chat, goes back one and runs it at once. Bots get an `undo_plugin` tool (ADR 0141).
+
+### Patch Changes
+
+- [#1002](https://github.com/AshikNesin/tiny-agents/pull/1002) [`6ea5dee`](https://github.com/AshikNesin/tiny-agents/commit/6ea5dee567cf7893ca24c97c753744f82d4ab451) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A schema that reads stored or received data must now equal the type it is for, or the code does not compile: `schemaFor<T>()` in `@tiny-agents/std` replaces the `z.ZodType<T>` annotation. This found one dropped field: the record of a planned vault use now keeps whether the request only reads. `parseJson`, `parseEach` and the other readers take the schema's type instead of the value's, so an owner plugin that calls `parseJson<Foo>(...)` drops the type argument.
+
+- [#1005](https://github.com/AshikNesin/tiny-agents/pull/1005) [`1a04534`](https://github.com/AshikNesin/tiny-agents/commit/1a0453432eb3919d7e1f1f580121129d2fe36a39) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A task the owner has just started stays started when its schedule goes wrong again at the same moment. Before, it could jump back to "to do". Every status in the app now changes in one step that first checks the current one, so a late result cannot undo a stop.
+
+- [#1008](https://github.com/AshikNesin/tiny-agents/pull/1008) [`d5a192d`](https://github.com/AshikNesin/tiny-agents/commit/d5a192da49ef6060af54cffc1d6f4f823bd0b95d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A bot's click on a link that should open a new tab now waits two seconds for the tab, not five, when no tab ever comes.
+
+- [#987](https://github.com/AshikNesin/tiny-agents/pull/987) [`f8c96d2`](https://github.com/AshikNesin/tiny-agents/commit/f8c96d253b41b17ea0dc01312f61bccd7932771e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Text from an MCP server or a sandbox command can no longer close the fence that marks it as untrusted: every tool now wraps such text through one `fence` in `packages/agent/src/tool-text.ts`. A finished tool call redraws when a plugin that gives it a card arrives, through the new `useSlot` hook. The stream transport moved from `api/bots` to `api/streams`, so an owner plugin that imports `~/server/api/bots/bots.sse` must import `~/server/api/streams/streams.sse` instead; `~/client/components/ResizablePane` and `~/client/lib/xterm` left the plugin door for the artifacts and terminal plugins' own folders.
+
+- [#1010](https://github.com/AshikNesin/tiny-agents/pull/1010) [`9b7b7ae`](https://github.com/AshikNesin/tiny-agents/commit/9b7b7ae3e917885c49f91704134d5b5f5b77da70) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Settings, Storage, Jobs and app-connect pages now say what failed and offer a
+  Retry button when the server cannot answer. Before, some of them loaded forever
+  or looked empty.
+
+- [#986](https://github.com/AshikNesin/tiny-agents/pull/986) [`e88a73f`](https://github.com/AshikNesin/tiny-agents/commit/e88a73fbec27ce6a5f65227bcaf8c7f6539a3fa4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A bot's click on a link that opens a new tab now waits for that tab, and a tab that opens late at a private address is closed. Before, a tab that took longer than half a second to appear was not checked. The browser guard also stops waiting on a tab as soon as it closes, and the T3 Code client no longer builds its fetch while the app is still loading.
+
+- [#993](https://github.com/AshikNesin/tiny-agents/pull/993) [`175b358`](https://github.com/AshikNesin/tiny-agents/commit/175b358f7d161b7c1c25a86c8a71ecb95cce3a88) Thanks [@AshikNesin](https://github.com/AshikNesin)! - When a bot in your own Chrome clicks a link to a site you blocked, the click now ends as soon as the extension has closed the new tab. Before, the bot waited five seconds for a tab that was already gone. Reload the extension to get this.
+
+- [#988](https://github.com/AshikNesin/tiny-agents/pull/988) [`d8efcd1`](https://github.com/AshikNesin/tiny-agents/commit/d8efcd1852b3ff6f8745ed2fb04d2aa55db7715a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Tidying with nothing new on screen. A plugin now keeps the code only it uses
+  in its own folder (ADR 0143), and the browser and computer session files sit
+  with the live-view routes. If you wrote your own plugin and it imports
+  `~/shared/task-protocol`, `~/shared/task-report`, `~/shared/brief`,
+  `~/shared/handoff-link`, `~/shared/routines-schedule`,
+  `~/shared/machines/routine` or a `~/server/api/bots/browser…` or
+  `computer.sessions` path, it must import the new path or it will not load.
+
+- [#989](https://github.com/AshikNesin/tiny-agents/pull/989) [`b231350`](https://github.com/AshikNesin/tiny-agents/commit/b23135091d079acf7eae69562bbb1593d914e31e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Tidying with nothing new on screen. One module now writes and reads the
+  envelope around a bot-to-bot message (`peer-envelope.ts`), so a change to its
+  wording cannot leave the reader behind. If you wrote your own plugin and it
+  imports `asksOwner` from the T3 Code contract or `RoutineTrigger` from the
+  routines contract, import them from `~/shared/machines/handoff` and
+  `~/shared/machines/routine-run` instead.
+
 ## 1.19.0
 
 ### Minor Changes

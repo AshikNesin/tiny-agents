@@ -1,5 +1,11 @@
 # @tiny-agents/chrome-extension
 
+## 0.2.1
+
+### Patch Changes
+
+- [#993](https://github.com/AshikNesin/tiny-agents/pull/993) [`175b358`](https://github.com/AshikNesin/tiny-agents/commit/175b358f7d161b7c1c25a86c8a71ecb95cce3a88) Thanks [@AshikNesin](https://github.com/AshikNesin)! - When a bot in your own Chrome clicks a link to a site you blocked, the click now ends as soon as the extension has closed the new tab. Before, the bot waited five seconds for a tab that was already gone. Reload the extension to get this.
+
 ## 0.2.0
 
 ### Minor Changes

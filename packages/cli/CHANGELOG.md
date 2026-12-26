@@ -1,5 +1,12 @@
 # @tiny-agents/cli
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [[`6ea5dee`](https://github.com/AshikNesin/tiny-agents/commit/6ea5dee567cf7893ca24c97c753744f82d4ab451)]:
+  - @tiny-agents/std@0.1.1
+
 ## 0.2.0
 
 ### Minor Changes

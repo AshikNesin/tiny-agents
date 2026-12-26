@@ -1,5 +1,40 @@
 # @tiny-agents/agent
 
+## 1.8.0
+
+### Minor Changes
+
+- [#987](https://github.com/AshikNesin/tiny-agents/pull/987) [`f8c96d2`](https://github.com/AshikNesin/tiny-agents/commit/f8c96d253b41b17ea0dc01312f61bccd7932771e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Routines, tasks, T3 Code and self-heal define their own notifications and give them to the core through one slot (ADR 0142). The Assistants, T3 Code and My Chrome settings cards are slot gifts too, so they sit above their sections' own rows. The `vault` tool is removed: its fill, request and capture actions never had anything behind them, and `vault_list`, `browser_fill_secret`, `computer_fill_secret`, `request_credentials` and `browser_save_secret` do each job. The hand-over box on Tasks uses the composer's suggestion menu. An owner plugin that imports `~/server/api/notifications/notifications.events` or `notifications.wiring` for a plugin's event must import that plugin's own notifications file.
+
+- [#991](https://github.com/AshikNesin/tiny-agents/pull/991) [`f56d55a`](https://github.com/AshikNesin/tiny-agents/commit/f56d55a230d9b4ffe0107b03a4913b8a8aed7f79) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A bot's autonomy dial now applies in its own chat, not only in its tasks. At **Do the safe part** the bot writes files, drafts and memory without an approval card; at **Do it, tell me** it also sends, posts and runs commands without one. Deleting, new credentials and vault use still ask, and so does anything a guest, another bot or a scheduled run started. Before, every such call in the chat went to auto-review and then to a card.
+
+- [#984](https://github.com/AshikNesin/tiny-agents/pull/984) [`514888d`](https://github.com/AshikNesin/tiny-agents/commit/514888d0462be4d3d2f10d813f7ee8554ded5df6) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A change to a plugin can be undone. The app keeps the last versions of each plugin that ran; "Undo last change" on the plugin's row, in Settings or in the chat, goes back one and runs it at once. Bots get an `undo_plugin` tool (ADR 0141).
+
+### Patch Changes
+
+- [#1002](https://github.com/AshikNesin/tiny-agents/pull/1002) [`6ea5dee`](https://github.com/AshikNesin/tiny-agents/commit/6ea5dee567cf7893ca24c97c753744f82d4ab451) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A schema that reads stored or received data must now equal the type it is for, or the code does not compile: `schemaFor<T>()` in `@tiny-agents/std` replaces the `z.ZodType<T>` annotation. This found one dropped field: the record of a planned vault use now keeps whether the request only reads. `parseJson`, `parseEach` and the other readers take the schema's type instead of the value's, so an owner plugin that calls `parseJson<Foo>(...)` drops the type argument.
+
+- [#987](https://github.com/AshikNesin/tiny-agents/pull/987) [`f8c96d2`](https://github.com/AshikNesin/tiny-agents/commit/f8c96d253b41b17ea0dc01312f61bccd7932771e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Text from an MCP server or a sandbox command can no longer close the fence that marks it as untrusted: every tool now wraps such text through one `fence` in `packages/agent/src/tool-text.ts`. A finished tool call redraws when a plugin that gives it a card arrives, through the new `useSlot` hook. The stream transport moved from `api/bots` to `api/streams`, so an owner plugin that imports `~/server/api/bots/bots.sse` must import `~/server/api/streams/streams.sse` instead; `~/client/components/ResizablePane` and `~/client/lib/xterm` left the plugin door for the artifacts and terminal plugins' own folders.
+
+- [#988](https://github.com/AshikNesin/tiny-agents/pull/988) [`d8efcd1`](https://github.com/AshikNesin/tiny-agents/commit/d8efcd1852b3ff6f8745ed2fb04d2aa55db7715a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Tidying with nothing new on screen. A plugin now keeps the code only it uses
+  in its own folder (ADR 0143), and the browser and computer session files sit
+  with the live-view routes. If you wrote your own plugin and it imports
+  `~/shared/task-protocol`, `~/shared/task-report`, `~/shared/brief`,
+  `~/shared/handoff-link`, `~/shared/routines-schedule`,
+  `~/shared/machines/routine` or a `~/server/api/bots/browser…` or
+  `computer.sessions` path, it must import the new path or it will not load.
+
+- [#989](https://github.com/AshikNesin/tiny-agents/pull/989) [`b231350`](https://github.com/AshikNesin/tiny-agents/commit/b23135091d079acf7eae69562bbb1593d914e31e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Tidying with nothing new on screen. One module now writes and reads the
+  envelope around a bot-to-bot message (`peer-envelope.ts`), so a change to its
+  wording cannot leave the reader behind. If you wrote your own plugin and it
+  imports `asksOwner` from the T3 Code contract or `RoutineTrigger` from the
+  routines contract, import them from `~/shared/machines/handoff` and
+  `~/shared/machines/routine-run` instead.
+- Updated dependencies [[`6ea5dee`](https://github.com/AshikNesin/tiny-agents/commit/6ea5dee567cf7893ca24c97c753744f82d4ab451), [`2265ebe`](https://github.com/AshikNesin/tiny-agents/commit/2265ebed584c971239ba3a6e078c90694b1a4e65), [`b231350`](https://github.com/AshikNesin/tiny-agents/commit/b23135091d079acf7eae69562bbb1593d914e31e)]:
+  - @tiny-agents/std@0.1.1
+  - @groot/ai@1.3.0
+  - @tiny-agents/sandbox@0.6.1
+
 ## 1.7.0
 
 ### Minor Changes
