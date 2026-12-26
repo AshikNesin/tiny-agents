@@ -29,6 +29,7 @@ import {
   queuedOf,
   resetsTranscriptState,
   userMessagesOf,
+  withoutOrphanCompaction,
 } from "../transcript";
 import type {
   ChatEvent,
@@ -193,9 +194,13 @@ export class PiEngine {
           tools: first?.tools ?? [],
           nestedTools: first?.nestedTools ?? [],
         },
-        history,
+        history?.entries,
+        history?.truncated ?? false,
       ),
-      options,
+      {
+        ...options,
+        ...(history?.truncated ? { dropOrphanCompaction: true } : {}),
+      },
     );
     const initial = projection.state;
     let stopped = false;
@@ -245,7 +250,7 @@ export class PiEngine {
     liveEntries: readonly EntryRecord[],
     window: number,
     hasLive: boolean,
-  ): Promise<EntryRecord[]> {
+  ): Promise<{ entries: EntryRecord[]; truncated: boolean }> {
     const PAGE = 200;
     const history: EntryRecord[] = [];
     let cursor: Cursor | undefined;
@@ -257,27 +262,22 @@ export class PiEngine {
       const merged = new Map<number, EntryRecord>();
       for (const entry of history) merged.set(Number(entry.id), entry);
       for (const entry of liveEntries) merged.set(Number(entry.id), entry);
-      const entries = [...merged.values()]
-        .filter(
-          (entry) =>
-            entry.kind !== "pi.compaction" ||
-            entry.head === undefined ||
-            complete ||
-            merged.has(Number(entry.head)),
-        )
-        .sort((left, right) => Number(left.id) - Number(right.id));
+      const allEntries = [...merged.values()].sort(
+        (left, right) => Number(left.id) - Number(right.id),
+      );
+      const entries = complete ? allEntries : withoutOrphanCompaction(allEntries);
       const messages = deriveChat({
         entries,
         busy: false,
         unanswered: new Map(),
       });
-      if (complete) return entries;
+      if (complete) return { entries, truncated: false };
       const boundary = entries.findIndex(resetsTranscriptState);
       if (boundary < 0) continue;
       const boundaryId = entries[boundary]!.id;
       const at = messages.findIndex((message) => message.id === `e${boundaryId}`);
       const after = at < 0 ? 0 : messages.length - at + (hasLive ? 1 : 0);
-      if (after > window) return entries;
+      if (after > window) return { entries, truncated: true };
     }
   }
 
@@ -293,12 +293,15 @@ export class PiEngine {
       nestedTools?: ProjectionSnapshot["nestedTools"];
     },
     history?: readonly EntryRecord[],
+    dropOrphanCompaction = false,
   ): Promise<ProjectionSnapshot> {
     const entries = new Map<number, EntryRecord>();
     for (const entry of history ?? (await loadHistory(conversation))) {
       entries.set(Number(entry.id), entry);
     }
     for (const entry of live.entries) entries.set(Number(entry.id), entry);
+    const merged = [...entries.values()];
+    const kept = dropOrphanCompaction ? withoutOrphanCompaction(merged) : merged;
     const inspection = await this.#harness.inspect(ctx);
     const records = inspection.submissions.filter(
       (record) => Number(record.conversationId) === ref,
@@ -306,7 +309,7 @@ export class PiEngine {
     const inbox = await this.#harness.snapshot(InboxDoc, ref as ConversationId, ctx);
     const items = inbox?.items ?? [];
     return {
-      entries: [...entries.values()],
+      entries: kept,
       live: live.generation?.message,
       busy: live.busy ?? live.run !== undefined,
       tools: live.tools,

@@ -135,6 +135,24 @@ describe("ChatProjection", () => {
     ]);
   });
 
+  it("drops observed compaction markers whose head is outside a windowed history", () => {
+    const projection = new ChatProjection(
+      { entries: [user(1, "kept"), assistant(2, "answer")], busy: false, tools: [] },
+      { window: 10, dropOrphanCompaction: true },
+    );
+    projection.observe([{ id: 3, kind: "pi.compaction", head: 99 } as never], live({}));
+    projection.flush();
+    expect(projection.state.messages.map((m) => m.id)).toEqual(["e1", "e2"]);
+
+    projection.observe([{ id: 4, kind: "pi.compaction", head: 1 } as never], live({}));
+    projection.flush();
+    expect(projection.state.messages.map((m) => [m.id, m.role])).toEqual([
+      ["e4", "marker"],
+      ["e1", "user"],
+      ["e2", "assistant"],
+    ]);
+  });
+
   it("a tool round: start, details, end", () => {
     const call = {
       role: "assistant",

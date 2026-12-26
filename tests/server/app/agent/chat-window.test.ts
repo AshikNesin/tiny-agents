@@ -24,7 +24,11 @@ function userEntry(id: number, text: string, peer?: { kind: string; name: string
   };
 }
 
-function assistantEntry(id: number, text: string): EntryDraft {
+function assistantEntry(
+  id: number,
+  text: string,
+  stopReason: "stop" | "error" | "aborted" = "stop",
+): EntryDraft {
   const at = id * 1_000;
   return {
     kind: "pi.assistant",
@@ -43,7 +47,7 @@ function assistantEntry(id: number, text: string): EntryDraft {
           totalTokens: 0,
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
-        stopReason: "stop",
+        stopReason,
         timestamp: at,
       },
     ],
@@ -93,7 +97,12 @@ function toolResultEntry(id: number, callId: string, text: string): EntryDraft {
   };
 }
 
-async function seedHistory(storePath: string, entries: readonly EntryDraft[]): Promise<number> {
+interface SeededEntry {
+  entry: EntryDraft;
+  headIndex?: number;
+}
+
+async function seedHistory(storePath: string, entries: readonly SeededEntry[]): Promise<number> {
   const storage = await openNodeSqliteStorage(storePath);
   const harness = await Harness.open(
     storage,
@@ -105,10 +114,18 @@ async function seedHistory(storePath: string, entries: readonly EntryDraft[]): P
       { ownership: { kind: "ownerless" }, agent: {} as never },
       ctx,
     );
+    const actualIds: number[] = [];
     for (let i = 0; i < entries.length; i += 200) {
       const chunk = entries.slice(i, i + 200);
       await harness.commit(async (tx) => {
-        for (const entry of chunk) await tx.appendEntry(conversation.id, entry);
+        for (const item of chunk) {
+          const draft =
+            item.headIndex === undefined
+              ? item.entry
+              : { ...item.entry, head: actualIds[item.headIndex] as never };
+          const created = await tx.appendEntry(conversation.id, draft);
+          actualIds.push(Number(created.id));
+        }
       }, ctx);
     }
     return Number(conversation.id);
@@ -117,12 +134,14 @@ async function seedHistory(storePath: string, entries: readonly EntryDraft[]): P
   }
 }
 
-function history(): EntryDraft[] {
-  const entries: EntryDraft[] = [];
+function history(): SeededEntry[] {
+  const entries: SeededEntry[] = [];
   let id = 1;
-  const add = (draft: EntryDraft): number => {
-    entries.push(draft);
-    return id++;
+  const add = (entry: EntryDraft, headIndex?: number): number => {
+    const index = entries.length;
+    entries.push(headIndex === undefined ? { entry } : { entry, headIndex });
+    id += 1;
+    return index;
   };
   add(userEntry(id, "opening question"));
   add(assistantEntry(id, "opening answer"));
@@ -132,26 +151,29 @@ function history(): EntryDraft[] {
   }
   const oldHead = add(userEntry(id, "compacted question"));
   add(assistantEntry(id, "compacted answer"));
-  add({ kind: "pi.compaction", head: oldHead as never });
+  add({ kind: "pi.compaction" }, oldHead);
   for (let turn = 0; turn < 70; turn++) {
     add(userEntry(id, `reply from another bot ${turn}`, { kind: "reply", name: "Helper" }));
     add(assistantEntry(id, `quiet answer ${turn}`));
   }
-  add({ kind: "pi.compaction", head: oldHead as never });
+  add({ kind: "pi.compaction" }, oldHead);
   const recentHead = add(userEntry(id, "retained question"));
   add(assistantEntry(id, "retained answer"));
-  add({ kind: "pi.compaction", head: recentHead as never });
+  add({ kind: "pi.compaction" }, recentHead);
   add(userEntry(id, "tool question"));
   const callId = "call-window";
   add(toolCallEntry(id, callId));
   add(toolResultEntry(id, callId, "tool output"));
   add(assistantEntry(id, "final tool answer"));
   add({ kind: "pi.reset", head: "self", data: { at: 1_700_000_000_000 } });
-  for (let turn = 0; turn < 20; turn++) {
-    add(userEntry(id, `fresh turn ${turn}`));
+  let freshHead = 0;
+  for (let turn = 0; turn < 80; turn++) {
+    const user = add(userEntry(id, `fresh turn ${turn}`));
+    if (turn === 40) freshHead = user;
     add(assistantEntry(id, `fresh answer ${turn}`));
   }
-  add({ kind: "pi.compaction", head: 1 as never });
+  add({ kind: "pi.compaction" }, freshHead);
+  add({ kind: "pi.compaction" }, 0);
   return entries;
 }
 
@@ -205,5 +227,29 @@ describe("chat window reads", () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  it("keeps an immediate assistant reply answered even when a reason was recorded", () => {
+    const entries = [
+      {
+        ...userEntry(1, "question"),
+        id: 1 as never,
+        conversationId: 1 as ConversationId,
+      },
+      {
+        ...assistantEntry(2, "failure", "error"),
+        id: 2 as never,
+        conversationId: 1 as ConversationId,
+      },
+    ] as EntryRecord[];
+    const messages = deriveChat({
+      entries,
+      busy: false,
+      unanswered: new Map([[1, "model_error"]]),
+    });
+    expect(messages.map((message) => [message.id, message.role, message.status])).toEqual([
+      ["e1", "user", "done"],
+      ["e2", "assistant", "error"],
+    ]);
   });
 });

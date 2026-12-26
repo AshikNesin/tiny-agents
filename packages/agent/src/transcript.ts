@@ -164,6 +164,14 @@ export function resetsTranscriptState(entry: EntryRecord): boolean {
   return !isQuietPeer(peerOf(entry));
 }
 
+export function withoutOrphanCompaction(entries: readonly EntryRecord[]): EntryRecord[] {
+  const ids = new Set(entries.map((entry) => Number(entry.id)));
+  return entries.filter(
+    (entry) =>
+      entry.kind !== "pi.compaction" || entry.head === undefined || ids.has(Number(entry.head)),
+  );
+}
+
 function requestIdOf(entry: EntryRecord): string | undefined {
   if (entry.kind !== CHAT_USER_ENTRY) return undefined;
   const requestId = record(entry.data)?.requestId;
@@ -474,20 +482,30 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
   }
 
   let replyAfter = false;
+  let nextNonMarker: "assistant" | "user" | undefined;
   let resetAfter = false;
   for (let i = out.length - 1; i >= 0; i--) {
     const message = out[i]!;
-    if (message.role === "marker" && message.marker === "reset") {
-      replyAfter = false;
-      resetAfter = true;
+    if (message.role === "marker") {
+      if (message.marker === "reset") {
+        replyAfter = false;
+        nextNonMarker = undefined;
+        resetAfter = true;
+      }
       continue;
     }
     if (message.role === "assistant") {
-      if (!message.posted) replyAfter = true;
+      if (!message.posted) {
+        replyAfter = true;
+        nextNonMarker = "assistant";
+      }
       continue;
     }
     if (message.role !== "user") continue;
     const reasonCode = raw.unanswered.get(Number(message.id.slice(1)));
+    const answeredImmediately = nextNonMarker === "assistant";
+    nextNonMarker = "user";
+    if (answeredImmediately) continue;
     if (!reasonCode && replyAfter) continue;
     if (!replyAfter && !resetAfter && (raw.busy || raw.live)) continue;
     out[i] = {
