@@ -49,6 +49,8 @@ import {
   type HistoryEntry,
 } from "../../lib/scroll-memory";
 import { SCHEDULED_PATH } from "../../../shared/app-links";
+import { useSlot } from "../../lib/use-owner-web-plugins";
+import { ShellBars } from "../../lib/web-slots";
 
 function useHistoryEntry(): HistoryEntry {
   const { key } = useLocation();
@@ -290,6 +292,7 @@ function Shell() {
     pathname.startsWith("/chats/");
   const inSettings = isSettingsPath(pathname);
   const collapsed = useUiStore((s) => s.collapsed);
+  const shellBars = useSlot(ShellBars);
 
   return (
     <ShellProvider config={shellConfig}>
@@ -308,15 +311,17 @@ function Shell() {
           ref={scroller}
           className="bg-background md:border-border h-full min-w-0 flex-1 overflow-y-auto md:rounded-xl md:border"
         >
-          <div className={cn("text-foreground min-h-full", fullHeight && "h-full")}>
+          <div className={cn("text-foreground flex min-h-full flex-col", fullHeight && "h-full")}>
             <CommandPalette groups={commandGroups} bots={bots} restricted={restricted} />
+            {shellBars.map(({ card: Bar }, index) => (
+              <Suspense key={index} fallback={null}>
+                <Bar />
+              </Suspense>
+            ))}
             <main
               id="main"
               tabIndex={-1}
-              className={cn(
-                "w-full outline-none",
-                fullHeight ? "h-full overflow-hidden" : "min-h-full",
-              )}
+              className={cn("w-full flex-1 outline-none", fullHeight && "min-h-0 overflow-hidden")}
             >
               <Suspense fallback={<PageSkeleton />}>
                 <Outlet />

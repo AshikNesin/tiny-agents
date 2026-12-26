@@ -79,6 +79,7 @@ const ALL_ON: Features = {
   computer: true,
   webSearch: true,
   voice: true,
+  voiceCalls: true,
 };
 
 beforeEach(() => {

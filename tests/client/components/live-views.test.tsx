@@ -59,6 +59,7 @@ function withFeatures(features: Partial<Features>, computerConfigured: boolean) 
       computer: false,
       webSearch: false,
       voice: false,
+      voiceCalls: false,
       ...features,
     },
     switches: [],

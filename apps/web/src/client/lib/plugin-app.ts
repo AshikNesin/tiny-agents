@@ -2,6 +2,7 @@ export { defineWebPlugin } from "@tiny-agents/plugin/web";
 export { PageLayout } from "@groot/shell/components/layout/PageLayout";
 export {
   BotSections,
+  ChatHeaderActions,
   ComposerActions,
   ComposerControls,
   MessageActions,
@@ -9,5 +10,6 @@ export {
   Pages,
   SettingsCards,
   SettingsSections,
+  ShellBars,
   ToolCards,
 } from "./web-slots";

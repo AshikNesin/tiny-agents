@@ -49,6 +49,12 @@ const SWITCHES: Record<FeatureName, FeatureSwitch> = {
       "A mic button in the composers. The first use downloads a speech model of about 730 MB.",
     restarts: ["capabilities"],
   },
+  voiceCalls: {
+    title: "Voice calls",
+    description:
+      "Talk to a bot in real time over OpenAI GPT-Live while it works in the chat. Uses your own OpenAI account.",
+    restarts: [],
+  },
 };
 
 export const FEATURE_NAMES = Object.keys(SWITCHES) as FeatureName[];
@@ -125,6 +131,7 @@ function seedOnce(env: AppEnv): void {
     computer: sandbox,
     webSearch: Boolean(option("tinyfishApiKey", env)?.trim()),
     voice: true,
+    voiceCalls: false,
   };
   for (const name of FEATURE_NAMES) write(ROW_PREFIX + name, JSON.stringify(on[name]));
 }

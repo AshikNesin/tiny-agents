@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Globe, MonitorPlay, RotateCcw } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
@@ -6,6 +6,8 @@ import type { Bot } from "../../../shared/api/bots";
 import { BotAvatar } from "../BotAvatar";
 import { BotMenu } from "../BotMenu";
 import { PageHeader } from "@groot/shell/components/layout/PageHeader";
+import { useSlot } from "../../lib/use-owner-web-plugins";
+import { ChatHeaderActions } from "../../lib/web-slots";
 import type { LiveViews } from "./live-views";
 
 const ACTION = "text-muted-foreground hover:text-foreground";
@@ -33,6 +35,7 @@ export function ChatPaneHeader({
   actions?: ReactNode;
 }) {
   const { hasComputer, liveAvailable, liveShown, liveBusy, liveLabel, toggleLive } = live;
+  const pluginActions = useSlot(ChatHeaderActions);
   return (
     <PageHeader
       title={
@@ -81,6 +84,11 @@ export function ChatPaneHeader({
               )}
             </Button>
           )}
+          {pluginActions.map(({ card: Action }, index) => (
+            <Suspense key={index} fallback={null}>
+              <Action bot={bot} guest={guest} />
+            </Suspense>
+          ))}
           {actions}
         </>
       }

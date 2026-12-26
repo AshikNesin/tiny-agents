@@ -29,6 +29,7 @@ export * from "./schema.past-chats";
 export * from "./schema.assistants";
 export * from "./schema.self-heal";
 export * from "./schema.own-chrome";
+export * from "./schema.voice-calls";
 
 export const tasks = sqliteTable(
   "tasks",

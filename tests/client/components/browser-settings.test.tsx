@@ -29,7 +29,14 @@ const featuresData = (
   browser: boolean,
   botBrowserPlaces: BrowserPlaceView[] = [MY_CHROME],
 ): FeaturesData => ({
-  features: { sandbox: true, browser, computer: true, webSearch: true, voice: true },
+  features: {
+    sandbox: true,
+    browser,
+    computer: true,
+    webSearch: true,
+    voice: true,
+    voiceCalls: false,
+  },
   switches: [
     { name: "sandbox", title: "Sandbox", description: "Commands on a machine.", needs: null },
     { name: "browser", title: "Browser", description: "Web pages.", needs: null },

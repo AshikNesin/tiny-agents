@@ -538,7 +538,14 @@ describe("ChatPane header", () => {
   it("keeps the header to the menu, the bot menu, reset context and live view", async () => {
     seedStore();
     api.get("/features", (): FeaturesData => ({
-      features: { sandbox: false, browser: true, computer: false, webSearch: false, voice: false },
+      features: {
+        sandbox: false,
+        browser: true,
+        computer: false,
+        webSearch: false,
+        voice: false,
+        voiceCalls: false,
+      },
       switches: [],
       plugins: [],
       sandboxPlaces: [],

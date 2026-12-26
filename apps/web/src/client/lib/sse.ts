@@ -21,6 +21,7 @@ interface Subscriber {
   onOpen?: () => void;
   onDrop?: () => void;
   onRefused?: (status: number) => void;
+  keepWhileHidden?: boolean;
 }
 
 function deliver(subscriber: Subscriber, event: unknown): void {
@@ -117,6 +118,7 @@ function regroup(lane: Lane): void {
       },
       onOpen: () => group.forEach((subscriber) => live(subscriber)?.onOpen?.()),
       onDrop: () => group.forEach((subscriber) => live(subscriber)?.onDrop?.()),
+      keepHidden: () => group.some((subscriber) => live(subscriber)?.keepWhileHidden === true),
     });
   });
 }
@@ -159,6 +161,7 @@ export type Subscription<S> =
         onRefused?: (status: number) => void;
         signal?: AbortSignal;
         forLife?: boolean;
+        keepWhileHidden?: boolean;
       }
     : never;
 
@@ -170,6 +173,7 @@ interface PlainSubscription {
   onRefused?: (status: number) => void;
   signal?: AbortSignal;
   forLife?: boolean;
+  keepWhileHidden?: boolean;
 }
 
 export function subscribeSse<S extends AnyStream>(
@@ -204,6 +208,7 @@ function connect(
     onRefused: (status: number) => void;
     onOpen: () => void;
     onDrop: () => void;
+    keepHidden: () => boolean;
   },
 ): SseConnection {
   const controller = new AbortController();
@@ -214,7 +219,8 @@ function connect(
   const onOnline = () => wake?.();
   window.addEventListener("offline", onOffline);
   window.addEventListener("online", onOnline);
-  const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+  const hidden = () =>
+    !opts.keepHidden() && typeof document !== "undefined" && document.visibilityState === "hidden";
   const onVisibility = () => (hidden() ? attempt?.abort() : wake?.());
   document.addEventListener("visibilitychange", onVisibility);
   controller.signal.addEventListener("abort", () => {

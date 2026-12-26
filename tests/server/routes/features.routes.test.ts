@@ -90,6 +90,7 @@ describe("feature switches", () => {
       ["computer", "Computer", "sandbox"],
       ["webSearch", "Web search", null],
       ["voice", "Voice input", null],
+      ["voiceCalls", "Voice calls", null],
     ]);
     expect(switches[2]?.description).toBe("A desktop on the sandbox that bots see and click.");
   });
@@ -152,6 +153,7 @@ describe("seedFeatures", () => {
       computer: true,
       webSearch: false,
       voice: true,
+      voiceCalls: false,
     });
     expect(vmHost(placeSettings(vmPlace, appEnv()))).toBe("tiny-agents-vm");
   });
@@ -161,7 +163,7 @@ describe("seedFeatures", () => {
     db.delete(users).run();
     reseed();
     db.insert(users).values(people).run();
-    expect(Object.values(features())).toEqual([false, false, false, false, false]);
+    expect(Object.values(features())).toEqual([false, false, false, false, false, false]);
     seedFeatures(appEnv());
     expect(features().browser).toBe(false);
   });
