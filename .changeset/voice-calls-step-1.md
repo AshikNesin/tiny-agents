@@ -1,6 +1,6 @@
 ---
 "tiny-agents": minor
-"@tiny-agents/agent": minor
+"@tiny-agents/agent": patch
 ---
 
-Add step 1 of live voice calls (`apps/web/src/core-plugins/calls/`): opt-in `voiceCalls` feature switch, `ShellBars` and `ChatHeaderActions` page slots, `VoiceLine` port with a GPT-Live 1.2 WebRTC/sideband adapter, server-side `CallController` with `voice_calls` state machine (`voiceCallMachine`), `spoken` submission context isolation in `packages/agent/src/transcript.ts`, call settings card, and persistent browser call bar.
+Add live voice calls (`apps/web/src/core-plugins/calls/`) behind a self-contained plugin switch, `VoiceLine` port with GPT-Live 1.2 WebRTC/sideband adapter, `ShellBars` and `ChatHeaderActions` page slots, transient `model.before` call context, redial, standby, deterministic voice approvals and `ask_owner` answers, busy-work classification, opening briefings, closing missed-work check, and browser audio ducking.

@@ -2,7 +2,7 @@
 
 **The design in one line:** a voice model holds the conversation, and your bot does the work. The two run at the same time, so you can keep talking, interrupt, or change your mind while the bot is busy.
 
-- Status: approved by the owner on 2026-12-26. Step 1 is next; nothing is built yet.
+- Status: approved by the owner on 2026-12-26. Steps 1 and 2 are implemented (`apps/web/src/core-plugins/calls/`); Step 3 is next.
 - Evidence: [notes/prior-art.md](notes/prior-art.md) and the live test in [notes/step-0-results.md](notes/step-0-results.md). Anything still marked **(test first)** is a guess.
 
 ## Decisions the owner made
@@ -86,16 +86,16 @@ The engine sits behind one small interface, `VoiceLine` (below), so a second one
 
 ### Where it lives
 
-It is a new core plugin, `apps/web/src/core-plugins/calls/`, with its own feature switch, **Voice calls**, off by default. The existing `dictation` plugin stays as it is, because dictating a message is a different job.
+It is a self-contained core plugin, `apps/web/src/core-plugins/calls/`, with its own **Voice calls** switch (off by default) and **Approve by saying yes** switch (on by default) in its own settings (`calls.settings.ts`). The existing `dictation` plugin stays as it is, because dictating a message is a different job.
 
-The core needs four small additions:
+The core needs only generic plugin facilities:
 
-| Addition                                                  | Why                                                                                                 |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Slot `ShellBars`, drawn by `AppShell`                     | The call must survive moving between pages. Anything inside `ChatPane` ends when you leave the chat |
-| Slot `ChatHeaderActions`, given the bot                   | The Call button. `ComposerControls` doesn't tell a plugin which bot it is in                        |
-| `spoken` on `EngineSubmission` in `packages/agent`        | Marks a message as said aloud, and carries the call context (see below)                             |
-| `handOver` exported from the `tasks` plugin's `public.ts` | Build step 3: a second job runs beside the first                                                    |
+| Addition                                            | Why                                                                                                        |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Slot `ShellBars`, drawn by `AppShell`               | The call must survive moving between pages. Anything inside `ChatPane` ends when you leave the chat        |
+| Slot `ChatHeaderActions`, given the bot             | The Call button. `ComposerControls` doesn't tell a plugin which bot it is in                               |
+| `plugin.model.before` hook (existing)               | Appends transient call context at the tail of model requests without storing it or exposing it to the gate |
+| `listOwnerWaitingTasks` in `tasks/server/public.ts` | Read-only door for the opening briefing (`handOver` comes in build step 3)                                 |
 
 The seam for the voice engine is a port, so tests pass a fake and never mock our own code:
 
@@ -193,8 +193,8 @@ The call also ends after 5 silent minutes with nothing running, when you sign ou
 
 ## Data and routes
 
-- `voice_calls`: id, bot, conversation, status, started, ended, active seconds, standby seconds, end reason, transcript.
-- The status has a machine in `shared/machines/`, as [ADR 0149](../../adr/0149-a-status-changes-only-through-its-machine.md) requires:
+- Open call state (for boot cleanup and crash-safe cost) and pruned per-day spend live in the existing `kv` table under the plugin's own `CALLS:` keys (`calls.store.ts`). The transcript lives in the posted chat call row.
+- The status machine lives inside the plugin (`apps/web/src/core-plugins/calls/machine.ts`) using `defineMachine`, and every status change is checked by it:
 
 ```
 connecting → live ⇄ asleep
@@ -204,7 +204,7 @@ connecting → live ⇄ asleep
      └────────────┴──────→ ended
 ```
 
-- Endpoints: start (offer in, answer out), redial, hang up, and one call-state stream on the tab's shared connection. All are owner-only.
+- Endpoints: start (offer in, answer out), redial, hang up, settings, and one call-state stream on the tab's shared connection. All are owner-only.
 - One call at a time. Starting a second asks "End the current call?", as Grok does.
 - While you are on a call with a bot, that chat counts as watched, so your phone doesn't buzz with the same news.
 
