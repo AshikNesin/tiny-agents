@@ -31,7 +31,8 @@ async function settle(page) {
   } catch (error) {
     if (!/Timeout/.test(String(error))) throw error;
   }
-  await page.waitForTimeout(1200);
+  await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {});
+  await page.evaluate(() => document.fonts.ready).catch(() => {});
 }
 
 async function navigate(page, target) {
