@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.10
+
+### Patch Changes
+
+- 85c5a7c: Wire fixtures: the calls plugin gained `PUT`/`DELETE /api/v1/calls/deepgram-key`, provider and transport fields on call settings and results, and start/redial offers became optional.
+
 ## 0.36.9
 
 ### Patch Changes
