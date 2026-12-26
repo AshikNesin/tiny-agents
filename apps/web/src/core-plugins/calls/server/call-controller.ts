@@ -49,6 +49,7 @@ import {
 } from "./calls.handoff";
 import { applyChatEvents, freshChatWatch, type ChatWatchSink } from "./calls.observer";
 import { admitCall, type AdmittedCall } from "./calls.admission";
+import { holdLineAwake, waitsOnOwner, workRuns } from "./calls.busy";
 import {
   clearRedialTimer,
   lineResult,
@@ -201,6 +202,7 @@ export class CallController {
     callId: string;
     offer?: string;
     userId: number;
+    reason?: "wake";
   }): Promise<RedialCallResult> {
     return performRedial(this.#active, input, this.#standbyHost());
   }
@@ -221,6 +223,7 @@ export class CallController {
       broadcast: (event) => this.#broadcast(event),
       attachLine: (active, line) => {
         active.offLine = line.onEvent((event) => this.#onLineEvent(active, event));
+        this.#holdLineAwake(active);
       },
       endCall: (active, reason) => this.#endCall(active, reason),
       waitsOnOwner: (active) => this.#waitsOnOwner(active),
@@ -446,6 +449,7 @@ export class CallController {
       }
     });
     active.offLine = line.onEvent((event) => this.#onLineEvent(active, event));
+    this.#holdLineAwake(active);
     active.offWait = this.#runtime.onWait((event) => {
       if (!active.ending && this.#active === active) {
         active.waitManager.onWaitEvent(event);
@@ -669,22 +673,22 @@ export class CallController {
   }
 
   #waitsOnOwner(active: ActiveCall): boolean {
-    const convRef = conversationRef(active.conversationId);
-    return (
-      this.#runtime.pendingApprovals(convRef) > 0 || this.#runtime.pendingQuestions(convRef) > 0
-    );
+    return waitsOnOwner(this.#runtime, active);
   }
 
   #workRuns(active: ActiveCall): boolean {
-    return (
-      this.#runtime.isBusy(conversationRef(active.conversationId)) && !this.#waitsOnOwner(active)
-    );
+    return workRuns(this.#runtime, active);
+  }
+
+  #holdLineAwake(active: ActiveCall): void {
+    holdLineAwake(active, this.#runtime, this.#standbyHost());
   }
 
   #setBusy(active: ActiveCall, busy: boolean): void {
     if (active.botBusy === busy) return;
     active.botBusy = busy;
     const host = this.#standbyHost();
+    this.#holdLineAwake(active);
     if (busy) {
       active.runStartedAt = this.#now();
       active.stepCount = 0;
@@ -720,6 +724,7 @@ export class CallController {
   #setPrompt(active: ActiveCall, prompt: ActiveCallPrompt | null): void {
     active.prompt = prompt;
     this.#broadcast({ type: "prompt", callId: active.callId, prompt });
+    this.#holdLineAwake(active);
   }
 
   #broadcast(event: CallStreamEvent): void {

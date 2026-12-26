@@ -120,7 +120,7 @@ export function cancelWakeRedialOnAwake(active: ActiveCall, host: RedialHost): b
 
 export async function performRedial(
   active: ActiveCall | null,
-  input: { callId: string; offer?: string; userId: number },
+  input: { callId: string; offer?: string; userId: number; reason?: "wake" },
   host: RedialHost,
 ): Promise<RedialCallResult> {
   if (!callsEnabled()) {
@@ -147,6 +147,7 @@ export async function performRedial(
     throw Boom.conflict("Daily voice call limit reached.", undefined, "DAILY_LIMIT");
   }
 
+  const waking = input.reason === "wake" && active.status === "asleep";
   if (active.status !== "redialing") {
     if (!voiceCallMachine.can(active.status, "redialing")) {
       throw Boom.conflict("This call cannot be redialed right now.");
@@ -155,7 +156,7 @@ export async function performRedial(
       throw Boom.conflict("This call cannot be redialed right now.");
     }
     active.status = "redialing";
-    active.redialReason = active.redialReason ?? "dropped";
+    active.redialReason = waking ? "wake" : (active.redialReason ?? "dropped");
     active.redialStartedAt = now;
     active.redialAttempts = 0;
     clearRedialTimer(active);
@@ -166,6 +167,8 @@ export async function performRedial(
     }, host.timings.redialWindowMs);
     active.redialTimeoutTimer.unref?.();
     host.broadcast({ type: "status", callId: active.callId, status: "redialing" });
+    if (waking)
+      host.broadcast({ type: "redial", callId: active.callId, attempt: 1, reason: "wake" });
   }
 
   const startedAt = active.redialStartedAt ?? now;

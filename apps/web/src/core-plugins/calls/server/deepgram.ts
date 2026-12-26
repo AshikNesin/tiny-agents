@@ -21,7 +21,7 @@ const DELEGATE_RESPONSE =
   "Delegated. The owner's assistant agent is on it and its result will arrive as a system message. Acknowledge in a few words, then wait.";
 const KEEP_ALIVE_MS = 8_000;
 const CONNECT_TIMEOUT_MS = 10_000;
-const DEEPGRAM_SLEEP_AFTER_MS = 30_000;
+const DEEPGRAM_SLEEP_AFTER_MS = 60_000;
 const MAX_PROMPT_CHARS = 25_000;
 
 export interface MediaSocket {
@@ -202,10 +202,11 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
       let keepAlive: ReturnType<typeof setInterval> | undefined;
       let asleep = false;
       let standingBy = false;
+      let heldAwake = false;
       let sleepTimer: ReturnType<typeof setTimeout> | undefined;
 
       const sleep = () => {
-        if (closed || asleep) return;
+        if (closed || asleep || heldAwake) return;
         asleep = true;
         standingBy = true;
         if (sleepTimer) clearTimeout(sleepTimer);
@@ -457,6 +458,10 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
         },
         undelivered() {
           return [...refusedSpeech.splice(0), ...pendingSpeech];
+        },
+        keepAwake(held) {
+          heldAwake = held;
+          stayAwake();
         },
         async close() {
           if (closed) return;

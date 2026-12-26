@@ -58,13 +58,18 @@ Two things differ from GPT-Live and shape the design:
   results come back as `InjectAgentMessage`. Progress notes degrade to
   `UpdatePrompt` lines marked as replacing each other.
 - **Standby closes the line; the browser wakes it.** After
-  `DEEPGRAM_SLEEP_AFTER_MS` (30 s) without the owner speaking, the bot working,
-  or anything to say, `deepgram.ts` emits `asleep`, closes the Deepgram socket
-  (no `closed` event, so it is not treated as a drop), and bills nothing. The
+  `DEEPGRAM_SLEEP_AFTER_MS` (60 s) without the owner speaking or anything to
+  say, `deepgram.ts` emits `asleep`, closes the Deepgram socket (no `closed`
+  event, so it is not treated as a drop), and bills nothing. While the bot is
+  working or waiting on the owner, `CallController` holds the line open
+  through `OpenLine.keepAwake(true)`, so a running job or an open approval
+  never sleeps the line; work that starts on a sleeping line wakes it. The
   page keeps analysing the microphone, holds the last two seconds of audio,
-  and on speech calls the existing `POST /calls/redial`, which opens a fresh
-  session seeded with the transcript and flushes the held audio into it. A
-  Deepgram `presence_check` does not count as activity.
+  and on sustained speech (three 50 ms samples above 0.06 RMS, so a cough or
+  a chair does not count) calls `POST /calls/redial` with `reason: "wake"`,
+  which opens a fresh session seeded with the transcript and flushes the held
+  audio into it. A wake shows as standing by, not as reconnecting. A Deepgram
+  `presence_check` does not count as activity.
 - **Cost is per provider.** `VOICE_PROVIDER_RATES` in `calls.settings.ts` owns
   the numbers: OpenAI $0.05/$0.02 per minute, Deepgram $0.075 for every
   connected minute. The daily limit, warning and end-of-call accounting read
@@ -78,7 +83,7 @@ Two things differ from GPT-Live and shape the design:
 - Standing by on Deepgram is free but audible: the first words of a wake go
   through a reconnect (ticket, socket, Settings) before Deepgram hears them,
   so the opening of the first sentence after a long quiet may clip. The
-  half-minute before sleep still bills.
+  minute before sleep still bills.
 - Deepgram's `Error` events end the session; `redialReasonForClose` treats a
   `MAXIMUM_SESSION_LENGTH_REACHED` close as the `"limit"` reason, so a two-hour
   call redials with its history rather than ending.
