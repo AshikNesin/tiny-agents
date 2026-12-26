@@ -1,5 +1,21 @@
 # @tiny-agents/sandbox
 
+## 0.6.1
+
+### Patch Changes
+
+- [#989](https://github.com/AshikNesin/tiny-agents/pull/989) [`b231350`](https://github.com/AshikNesin/tiny-agents/commit/b23135091d079acf7eae69562bbb1593d914e31e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Tidying with nothing new on screen. One module now writes and reads the
+  envelope around a bot-to-bot message (`peer-envelope.ts`), so a change to its
+  wording cannot leave the reader behind. If you wrote your own plugin and it
+  imports `asksOwner` from the T3 Code contract or `RoutineTrigger` from the
+  routines contract, import them from `~/shared/machines/handoff` and
+  `~/shared/machines/routine-run` instead.
+- Updated dependencies [[`6ea5dee`](https://github.com/AshikNesin/tiny-agents/commit/6ea5dee567cf7893ca24c97c753744f82d4ab451), [`d5a192d`](https://github.com/AshikNesin/tiny-agents/commit/d5a192da49ef6060af54cffc1d6f4f823bd0b95d), [`e88a73f`](https://github.com/AshikNesin/tiny-agents/commit/e88a73fbec27ce6a5f65227bcaf8c7f6539a3fa4), [`175b358`](https://github.com/AshikNesin/tiny-agents/commit/175b358f7d161b7c1c25a86c8a71ecb95cce3a88), [`d8efcd1`](https://github.com/AshikNesin/tiny-agents/commit/d8efcd1852b3ff6f8745ed2fb04d2aa55db7715a)]:
+  - @tiny-agents/sandbox-sdk@0.3.1
+  - @tiny-agents/std@0.1.1
+  - @tiny-agents/browser-sdk@0.3.1
+  - @tiny-agents/computer-sdk@0.2.2
+
 ## 0.6.0
 
 ### Minor Changes

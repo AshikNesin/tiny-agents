@@ -1,5 +1,19 @@
 # @tiny-agents/computer-sdk
 
+## 0.2.2
+
+### Patch Changes
+
+- [#988](https://github.com/AshikNesin/tiny-agents/pull/988) [`d8efcd1`](https://github.com/AshikNesin/tiny-agents/commit/d8efcd1852b3ff6f8745ed2fb04d2aa55db7715a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Tidying with nothing new on screen. A plugin now keeps the code only it uses
+  in its own folder (ADR 0143), and the browser and computer session files sit
+  with the live-view routes. If you wrote your own plugin and it imports
+  `~/shared/task-protocol`, `~/shared/task-report`, `~/shared/brief`,
+  `~/shared/handoff-link`, `~/shared/routines-schedule`,
+  `~/shared/machines/routine` or a `~/server/api/bots/browser…` or
+  `computer.sessions` path, it must import the new path or it will not load.
+- Updated dependencies [[`6ea5dee`](https://github.com/AshikNesin/tiny-agents/commit/6ea5dee567cf7893ca24c97c753744f82d4ab451)]:
+  - @tiny-agents/sandbox-sdk@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes
