@@ -251,14 +251,25 @@ export class PiEngine {
     window: number,
     hasLive: boolean,
   ): Promise<{ entries: EntryRecord[]; truncated: boolean }> {
-    const PAGE = 200;
+    const PAGE = 500;
     const history: EntryRecord[] = [];
     let cursor: Cursor | undefined;
+    let boundaryId: number | undefined;
+    let derivedFor: number | undefined;
+    const noteBoundary = (entry: EntryRecord): void => {
+      if (!resetsTranscriptState(entry)) return;
+      const id = Number(entry.id);
+      if (boundaryId === undefined || id < boundaryId) boundaryId = id;
+    };
+    for (const entry of liveEntries) noteBoundary(entry);
     for (;;) {
       const page = await conversation.entries({ order: "descending" }, PAGE, cursor, ctx);
       history.push(...page.items);
       cursor = page.next;
       const complete = cursor === undefined;
+      for (const entry of page.items) noteBoundary(entry);
+      if (!complete && boundaryId === undefined) continue;
+      if (!complete && boundaryId === derivedFor) continue;
       const merged = new Map<number, EntryRecord>();
       for (const entry of history) merged.set(Number(entry.id), entry);
       for (const entry of liveEntries) merged.set(Number(entry.id), entry);
@@ -272,9 +283,8 @@ export class PiEngine {
         unanswered: new Map(),
       });
       if (complete) return { entries, truncated: false };
-      const boundary = entries.findIndex(resetsTranscriptState);
-      if (boundary < 0) continue;
-      const boundaryId = entries[boundary]!.id;
+      derivedFor = boundaryId;
+      if (boundaryId === undefined) continue;
       const at = messages.findIndex((message) => message.id === `e${boundaryId}`);
       const after = at < 0 ? 0 : messages.length - at + (hasLive ? 1 : 0);
       if (after > window) return { entries, truncated: true };

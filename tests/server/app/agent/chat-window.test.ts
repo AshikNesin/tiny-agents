@@ -229,6 +229,40 @@ describe("chat window reads", () => {
     }
   });
 
+  it("windows a long quiet-peer conversation with no reset boundary", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "tiny-agents-window-"));
+    const storePath = join(directory, "agent.db");
+    try {
+      const entries: SeededEntry[] = [];
+      for (let turn = 0; turn < 600; turn++) {
+        const id = turn * 2 + 1;
+        entries.push({
+          entry: userEntry(id, `peer message ${turn}`, { kind: "reply", name: "Helper" }),
+        });
+        entries.push({ entry: assistantEntry(id + 1, `quiet answer ${turn}`) });
+      }
+      const ref = await seedHistory(storePath, entries);
+      const runtime = await openTestRuntime({ storePath });
+      try {
+        const full = await runtime.readChat(ref);
+        const expected = windowChat(full, CHAT_WINDOW);
+        expect(expected?.hasMore).toBe(true);
+        const subscription = await runtime.watchChat(ref, () => undefined, {
+          window: CHAT_WINDOW,
+        });
+        try {
+          expect(subscription.initial).toEqual(expected);
+        } finally {
+          await subscription.stop();
+        }
+      } finally {
+        await runtime.close();
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("keeps an immediate assistant reply answered even when a reason was recorded", () => {
     const entries = [
       {
