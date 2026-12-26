@@ -4,11 +4,19 @@ import type { AppPlugin } from "../../server/plugins";
 import { CallController } from "./server/call-controller";
 import { peekCallController, setCallController } from "./server/calls.instance";
 import callsRoutes from "./server/calls.routes";
+import { attachCallsWs, issueCallMediaTicket } from "./server/calls.ws";
+import { createDeepgramVoiceLine } from "./server/deepgram";
 import { createGptLiveVoiceLine } from "./server/gpt-live";
 
 export const callsPlugin: AppPlugin = definePlugin({
   id: "calls",
-  surface: { routes: callsRoutes },
+  surface: {
+    routes: callsRoutes,
+    attach: (server) =>
+      attachCallsWs(server, (userId, callId) => {
+        return peekCallController()?.mediaFor(userId, callId) ?? null;
+      }),
+  },
   model: {
     before(request) {
       return peekCallController()?.beforeModel(request);
@@ -17,6 +25,8 @@ export const callsPlugin: AppPlugin = definePlugin({
   start({ runtime, channel }) {
     const controller = new CallController({
       voiceLine: createGptLiveVoiceLine(),
+      deepgramVoiceLine: createDeepgramVoiceLine(),
+      issueMediaTicket: issueCallMediaTicket,
       runtime,
       channel,
     });

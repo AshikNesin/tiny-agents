@@ -21,6 +21,98 @@ export const VOICE_CALL_VOICES = [
 
 export type VoiceCallVoice = (typeof VOICE_CALL_VOICES)[number];
 
+export const VOICE_CALL_PROVIDERS = ["openai", "deepgram"] as const;
+
+export type VoiceCallProvider = (typeof VOICE_CALL_PROVIDERS)[number];
+
+export const DEEPGRAM_VOICES = [
+  "flux-kit-en",
+  "flux-alexis-en",
+  "flux-claire-en",
+  "flux-hannah-en",
+  "flux-maya-en",
+  "flux-sienna-en",
+  "flux-jack-en",
+  "flux-colin-en",
+  "flux-leon-en",
+  "flux-marcus-en",
+  "flux-bruce-en",
+  "flux-declan-en",
+  "flux-dennis-en",
+  "flux-douglas-en",
+  "flux-omar-en",
+  "flux-paige-en",
+  "flux-renee-en",
+  "flux-tara-en",
+  "flux-thandi-en",
+  "flux-deepa-en",
+  "flux-priya-en",
+  "flux-riya-en",
+  "flux-rajesh-en",
+  "flux-harpreet-en",
+  "flux-madhura-en",
+  "flux-nandini-en",
+  "flux-saima-en",
+  "flux-zeynep-en",
+  "flux-katya-en",
+  "flux-ingrid-en",
+  "flux-klara-en",
+  "flux-selma-en",
+  "flux-hao-en",
+  "flux-jiayi-en",
+  "flux-yue-en",
+  "flux-sora-en",
+  "flux-hoa-en",
+  "flux-siya-en",
+  "flux-mbali-en",
+  "flux-tobi-en",
+  "aura-2-andromeda-en",
+  "aura-2-asteria-en",
+  "aura-2-athena-en",
+  "aura-2-luna-en",
+  "aura-2-apollo-en",
+  "aura-2-orion-en",
+  "aura-2-zeus-en",
+  "aura-2-atlas-en",
+] as const;
+
+export type DeepgramVoice = (typeof DEEPGRAM_VOICES)[number];
+
+export const DEFAULT_DEEPGRAM_VOICE: DeepgramVoice = "flux-kit-en";
+
+export const DEEPGRAM_THINK_PRESETS = [
+  {
+    id: "open_ai/gpt-5-mini",
+    label: "OpenAI gpt-5-mini (through Deepgram)",
+    provider: { type: "open_ai", model: "gpt-5-mini", reasoning_mode: "low" },
+  },
+  {
+    id: "anthropic/claude-3-5-haiku-latest",
+    label: "Anthropic Claude 3.5 Haiku (through Deepgram)",
+    provider: { type: "anthropic", model: "claude-3-5-haiku-latest" },
+  },
+  {
+    id: "google/gemini-2.5-flash",
+    label: "Google Gemini 2.5 Flash (through Deepgram)",
+    provider: { type: "google", model: "gemini-2.5-flash" },
+  },
+  {
+    id: "deepgram/think-fast",
+    label: "Deepgram think-fast (early access)",
+    provider: { type: "deepgram", model: "think-fast" },
+  },
+] as const;
+
+export type DeepgramThinkPreset = (typeof DEEPGRAM_THINK_PRESETS)[number];
+
+export const DEFAULT_DEEPGRAM_THINK: DeepgramThinkPreset["id"] = "open_ai/gpt-5-mini";
+
+export type VoiceCallTransport = "webrtc" | "ws";
+
+export const VOICE_RELAY_SAMPLE_RATE = 24_000;
+
+export const CALLS_WS_PATH = "/api/v1/calls/ws";
+
 export const SPEECH_EAGERNESS_VALUES = ["low", "medium", "high"] as const;
 
 export type SpeechEagerness = (typeof SPEECH_EAGERNESS_VALUES)[number];
@@ -52,7 +144,8 @@ export type VoiceCallErrorCode =
   | "DAILY_LIMIT"
   | "ALREADY_ON_CALL"
   | "SHARED_BOT"
-  | "OPENAI_ERROR";
+  | "OPENAI_ERROR"
+  | "DEEPGRAM_ERROR";
 
 export interface CallCaptionLine {
   id: string;
@@ -101,9 +194,11 @@ export interface VoiceCallAccountOption {
 
 export interface VoiceCallSettings {
   enabled: boolean;
+  provider: VoiceCallProvider;
   providerId: string | null;
-  voice: VoiceCallVoice;
+  voice: string;
   speechEagerness: SpeechEagerness;
+  thinkModel: string;
   dailyLimitUsd: number;
   approveByVoice: boolean;
 }
@@ -111,22 +206,36 @@ export interface VoiceCallSettings {
 export interface VoiceCallSettingsData {
   settings: VoiceCallSettings;
   accounts: VoiceCallAccountOption[];
+  deepgramKeyHint: string | null;
   spentTodayUsd: number;
-  activeCall: { callId: string; botId: string; botName: string } | null;
+  activeCall: ActiveCallSummary | null;
 }
 
 export interface SaveVoiceCallSettingsBody {
   enabled: boolean;
+  provider: VoiceCallProvider;
   providerId: string | null;
-  voice: VoiceCallVoice;
+  voice: string;
   speechEagerness: SpeechEagerness;
+  thinkModel: string;
   dailyLimitUsd: number;
   approveByVoice: boolean;
 }
 
+export interface SaveDeepgramKeyBody {
+  apiKey: string;
+}
+
+export interface ActiveCallSummary {
+  callId: string;
+  botId: string;
+  botName: string;
+  transport: VoiceCallTransport;
+}
+
 export interface StartCallBody {
   botId: string;
-  offer: string;
+  offer?: string;
   replaceCurrent?: boolean;
 }
 
@@ -135,17 +244,21 @@ export interface StartCallResult {
   botId: string;
   botName: string;
   answer: string;
+  transport: VoiceCallTransport;
+  ticket: string | null;
   startedAt: number;
 }
 
 export interface RedialCallBody {
   callId: string;
-  offer: string;
+  offer?: string;
 }
 
 export interface RedialCallResult {
   callId: string;
   answer: string;
+  transport: VoiceCallTransport;
+  ticket: string | null;
 }
 
 export interface HangUpCallBody {
@@ -164,6 +277,11 @@ export const callEndpoints = {
     "put",
     "/calls/settings",
   ),
+  saveDeepgramKey: endpoint<VoiceCallSettingsData, SaveDeepgramKeyBody>()(
+    "put",
+    "/calls/deepgram-key",
+  ),
+  deleteDeepgramKey: endpoint<VoiceCallSettingsData>()("delete", "/calls/deepgram-key"),
   start: endpoint<StartCallResult, StartCallBody>()("post", "/calls/start"),
   redial: endpoint<RedialCallResult, RedialCallBody>()("post", "/calls/redial"),
   hangUp: endpoint<HangUpCallResult, HangUpCallBody>()("post", "/calls/hang-up"),

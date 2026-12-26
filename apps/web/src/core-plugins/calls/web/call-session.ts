@@ -3,16 +3,17 @@ import { toast } from "sonner";
 import { ApiError } from "@groot/shell/lib/api";
 import { botsApi } from "../../../client/lib/bots-api";
 import { errorMessage } from "../../../client/lib/errors";
-import { subscribeSse, type SseConnection } from "../../../client/lib/sse";
+import { subscribeSse } from "../../../client/lib/sse";
 import {
   callStreams,
   type ActiveCallPrompt,
+  type ActiveCallSummary,
   type CallCaptionLine,
   type CallStreamEvent,
+  type VoiceCallProvider,
 } from "../contract";
 import type { VoiceCallStatus } from "../machine";
 import { PLAYBACK_ACTIVE_THRESHOLD } from "./audio-ducking";
-import type { CallMeters } from "./pill/levels";
 import {
   applyMuteToStream,
   createPeerWithOffer,
@@ -22,10 +23,23 @@ import {
   startErrorMessage,
 } from "./call-media";
 import { callsApi } from "./calls-api";
+import { openRelayMedia, relayUrl, type RelayMedia } from "./call-ws-media";
+import {
+  clearRedialTimer,
+  clearStreamLostTimer,
+  DEFAULT_REDIAL_BACKOFF_MS,
+  liveAudioLevels,
+  liveMeters,
+  media,
+  teardownMedia,
+  teardownPeerOnly,
+  type RelayOverrides,
+} from "./call-resources";
+
+export { readCallAudioLevels, readCallMeters } from "./call-resources";
 
 const STREAM_LOST_HANGUP_MS = 30_000;
 const MAX_CAPTIONS = 100;
-const DEFAULT_REDIAL_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
 
 export type CallDisplayState =
   | "idle"
@@ -36,22 +50,6 @@ export type CallDisplayState =
   | "needs_you"
   | "standing_by"
   | "reconnecting";
-
-export interface CallAudioLevels {
-  readonly mic: number;
-  readonly bot: number;
-}
-
-const liveAudioLevels: { mic: number; bot: number } = { mic: 0, bot: 0 };
-const liveMeters: CallMeters = { mic: null, bot: null };
-
-export function readCallAudioLevels(): CallAudioLevels {
-  return liveAudioLevels;
-}
-
-export function readCallMeters(): CallMeters {
-  return liveMeters;
-}
 
 interface CallTargetBot {
   id: string;
@@ -80,8 +78,11 @@ export interface CallSessionState {
   warning: string | null;
   error: string | null;
   switchPrompt: SwitchCallPrompt | null;
-  startCall: (bot: CallTargetBot, options?: { replaceCurrent?: boolean }) => Promise<void>;
-  resumeActiveCall: (active: { callId: string; botId: string; botName: string }) => Promise<void>;
+  startCall: (
+    bot: CallTargetBot,
+    options?: { replaceCurrent?: boolean; provider?: VoiceCallProvider },
+  ) => Promise<void>;
+  resumeActiveCall: (active: ActiveCallSummary) => Promise<void>;
   confirmSwitchCall: () => Promise<void>;
   dismissSwitchPrompt: () => void;
   approvePrompt: () => Promise<void>;
@@ -116,93 +117,6 @@ function patchCallSession(patch: Partial<CallSessionState>): void {
   });
 }
 
-interface MediaResources {
-  pc: RTCPeerConnection | null;
-  channel: RTCDataChannel | null;
-  stream: MediaStream | null;
-  audio: HTMLAudioElement | null;
-  stopDucking: (() => void) | null;
-  sse: SseConnection | null;
-  streamLostTimer: ReturnType<typeof setTimeout> | null;
-  redialTimer: ReturnType<typeof setTimeout> | null;
-  redialing: boolean;
-  redialBackoffMs: readonly number[];
-  attempt: number;
-  endedCallIds: Set<string>;
-}
-
-const media: MediaResources = {
-  pc: null,
-  channel: null,
-  stream: null,
-  audio: null,
-  stopDucking: null,
-  sse: null,
-  streamLostTimer: null,
-  redialTimer: null,
-  redialing: false,
-  redialBackoffMs: DEFAULT_REDIAL_BACKOFF_MS,
-  attempt: 0,
-  endedCallIds: new Set(),
-};
-
-function clearStreamLostTimer(): void {
-  if (media.streamLostTimer !== null) {
-    clearTimeout(media.streamLostTimer);
-    media.streamLostTimer = null;
-  }
-}
-
-function clearRedialTimer(): void {
-  if (media.redialTimer !== null) {
-    clearTimeout(media.redialTimer);
-    media.redialTimer = null;
-  }
-}
-
-function teardownPeerOnly(sendClose: boolean): void {
-  media.stopDucking?.();
-  media.stopDucking = null;
-  liveMeters.mic = null;
-  liveMeters.bot = null;
-  if (sendClose) {
-    try {
-      if (media.channel?.readyState === "open") {
-        media.channel.send(JSON.stringify({ type: "session.close" }));
-      }
-    } catch (error) {
-      console.warn("Could not notify voice data channel on hang-up", error);
-    }
-  }
-  media.channel?.close();
-  media.channel = null;
-  if (media.pc) {
-    media.pc.onconnectionstatechange = null;
-    media.pc.ontrack = null;
-    media.pc.close();
-    media.pc = null;
-  }
-  if (media.audio) {
-    media.audio.pause();
-    media.audio.srcObject = null;
-    media.audio = null;
-  }
-}
-
-function teardownMedia(): void {
-  media.attempt += 1;
-  media.redialing = false;
-  clearStreamLostTimer();
-  clearRedialTimer();
-  media.sse?.close();
-  media.sse = null;
-  teardownPeerOnly(true);
-  if (media.stream) {
-    for (const track of media.stream.getTracks()) track.stop();
-    media.stream = null;
-  }
-}
-
 function mergeCaption(
   captions: readonly CallCaptionLine[],
   incoming: CallCaptionLine,
@@ -222,6 +136,7 @@ function resetToIdle(note?: { error?: string | null }): void {
   teardownMedia();
   liveAudioLevels.mic = 0;
   liveAudioLevels.bot = 0;
+  media.transport = "webrtc";
   patchCallSession({
     phase: "idle",
     callId: null,
@@ -270,18 +185,52 @@ function buildOfferForCurrentStream(stream: MediaStream) {
       liveMeters.mic = analysers.mic;
       liveMeters.bot = analysers.bot;
     },
-    onLevels: (levels) => {
-      liveAudioLevels.mic = levels.mic;
-      liveAudioLevels.bot = levels.bot;
-      const speaking = levels.bot >= PLAYBACK_ACTIVE_THRESHOLD;
-      if (useCallSession.getState().speaking !== speaking) {
-        patchCallSession({ speaking });
-      }
-    },
+    onLevels: applyLevels,
   }).then((created) => {
     media.pc = created.pc;
     return created;
   });
+}
+
+function applyLevels(levels: { mic: number; bot: number }): void {
+  liveAudioLevels.mic = levels.mic;
+  liveAudioLevels.bot = levels.bot;
+  const speaking = levels.bot >= PLAYBACK_ACTIVE_THRESHOLD;
+  if (useCallSession.getState().speaking !== speaking) {
+    patchCallSession({ speaking });
+  }
+}
+
+function relayCallbacks(attempt: number): Parameters<typeof openRelayMedia>[1] {
+  const cancelled = () => media.attempt !== attempt;
+  return {
+    isMuted: () => useCallSession.getState().muted,
+    onLevels: applyLevels,
+    onMeters: (meters) => {
+      liveMeters.mic = meters.mic;
+      liveMeters.bot = meters.bot;
+    },
+    onUserStartedSpeaking: () => {
+      liveAudioLevels.bot = 0;
+      if (useCallSession.getState().speaking) patchCallSession({ speaking: false });
+    },
+    onClosed: () => {
+      if (cancelled()) return;
+      const activeId = useCallSession.getState().callId;
+      if (activeId) void runRedial(activeId);
+    },
+  };
+}
+
+function connectRelay(ticket: string, attempt: number): Promise<RelayMedia> {
+  return openRelayMedia(
+    {
+      url: relayUrl(ticket),
+      stream: media.stream!,
+      ...media.relayOverrides,
+    },
+    relayCallbacks(attempt),
+  );
 }
 
 async function waitBackoff(ms: number, cancelled: () => boolean): Promise<boolean> {
@@ -332,6 +281,35 @@ async function runRedial(callId: string): Promise<void> {
       if (cancelled()) return;
       if (useCallSession.getState().status === "live" && media.pc?.connectionState !== "failed") {
         return;
+      }
+
+      if (media.transport === "ws") {
+        media.relay?.close();
+        media.relay = null;
+        if (!media.stream) return;
+        try {
+          const redialed = await callsApi.redial({ body: { callId } });
+          if (cancelled()) return;
+          if (redialed.transport !== "ws" || !redialed.ticket) {
+            throw new Error("The voice provider changed. Reload the page to call again.");
+          }
+          media.relay = await connectRelay(redialed.ticket, attempt);
+          if (cancelled()) {
+            media.relay.close();
+            media.relay = null;
+            return;
+          }
+          patchCallSession({ phase: "live", status: "live", error: null });
+          return;
+        } catch (error) {
+          lastError = error;
+          if (cancelled()) return;
+          if (isPermanentRedialError(error)) {
+            resetToIdle({ error: startErrorMessage(error).message });
+            return;
+          }
+          continue;
+        }
       }
 
       teardownPeerOnly(false);
@@ -508,7 +486,8 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       set({ error: "This browser does not support microphone access for voice calls." });
       return;
     }
-    if (typeof RTCPeerConnection === "undefined") {
+    const wantsRelay = options?.provider === "deepgram";
+    if (!wantsRelay && typeof RTCPeerConnection === "undefined") {
       set({ error: "This browser does not support WebRTC voice calls." });
       return;
     }
@@ -548,16 +527,18 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
     }
 
     media.stream = stream;
-    let pc: RTCPeerConnection;
-    let offerSdp: string;
-    try {
-      const created = await buildOfferForCurrentStream(stream);
-      pc = created.pc;
-      offerSdp = created.offerSdp;
-    } catch (error) {
-      if (cancelled()) return;
-      resetToIdle({ error: errorMessage(error, "Could not prepare the voice connection.") });
-      return;
+    let pc: RTCPeerConnection | null = null;
+    let offerSdp: string | null = null;
+    if (!wantsRelay) {
+      try {
+        const created = await buildOfferForCurrentStream(stream);
+        pc = created.pc;
+        offerSdp = created.offerSdp;
+      } catch (error) {
+        if (cancelled()) return;
+        resetToIdle({ error: errorMessage(error, "Could not prepare the voice connection.") });
+        return;
+      }
     }
 
     if (cancelled()) return;
@@ -567,7 +548,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       const started = await callsApi.start({
         body: {
           botId: bot.id,
-          offer: offerSdp,
+          ...(offerSdp ? { offer: offerSdp } : {}),
           ...(options?.replaceCurrent ? { replaceCurrent: true } : {}),
         },
       });
@@ -576,7 +557,20 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
         return;
       }
       startedCallId = started.callId;
-      await pc.setRemoteDescription({ type: "answer", sdp: started.answer });
+      if (started.transport === "ws") {
+        if (!started.ticket || pc) {
+          throw new Error("The voice provider changed. Reload the page to call again.");
+        }
+        teardownPeerOnly(false);
+        media.transport = "ws";
+        media.relay = await connectRelay(started.ticket, attempt);
+      } else {
+        if (!pc) {
+          throw new Error("The voice provider changed. Reload the page to call again.");
+        }
+        media.transport = "webrtc";
+        await pc.setRemoteDescription({ type: "answer", sdp: started.answer });
+      }
       if (cancelled()) {
         await endOnServer(started.callId);
         return;
@@ -622,7 +616,8 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
   async resumeActiveCall(active) {
     const current = get();
     if (current.phase !== "idle" || media.endedCallIds.has(active.callId)) return;
-    if (typeof RTCPeerConnection === "undefined") return;
+    media.transport = active.transport;
+    if (active.transport !== "ws" && typeof RTCPeerConnection === "undefined") return;
     media.attempt += 1;
     patchCallSession({
       phase: "live",
@@ -690,9 +685,18 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
   },
 }));
 
-export function resetCallSessionForTests(options?: { redialBackoffMs?: readonly number[] }): void {
+export function resetCallSessionForTests(
+  options?: { redialBackoffMs?: readonly number[] } & RelayOverrides,
+): void {
   media.endedCallIds.clear();
   media.redialBackoffMs = options?.redialBackoffMs ?? DEFAULT_REDIAL_BACKOFF_MS;
+  media.relayOverrides =
+    options?.createSocket || options?.createContext
+      ? {
+          ...(options.createSocket ? { createSocket: options.createSocket } : {}),
+          ...(options.createContext ? { createContext: options.createContext } : {}),
+        }
+      : null;
   resetToIdle();
   media.endedCallIds.clear();
   useCallSession.setState({ captionsOpen: false });

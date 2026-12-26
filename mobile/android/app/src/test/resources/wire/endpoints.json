@@ -25,6 +25,10 @@
   },
   {
     "method": "DELETE",
+    "path": "/api/v1/calls/deepgram-key"
+  },
+  {
+    "method": "DELETE",
     "path": "/api/v1/computer/:profile"
   },
   {
@@ -1114,6 +1118,10 @@
   {
     "method": "PUT",
     "path": "/api/v1/bots/:id/yolo"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/calls/deepgram-key"
   },
   {
     "method": "PUT",

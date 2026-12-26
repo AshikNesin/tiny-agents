@@ -9,15 +9,19 @@ import {
   callStreams as S,
   type HangUpCallBody,
   type RedialCallBody,
+  type SaveDeepgramKeyBody,
   type StartCallBody,
   type VoiceCallSettingsData,
 } from "../contract";
 import { getCallController, peekCallController } from "./calls.instance";
 import {
   callsEnabled,
+  deleteDeepgramKey,
   eligibleOpenAiAccounts,
   readCallSettings,
+  readDeepgramKeyRef,
   saveCallSettings,
+  saveDeepgramKey,
   saveVoiceCallSettingsSchema,
   spentTodayUsd,
 } from "./calls.settings";
@@ -25,7 +29,7 @@ import {
 const startCallBodySchema = schemaFor<StartCallBody>()(
   z.object({
     botId: z.string().min(1),
-    offer: z.string().min(1),
+    offer: z.string().min(1).optional(),
     replaceCurrent: z.boolean().optional(),
   }),
 );
@@ -33,7 +37,13 @@ const startCallBodySchema = schemaFor<StartCallBody>()(
 const redialCallBodySchema = schemaFor<RedialCallBody>()(
   z.object({
     callId: z.string().min(1),
-    offer: z.string().min(1),
+    offer: z.string().min(1).optional(),
+  }),
+);
+
+const saveDeepgramKeyBodySchema = schemaFor<SaveDeepgramKeyBody>()(
+  z.object({
+    apiKey: z.string().min(10).max(200),
   }),
 );
 
@@ -57,6 +67,7 @@ function settingsData(): VoiceCallSettingsData {
   return {
     settings: readCallSettings(),
     accounts: eligibleOpenAiAccounts(),
+    deepgramKeyHint: readDeepgramKeyRef()?.hint ?? null,
     spentTodayUsd: controller ? controller.spentTodayUsd() : spentTodayUsd(),
     activeCall: controller ? controller.activeSummary() : null,
   };
@@ -77,6 +88,20 @@ router.on(E.saveSettings, "signedIn", async (c) => {
   if (!parsed.data.enabled) {
     await peekCallController()?.hangUp("feature_disabled");
   }
+  return reply(c, settingsData());
+});
+
+router.on(E.saveDeepgramKey, "signedIn", async (c) => {
+  requireOwner(c);
+  const parsed = saveDeepgramKeyBodySchema.safeParse(await c.req.json());
+  if (!parsed.success) throw Boom.badRequest("Enter a Deepgram API key.");
+  await saveDeepgramKey(parsed.data.apiKey);
+  return reply(c, settingsData());
+});
+
+router.on(E.deleteDeepgramKey, "signedIn", async (c) => {
+  requireOwner(c);
+  await deleteDeepgramKey();
   return reply(c, settingsData());
 });
 

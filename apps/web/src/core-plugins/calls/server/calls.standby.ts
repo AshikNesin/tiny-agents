@@ -116,7 +116,9 @@ export function resetIdleTimer(active: ActiveCall, host: StandbyHost): void {
 export function checkDailyLimit(active: ActiveCall, host: StandbyHost): void {
   if (active.ending || !host.isCurrent(active)) return;
   const usage = callUsageSeconds(active, host.now());
-  const total = active.spentBeforeCallUsd + callCostUsd(usage.activeSeconds, usage.standbySeconds);
+  const total =
+    active.spentBeforeCallUsd +
+    callCostUsd(usage.activeSeconds, usage.standbySeconds, active.settings.provider);
   if (total < active.dailyLimitUsd || active.dailyWarningSent) return;
   active.dailyWarningSent = true;
   const warning = `Daily voice call limit ($${active.dailyLimitUsd.toFixed(2)}) reached. Ending the call shortly.`;

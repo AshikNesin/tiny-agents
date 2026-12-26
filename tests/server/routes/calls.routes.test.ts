@@ -1,7 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { HttpError } from "@groot/core/errors";
 import { like } from "drizzle-orm";
 import { db, guests, kv, providers, vaultItems } from "../../../apps/web/src/server/db";
 import type { VoiceCallSettingsData } from "../../../apps/web/src/core-plugins/calls/contract";
+import { setDeepgramKeyVerifierForTests } from "../../../apps/web/src/core-plugins/calls/server/calls.settings";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 
@@ -16,6 +18,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
+  setDeepgramKeyVerifierForTests(null);
   db.delete(providers).run();
   db.delete(vaultItems).run();
   db.delete(kv).where(like(kv.key, "CALLS:%")).run();
@@ -111,21 +114,26 @@ describe("voice calls routes", () => {
     ]);
     expect(initial.body.data?.settings).toEqual({
       enabled: false,
+      provider: "openai",
       providerId: null,
       voice: "marin",
       speechEagerness: "medium",
+      thinkModel: "open_ai/gpt-5-mini",
       dailyLimitUsd: 5,
       approveByVoice: true,
     });
+    expect(initial.body.data?.deepgramKeyHint).toBeNull();
 
     const saved = await api<VoiceCallSettingsData>(app, "/api/v1/calls/settings", {
       method: "PUT",
       token: ownerToken,
       json: {
         enabled: true,
+        provider: "openai",
         providerId: eligible.id,
         voice: "vesper",
         speechEagerness: "low",
+        thinkModel: "open_ai/gpt-5-mini",
         dailyLimitUsd: 12.5,
         approveByVoice: false,
       },
@@ -133,12 +141,87 @@ describe("voice calls routes", () => {
     expect(saved.status).toBe(200);
     expect(saved.body.data?.settings).toEqual({
       enabled: true,
+      provider: "openai",
       providerId: eligible.id,
       voice: "vesper",
       speechEagerness: "low",
+      thinkModel: "open_ai/gpt-5-mini",
       dailyLimitUsd: 12.5,
       approveByVoice: false,
     });
+
+    const rejected = await api(app, "/api/v1/calls/settings", {
+      method: "PUT",
+      token: ownerToken,
+      json: {
+        enabled: true,
+        provider: "deepgram",
+        providerId: null,
+        voice: "marin",
+        speechEagerness: "low",
+        thinkModel: "open_ai/gpt-5-mini",
+        dailyLimitUsd: 12.5,
+        approveByVoice: false,
+      },
+    });
+    expect(rejected.status).toBe(400);
+    expect(JSON.stringify(rejected.body)).toContain("Deepgram voices");
+  });
+
+  it("saves, reports, and removes a Deepgram key for the owner only", async () => {
+    const checked: string[] = [];
+    setDeepgramKeyVerifierForTests(async (apiKey) => {
+      checked.push(apiKey);
+      if (!apiKey.startsWith("dg-")) {
+        throw new HttpError(400, "Deepgram rejected that API key.");
+      }
+    });
+
+    expect(
+      (
+        await api(app, "/api/v1/calls/deepgram-key", {
+          method: "PUT",
+          token: guestToken,
+          json: { apiKey: "dg-guest-key-123456" },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await api(app, "/api/v1/calls/deepgram-key", { method: "DELETE", token: guestToken }))
+        .status,
+    ).toBe(403);
+
+    const refused = await api(app, "/api/v1/calls/deepgram-key", {
+      method: "PUT",
+      token: ownerToken,
+      json: { apiKey: "not-deepgram-123456" },
+    });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain("Deepgram rejected that API key.");
+
+    const saved = await api<VoiceCallSettingsData>(app, "/api/v1/calls/deepgram-key", {
+      method: "PUT",
+      token: ownerToken,
+      json: { apiKey: "dg-route-key-2468" },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data?.deepgramKeyHint).toBe("dg-r…2468");
+    expect(JSON.stringify(saved.body)).not.toContain("dg-route-key-2468");
+    expect(checked).toEqual(["not-deepgram-123456", "dg-route-key-2468"]);
+    expect(db.select().from(vaultItems).all()).toHaveLength(1);
+
+    const settings = await api<VoiceCallSettingsData>(app, "/api/v1/calls/settings", {
+      token: ownerToken,
+    });
+    expect(settings.body.data?.deepgramKeyHint).toBe("dg-r…2468");
+
+    const removed = await api<VoiceCallSettingsData>(app, "/api/v1/calls/deepgram-key", {
+      method: "DELETE",
+      token: ownerToken,
+    });
+    expect(removed.status).toBe(200);
+    expect(removed.body.data?.deepgramKeyHint).toBeNull();
+    expect(db.select().from(vaultItems).all()).toHaveLength(0);
   });
 
   it("refuses starting a call and opening the stream while voice calls are off", async () => {

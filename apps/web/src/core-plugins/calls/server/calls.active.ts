@@ -1,7 +1,14 @@
 import { eq } from "drizzle-orm";
 import type { ChatSubscription } from "@tiny-agents/agent";
 import { bots, db, users } from "../../../server/db";
-import type { ActiveCallPrompt, CallCaptionLine, VoiceCallSettings } from "../contract";
+import type {
+  ActiveCallPrompt,
+  ActiveCallSnapshot,
+  ActiveCallSummary,
+  CallCaptionLine,
+  VoiceCallSettings,
+} from "../contract";
+import { transportForProvider } from "./calls.lines";
 import type { VoiceCallStatus } from "../machine";
 import type { VoiceWaitManager } from "./calls.approvals";
 import type { ChatWatchState } from "./calls.observer";
@@ -39,7 +46,7 @@ export const DEFAULT_TIMINGS: CallTimings = {
 };
 
 export const MAX_SEEN_EVENTS = 2_000;
-export const MAX_CAPTIONS_IN_SNAPSHOT = 80;
+const MAX_CAPTIONS_IN_SNAPSHOT = 80;
 
 export type RedialReason = "dropped" | "wake" | "limit";
 
@@ -195,6 +202,31 @@ export function recentLinesForModel(active: ActiveCall): CallCaptionLine[] {
     recent.push(line);
   }
   return recent;
+}
+
+export function callSummary(active: ActiveCall | null): ActiveCallSummary | null {
+  if (!active) return null;
+  return {
+    callId: active.callId,
+    botId: active.botId,
+    botName: active.botName,
+    transport: transportForProvider(active.settings.provider),
+  };
+}
+
+export function callSnapshot(active: ActiveCall | null): ActiveCallSnapshot | null {
+  if (!active) return null;
+  return {
+    callId: active.callId,
+    botId: active.botId,
+    botName: active.botName,
+    status: active.status,
+    startedAt: active.startedAt,
+    activity: active.activity,
+    prompt: active.prompt,
+    captions: active.transcript.slice(-MAX_CAPTIONS_IN_SNAPSHOT),
+    warning: active.warning,
+  };
 }
 
 export function buildStatusNoteText(active: ActiveCall, now: number): string {

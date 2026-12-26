@@ -2,7 +2,9 @@ import { app } from "../../../server/app-root";
 import { botChannel } from "../../../server/api/bots/bots.channel";
 import { getAgentRuntime } from "../../../server/api/bots/bots.runtime";
 import { CallController } from "./call-controller";
+import { createDeepgramVoiceLine } from "./deepgram";
 import { createGptLiveVoiceLine } from "./gpt-live";
+import { issueCallMediaTicket } from "./calls.ws";
 
 const STATE_KEY = "calls.controller";
 
@@ -16,6 +18,8 @@ export function getCallController(): CallController {
   const runtime = getAgentRuntime();
   const created = new CallController({
     voiceLine: createGptLiveVoiceLine(),
+    deepgramVoiceLine: createDeepgramVoiceLine(),
+    issueMediaTicket: issueCallMediaTicket,
     runtime,
     channel: botChannel(runtime),
   });

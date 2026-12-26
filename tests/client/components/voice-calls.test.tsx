@@ -188,13 +188,16 @@ function setupShellApi() {
   api.get("/calls/settings", (): VoiceCallSettingsData => ({
     settings: {
       enabled: true,
+      provider: "openai",
       providerId: "p1",
       voice: "marin",
       speechEagerness: "medium",
+      thinkModel: "open_ai/gpt-5-mini",
       dailyLimitUsd: 5,
       approveByVoice: true,
     },
     accounts: [{ id: "p1", name: "OpenAI", status: "ok" }],
+    deepgramKeyHint: null,
     spentTodayUsd: 0,
     activeCall: null,
   }));
@@ -253,6 +256,8 @@ describe("voice calls UI", () => {
       botId: "b1",
       botName: "Atlas",
       answer: "v=0\r\nserver-answer",
+      transport: "webrtc",
+      ticket: null,
       startedAt: Date.now(),
     }));
     const hungUp: unknown[] = [];
@@ -324,6 +329,8 @@ describe("voice calls UI", () => {
       botId: "b1",
       botName: "Atlas",
       answer: "v=0",
+      transport: "webrtc",
+      ticket: null,
       startedAt: Date.now(),
     });
 
@@ -348,7 +355,7 @@ describe("voice calls UI", () => {
     });
     await user.click(screen.getByRole("button", { name: "Call Atlas" }));
     expect(await screen.findByTestId("voice-call-error")).toHaveTextContent(
-      "Choose an OpenAI account in Settings → Features",
+      "Add a voice provider key in Settings → Features",
     );
 
     api.post("/calls/start", () => {
@@ -382,12 +389,14 @@ describe("voice calls UI", () => {
       botId: "b1",
       botName: "Atlas",
       answer: "v=0\r\nanswer-1",
+      transport: "webrtc",
+      ticket: null,
       startedAt: Date.now(),
     }));
     const redialBodies: unknown[] = [];
     api.post("/calls/redial", (req) => {
       redialBodies.push(req.body);
-      return { callId: "call_r1", answer: "v=0\r\nanswer-2" };
+      return { callId: "call_r1", answer: "v=0\r\nanswer-2", transport: "webrtc", ticket: null };
     });
     const hungUp: unknown[] = [];
     api.post("/calls/hang-up", (req) => {
@@ -448,7 +457,12 @@ describe("voice calls UI", () => {
     await waitFor(() => expect(finishSecondRedial).toBeTypeOf("function"));
 
     await user.click(screen.getByTestId("voice-call-hangup"));
-    finishSecondRedial({ callId: "call_r1", answer: "v=0\r\nlate" });
+    finishSecondRedial({
+      callId: "call_r1",
+      answer: "v=0\r\nlate",
+      transport: "webrtc",
+      ticket: null,
+    });
     await waitFor(() => expect(screen.queryByTestId("voice-call-bar")).not.toBeInTheDocument());
     expect(currentTrack.stopped).toBe(true);
     expect(hungUp).toEqual([{ callId: "call_r1", reason: "owner_hangup" }]);
@@ -458,20 +472,33 @@ describe("voice calls UI", () => {
     api.get("/calls/settings", (): VoiceCallSettingsData => ({
       settings: {
         enabled: true,
+        provider: "openai",
         providerId: "p1",
         voice: "marin",
         speechEagerness: "medium",
+        thinkModel: "open_ai/gpt-5-mini",
         dailyLimitUsd: 5,
         approveByVoice: true,
       },
       accounts: [{ id: "p1", name: "OpenAI", status: "ok" }],
+      deepgramKeyHint: null,
       spentTodayUsd: 0,
-      activeCall: { callId: "call_reload_1", botId: "b1", botName: "Atlas" },
+      activeCall: {
+        callId: "call_reload_1",
+        botId: "b1",
+        botName: "Atlas",
+        transport: "webrtc",
+      },
     }));
     const redials: unknown[] = [];
     api.post("/calls/redial", (req) => {
       redials.push(req.body);
-      return { callId: "call_reload_1", answer: "v=0\r\nreloaded-answer" };
+      return {
+        callId: "call_reload_1",
+        answer: "v=0\r\nreloaded-answer",
+        transport: "webrtc",
+        ticket: null,
+      };
     });
 
     renderShellWithChat("/other");
@@ -502,5 +529,184 @@ describe("voice calls UI", () => {
       }),
     ];
     expect(states).toEqual(["listening", "speaking", "working"]);
+  });
+
+  it("starts on the Deepgram relay without a WebRTC offer, streams mic audio, plays what comes back, and redials with a fresh ticket", async () => {
+    const user = userEvent.setup();
+    installFakeMedia("ok");
+
+    class FakeRelaySocket {
+      static instances: FakeRelaySocket[] = [];
+      static readonly OPEN = 1;
+      readyState = 0;
+      readonly url: string;
+      readonly sent: ArrayBuffer[] = [];
+      onopen: (() => void) | null = null;
+      onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      binaryType = "";
+
+      constructor(url: string) {
+        this.url = url;
+        FakeRelaySocket.instances.push(this);
+      }
+
+      open() {
+        this.readyState = 1;
+        this.onopen?.();
+      }
+
+      send(data: ArrayBuffer) {
+        this.sent.push(data);
+      }
+
+      close() {
+        this.readyState = 3;
+      }
+    }
+
+    let processors: {
+      onaudioprocess: ((event: { inputBuffer: { getChannelData(): Float32Array } }) => void) | null;
+    }[] = [];
+    let sources: {
+      buffer: { length: number } | null;
+      onended: (() => void) | null;
+      stopped: boolean;
+    }[] = [];
+    const chain = (target: unknown) => target;
+    const ctx = {
+      sampleRate: 48_000,
+      state: "running",
+      currentTime: 0,
+      destination: {},
+      createMediaStreamSource: () => ({ connect: chain, disconnect() {} }),
+      createAnalyser: () => ({
+        fftSize: 256,
+        connect: chain,
+        disconnect() {},
+        getFloatTimeDomainData(out: Float32Array) {
+          out.fill(0);
+        },
+      }),
+      createScriptProcessor: () => {
+        const node = { connect: chain, disconnect() {}, onaudioprocess: null };
+        processors.push(node);
+        return node;
+      },
+      createGain: () => ({ gain: { value: 1 }, connect: chain, disconnect() {} }),
+      createBuffer: (_channels: number, length: number, sampleRate: number) => ({
+        length,
+        sampleRate,
+        duration: length / sampleRate,
+        copyToChannel() {},
+      }),
+      createBufferSource: () => {
+        const node = {
+          buffer: null,
+          onended: null,
+          stopped: false,
+          connect: chain,
+          start() {},
+          stop() {
+            this.stopped = true;
+          },
+        };
+        sources.push(node);
+        return node;
+      },
+      close: () => Promise.resolve(),
+    };
+    const createdContexts: (typeof ctx)[] = [];
+    resetCallSessionForTests({
+      createSocket: (url) => new FakeRelaySocket(url) as unknown as WebSocket,
+      createContext: () => {
+        createdContexts.push(ctx);
+        return ctx as unknown as AudioContext;
+      },
+    });
+
+    api.get("/calls/settings", (): VoiceCallSettingsData => ({
+      settings: {
+        enabled: true,
+        provider: "deepgram",
+        providerId: null,
+        voice: "flux-kit-en",
+        speechEagerness: "medium",
+        thinkModel: "open_ai/gpt-5-mini",
+        dailyLimitUsd: 5,
+        approveByVoice: true,
+      },
+      accounts: [],
+      deepgramKeyHint: "dg-l…9876",
+      spentTodayUsd: 0,
+      activeCall: null,
+    }));
+    const startBodies: unknown[] = [];
+    api.post("/calls/start", (req) => {
+      startBodies.push(req.body);
+      return {
+        callId: "call_d1",
+        botId: "b1",
+        botName: "Atlas",
+        answer: "",
+        transport: "ws",
+        ticket: "tkt_1",
+        startedAt: Date.now(),
+      };
+    });
+    const redialBodies: unknown[] = [];
+    api.post("/calls/redial", (req) => {
+      redialBodies.push(req.body);
+      return { callId: "call_d1", answer: "", transport: "ws", ticket: "tkt_2" };
+    });
+    const hungUp: unknown[] = [];
+    api.post("/calls/hang-up", (req) => {
+      hungUp.push(req.body);
+      return { ended: true, callId: "call_d1" };
+    });
+
+    renderShellWithChat("/chats/b1");
+    await user.click(await screen.findByRole("button", { name: "Call Atlas" }));
+    await waitFor(() => expect(FakeRelaySocket.instances).toHaveLength(1));
+    expect(startBodies).toEqual([{ botId: "b1" }]);
+    expect(FakePeerConnection.instances).toHaveLength(0);
+    const first = FakeRelaySocket.instances[0]!;
+    expect(first.url).toMatch(/^ws:\/\/localhost(:\d+)?\/api\/v1\/calls\/ws\?ticket=tkt_1$/);
+    await screen.findByTestId("voice-call-bar");
+    expect(useCallSession.getState()).toMatchObject({
+      phase: "live",
+      callId: "call_d1",
+      status: "live",
+    });
+
+    first.open();
+    const loud = new Float32Array(4096).fill(0.5);
+    processors[0]!.onaudioprocess?.({ inputBuffer: { getChannelData: () => loud } });
+    expect(first.sent).toHaveLength(1);
+    expect(first.sent[0]!.byteLength).toBe(2048 * 2);
+    expect(Array.from(new Int16Array(first.sent[0]!).slice(0, 3))).toEqual([16384, 16384, 16384]);
+
+    await user.click(screen.getByTestId("voice-call-mute"));
+    processors[0]!.onaudioprocess?.({ inputBuffer: { getChannelData: () => loud } });
+    expect(first.sent).toHaveLength(1);
+    await user.click(screen.getByTestId("voice-call-mute"));
+
+    first.onmessage?.({ data: new ArrayBuffer(2048) });
+    expect(sources).toHaveLength(1);
+    expect(sources[0]!.buffer?.length).toBe(1024);
+    first.onmessage?.({ data: '{"type":"userStartedSpeaking"}' });
+    expect(sources[0]!.stopped).toBe(true);
+
+    first.onclose?.();
+    await waitFor(() => expect(redialBodies).toEqual([{ callId: "call_d1" }]));
+    await waitFor(() => expect(FakeRelaySocket.instances).toHaveLength(2));
+    expect(FakeRelaySocket.instances[1]!.url).toMatch(/ticket=tkt_2$/);
+    expect(useCallSession.getState().status).toBe("live");
+
+    await user.click(screen.getByTestId("voice-call-hangup"));
+    await waitFor(() => expect(hungUp).toEqual([{ callId: "call_d1", reason: "owner_hangup" }]));
+    expect(FakeRelaySocket.instances[1]!.readyState).toBe(3);
+    expect(currentTrack.stopped).toBe(true);
   });
 });

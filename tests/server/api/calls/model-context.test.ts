@@ -35,6 +35,7 @@ import { gateUserMessages } from "../../../../packages/agent/src/transcript";
 class FakeLine implements OpenLine {
   readonly sessionId = "sess_ctx_1";
   readonly answer = "v=0\r\nfake";
+  readonly transport = "webrtc" as const;
   readonly #listeners = new Set<(event: LineEvent) => void>();
 
   onEvent(listener: (event: LineEvent) => void): () => void {
@@ -128,9 +129,11 @@ beforeEach(() => {
     .get();
   saveCallSettings({
     enabled: true,
+    provider: "openai",
     providerId: provider.id,
     voice: "marin",
     speechEagerness: "medium",
+    thinkModel: "open_ai/gpt-5-mini",
     dailyLimitUsd: 5,
     approveByVoice: true,
   });

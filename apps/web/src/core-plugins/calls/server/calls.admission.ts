@@ -5,6 +5,8 @@ import {
   chosenOpenAiAccountId,
   eligibleOpenAiAccounts,
   readCallSettings,
+  readDeepgramKeyRef,
+  resolveDeepgramCallKey,
   resolveOpenAiCallKey,
   spentTodayUsd,
 } from "./calls.settings";
@@ -21,6 +23,7 @@ export async function admitCall(input: {
   timeZone: string;
   now: number;
   resolveKey: ((providerId: string) => Promise<string | undefined>) | undefined;
+  resolveDeepgramKey?: () => Promise<string | undefined>;
 }): Promise<AdmittedCall> {
   const bot = await findBotRow(input.botId);
   if ((bot.guests?.length ?? 0) > 0) {
@@ -31,6 +34,43 @@ export async function admitCall(input: {
     );
   }
   const settings = readCallSettings();
+  const apiKey = await resolveCallKey(settings, input);
+  const spentBefore = spentTodayUsd(input.timeZone, input.now);
+  if (spentBefore >= settings.dailyLimitUsd) {
+    throw Boom.conflict(
+      `You reached your $${settings.dailyLimitUsd.toFixed(2)} daily voice call limit. Raise it in Settings → Features or try again tomorrow.`,
+      undefined,
+      "DAILY_LIMIT",
+    );
+  }
+  return { bot, apiKey, settings, spentBefore };
+}
+
+async function resolveCallKey(
+  settings: VoiceCallSettings,
+  input: {
+    resolveKey: ((providerId: string) => Promise<string | undefined>) | undefined;
+    resolveDeepgramKey?: () => Promise<string | undefined>;
+  },
+): Promise<string> {
+  if (settings.provider === "deepgram") {
+    if (!readDeepgramKeyRef()) {
+      throw Boom.conflict(
+        "Add your Deepgram API key in Settings → Features before starting a call.",
+        undefined,
+        "NO_ACCOUNT",
+      );
+    }
+    const apiKey = await (input.resolveDeepgramKey ?? resolveDeepgramCallKey)();
+    if (!apiKey) {
+      throw Boom.conflict(
+        "Could not read the saved Deepgram key. Check Settings → Features.",
+        undefined,
+        "ACCOUNT_LOCKED",
+      );
+    }
+    return apiKey;
+  }
   const accountId = chosenOpenAiAccountId(settings, eligibleOpenAiAccounts());
   if (!accountId) {
     throw Boom.conflict(
@@ -47,13 +87,5 @@ export async function admitCall(input: {
       "ACCOUNT_LOCKED",
     );
   }
-  const spentBefore = spentTodayUsd(input.timeZone, input.now);
-  if (spentBefore >= settings.dailyLimitUsd) {
-    throw Boom.conflict(
-      `You reached your $${settings.dailyLimitUsd.toFixed(2)} daily voice call limit. Raise it in Settings → Features or try again tomorrow.`,
-      undefined,
-      "DAILY_LIMIT",
-    );
-  }
-  return { bot, apiKey, settings, spentBefore };
+  return apiKey;
 }
