@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Context as PiContext } from "@earendil-works/pi-ai";
+import { addLogForwarder, type LogRecord } from "@groot/core/logger";
 import { Type } from "typebox";
 import { eq, like, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -41,6 +42,7 @@ import {
   TEST_MODEL,
 } from "../../../../packages/agent/src/testing";
 import { upsertMemoryPage } from "../../../../apps/web/src/core-plugins/memory/server/memories.pages";
+import { sortRecord } from "../../../../apps/web/src/core-plugins/self-heal/server/self-heal.catch";
 import { users } from "@groot/core/database/schema";
 
 class FakeOpenLine implements OpenLine {
@@ -736,19 +738,36 @@ describe("CallController", () => {
     unsub();
   });
 
-  it("keeps the call when the voice service reports a rejected command", async () => {
+  it("keeps the call and logs the voice line's error detail for self-heal", async () => {
     const { bot, voiceLine, controller } = await setupEnv({ timings: { idleMs: 10_000 } });
     const unsub = controller.subscribe(() => {});
     await controller.startCall({ botId: bot.id, offer: "v=0", userId: ownerId });
-    voiceLine.lines[0]!.emit({
-      type: "error",
-      eventId: "err_1",
-      code: "context_injection_incomplete",
-      message: "The append was not used",
-    });
+    const records: LogRecord[] = [];
+    const stop = addLogForwarder((record) => records.push(record));
+    try {
+      voiceLine.lines[0]!.emit({
+        type: "error",
+        eventId: "err_1",
+        code: "context_injection_incomplete",
+        message: "The append was not used",
+      });
+    } finally {
+      stop();
+    }
     await new Promise((r) => setTimeout(r, 30));
     expect(controller.activeSummary()?.botName).toBe("Atlas");
     expect(voiceLine.lines[0]!.closed).toBe(false);
+
+    const record = records.find(
+      (entry) => entry.msg === "Voice line reported an error; the call goes on",
+    );
+    expect(record).toBeDefined();
+    const sorted = sortRecord(record!, "tiny-agents@test");
+    expect(sorted.kind).toBe("caught");
+    if (sorted.kind !== "caught") throw new Error("expected self-heal to catch the warning");
+    expect(sorted.caught.message).toBe("The append was not used");
+    expect(sorted.caught.sample.error).toBe("The append was not used");
+    expect(sorted.caught.sample.fields.code).toBe("context_injection_incomplete");
     unsub();
   });
 

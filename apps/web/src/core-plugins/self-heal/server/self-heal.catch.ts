@@ -33,6 +33,7 @@ const SAMPLE_KEYS = [
   "taskId",
   "routineId",
   "reason",
+  "code",
   "method",
   "statusCode",
 ] as const;
