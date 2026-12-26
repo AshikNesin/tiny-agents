@@ -158,6 +158,12 @@ function isQuietPeer(peer: ChatMessage["peer"] | undefined): boolean {
   return peer?.kind === "reply" || peer?.kind === "message";
 }
 
+export function resetsTranscriptState(entry: EntryRecord): boolean {
+  if (entry.kind === "pi.reset") return true;
+  if (entry.kind !== "pi.user" && entry.kind !== CHAT_USER_ENTRY) return false;
+  return !isQuietPeer(peerOf(entry));
+}
+
 function requestIdOf(entry: EntryRecord): string | undefined {
   if (entry.kind !== CHAT_USER_ENTRY) return undefined;
   const requestId = record(entry.data)?.requestId;
@@ -359,6 +365,12 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
   const results = toolResultsByAssistant(entries);
   const lastAssistant = [...visible].reverse().find((e) => e.kind === "pi.assistant");
   const settled = !raw.busy && raw.live === undefined;
+  const nextNonCompaction = visible.map(() => undefined as EntryRecord | undefined);
+  let nextEntry: EntryRecord | undefined;
+  for (let i = visible.length - 1; i >= 0; i--) {
+    nextNonCompaction[i] = nextEntry;
+    if (visible[i]?.kind !== "pi.compaction") nextEntry = visible[i];
+  }
 
   for (const entry of visible) {
     if (entry.kind !== "pi.compaction") continue;
@@ -449,7 +461,7 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
     afterUser = false;
     const assistant = message as AssistantMessage;
     if (assistant.stopReason === "aborted") {
-      const next = visible.slice(i + 1).find((e) => e.kind !== "pi.compaction");
+      const next = nextNonCompaction[i];
       const retried = next ? next.kind === "pi.assistant" : raw.live !== undefined;
       if (retried) continue;
     }
@@ -461,18 +473,23 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
     out.push(quiet ? { ...reply, quiet: true } : reply);
   }
 
-  for (let i = 0; i < out.length; i++) {
-    const message = out[i];
+  let replyAfter = false;
+  let resetAfter = false;
+  for (let i = out.length - 1; i >= 0; i--) {
+    const message = out[i]!;
+    if (message.role === "marker" && message.marker === "reset") {
+      replyAfter = false;
+      resetAfter = true;
+      continue;
+    }
+    if (message.role === "assistant") {
+      if (!message.posted) replyAfter = true;
+      continue;
+    }
     if (message.role !== "user") continue;
-    const after = out.slice(i + 1);
-    const resetAt = after.findIndex((m) => m.role === "marker" && m.marker === "reset");
-    const segment = resetAt >= 0 ? after.slice(0, resetAt) : after;
-    const next = segment.find((m) => m.role !== "marker" && !m.posted);
-    if (next?.role === "assistant") continue;
     const reasonCode = raw.unanswered.get(Number(message.id.slice(1)));
-    const reply = segment.find((m) => m.role !== "marker" && m.role !== "user" && !m.posted);
-    if (!reasonCode && reply?.role === "assistant") continue;
-    if (reply === undefined && resetAt < 0 && (raw.busy || raw.live)) continue;
+    if (!reasonCode && replyAfter) continue;
+    if (!replyAfter && !resetAfter && (raw.busy || raw.live)) continue;
     out[i] = {
       ...message,
       status: "unanswered",

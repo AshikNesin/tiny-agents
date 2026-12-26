@@ -6,6 +6,7 @@ import {
   type Conversation,
   type ConversationView,
   type ConversationId,
+  type Cursor,
   type EntryRecord,
   type Extension,
   type Harness,
@@ -21,7 +22,14 @@ import type { Capability } from "../capabilities";
 import type { GateUserMessage } from "../policy";
 import { ChatProjection, unansweredOf, type ProjectionSnapshot } from "../projection";
 import { REVIEW_ENTRY_LOOKBACK } from "../reviewer";
-import { CHAT_POST_ENTRY, CHAT_USER_ENTRY, queuedOf, userMessagesOf } from "../transcript";
+import {
+  CHAT_POST_ENTRY,
+  CHAT_USER_ENTRY,
+  deriveChat,
+  queuedOf,
+  resetsTranscriptState,
+  userMessagesOf,
+} from "../transcript";
 import type {
   ChatEvent,
   ChatState,
@@ -165,14 +173,28 @@ export class PiEngine {
     const conversation = await this.#conversation(ref);
     const watch = await conversation.watch(ctx);
     const first = liveOf(watch.value);
+    const history =
+      options.window === undefined
+        ? undefined
+        : await this.#windowHistory(
+            conversation,
+            watch.value.entries,
+            options.window,
+            first?.generation?.message !== undefined,
+          );
     const projection = new ChatProjection(
-      await this.#snapshot(conversation, ref, {
-        entries: watch.value.entries,
-        generation: first?.generation,
-        run: first?.run,
-        tools: first?.tools ?? [],
-        nestedTools: first?.nestedTools ?? [],
-      }),
+      await this.#snapshot(
+        conversation,
+        ref,
+        {
+          entries: watch.value.entries,
+          generation: first?.generation,
+          run: first?.run,
+          tools: first?.tools ?? [],
+          nestedTools: first?.nestedTools ?? [],
+        },
+        history,
+      ),
       options,
     );
     const initial = projection.state;
@@ -218,6 +240,47 @@ export class PiEngine {
     await Promise.allSettled([...this.#chats].map((chat) => chat.stop()));
   }
 
+  async #windowHistory(
+    conversation: Conversation,
+    liveEntries: readonly EntryRecord[],
+    window: number,
+    hasLive: boolean,
+  ): Promise<EntryRecord[]> {
+    const PAGE = 200;
+    const history: EntryRecord[] = [];
+    let cursor: Cursor | undefined;
+    for (;;) {
+      const page = await conversation.entries({ order: "descending" }, PAGE, cursor, ctx);
+      history.push(...page.items);
+      cursor = page.next;
+      const complete = cursor === undefined;
+      const merged = new Map<number, EntryRecord>();
+      for (const entry of history) merged.set(Number(entry.id), entry);
+      for (const entry of liveEntries) merged.set(Number(entry.id), entry);
+      const entries = [...merged.values()]
+        .filter(
+          (entry) =>
+            entry.kind !== "pi.compaction" ||
+            entry.head === undefined ||
+            complete ||
+            merged.has(Number(entry.head)),
+        )
+        .sort((left, right) => Number(left.id) - Number(right.id));
+      const messages = deriveChat({
+        entries,
+        busy: false,
+        unanswered: new Map(),
+      });
+      if (complete) return entries;
+      const boundary = entries.findIndex(resetsTranscriptState);
+      if (boundary < 0) continue;
+      const boundaryId = entries[boundary]!.id;
+      const at = messages.findIndex((message) => message.id === `e${boundaryId}`);
+      const after = at < 0 ? 0 : messages.length - at + (hasLive ? 1 : 0);
+      if (after > window) return entries;
+    }
+  }
+
   async #snapshot(
     conversation: Conversation,
     ref: ConversationRef,
@@ -229,9 +292,12 @@ export class PiEngine {
       tools: ProjectionSnapshot["tools"];
       nestedTools?: ProjectionSnapshot["nestedTools"];
     },
+    history?: readonly EntryRecord[],
   ): Promise<ProjectionSnapshot> {
     const entries = new Map<number, EntryRecord>();
-    for (const entry of await loadHistory(conversation)) entries.set(Number(entry.id), entry);
+    for (const entry of history ?? (await loadHistory(conversation))) {
+      entries.set(Number(entry.id), entry);
+    }
     for (const entry of live.entries) entries.set(Number(entry.id), entry);
     const inspection = await this.#harness.inspect(ctx);
     const records = inspection.submissions.filter(
