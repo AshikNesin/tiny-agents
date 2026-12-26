@@ -30,7 +30,7 @@ export interface RedialHost {
   endCall(active: ActiveCall, reason: VoiceCallEndReason): Promise<void>;
 }
 
-function toHttpError(error: unknown): unknown {
+export function toHttpError(error: unknown): unknown {
   if (!(error instanceof VoiceLineError)) return error;
   return new HttpError(error.status, error.message, undefined, error.code);
 }

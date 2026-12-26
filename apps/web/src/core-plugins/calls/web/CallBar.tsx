@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Captions, Mic, MicOff, PhoneOff, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from "motion/react";
+import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import {
   Dialog,
@@ -10,10 +11,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@groot/ui/dialog";
-import { cn } from "@groot/ui/lib/utils";
 import { useAuthStore } from "@groot/shell/store/auth";
+import { errorMessage } from "../../../client/lib/errors";
 import { useViewer, viewerRole } from "../../../client/queries/viewer";
-import { useCallSession } from "./call-session";
+import { readCallMeters, useCallSession } from "./call-session";
+import { CallPill, type CallDisplay, type CallPillAsk } from "./pill/CallPill";
 import { useCallSettings } from "./queries";
 
 function useTick(running: boolean): number {
@@ -38,17 +40,20 @@ function formatTimer(startedAt: number | null, now: number): string {
 
 export function CallBar() {
   const phase = useCallSession((s) => s.phase);
-  const status = useCallSession((s) => s.status);
+  const displayState = useCallSession((s) => s.displayState);
   const botId = useCallSession((s) => s.botId);
   const botName = useCallSession((s) => s.botName);
   const startedAt = useCallSession((s) => s.startedAt);
   const activity = useCallSession((s) => s.activity);
+  const prompt = useCallSession((s) => s.prompt);
   const muted = useCallSession((s) => s.muted);
   const captionsOpen = useCallSession((s) => s.captionsOpen);
   const captions = useCallSession((s) => s.captions);
   const warning = useCallSession((s) => s.warning);
   const error = useCallSession((s) => s.error);
   const switchPrompt = useCallSession((s) => s.switchPrompt);
+  const approvePrompt = useCallSession((s) => s.approvePrompt);
+  const denyPrompt = useCallSession((s) => s.denyPrompt);
   const toggleMute = useCallSession((s) => s.toggleMute);
   const toggleCaptions = useCallSession((s) => s.toggleCaptions);
   const clearError = useCallSession((s) => s.clearError);
@@ -63,11 +68,11 @@ export function CallBar() {
   const now = useTick(phase === "live");
   const active = phase !== "idle";
 
-  const captionsBox = useRef<HTMLDivElement>(null);
+  const [askBusy, setAskBusy] = useState(false);
+  const promptTaskId = prompt?.taskId ?? null;
   useEffect(() => {
-    const box = captionsBox.current;
-    if (captionsOpen && box) box.scrollTop = box.scrollHeight;
-  }, [captions, captionsOpen]);
+    setAskBusy(false);
+  }, [promptTaskId]);
 
   useEffect(() => {
     if (active && user === null) {
@@ -87,142 +92,62 @@ export function CallBar() {
     }
   }, [phase, user, settings, resumeActiveCall]);
 
-  const statusLabel =
-    phase === "connecting"
-      ? "Connecting…"
-      : status === "redialing"
-        ? "Reconnecting…"
-        : status === "asleep"
-          ? "Standing by"
-          : null;
+  const decide = (action: () => Promise<void>) => {
+    if (askBusy) return;
+    setAskBusy(true);
+    void action()
+      .catch((err: unknown) => {
+        toast.error(errorMessage(err, "Could not send your decision."));
+      })
+      .finally(() => setAskBusy(false));
+  };
+
+  const ask: CallPillAsk | null = prompt
+    ? {
+        id: String(prompt.taskId),
+        kind: prompt.kind,
+        title: prompt.title,
+        detail: prompt.detail,
+        byVoice: prompt.voiceAllowed,
+        busy: askBusy,
+        approve: () => decide(approvePrompt),
+        deny: () => decide(denyPrompt),
+      }
+    : null;
+
+  const display: CallDisplay = displayState === "idle" ? "connecting" : displayState;
 
   return (
     <>
-      {active && (
-        <div
-          role="region"
-          aria-label="Active voice call"
-          data-testid="voice-call-bar"
-          className="border-border bg-card shrink-0 border-b"
-        >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 sm:px-4">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <span
-                aria-hidden
-                className={cn(
-                  "size-1.5 shrink-0 rounded-full",
-                  status === "asleep"
-                    ? "bg-muted-foreground/50"
-                    : phase === "connecting" || status === "redialing"
-                      ? "bg-warning"
-                      : activity
-                        ? "bg-info"
-                        : "bg-success",
+      <div className="pointer-events-none relative h-0 overflow-visible">
+        <div className="absolute inset-x-0 top-2.5 flex justify-center px-3 sm:px-4">
+          <LazyMotion features={domAnimation} strict>
+            <MotionConfig reducedMotion="user">
+              <AnimatePresence>
+                {active && (
+                  <CallPill
+                    key="active-call"
+                    botId={botId ?? ""}
+                    botName={botName ?? "Bot"}
+                    display={display}
+                    activity={activity}
+                    timer={phase === "connecting" ? null : formatTimer(startedAt, now)}
+                    muted={muted}
+                    lines={captions}
+                    transcriptOpen={captionsOpen}
+                    ask={ask}
+                    notice={warning}
+                    readMeters={readCallMeters}
+                    onToggleMute={toggleMute}
+                    onToggleTranscript={toggleCaptions}
+                    onHangUp={() => void hangUp()}
+                  />
                 )}
-              />
-              {botId ? (
-                <Link
-                  to={`/chats/${botId}`}
-                  className="text-foreground hover:underline min-w-0 truncate text-sm font-medium"
-                >
-                  {botName ?? "Bot"}
-                </Link>
-              ) : (
-                <span className="text-foreground min-w-0 truncate text-sm font-medium">
-                  {botName ?? "Bot"}
-                </span>
-              )}
-              <span
-                data-testid="voice-call-timer"
-                className="text-muted-foreground shrink-0 text-xs tabular-nums"
-              >
-                {phase === "connecting" ? "Connecting…" : formatTimer(startedAt, now)}
-              </span>
-              {statusLabel && phase !== "connecting" && (
-                <span
-                  data-testid="voice-call-status"
-                  className="text-muted-foreground shrink-0 text-xs"
-                >
-                  · {statusLabel}
-                </span>
-              )}
-              {activity && status !== "asleep" && status !== "redialing" && (
-                <span
-                  data-testid="voice-call-activity"
-                  className="text-muted-foreground min-w-0 truncate text-xs"
-                >
-                  · {activity}
-                </span>
-              )}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                type="button"
-                variant={muted ? "secondary" : "ghost"}
-                size="icon-sm"
-                onClick={toggleMute}
-                aria-label={muted ? "Unmute microphone" : "Mute microphone"}
-                aria-pressed={muted}
-                title={muted ? "Unmute" : "Mute"}
-                data-testid="voice-call-mute"
-              >
-                {muted ? <MicOff /> : <Mic />}
-              </Button>
-              <Button
-                type="button"
-                variant={captionsOpen ? "secondary" : "ghost"}
-                size="icon-sm"
-                onClick={toggleCaptions}
-                aria-label={captionsOpen ? "Hide captions" : "Show captions"}
-                aria-pressed={captionsOpen}
-                title={captionsOpen ? "Hide captions" : "Show captions"}
-                data-testid="voice-call-captions-toggle"
-              >
-                <Captions />
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={() => void hangUp()}
-                aria-label="Hang up"
-                data-testid="voice-call-hangup"
-              >
-                <PhoneOff className="size-3.5" />
-                <span className="hidden sm:inline">Hang up</span>
-              </Button>
-            </div>
-          </div>
-
-          {warning && (
-            <div className="border-border bg-warning/15 text-warning border-t px-3 py-1.5 text-xs sm:px-4">
-              {warning}
-            </div>
-          )}
-
-          {captionsOpen && (
-            <div
-              ref={captionsBox}
-              data-testid="voice-call-captions"
-              className="border-border bg-background/60 max-h-40 space-y-1 overflow-y-auto border-t px-3 py-2 text-xs sm:px-4"
-            >
-              {captions.length === 0 ? (
-                <p className="text-muted-foreground">Listening for speech…</p>
-              ) : (
-                captions.map((line) => (
-                  <p key={line.id} className="text-foreground leading-relaxed break-words">
-                    <span className="text-muted-foreground font-medium">
-                      {line.speaker === "owner" ? "You" : (botName ?? "Bot")}:
-                    </span>{" "}
-                    {line.text}
-                  </p>
-                ))
-              )}
-            </div>
-          )}
+              </AnimatePresence>
+            </MotionConfig>
+          </LazyMotion>
         </div>
-      )}
+      </div>
 
       {!active && error && (
         <div

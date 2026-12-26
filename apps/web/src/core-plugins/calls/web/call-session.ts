@@ -12,6 +12,7 @@ import {
 } from "../contract";
 import type { VoiceCallStatus } from "../machine";
 import { PLAYBACK_ACTIVE_THRESHOLD } from "./audio-ducking";
+import type { CallMeters } from "./pill/levels";
 import {
   applyMuteToStream,
   createPeerWithOffer,
@@ -42,9 +43,14 @@ export interface CallAudioLevels {
 }
 
 const liveAudioLevels: { mic: number; bot: number } = { mic: 0, bot: 0 };
+const liveMeters: CallMeters = { mic: null, bot: null };
 
 export function readCallAudioLevels(): CallAudioLevels {
   return liveAudioLevels;
+}
+
+export function readCallMeters(): CallMeters {
+  return liveMeters;
 }
 
 interface CallTargetBot {
@@ -157,6 +163,8 @@ function clearRedialTimer(): void {
 function teardownPeerOnly(sendClose: boolean): void {
   media.stopDucking?.();
   media.stopDucking = null;
+  liveMeters.mic = null;
+  liveMeters.bot = null;
   if (sendClose) {
     try {
       if (media.channel?.readyState === "open") {
@@ -257,6 +265,10 @@ function buildOfferForCurrentStream(stream: MediaStream) {
     },
     onChannel: (channel) => {
       media.channel = channel;
+    },
+    onAnalysers: (analysers) => {
+      liveMeters.mic = analysers.mic;
+      liveMeters.bot = analysers.bot;
     },
     onLevels: (levels) => {
       liveAudioLevels.mic = levels.mic;

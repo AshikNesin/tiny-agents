@@ -120,6 +120,7 @@ export async function createPeerWithOffer(input: {
   onStopDucking: (stop: () => void) => void;
   onChannel: (channel: RTCDataChannel) => void;
   onLevels: (levels: { mic: number; bot: number }) => void;
+  onAnalysers?: (analysers: { mic: AnalyserNode | null; bot: AnalyserNode | null }) => void;
 }): Promise<{ pc: RTCPeerConnection; offerSdp: string }> {
   const pc = new RTCPeerConnection();
   pc.onconnectionstatechange = () => {
@@ -145,6 +146,7 @@ export async function createPeerWithOffer(input: {
           audio,
           isMuted: input.isMuted,
           onLevels: input.onLevels,
+          ...(input.onAnalysers ? { onAnalysers: input.onAnalysers } : {}),
         }),
       );
       void audio.play().catch((playError: unknown) => {

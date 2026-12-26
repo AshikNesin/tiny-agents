@@ -42,6 +42,8 @@ export const PAGE_HOST_KEYS = [
   "@xterm/xterm/css/xterm.css",
   "dayjs",
   "lucide-react",
+  "motion/react",
+  "motion/react-m",
   "react",
   "react-router-dom",
   "react/jsx-runtime",

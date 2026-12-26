@@ -1,4 +1,4 @@
-import { Boom, HttpError } from "@groot/core/errors";
+import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import type {
   AgentRuntime,
@@ -52,6 +52,7 @@ import {
   performRedial,
   redialReasonForClose,
   startServerRedial,
+  toHttpError,
 } from "./calls.redial";
 import {
   checkDailyLimit,
@@ -81,7 +82,7 @@ import {
   buildSessionInstructions,
   endReasonMessage,
 } from "./calls.text";
-import { VoiceLineError, type LineEvent, type OpenLine, type VoiceLine } from "./voice-line";
+import type { LineEvent, OpenLine, VoiceLine } from "./voice-line";
 
 export interface CallControllerDeps {
   voiceLine: VoiceLine;
@@ -92,11 +93,6 @@ export interface CallControllerDeps {
   timeZone?: () => string;
   now?: () => number;
   timings?: Partial<CallTimings>;
-}
-
-function toHttpError(error: unknown): unknown {
-  if (!(error instanceof VoiceLineError)) return error;
-  return new HttpError(error.status, error.message, undefined, error.code);
 }
 
 export class CallController {

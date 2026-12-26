@@ -156,6 +156,7 @@ export function attachDuckingMonitor(input: {
   audio: HTMLAudioElement;
   isMuted: () => boolean;
   onLevels?: (levels: { mic: number; bot: number }) => void;
+  onAnalysers?: (analysers: { mic: AnalyserNode | null; bot: AnalyserNode | null }) => void;
 }): () => void {
   if (typeof AudioContext === "undefined") return () => {};
   let context: AudioContext;
@@ -168,11 +169,12 @@ export function attachDuckingMonitor(input: {
   let remoteAnalyser: AnalyserNode;
   try {
     micAnalyser = context.createAnalyser();
-    micAnalyser.fftSize = 256;
+    micAnalyser.fftSize = 512;
     remoteAnalyser = context.createAnalyser();
-    remoteAnalyser.fftSize = 256;
+    remoteAnalyser.fftSize = 512;
     context.createMediaStreamSource(input.micStream).connect(micAnalyser);
     context.createMediaStreamSource(input.remoteStream).connect(remoteAnalyser);
+    input.onAnalysers?.({ mic: micAnalyser, bot: remoteAnalyser });
   } catch {
     void context.close().catch((closeError: unknown) => {
       console.warn("Could not close audio context after ducking setup failure", closeError);
@@ -209,6 +211,7 @@ export function attachDuckingMonitor(input: {
   return () => {
     stopped = true;
     if (timer !== null) clearTimeout(timer);
+    input.onAnalysers?.({ mic: null, bot: null });
     input.onLevels?.({ mic: 0, bot: 0 });
     input.audio.volume = FULL_VOLUME;
     void context.close().catch((closeError: unknown) => {

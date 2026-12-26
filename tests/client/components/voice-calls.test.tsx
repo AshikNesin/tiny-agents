@@ -405,7 +405,7 @@ describe("voice calls UI", () => {
 
     const stream = streamAt(callStreams.state);
     stream.send({ type: "status", callId: "call_r1", status: "asleep" });
-    expect(await screen.findByTestId("voice-call-status")).toHaveTextContent("Standing by");
+    expect(await screen.findByTestId("voice-call-activity")).toHaveTextContent("Standing by");
     expect(useCallSession.getState().displayState).toBe("standing_by");
 
     const getUserMediaMock = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
@@ -439,8 +439,8 @@ describe("voice calls UI", () => {
       },
     });
     expect(useCallSession.getState().displayState).toBe("needs_you");
-    await useCallSession.getState().approvePrompt();
-    expect(approvalCalls).toEqual([{ decision: "approved" }]);
+    await user.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(approvalCalls).toEqual([{ decision: "approved" }]));
 
     let finishSecondRedial!: (value: unknown) => void;
     api.post("/calls/redial", () => new Promise((resolve) => (finishSecondRedial = resolve)));
