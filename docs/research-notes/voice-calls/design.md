@@ -3,7 +3,7 @@
 **The design in one line:** a voice model holds the conversation, and your bot does the work. The two run at the same time, so you can keep talking, interrupt, or change your mind while the bot is busy.
 
 - Status: approved by the owner on 2026-12-26. Step 1 is next; nothing is built yet.
-- Evidence: [notes/prior-art.md](notes/prior-art.md). No live call was made for this document. Anything marked **(test first)** is a guess until step 0 is done.
+- Evidence: [notes/prior-art.md](notes/prior-art.md) and the live test in [notes/step-0-results.md](notes/step-0-results.md). Anything still marked **(test first)** is a guess.
 
 ## Decisions the owner made
 
@@ -30,7 +30,7 @@
 | Hang up while it is working                | The work finishes and lands in the chat, as it does today                     | The bot's run never depended on the call |
 | Call again tomorrow                        | It remembers what you both said                                               | The call is saved to the bot's chat      |
 
-**Targets** (to measure, not claims): it starts answering small talk within 1 second at the median, goes quiet within 0.5 seconds of you cutting in, and says something within 1.5 seconds of a request that needs work.
+**Targets** (to measure, not claims): it starts answering small talk within 1 second at the median, goes quiet within 0.5 seconds of you cutting in, and says something within 1.5 seconds of a request that needs work. Step 0 measured about 1.4 seconds to start answering and 0.4 to 1.5 seconds to go quiet, so the first two are not met yet.
 
 ## How others do it
 
@@ -156,7 +156,7 @@ The permission gate and auto-review must see only your own words, not this added
 
 Two separate things can be interrupted, and mixing them up is what makes voice agents feel broken:
 
-- **The talking.** The voice model handles this itself. Nothing on our side changes, and the bot keeps working.
+- **The talking.** The voice model stops by itself, and the bot keeps working. It took up to 1.5 seconds in step 0, so from build step 2 the browser also turns the voice down as soon as the microphone hears you.
 - **The work.** Only clear words change it. A small model call sorts each request that arrives while the bot is busy into `steer`, `cancel`, `status` or, from build step 3, `separate`. If it is unsure, it chooses `steer`, which never throws work away.
 
 ### 5. It needs a yes
@@ -181,7 +181,7 @@ This is the part you asked for most directly.
 - **It speaks when it has something**: an answer, a finished task or routine, or a question.
 - **A second job runs beside the first** (build step 3). "Also, find me flights" becomes a [task](../../adr/0088-a-task-is-handed-work-with-its-own-thread.md) with its own thread. Its report already posts into the bot's chat, and the call reads it out.
 
-**The biggest unknown is here (test first).** OpenAI's docs say speech wakes a sleeping session. They don't say whether text from our server does. If it doesn't, a job that finishes while you are quiet would finish in silence. The fallback is to redial: open a new session whose first instruction is to tell you the result. It reuses the redial described next and costs about $0.0125.
+**A sleeping line cannot speak up by itself.** Step 0 showed that text sent during standby is held until the owner next talks. So when there is something to say and the line is asleep, the server redials: it opens a new session whose first instruction is to tell you the result. In the test that took 3.7 seconds. Each redial bills at least 15 seconds, about $0.0125.
 
 ### 7. The line drops, or you hang up
 
@@ -233,19 +233,11 @@ The bot's own tokens are extra, and the same as typing. A daily limit in setting
 
 ## Build order
 
-**Step 0: a throwaway test script with a real key.** Do this before any product code. It answers:
-
-1. Does text from the server make a sleeping session speak? Decides standby or redial.
-2. How fast does it answer and go quiet, on laptop speakers and on AirPods?
-3. In 20 mixed requests, how often does it promise work without handing it off?
-4. How long can a session last? The docs mention a limit but don't give it.
-5. Does it stay natural when the bot takes 3 minutes?
-
-If 2 or 3 is bad, stop and try Grok Voice behind the same interface.
+**Step 0: a throwaway test with a real key.** Done on 2026-12-26: [results](notes/step-0-results.md). Hand-offs were reliable and it stayed natural while the bot was slow. Replies and interruptions are slower than the targets, but good enough to go on with GPT-Live.
 
 **Step 1: a call that works.** The plugin, the Call button, the bar that survives navigation, hand-off with steering, spoken answers, progress notes, captions, the call row, idle hang-up and the daily limit. You can already interrupt and correct it. Approvals are announced and answered on screen.
 
-**Step 2: a call that feels human.** Redial, standby, speaking up when work finishes, spoken approvals and questions, "cancel that", the opening briefing, and "Not done" rows.
+**Step 2: a call that feels human.** Lowering the voice's volume in the browser the moment you start talking, redial, standby, speaking up when work finishes, spoken approvals and questions, "cancel that", the opening briefing, and "Not done" rows.
 
 **Step 3: a call you can forget about.** The floating window, media-key mute, second jobs as tasks, a voice per bot, and handing a live call from one device to another.
 
