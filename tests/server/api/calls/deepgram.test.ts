@@ -56,7 +56,7 @@ const INPUT: OpenVoiceLineInput = {
   greeting: "Hi, it's Atlas. How can I help?",
   voice: "flux-kit-en",
   speechEagerness: "medium",
-  thinkModel: "open_ai/gpt-5.4-mini",
+  thinkModel: "open_ai/gpt-6-luna",
   apiKey: "dg-secret-key-1234",
 };
 
@@ -114,7 +114,7 @@ describe("Deepgram VoiceLine adapter", () => {
           },
         },
         think: {
-          provider: { type: "open_ai", model: "gpt-5.4-mini", reasoning_mode: "low" },
+          provider: { type: "open_ai", model: "gpt-6-luna", reasoning_mode: "low" },
           prompt: INPUT.persona,
           functions: [
             {

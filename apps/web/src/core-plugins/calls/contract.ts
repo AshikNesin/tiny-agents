@@ -82,6 +82,11 @@ export const DEFAULT_DEEPGRAM_VOICE: DeepgramVoice = "flux-kit-en";
 
 export const DEEPGRAM_THINK_PRESETS = [
   {
+    id: "open_ai/gpt-6-luna",
+    label: "OpenAI GPT-6 Luna (through Deepgram)",
+    provider: { type: "open_ai", model: "gpt-6-luna", reasoning_mode: "low" },
+  },
+  {
     id: "open_ai/gpt-5.4-mini",
     label: "OpenAI gpt-5.4-mini (through Deepgram)",
     provider: { type: "open_ai", model: "gpt-5.4-mini", reasoning_mode: "low" },
@@ -110,7 +115,7 @@ export const DEEPGRAM_THINK_PRESETS = [
 
 export type DeepgramThinkPreset = (typeof DEEPGRAM_THINK_PRESETS)[number];
 
-export const DEFAULT_DEEPGRAM_THINK: DeepgramThinkPreset["id"] = "open_ai/gpt-5.4-mini";
+export const DEFAULT_DEEPGRAM_THINK: DeepgramThinkPreset["id"] = "open_ai/gpt-6-luna";
 
 export type VoiceCallTransport = "webrtc" | "ws";
 

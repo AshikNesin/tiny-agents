@@ -114,7 +114,7 @@ beforeEach(() => {
     providerId,
     voice: "marin",
     speechEagerness: "medium",
-    thinkModel: "open_ai/gpt-5.4-mini",
+    thinkModel: "open_ai/gpt-6-luna",
     dailyLimitUsd: 5,
     approveByVoice: true,
   });
@@ -641,7 +641,7 @@ describe("voice approvals and questions in CallController", () => {
       providerId,
       voice: "marin",
       speechEagerness: "medium",
-      thinkModel: "open_ai/gpt-5.4-mini",
+      thinkModel: "open_ai/gpt-6-luna",
       dailyLimitUsd: 5,
       approveByVoice: false,
     });
@@ -685,7 +685,7 @@ describe("voice approvals and questions in CallController", () => {
       providerId,
       voice: "marin",
       speechEagerness: "medium",
-      thinkModel: "open_ai/gpt-5.4-mini",
+      thinkModel: "open_ai/gpt-6-luna",
       dailyLimitUsd: 5,
       approveByVoice: true,
     });
