@@ -9,7 +9,7 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { definePlugin } from "../../../packages/plugin/src/index";
 import type { McpCaller } from "../../../packages/core/src/mcp/mcp.routes";
 import { createMcpServer } from "../../../apps/web/src/server/mcp/server";
-import { runInBrowser } from "../../../packages/cli/src/call";
+import { HINT, HINT_AFTER_MS, runInBrowser } from "../../../packages/cli/src/call";
 import { runCli } from "../../../packages/cli/src/cli";
 import { createLoginStore } from "../../../packages/cli/src/store";
 import type { AgentRuntime } from "../../../packages/agent/src/runtime";
@@ -99,6 +99,12 @@ describe("the tiny-agents command", () => {
     );
     await fetch(decision.body.data!.redirectTo);
   }
+
+  const errWithoutProgressHints = (err: string) =>
+    err
+      .split("\n")
+      .filter((line) => line !== HINT)
+      .join("\n");
 
   async function cli(...args: string[]) {
     const out: string[] = [];
@@ -213,13 +219,47 @@ describe("the tiny-agents command", () => {
     await client.close();
   });
 
+  it("says still working when a call outlasts the hint delay, and only once", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    const tool: McpToolOffer = {
+      name: "browser_run",
+      description: "",
+      inputSchema: { type: "object" },
+      readOnly: false,
+      call: async () => {
+        await gate;
+        return { text: "Script returned: 42" };
+      },
+    };
+    const mcp = await createMcpServer({} as McpCaller, [
+      definePlugin({ id: "slow", surface: { mcpTools: async () => [tool] } }),
+    ]);
+    const [here, there] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "t", version: "1.0.0" });
+    await Promise.all([mcp.connect(there), client.connect(here)]);
+    vi.useFakeTimers();
+    try {
+      const said: string[] = [];
+      const waiting = runInBrowser(client, "return 1", (line) => said.push(line));
+      await vi.advanceTimersByTimeAsync(HINT_AFTER_MS);
+      expect(said).toEqual([HINT]);
+      release();
+      expect(await waiting).toEqual({ text: "42", images: [], failed: false });
+      expect(said).toEqual([HINT]);
+    } finally {
+      vi.useRealTimers();
+      await client.close();
+    }
+  });
+
   describe.skipIf(!chromiumPath)("with a bot that has a browser", () => {
     it("opens, types, clicks, reads and saves a screenshot", async () => {
       await cli("login", server);
       await cli("whoami");
       await giveBot("allow");
       const opened = await cli("browser", "open", `${server}/shop`);
-      expect(opened.err).toBe("");
+      expect(errWithoutProgressHints(opened.err)).toBe("");
       expect(opened.out).toContain('button "Go"');
       expect((await cli("browser", "type", "Search", "tea")).code).toBe(0);
       expect((await cli("browser", "click", "Go")).code).toBe(0);
