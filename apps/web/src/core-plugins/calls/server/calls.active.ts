@@ -1,3 +1,4 @@
+import { logger } from "@groot/core/logger";
 import { eq } from "drizzle-orm";
 import type { ChatSubscription } from "@tiny-agents/agent";
 import { bots, db, users } from "../../../server/db";
@@ -6,6 +7,7 @@ import type {
   ActiveCallSnapshot,
   ActiveCallSummary,
   CallCaptionLine,
+  CallStreamEvent,
   VoiceCallSettings,
 } from "../contract";
 import { transportForProvider } from "./calls.lines";
@@ -47,6 +49,29 @@ export const DEFAULT_TIMINGS: CallTimings = {
 
 export const MAX_SEEN_EVENTS = 2_000;
 const MAX_CAPTIONS_IN_SNAPSHOT = 80;
+const SILENT_LINE_ERROR_CODES: ReadonlySet<string> = new Set([
+  "context_injection_incomplete",
+  "FUNCTION_CALL_CANCELLED",
+]);
+
+export function reportLineError(
+  active: ActiveCall,
+  event: { code?: string; message: string },
+  broadcast: (event: CallStreamEvent) => void,
+): void {
+  logger.warn(
+    {
+      callId: active.callId,
+      ...(event.code ? { code: event.code } : {}),
+      error: { name: "VoiceLineError", message: event.message },
+    },
+    "Voice line reported an error; the call goes on",
+  );
+  if (!event.code || !SILENT_LINE_ERROR_CODES.has(event.code)) {
+    active.warning = event.message;
+    broadcast({ type: "warning", callId: active.callId, message: event.message });
+  }
+}
 
 export type RedialReason = "dropped" | "wake" | "limit";
 
@@ -171,6 +196,7 @@ export function appendCallCaption(
   speaker: "owner" | "assistant",
   delta: string,
   now: number,
+  separate = false,
 ): CallCaptionLine | null {
   if (!delta) return null;
   const last = active.transcript.at(-1);
@@ -179,7 +205,9 @@ export function appendCallCaption(
     last.speaker === speaker &&
     (speaker === "assistant" || active.transcript.length - 1 >= active.handedOffIndex);
   if (canExtend) {
-    last.text += delta;
+    const sep =
+      separate && last.text.length > 0 && !/\s$/.test(last.text) && !/^\s/.test(delta) ? " " : "";
+    last.text += `${sep}${delta}`;
     return { ...last };
   }
   const line: CallCaptionLine = {

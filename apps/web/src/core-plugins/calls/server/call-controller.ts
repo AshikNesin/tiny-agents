@@ -36,6 +36,7 @@ import {
   queuePendingSpeech,
   readTokenVersion,
   recentLinesForModel,
+  reportLineError,
   type ActiveCall,
   type CallTimings,
 } from "./calls.active";
@@ -576,14 +577,20 @@ export class CallController {
     const host = this.#standbyHost();
     switch (event.type) {
       case "heard": {
-        const line = appendCallCaption(active, "owner", event.delta, this.#now());
+        const line = appendCallCaption(active, "owner", event.delta, this.#now(), event.complete);
         if (line) this.#broadcast({ type: "caption", callId: active.callId, line });
         active.waitManager.onOwnerHeard(event, line?.id ?? null);
         resetIdleTimer(active, host);
         return;
       }
       case "said": {
-        const line = appendCallCaption(active, "assistant", event.delta, this.#now());
+        const line = appendCallCaption(
+          active,
+          "assistant",
+          event.delta,
+          this.#now(),
+          event.complete,
+        );
         if (line) this.#broadcast({ type: "caption", callId: active.callId, line });
         active.waitManager.onAssistantSaid(event);
         resetIdleTimer(active, host);
@@ -623,14 +630,7 @@ export class CallController {
         }
         return;
       case "error":
-        logger.warn(
-          {
-            callId: active.callId,
-            ...(event.code ? { code: event.code } : {}),
-            error: { name: "VoiceLineError", message: event.message },
-          },
-          "Voice line reported an error; the call goes on",
-        );
+        reportLineError(active, event, (e) => this.#broadcast(e));
         return;
       default:
         return;

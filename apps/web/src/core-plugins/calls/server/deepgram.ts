@@ -290,8 +290,8 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
               if (message.conversational_behavior !== "presence_check") stayAwake();
               emit(
                 message.role === "user"
-                  ? { type: "heard", eventId: randomUUID(), delta: message.content }
-                  : { type: "said", eventId: randomUUID(), delta: message.content },
+                  ? { type: "heard", eventId: randomUUID(), delta: message.content, complete: true }
+                  : { type: "said", eventId: randomUUID(), delta: message.content, complete: true },
               );
               return;
             case "UserStartedSpeaking":
@@ -348,7 +348,7 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
               return;
             }
             case "Warning":
-              logger.debug(
+              logger.warn(
                 {
                   code: message.code,
                   description: sanitize(message.description ?? "", input.apiKey),

@@ -12,8 +12,22 @@ export interface PendingSpeech {
 
 export type LineEvent =
   | { type: "started"; eventId: string }
-  | { type: "heard"; eventId: string; delta: string; startMs?: number; endMs?: number }
-  | { type: "said"; eventId: string; delta: string; startMs?: number; endMs?: number }
+  | {
+      type: "heard";
+      eventId: string;
+      delta: string;
+      complete?: boolean;
+      startMs?: number;
+      endMs?: number;
+    }
+  | {
+      type: "said";
+      eventId: string;
+      delta: string;
+      complete?: boolean;
+      startMs?: number;
+      endMs?: number;
+    }
   | { type: "needsWork"; eventId: string; delegationId: string; offsetMs?: number }
   | { type: "usage"; eventId: string; seconds: number }
   | { type: "asleep"; eventId: string }

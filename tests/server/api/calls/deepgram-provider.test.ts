@@ -190,7 +190,7 @@ const DEEPGRAM_SETTINGS = {
   providerId: null,
   voice: "flux-kit-en",
   speechEagerness: "medium" as const,
-  thinkModel: "open_ai/gpt-5-mini",
+  thinkModel: "open_ai/gpt-5.4-mini",
   dailyLimitUsd: 5,
   approveByVoice: true,
 };
@@ -223,6 +223,31 @@ afterEach(async () => {
 });
 
 describe("voice calls on the Deepgram provider", () => {
+  it("migrates retired Deepgram thinkModel ids saved in kv to live catalog models on read", () => {
+    for (const [retired, expected] of [
+      ["open_ai/gpt-5-mini", "open_ai/gpt-5.4-mini"],
+      ["anthropic/claude-3-5-haiku-latest", "anthropic/claude-haiku-4-5"],
+      ["google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"],
+      ["unknown/old-model", "open_ai/gpt-5.4-mini"],
+    ] as const) {
+      db.insert(kv)
+        .values({
+          key: "CALLS:settings",
+          value: JSON.stringify({ ...DEEPGRAM_SETTINGS, thinkModel: retired }),
+          expiresAt: null,
+        })
+        .onConflictDoUpdate({
+          target: kv.key,
+          set: {
+            value: JSON.stringify({ ...DEEPGRAM_SETTINGS, thinkModel: retired }),
+            expiresAt: null,
+          },
+        })
+        .run();
+      expect(readCallSettings().thinkModel).toBe(expected);
+    }
+  });
+
   it("refuses to start without a saved Deepgram key, then stores a checked key in the vault", async () => {
     saveCallSettings(DEEPGRAM_SETTINGS);
     const { controller } = await setup();
@@ -265,7 +290,7 @@ describe("voice calls on the Deepgram provider", () => {
     expect(deepgram.opened).toHaveLength(1);
     expect(deepgram.opened[0]).toMatchObject({
       voice: "flux-kit-en",
-      thinkModel: "open_ai/gpt-5-mini",
+      thinkModel: "open_ai/gpt-5.4-mini",
       apiKey: "dg-live-key-9876",
     });
     expect(deepgram.opened[0]?.offer).toBeUndefined();
