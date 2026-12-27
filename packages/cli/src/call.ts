@@ -3,7 +3,7 @@ import { sleep } from "@tiny-agents/std";
 
 const CALL_TIMEOUT_MS = 90_000;
 const REPEAT_AFTER_MS = 1_000;
-const HINT_AFTER_MS = 4_000;
+export const HINT_AFTER_MS = 4_000;
 const PENDING = "tiny-agents/pending";
 const BROWSER = "browser_run";
 
@@ -13,7 +13,7 @@ const NO_BROWSER =
 const APPROVAL =
   "Waiting for your approval in tiny-agents (Settings → Use from other apps). Ctrl+C stops waiting.";
 
-const HINT =
+export const HINT =
   "Still working. If this bot asks before it uses the browser, approve it in tiny-agents " +
   "(Settings → Use from other apps).";
 
