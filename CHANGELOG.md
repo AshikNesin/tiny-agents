@@ -1,5 +1,11 @@
 # tiny-agents
 
+## 1.22.1
+
+### Patch Changes
+
+- [#1040](https://github.com/AshikNesin/tiny-agents/pull/1040) [`48dbc13`](https://github.com/AshikNesin/tiny-agents/commit/48dbc13fd8b7cdffd6bdaf93fd77da9c71e71f7f) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Adopt groot 3.7.0 boilerplate: `@groot/ai` takes over the provider layer behind the app's AI calls, failed storage actions toast instead of failing silently, page queries surface loading and failure states, and queued jobs validate their name and payload. The artifacts resize handle is exposed to assistive tech as a slider (arrow keys, Home/End, double-click reset) after the vite-plus a11y rules tightened.
+
 ## 1.22.0
 
 ### Minor Changes
