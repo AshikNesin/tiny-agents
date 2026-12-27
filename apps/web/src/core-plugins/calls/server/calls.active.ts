@@ -42,7 +42,7 @@ export const DEFAULT_TIMINGS: CallTimings = {
   maxRedialAttempts: 5,
   approvalQuietMs: 1_200,
   classifyTimeoutMs: 1_500,
-  closingCheckTimeoutMs: 2_000,
+  closingCheckTimeoutMs: 10_000,
 };
 
 export const MAX_SEEN_EVENTS = 2_000;
