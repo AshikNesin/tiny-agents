@@ -172,7 +172,7 @@ function seedOwnerAndAccount(): string {
     providerId: provider.id,
     voice: "marin",
     speechEagerness: "medium",
-    thinkModel: "open_ai/gpt-5-mini",
+    thinkModel: "open_ai/gpt-6-luna",
     dailyLimitUsd: 5,
     approveByVoice: true,
   });
@@ -694,7 +694,7 @@ describe("CallController", () => {
       providerId: openAiProviderId,
       voice: "marin",
       speechEagerness: "medium",
-      thinkModel: "open_ai/gpt-5-mini",
+      thinkModel: "open_ai/gpt-6-luna",
       dailyLimitUsd: 0.5,
       approveByVoice: true,
     });
@@ -805,6 +805,34 @@ describe("CallController", () => {
     expect(sorted.caught.message).toBe("The append was not used");
     expect(sorted.caught.sample.error).toBe("The append was not used");
     expect(sorted.caught.sample.fields.code).toBe("context_injection_incomplete");
+    expect(controller.snapshot()?.warning).toBeNull();
+    unsub();
+  });
+
+  it("surfaces fatal voice line errors as a call warning and separates complete utterances in captions", async () => {
+    const { bot, voiceLine, controller } = await setupEnv({ timings: { idleMs: 10_000 } });
+    const events: CallStreamEvent[] = [];
+    const unsub = controller.subscribe((event) => events.push(event));
+    await controller.startCall({ botId: bot.id, offer: "v=0", userId: ownerId });
+    const line = voiceLine.lines[0]!;
+
+    line.emit({ type: "heard", eventId: "h1", delta: "Hello.", complete: true });
+    line.emit({ type: "heard", eventId: "h2", delta: "Can you say hi?", complete: true });
+    expect(controller.snapshot()?.captions.at(-1)?.text).toBe("Hello. Can you say hi?");
+
+    line.emit({
+      type: "error",
+      eventId: "err_think",
+      code: "FAILED_TO_THINK",
+      message: "The agent could not produce an LLM response.",
+    });
+    expect(controller.snapshot()?.warning).toBe("The agent could not produce an LLM response.");
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "warning",
+        message: "The agent could not produce an LLM response.",
+      }),
+    );
     unsub();
   });
 

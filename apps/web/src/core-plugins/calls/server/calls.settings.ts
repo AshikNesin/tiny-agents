@@ -122,11 +122,25 @@ function writeSettings(next: VoiceCallSettings): void {
     .run();
 }
 
+const RETIRED_DEEPGRAM_THINK_MODELS: Readonly<Record<string, string>> = {
+  "open_ai/gpt-5-mini": "open_ai/gpt-6-luna",
+  "anthropic/claude-3-5-haiku-latest": "anthropic/claude-haiku-4-5",
+  "google/gemini-2.5-flash": "google/gemini-2.5-flash-lite",
+};
+
+function normalizeDeepgramThinkModel(id: string): string {
+  const mapped = RETIRED_DEEPGRAM_THINK_MODELS[id] ?? id;
+  return DEEPGRAM_THINK_PRESETS.some((preset) => preset.id === mapped)
+    ? mapped
+    : DEFAULT_DEEPGRAM_THINK;
+}
+
 export function readCallSettings(): VoiceCallSettings {
   const row = db.select({ value: kv.value }).from(kv).where(eq(kv.key, SETTINGS_KEY)).get();
   if (!row) return { ...DEFAULT_SETTINGS };
   try {
-    return parseJson("Voice call settings", row.value, voiceCallSettingsSchema);
+    const parsed = parseJson("Voice call settings", row.value, voiceCallSettingsSchema);
+    return { ...parsed, thinkModel: normalizeDeepgramThinkModel(parsed.thinkModel) };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

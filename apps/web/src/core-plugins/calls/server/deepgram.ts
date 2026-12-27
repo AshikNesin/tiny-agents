@@ -15,7 +15,7 @@ import {
   type VoiceLine,
 } from "./voice-line";
 
-const DEEPGRAM_CONVERSE_URL = "wss://api.deepgram.com/v1/agent/converse";
+const DEEPGRAM_CONVERSE_URL = "wss://agent.deepgram.com/v1/agent/converse";
 export const DEEPGRAM_DELEGATE_FUNCTION = "delegate_to_bot";
 const DELEGATE_RESPONSE =
   "Delegated. The owner's assistant agent is on it and its result will arrive as a system message. Acknowledge in a few words, then wait.";
@@ -97,13 +97,17 @@ export function buildSettingsMessage(input: OpenVoiceLineInput) {
       output: { encoding: "linear16", sample_rate: 24_000, container: "none" },
     },
     agent: {
-      context: {
-        messages: input.history.map((line) => ({
-          type: "History",
-          role: line.role,
-          content: line.text,
-        })),
-      },
+      ...(input.history.length > 0
+        ? {
+            context: {
+              messages: input.history.map((line) => ({
+                type: "History",
+                role: line.role,
+                content: line.text,
+              })),
+            },
+          }
+        : {}),
       ...(input.greeting?.trim() ? { greeting: input.greeting.trim() } : {}),
       listen: {
         provider: {
@@ -246,6 +250,12 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
 
       await new Promise<void>((resolve, reject) => {
         let settled = false;
+        let settingsSent = false;
+        const sendSettings = () => {
+          if (settingsSent || closed) return;
+          settingsSent = true;
+          send(buildSettingsMessage(input));
+        };
         const fail = (error: VoiceLineError) => {
           if (settled) return;
           settled = true;
@@ -271,6 +281,9 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
           }
           if (message.request_id) sessionId = message.request_id;
           switch (message.type) {
+            case "Welcome":
+              sendSettings();
+              return;
             case "SettingsApplied":
               if (!settled) {
                 settled = true;
@@ -290,8 +303,8 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
               if (message.conversational_behavior !== "presence_check") stayAwake();
               emit(
                 message.role === "user"
-                  ? { type: "heard", eventId: randomUUID(), delta: message.content }
-                  : { type: "said", eventId: randomUUID(), delta: message.content },
+                  ? { type: "heard", eventId: randomUUID(), delta: message.content, complete: true }
+                  : { type: "said", eventId: randomUUID(), delta: message.content, complete: true },
               );
               return;
             case "UserStartedSpeaking":
@@ -348,7 +361,7 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
               return;
             }
             case "Warning":
-              logger.debug(
+              logger.warn(
                 {
                   code: message.code,
                   description: sanitize(message.description ?? "", input.apiKey),
@@ -356,25 +369,27 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
                 "Calls: Deepgram warning",
               );
               return;
-            case "Error":
+            case "Error": {
+              const description = sanitize(
+                message.description ?? "Deepgram voice agent error",
+                input.apiKey,
+              );
+              if (!settled) {
+                fail(new VoiceLineError("DEEPGRAM_ERROR", description, 502));
+                return;
+              }
               emit({
                 type: "error",
                 eventId: randomUUID(),
                 code: message.code ?? "DEEPGRAM_ERROR",
-                message: sanitize(
-                  message.description ?? "Deepgram voice agent error",
-                  input.apiKey,
-                ),
+                message: description,
               });
               return;
+            }
             default:
               return;
           }
         };
-
-        const onOpen = () => send(buildSettingsMessage(input));
-        if (socket.readyState === WebSocket.OPEN) onOpen();
-        else socket.on("open", onOpen);
 
         socket.on("message", (data, isBinary) => {
           if (isBinary) {

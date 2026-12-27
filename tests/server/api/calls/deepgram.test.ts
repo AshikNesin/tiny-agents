@@ -56,7 +56,7 @@ const INPUT: OpenVoiceLineInput = {
   greeting: "Hi, it's Atlas. How can I help?",
   voice: "flux-kit-en",
   speechEagerness: "medium",
-  thinkModel: "open_ai/gpt-5-mini",
+  thinkModel: "open_ai/gpt-6-luna",
   apiKey: "dg-secret-key-1234",
 };
 
@@ -79,11 +79,13 @@ function harness(
 }
 
 describe("Deepgram VoiceLine adapter", () => {
-  it("sends Settings first, reads opening speech verbatim, and maps events, commands and audio", async () => {
+  it("waits for Welcome before sending Settings, reads opening speech verbatim, and maps events, commands and audio", async () => {
     const { sockets, line } = harness();
     const opened = line.open({ ...INPUT, openingSpeech: [{ text: "Task done." }] });
     await new Promise((resolve) => setTimeout(resolve, 0));
     const socket = sockets[0]!;
+    expect(socket.sentJson()).toHaveLength(0);
+    socket.receiveText('{"type":"Welcome","request_id":"req_7"}');
     expect(socket.sentJson()).toHaveLength(1);
     const settings = socket.sentJson()[0]!;
     expect(settings).toEqual(buildSettingsMessage(INPUT));
@@ -112,7 +114,7 @@ describe("Deepgram VoiceLine adapter", () => {
           },
         },
         think: {
-          provider: { type: "open_ai", model: "gpt-5-mini", reasoning_mode: "low" },
+          provider: { type: "open_ai", model: "gpt-6-luna", reasoning_mode: "low" },
           prompt: INPUT.persona,
           functions: [
             {
@@ -131,7 +133,6 @@ describe("Deepgram VoiceLine adapter", () => {
       },
     });
 
-    socket.receiveText('{"type":"Welcome","request_id":"req_7"}');
     socket.receiveText('{"type":"SettingsApplied"}');
     const open = await opened;
     expect(open.transport).toBe("ws");
@@ -272,11 +273,40 @@ describe("Deepgram VoiceLine adapter", () => {
     expect(socket.readyState).toBe(WebSocket.CLOSED);
   });
 
+  it("fails immediately when Deepgram returns an Error before SettingsApplied and omits empty history context", async () => {
+    expect(buildSettingsMessage({ ...INPUT, history: [] }).agent).not.toHaveProperty("context");
+    const { sockets, line } = harness();
+    const opened = line.open(INPUT);
+    const failure = opened.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const socket = sockets[0]!;
+    socket.receiveText('{"type":"Welcome","request_id":"req_bad"}');
+    socket.receiveText(
+      JSON.stringify({
+        type: "Error",
+        code: "INVALID_SETTINGS",
+        description: "Unsupported model for dg-secret-key-1234",
+      }),
+    );
+    const error = await failure;
+    expect(error).toBeInstanceOf(VoiceLineError);
+    expect(error).toMatchObject({
+      code: "DEEPGRAM_ERROR",
+      message: "Unsupported model for [redacted]",
+      status: 502,
+    });
+    expect(socket.readyState).toBe(WebSocket.CLOSED);
+  });
+
   it("closes the socket after quiet so standby is not billed, then says nothing until reopened", async () => {
     const { sockets, line } = harness({ sleepAfterMs: 15 });
     const opened = line.open(INPUT);
     await new Promise((resolve) => setTimeout(resolve, 0));
     const socket = sockets[0]!;
+    socket.receiveText('{"type":"Welcome","request_id":"req_quiet"}');
     socket.receiveText('{"type":"SettingsApplied"}');
     const open = await opened;
     const events: LineEvent[] = [];
@@ -304,6 +334,7 @@ describe("Deepgram VoiceLine adapter", () => {
     const { sockets, line } = harness({ sleepAfterMs: 15 });
     const opened = line.open(INPUT);
     await new Promise((resolve) => setTimeout(resolve, 0));
+    sockets[0]!.receiveText('{"type":"Welcome","request_id":"req_hold"}');
     sockets[0]!.receiveText('{"type":"SettingsApplied"}');
     const open = await opened;
     const events: LineEvent[] = [];
@@ -324,6 +355,7 @@ describe("Deepgram VoiceLine adapter", () => {
     const { sockets, line } = harness({ sleepAfterMs: 15 });
     const opened = line.open(INPUT);
     await new Promise((resolve) => setTimeout(resolve, 0));
+    sockets[0]!.receiveText('{"type":"Welcome","request_id":"req_pres"}');
     sockets[0]!.receiveText('{"type":"SettingsApplied"}');
     const open = await opened;
     const events: LineEvent[] = [];
@@ -341,6 +373,7 @@ describe("Deepgram VoiceLine adapter", () => {
     const { sockets, line } = harness({ keepAliveMs: 5, now: () => clock });
     const opened = line.open(INPUT);
     await new Promise((resolve) => setTimeout(resolve, 0));
+    sockets[0]!.receiveText('{"type":"Welcome","request_id":"req_ka"}');
     sockets[0]!.receiveText('{"type":"SettingsApplied"}');
     const open = await opened;
     const keepAlives = () => sockets[0]!.sentJson().filter((m) => m.type === "KeepAlive").length;
@@ -371,10 +404,11 @@ describe("Deepgram VoiceLine adapter", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(seen).toEqual([
       {
-        url: "wss://api.deepgram.com/v1/agent/converse",
+        url: "wss://agent.deepgram.com/v1/agent/converse",
         headers: { Authorization: "Token dg-secret-key-1234" },
       },
     ]);
+    socket.receiveText('{"type":"Welcome","request_id":"req_ep"}');
     socket.receiveText('{"type":"SettingsApplied"}');
     await (await opened).close();
   });

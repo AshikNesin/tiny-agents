@@ -82,19 +82,29 @@ export const DEFAULT_DEEPGRAM_VOICE: DeepgramVoice = "flux-kit-en";
 
 export const DEEPGRAM_THINK_PRESETS = [
   {
-    id: "open_ai/gpt-5-mini",
-    label: "OpenAI gpt-5-mini (through Deepgram)",
-    provider: { type: "open_ai", model: "gpt-5-mini", reasoning_mode: "low" },
+    id: "open_ai/gpt-6-luna",
+    label: "OpenAI GPT-6 Luna (through Deepgram)",
+    provider: { type: "open_ai", model: "gpt-6-luna", reasoning_mode: "low" },
   },
   {
-    id: "anthropic/claude-3-5-haiku-latest",
-    label: "Anthropic Claude 3.5 Haiku (through Deepgram)",
-    provider: { type: "anthropic", model: "claude-3-5-haiku-latest" },
+    id: "open_ai/gpt-5.4-mini",
+    label: "OpenAI gpt-5.4-mini (through Deepgram)",
+    provider: { type: "open_ai", model: "gpt-5.4-mini", reasoning_mode: "low" },
   },
   {
-    id: "google/gemini-2.5-flash",
-    label: "Google Gemini 2.5 Flash (through Deepgram)",
-    provider: { type: "google", model: "gemini-2.5-flash" },
+    id: "open_ai/gpt-4.1-mini",
+    label: "OpenAI gpt-4.1-mini (through Deepgram)",
+    provider: { type: "open_ai", model: "gpt-4.1-mini" },
+  },
+  {
+    id: "anthropic/claude-haiku-4-5",
+    label: "Anthropic Claude Haiku 4.5 (through Deepgram)",
+    provider: { type: "anthropic", model: "claude-haiku-4-5" },
+  },
+  {
+    id: "google/gemini-2.5-flash-lite",
+    label: "Google Gemini 2.5 Flash Lite (through Deepgram)",
+    provider: { type: "google", model: "gemini-2.5-flash-lite" },
   },
   {
     id: "deepgram/think-fast",
@@ -105,7 +115,7 @@ export const DEEPGRAM_THINK_PRESETS = [
 
 export type DeepgramThinkPreset = (typeof DEEPGRAM_THINK_PRESETS)[number];
 
-export const DEFAULT_DEEPGRAM_THINK: DeepgramThinkPreset["id"] = "open_ai/gpt-5-mini";
+export const DEFAULT_DEEPGRAM_THINK: DeepgramThinkPreset["id"] = "open_ai/gpt-6-luna";
 
 export type VoiceCallTransport = "webrtc" | "ws";
 
