@@ -775,13 +775,6 @@ export class CallController {
         costUsd,
       });
 
-      await postCallClosingSummary({
-        active,
-        durationSeconds: usage.activeSeconds + usage.standbySeconds,
-        endReason: reason,
-        host: this.#handoffHost(),
-      });
-
       if (this.#active === active) this.#active = null;
 
       this.#broadcast({
@@ -789,6 +782,13 @@ export class CallController {
         callId: active.callId,
         reason,
         message: endReasonMessage(reason),
+      });
+
+      await postCallClosingSummary({
+        active,
+        durationSeconds: usage.activeSeconds + usage.standbySeconds,
+        endReason: reason,
+        host: this.#handoffHost(),
       });
     })();
     active.ending = finish;

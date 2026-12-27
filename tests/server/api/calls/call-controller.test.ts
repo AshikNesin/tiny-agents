@@ -190,6 +190,7 @@ async function setupEnv(
     memoryEnabled?: boolean;
     shared?: boolean;
     sideCaller?: SideCaller;
+    realSideCaller?: boolean;
   } = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), "tiny-agents-calls-"));
@@ -235,7 +236,9 @@ async function setupEnv(
     voiceLine,
     runtime,
     channel: botChannel(runtime),
-    sideCaller: options.sideCaller ?? { complete: async () => undefined },
+    ...(options.realSideCaller
+      ? {}
+      : { sideCaller: options.sideCaller ?? { complete: async () => undefined } }),
     resolveKey: async () => "sk-fake-openai-key",
     timeZone: () => "UTC",
     ...(options.now ? { now: options.now } : {}),
@@ -536,6 +539,40 @@ describe("CallController", () => {
           : undefined,
       "posted update spoken",
     );
+    unsub();
+  });
+
+  it("completes the closing check when the model reply lands after two seconds, and does not hold the ended event back", async () => {
+    const { runtime, bot, convId, voiceLine, controller } = await setupEnv({
+      realSideCaller: true,
+      respondWith: async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 2_300));
+        return fauxAssistantMessage([fauxText('{"missed": true, "request": "Send the report"}')]);
+      },
+    });
+    const unsub = controller.subscribe(() => {});
+    await controller.startCall({ botId: bot.id, offer: "v=0", userId: ownerId });
+    const line = voiceLine.lines[0]!;
+
+    line.emit({ type: "heard", eventId: "h1", delta: "Email me the report tonight" });
+    const ended = new Promise<void>((resolve) =>
+      controller.subscribe((event) => {
+        if (event.type === "ended") resolve();
+      }),
+    );
+    await controller.hangUp("owner_hangup");
+
+    await ended;
+    await until(async () => {
+      const chat = await runtime.readChat(convId);
+      return chat.messages.some((m) => m.posted && m.text.includes("Send the report"))
+        ? chat
+        : undefined;
+    }, "closing summary with the missed request");
+
+    const chat = await runtime.readChat(convId);
+    const callPost = chat.messages.find((m) => m.posted && m.text.startsWith("**Call · "));
+    expect(callPost?.text).toContain("Not passed to the bot: Send the report");
     unsub();
   });
 
