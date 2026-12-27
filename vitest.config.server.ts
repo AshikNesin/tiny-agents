@@ -1,6 +1,7 @@
 import { defineConfig } from "vite-plus";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { MODULE_MOCK, suitesMatching } from "./tests/isolated-suites";
+import { MODULE_MOCK, PROCESS_REGISTRY_AUDIT, suitesMatching } from "./tests/isolated-suites";
 import { DurationSequencer } from "./tests/sequencer";
 import { parallelism } from "./scripts/lib/parallelism.mjs";
 
@@ -15,6 +16,18 @@ const REPO_TYPECHECK_SUITES = [
 ];
 
 const MODULE_MOCK_SUITES = suitesMatching("tests/server", MODULE_MOCK, REPO_TYPECHECK_SUITES);
+
+const REGISTRY_MUTATION_SUITES = ["tests/server/core/feature.test.ts"].filter((file) =>
+  existsSync(path.join(rootDir, file)),
+);
+
+const ISOLATED_SUITES = [
+  ...new Set([
+    ...MODULE_MOCK_SUITES,
+    ...suitesMatching("tests/server", PROCESS_REGISTRY_AUDIT),
+    ...REGISTRY_MUTATION_SUITES,
+  ]),
+];
 
 for (const key of [
   "PUSHOVER_API_TOKEN",
@@ -57,14 +70,21 @@ export default defineConfig({
             test: {
               name: "server",
               include: ["tests/server/**/*.test.ts"],
-              exclude: [...REPO_TYPECHECK_SUITES, ...MODULE_MOCK_SUITES],
+              exclude: [...REPO_TYPECHECK_SUITES, ...ISOLATED_SUITES],
               isolate: false,
             },
           },
-          {
-            extends: true,
-            test: { name: "server:isolated", include: MODULE_MOCK_SUITES },
-          },
+          ...(ISOLATED_SUITES.length > 0
+            ? [
+                {
+                  extends: true,
+                  test: {
+                    name: "server:isolated",
+                    include: ISOLATED_SUITES,
+                  },
+                },
+              ]
+            : []),
           ...(process.env.ISOLATION_PROBES === "1"
             ? [
                 {

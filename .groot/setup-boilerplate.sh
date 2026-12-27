@@ -99,8 +99,8 @@ final_steps() {
     echo ""
     print_info "Next steps:"
     echo "  1. pnpm dev                      # SQLite + Vite on http://localhost:3000, zero config"
-    echo "  2. Sign in with demo@example.com / demo@example.com"
-    echo "  3. Deploy: docs/guides/deploy.md"
+    echo "  2. Open http://localhost:3000 and create your account at /setup"
+    echo "  3. Deploy: docs/guides/deploy.md (Node) or docs/guides/deploy-cloudflare.md (Workers)"
     echo ""
     print_success "Setup complete!"
 }

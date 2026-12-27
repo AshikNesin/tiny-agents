@@ -31,7 +31,7 @@ export default defineConfig({
       "DATABASE_URL=file:./data/e2e.db TINY_AGENTS_FAUX=1 TINY_AGENTS_FAUX_TOKENS_PER_SECOND=6 AUTH_RATE_LIMIT_MAX=1000 " +
       "pnpm exec tsx watch --max-old-space-size=1024 apps/web/src/server/entry.node.ts",
     url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 240 * 1000,
   },
 });

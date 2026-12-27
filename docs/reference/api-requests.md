@@ -1,14 +1,8 @@
-# API request recipes
-
-Copy-ready `curl` snippets for the core endpoints (auth, users, health,
-routines, jobs, storage, app settings, passkeys), with the status code each
-one returns. Responses use the envelope `{ success: true, data }`; errors are
-`{ success: false, error: { code, message, details } }`. `pnpm routes --json`
-lists every route.
-
 ```bash
 BASE=https://tiny-agents.localhost   # http://localhost:3000 under PORTLESS=0
-ADMIN_KEY=dev-only-admin-key      # ADMIN_AUTH_KEY (the dev default)
+ADMIN_KEY=$ADMIN_AUTH_KEY         # set ADMIN_AUTH_KEY in .env to use the admin API
+EMAIL=you@example.com             # the account you created at /setup
+PASSWORD=                         # and the password you chose for it
 ```
 
 > Everything under `/api/v1` except password login, passkey login and first-run
@@ -23,7 +17,7 @@ ADMIN_KEY=dev-only-admin-key      # ADMIN_AUTH_KEY (the dev default)
 # 200 → { token, user: { id, email, name, isAdmin } }
 TOKEN=$(curl -s -X POST $BASE/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"demo@example.com","password":"demo@example.com"}' | jq -r .data.token)
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" | jq -r .data.token)
 ```
 
 Wrong credentials → `401`; more than 20 attempts in 15 minutes → `429`.

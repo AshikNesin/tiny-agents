@@ -1,5 +1,13 @@
 import { createHook } from "node:async_hooks";
 import { afterAll, vi } from "vite-plus/test";
+import { setErrorReporter } from "@groot/core/errors";
+import {
+  configureLogger,
+  getLoggerSettings,
+  setScrubber,
+  type LoggerSettings,
+} from "@groot/core/logger";
+import { flushJobLogs, jobRunner } from "@groot/jobs/server";
 import { currentRuntimeSlot, setCurrentRuntimeSlot } from "./runtime-slot";
 
 const TRACKED = new Set([
@@ -94,7 +102,7 @@ function stillOpen(open: Opened): string[] {
 }
 
 const INSTALLED_ON_IMPORT =
-  /^(Symbol\()?(__[a-zA-Z]+|awslambda|pdfjsLib|pdfjsWorker|_pdfjsTestingUtils|DOMMatrix|Path2D|ImageData|openai\.node\.[a-zA-Z0-9.]+|undici\.globalDispatcher\.\d+|graceful-fs\.queue|signal-exit emitter)\)?$/;
+  /^(Symbol\()?(__[a-zA-Z]+|_sentryDebugIds|awslambda|pdfjsLib|pdfjsWorker|_pdfjsTestingUtils|DOMMatrix|Path2D|ImageData|openai\.node\.[a-zA-Z0-9.]+|opentelemetry\.js\.api\.\d+|undici\.globalDispatcher\.\d+|graceful-fs\.queue|signal-exit emitter|vite-plus:raw-config-scope)\)?$/;
 
 type Snapshot = {
   env: Record<string, string | undefined>;
@@ -130,6 +138,8 @@ export async function settle(open: Opened, ms = 250): Promise<string[]> {
   }
 }
 
+const initialLoggerWrite: LoggerSettings["write"] = getLoggerSettings().write;
+
 async function stopAppServices(): Promise<void> {
   const { app } = await import("../../../apps/web/src/server/app-root");
   const { closeSandboxConnections } =
@@ -138,7 +148,6 @@ async function stopAppServices(): Promise<void> {
     await import("../../../packages/sandbox/src/browser-sessions");
   const { closeAllComputerSessions } =
     await import("../../../packages/sandbox/src/computer-sessions");
-  const { jobRunner } = await import("@groot/jobs/server");
   await jobRunner.stop();
   const root = app();
   const slot = currentRuntimeSlot();
@@ -159,13 +168,17 @@ async function stopAppServices(): Promise<void> {
   notificationService.forgetSettings();
   const { secretRedactor } = await import("../../../packages/agent/src/redact");
   secretRedactor.clear();
+  await flushJobLogs();
   jobRunner.reset();
+  setErrorReporter(() => undefined);
+  setScrubber(undefined);
+  configureLogger({ write: initialLoggerWrite });
 }
 
 export function guardFileIsolation(closeDatabase: () => void): void {
-  void process.stdin;
-  void process.stdout;
-  void process.stderr;
+  if (!process.stdin || !process.stdout || !process.stderr) {
+    throw new Error("stdio streams are missing");
+  }
   const before: Snapshot = {
     env: { ...process.env },
     globals: new Set(Reflect.ownKeys(globalThis)),

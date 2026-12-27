@@ -4,9 +4,9 @@
     "repo": "https://github.com/AshikNesin/groot"
   },
   "last_sync": {
-    "version": "3.6.0",
-    "commit": "44ee7414614a9a301840ce5ee5deafc569fb12f9",
-    "date": "2026-12-24T21:32:05.095Z",
+    "version": "3.7.0",
+    "commit": "7db20f16c681743415a3d5ec49d5e1ab86873509",
+    "date": "2026-12-26T22:32:52.949Z",
     "rules": {
       "synced": [
         ".gitignore",

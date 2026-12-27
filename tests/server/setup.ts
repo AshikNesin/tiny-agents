@@ -1,8 +1,8 @@
 import { bootstrap } from "@groot/core/bootstrap";
 import { memoryStorage } from "@groot/core/storage/memory";
+import { pinClockWhileLoadingAndBeforeEachTest } from "../test-clock";
 import { guardFileIsolation } from "./fixtures/file-isolation";
 import { closeTestDatabase, freshTestDatabase } from "./fixtures/test-db";
-import { pinClockWhileLoadingAndBeforeEachTest } from "../test-clock";
 import { boundWaitsByTestTimeout } from "./fixtures/until";
 
 pinClockWhileLoadingAndBeforeEachTest();

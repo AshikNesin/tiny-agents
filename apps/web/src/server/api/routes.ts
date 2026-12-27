@@ -62,9 +62,8 @@ type Middleware = MiddlewareHandler<AppEnv>;
 type EndpointArgs<E> =
   E extends Endpoint<"get", string, unknown, unknown, unknown>
     ? [handler: EndpointHandler<E>] | [middleware: Middleware[], handler: EndpointHandler<E>]
-    :
-        | [access: RouteAccess, handler: EndpointHandler<E>]
-        | [access: RouteAccess, middleware: Middleware[], handler: EndpointHandler<E>];
+    : | [access: RouteAccess, handler: EndpointHandler<E>]
+      | [access: RouteAccess, middleware: Middleware[], handler: EndpointHandler<E>];
 
 export function routes() {
   const hono = new Hono<AppEnv>();

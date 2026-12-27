@@ -12,10 +12,6 @@ import { loginSchema } from "@groot/core/auth/auth.schema";
 import { toast } from "sonner";
 import type { LucideIcon } from "lucide-react";
 
-const isDev = import.meta.env.DEV;
-
-const DEMO_CREDENTIALS = { email: "demo@example.com", password: "demo@example.com" }; // gitleaks:allow
-
 type LoginValues = z.infer<typeof loginSchema>;
 
 export { loginErrorDescription };
@@ -88,7 +84,7 @@ export function Login() {
 
       <Form
         schema={loginSchema}
-        defaultValues={isDev ? DEMO_CREDENTIALS : { email: "", password: "" }}
+        defaultValues={{ email: "", password: "" }}
         onSubmit={onSubmit}
         className="mt-6 space-y-5"
       >
@@ -118,12 +114,6 @@ export function Login() {
       >
         {busyWith === "passkey" ? "Waiting for passkey…" : "Sign in with passkey"}
       </Button>
-
-      {isDev && (
-        <p className="mt-6 text-xs text-muted-foreground">
-          Demo credentials: demo@example.com / demo@example.com
-        </p>
-      )}
     </AuthColumn>
   );
 }

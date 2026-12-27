@@ -193,7 +193,7 @@ function PanelResizer({
 
   return (
     <div
-      role="separator"
+      role="slider"
       aria-orientation="vertical"
       aria-label={label}
       aria-controls={controls}

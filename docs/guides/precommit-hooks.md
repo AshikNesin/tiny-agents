@@ -15,12 +15,14 @@ history, not the content the commit will contain.
 
 A branch push runs `scripts/pre-push.mjs`, whose `prePushPlan` decides which
 changed files it formats and lints and when it runs the incremental typecheck.
-It reads the working tree, not the commits you push. The typecheck keeps tsc's
-state in `node_modules/.cache/tsc/`, so the first push after a branch switch or
+It reads the working tree, not the commits you push. The typecheck keeps its
+state in `node_modules/.cache/tsrs/`, so the first push after a branch switch or
 in a fresh worktree is slower than the next. CI runs every check on every file.
 
 CI's secret scan is `scripts/secret-scan.sh`; `.github/workflows/test.yml`
-passes it the range each event adds.
+passes it the range each event adds. The scan then covers the whole working
+tree, which catches a credential that already existed before the range,
+including one in an untracked file.
 
 ## Setup
 
@@ -46,8 +48,10 @@ pnpm exec vp staged                              # only the staged checks
 ## Gitleaks Configuration
 
 `.gitleaks.toml` keeps gitleaks' built-in rules, adds rules for quoted secret
-literals, and holds the allowlist. For a false positive, add a path regex to
-`paths` under `[allowlist]`, or end the line with a `gitleaks:allow` comment.
+literals, and holds the allowlist, which also skips `CHANGELOG.md` files (prose
+false positives of the built-in generic-api-key rule). For a false positive,
+add a path regex to `paths` under `[allowlist]`, or end the line with a
+`gitleaks:allow` comment.
 
 ## Skipping Hooks
 
