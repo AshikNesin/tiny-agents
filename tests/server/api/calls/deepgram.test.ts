@@ -114,7 +114,7 @@ describe("Deepgram VoiceLine adapter", () => {
           },
         },
         think: {
-          provider: { type: "open_ai", model: "gpt-6-luna", reasoning_mode: "low" },
+          provider: { type: "open_ai", model: "gpt-6-luna" },
           prompt: INPUT.persona,
           functions: [
             {
@@ -222,6 +222,28 @@ describe("Deepgram VoiceLine adapter", () => {
     socket.receiveText('{"type":"AgentAudioDone"}');
     expect(audio).toEqual([Buffer.from([0, 1])]);
     expect(signals).toEqual(["userStartedSpeaking", "agentAudioDone"]);
+
+    socket.receiveText(
+      JSON.stringify({
+        type: "Warning",
+        code: "THINK_REQUEST_FAILED",
+        description: "OpenAI returned 400: unsupported parameter",
+      }),
+    );
+    socket.receiveText(
+      JSON.stringify({
+        type: "Error",
+        code: "FAILED_TO_THINK",
+        description: "Failed to think. Please check your agent.think settings.",
+      }),
+    );
+    expect(events.at(-1)).toEqual({
+      type: "error",
+      eventId: expect.any(String),
+      code: "FAILED_TO_THINK",
+      message:
+        "Failed to think. Please check your agent.think settings. (OpenAI returned 400: unsupported parameter)",
+    });
 
     socket.receiveText(
       JSON.stringify({
