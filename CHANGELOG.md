@@ -1,5 +1,13 @@
 # tiny-agents
 
+## 1.22.3
+
+### Patch Changes
+
+- [#1049](https://github.com/AshikNesin/tiny-agents/pull/1049) [`d3e8c81`](https://github.com/AshikNesin/tiny-agents/commit/d3e8c81c570a7082bee3f00213169833cb134a9e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Remove unsupported `reasoning_mode` from OpenAI presets in `DEEPGRAM_THINK_PRESETS` (fixes `FAILED_TO_THINK` on Deepgram voice calls with `open_ai/gpt-6-luna` and `open_ai/gpt-5.4-mini`) and append `THINK_REQUEST_FAILED` upstream detail to `FAILED_TO_THINK` errors in `deepgram.ts`.
+
+- [#1045](https://github.com/AshikNesin/tiny-agents/pull/1045) [`67517f0`](https://github.com/AshikNesin/tiny-agents/commit/67517f043d6b2b1f33ca7679f885eadbb8088206) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fix Deepgram Voice Agent calls to match Deepgram's current protocol and model catalog: replace retired models in `DEEPGRAM_THINK_PRESETS` and migrate saved retired IDs on read in `calls.settings.ts`, connect to the documented `agent.deepgram.com` Voice Agent endpoint, wait for `Welcome` before sending `Settings` (and fail fast on pre-ready `Error` frames), surface non-benign voice line errors as call warnings, and space consecutive complete utterances in Deepgram captions.
+
 ## 1.22.2
 
 ### Patch Changes
