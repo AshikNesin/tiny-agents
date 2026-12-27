@@ -15,17 +15,22 @@ permissions:
 jobs:
   image:
     name: Build and push
-    runs-on: tiny-ci
+    # ubuntu-latest, not tiny-ci: the tiny-ci image shipped Docker until 26
+    # Dec 2026 and then stopped, and its replacement runs the job without
+    # CAP_NET_ADMIN, so even a freshly installed dockerd cannot come up there
+    # (iptables: Permission denied; run 52128720931). The repo is public, so
+    # the hosted runner costs nothing. The Install Docker step below stays as
+    # a zero-cost guard for a label that ships Docker again.
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install Docker
-        # The tiny-ci image shipped Docker until 26 Dec 2026 and then stopped
-        # (every push run since fails with "Unable to locate executable file:
-        # docker"). The runners are ephemeral VMs with passwordless sudo, so
-        # install it from the Ubuntu archive the way the setup action
-        # installs the native build tools. A host that ships Docker again
-        # skips the install.
+        # Zero-cost on a runner that ships Docker (setup-qemu below needs it).
+        # On a host that lost it, install from the Ubuntu archive with
+        # passwordless sudo, the way the setup action installs the native
+        # build tools. A host without CAP_NET_ADMIN cannot run a daemon at
+        # all; use a runner that can instead of loosening this.
         run: |
           set -euo pipefail
           SUDO=""
@@ -56,7 +61,8 @@ jobs:
         id: tags
         run: |
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
-          # jq, not node: self-hosted (tiny-ci) runners ship jq but no Node.
+          # jq, not node: this job never runs the setup action, so it must
+          # not depend on Node being on PATH.
           VERSION=$(jq -r .version package.json)
           {
             echo "list<<EOF"
