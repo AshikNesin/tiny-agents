@@ -3,7 +3,10 @@
  * (LAYOUT_VIEWPORT=phone, the default, or desktop), over stress data with long
  * unbroken names, failing on any finding of scripts/layout-probe.mjs. Then a
  * canary: with overflow-wrap turned off on /tasks (the bug 60e2f5f0 fixed) the
- * probe must report the clipped title, or the scan has gone blind.
+ * probe must report the clipped title, or the scan has gone blind. Since the
+ * Home redesign the desktop row truncates its title with an ellipsis by
+ * design, which the probe rightly accepts, so the canary strips the ellipsis
+ * too and asks for the clip-without-ellipsis the probe must catch.
  * Run it through `pnpm check:layout` (scripts/layout-scan.mjs), which owns the instance.
  */
 import { randomUUID } from "node:crypto";
@@ -122,12 +125,14 @@ await journey(
       await page.goto("/tasks", { waitUntil: "domcontentloaded" });
       await settle(page);
       await page.addStyleTag({
-        content: "* { overflow-wrap: normal !important; word-break: normal !important; }",
+        content:
+          "* { overflow-wrap: normal !important; word-break: normal !important;" +
+          " text-overflow: clip !important; -webkit-line-clamp: none !important; }",
       });
       const findings = findingsOf(await page.evaluate(probe));
       if (!findings.some((finding) => finding.includes(LONG.slice(0, 30))))
         throw new Error(
-          `with overflow-wrap off, the probe no longer reports the task title: ${JSON.stringify(findings)}`,
+          `with wrapping and the ellipsis off, the probe no longer reports the task title: ${JSON.stringify(findings)}`,
         );
     });
   },

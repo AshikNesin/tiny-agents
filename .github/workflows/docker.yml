@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
@@ -14,10 +15,41 @@ permissions:
 jobs:
   image:
     name: Build and push
-    runs-on: tiny-ci
+    # ubuntu-latest, not tiny-ci: the tiny-ci image shipped Docker until 26
+    # Dec 2026 and then stopped, and its replacement runs the job without
+    # CAP_NET_ADMIN, so even a freshly installed dockerd cannot come up there
+    # (iptables: Permission denied; run 52128720931). The repo is public, so
+    # the hosted runner costs nothing. The Install Docker step below stays as
+    # a zero-cost guard for a label that ships Docker again.
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Install Docker
+        # Zero-cost on a runner that ships Docker (setup-qemu below needs it).
+        # On a host that lost it, install from the Ubuntu archive with
+        # passwordless sudo, the way the setup action installs the native
+        # build tools. A host without CAP_NET_ADMIN cannot run a daemon at
+        # all; use a runner that can instead of loosening this.
+        run: |
+          set -euo pipefail
+          SUDO=""
+          if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
+          docker_up() { $SUDO docker info >/dev/null 2>&1; }
+          if command -v docker >/dev/null 2>&1 && docker_up; then
+            echo "Docker is already available: $(docker --version)"
+            exit 0
+          fi
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends docker.io
+          # An ephemeral VM may have no systemd, so start the daemon by hand
+          # and wait for it to answer.
+          if ! docker_up; then
+            $SUDO sh -c 'nohup dockerd >/var/log/dockerd.log 2>&1 &'
+            for _ in $(seq 1 30); do docker_up && break; sleep 1; done
+          fi
+          docker_up || { echo "dockerd never came up:"; $SUDO tail -20 /var/log/dockerd.log || true; exit 1; }
+          docker version
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -29,11 +61,14 @@ jobs:
         id: tags
         run: |
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
-          # jq, not node: self-hosted (tiny-ci) runners ship jq but no Node.
+          # jq, not node: this job never runs the setup action, so it must
+          # not depend on Node being on PATH.
           VERSION=$(jq -r .version package.json)
           {
             echo "list<<EOF"
-            echo "$IMAGE:latest"
+            # latest only from main: a workflow_dispatch from a branch (how
+            # the Install Docker step above gets tested) must not clobber it.
+            [ "$GITHUB_REF" = "refs/heads/main" ] && echo "$IMAGE:latest"
             echo "$IMAGE:$VERSION"
             echo "$IMAGE:sha-${GITHUB_SHA::7}"
             echo "EOF"
