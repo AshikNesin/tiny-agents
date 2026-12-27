@@ -1,5 +1,11 @@
 # tiny-agents
 
+## 1.22.2
+
+### Patch Changes
+
+- [#1042](https://github.com/AshikNesin/tiny-agents/pull/1042) [`0a1e2d4`](https://github.com/AshikNesin/tiny-agents/commit/0a1e2d481ee719ddd69898ac61dc91ab17d796b8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Give the voice call's closing check a workable time budget. It ran with a 2-second limit against the bot's own chat model, so the check routinely timed out at hang-up and the "Not passed to the bot" line never reached the call summary. It now gets 10 seconds (nothing on the call waits on it), and the call's ended event is broadcast before the check runs so a slow model can't delay call teardown.
+
 ## 1.22.1
 
 ### Patch Changes
