@@ -208,6 +208,7 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
       let standingBy = false;
       let heldAwake = false;
       let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+      let lastThinkWarning: string | null = null;
 
       const sleep = () => {
         if (closed || asleep || heldAwake) return;
@@ -360,20 +361,30 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
               if (oldest) refusedSpeech.push(oldest);
               return;
             }
-            case "Warning":
+            case "Warning": {
+              const warningDescription = sanitize(message.description ?? "", input.apiKey);
+              if (message.code === "THINK_REQUEST_FAILED" && warningDescription) {
+                lastThinkWarning = warningDescription;
+              }
               logger.warn(
                 {
                   code: message.code,
-                  description: sanitize(message.description ?? "", input.apiKey),
+                  description: warningDescription,
                 },
                 "Calls: Deepgram warning",
               );
               return;
+            }
             case "Error": {
-              const description = sanitize(
+              const rawDescription = sanitize(
                 message.description ?? "Deepgram voice agent error",
                 input.apiKey,
               );
+              const description =
+                message.code === "FAILED_TO_THINK" && lastThinkWarning
+                  ? `${rawDescription} (${lastThinkWarning})`
+                  : rawDescription;
+              if (message.code === "FAILED_TO_THINK") lastThinkWarning = null;
               if (!settled) {
                 fail(new VoiceLineError("DEEPGRAM_ERROR", description, 502));
                 return;
