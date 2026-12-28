@@ -702,7 +702,7 @@ describe("the watch never hangs", () => {
     await ticking;
   });
 
-  it("asks the owner when T3 Code gives no answer before the run's deadline", async () => {
+  it("fails the hand-off, without asking the owner, when T3 Code gives no answer before the run's deadline", async () => {
     const bot = await seedBot();
     const turn = watch();
     const { task } = ok(await startFrom(bot, "k1"));
@@ -713,15 +713,16 @@ describe("the watch never hangs", () => {
     await turn();
 
     expect(await rowOf(task)).toMatchObject({
-      status: "needs_user",
-      question: "No answer from T3 Code in 6h.",
+      status: "failed",
+      summary: "No answer from T3 Code in 6h.",
+      question: null,
     });
     expect(await repliesIn(bot)).toEqual([
       `**Reply from T3 Code:** T3 Code gave no result for **Fix the cart total** (${task}): No answer from T3 Code in 6h. Tell the owner; code_send can ask it again.`,
     ]);
   });
 
-  it("asks the owner at the deadline even while T3 Code cannot be reached", async () => {
+  it("fails the hand-off at the deadline even while T3 Code cannot be reached", async () => {
     const bot = await seedBot();
     const turn = watch();
     const { task } = ok(await startFrom(bot, "k1"));
@@ -732,8 +733,9 @@ describe("the watch never hangs", () => {
     await db.update(handoffRuns).set({ createdAt: new Date(Date.now() - 6 * 60 * 60_000 - 1) });
     await turn();
     expect(await rowOf(task)).toMatchObject({
-      status: "needs_user",
-      question: "No answer from T3 Code in 6h.",
+      status: "failed",
+      summary: "No answer from T3 Code in 6h.",
+      question: null,
     });
   });
 
@@ -775,6 +777,37 @@ describe("the watch never hangs", () => {
     await turn();
     expect((await rowOf(row!.id)).status).toBe("done");
     expect(await repliesIn(bot)).toHaveLength(1);
+  });
+});
+
+describe("a hand-off T3 Code never took", () => {
+  it("fails once the retry window has passed, tells the owner once, and is not sent later", async () => {
+    const bot = await seedBot();
+    t3.state.unreachable = true;
+    expect(await startFrom(bot, "k1")).toHaveProperty("error");
+    const [row] = await db.select().from(handoffs);
+    const turn = watch();
+    await turn();
+    expect((await rowOf(row!.id)).status).toBe("unsent");
+
+    await db.update(handoffs).set({ createdAt: new Date(Date.now() - 6 * 60 * 60_000 - 1) });
+    const before = notes.length;
+    await turn();
+    await turn();
+
+    expect(await rowOf(row!.id)).toMatchObject({
+      status: "failed",
+      summary:
+        "T3 Code could not be reached for 6h, so this was never started. Start it again if it is still wanted.",
+    });
+    expect(notes.slice(before).map((note) => note.title)).toEqual([
+      "⚠️ T3 Code could not finish Fix the cart total",
+    ]);
+
+    t3.state.unreachable = false;
+    await turn();
+    expect((await rowOf(row!.id)).status).toBe("failed");
+    expect(t3.queued).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
 # ADR 0113: A coding result is checked against GitHub, and every hand-off ends
 
-- Status: **accepted** (amends [0101](0101-t3-code-work-goes-to-the-orchestrator-thread.md)); amended by [0114](0114-coding-work-can-run-in-the-sandbox.md): the sandbox worker writes its `WorkerReport` onto its run, and tiny-agents opens that run's pull request
+- Status: **accepted** (amends [0101](0101-t3-code-work-goes-to-the-orchestrator-thread.md)); amended by [0114](0114-coding-work-can-run-in-the-sandbox.md): the sandbox worker writes its `WorkerReport` onto its run, and tiny-agents opens that run's pull request; amended by [0158](0158-a-hand-off-that-timed-out-does-not-ask-the-owner.md): a run with no answer by its deadline, and an unsent hand-off past it, become `failed`
 - Date: 2026-12-17
 
 ## Context

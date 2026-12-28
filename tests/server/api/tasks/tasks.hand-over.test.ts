@@ -421,7 +421,7 @@ describe("handing a task over", () => {
     });
   });
 
-  it("needs the owner while T3 Code asks them something, or when the code was never sent", async () => {
+  it("needs the owner while T3 Code asks them something, and not for code that was never sent", async () => {
     await open({ reply: () => "I started the change." });
     const web = await bot("Website");
     const handed = await call<TaskHandOver>("/tasks/hand-over", {
@@ -469,7 +469,7 @@ describe("handing a task over", () => {
       .update(handoffs)
       .set({ createdAt: new Date(Date.now() - 7 * 60 * 60 * 1000) })
       .where(eq(handoffs.idempotencyKey, "k-invoices-unsent"));
-    expect((await task(id)).ask).toMatchObject({ kind: "fix", summary: "T3 Code is offline." });
+    expect(await task(id)).toMatchObject({ phase: "waiting", ask: null });
   });
 
   it("lets a bot set to do it and tell the owner work without asking first", async () => {

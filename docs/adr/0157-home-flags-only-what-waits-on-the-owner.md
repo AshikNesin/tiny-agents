@@ -5,7 +5,9 @@
   the close-after-seen and brief wording of [0094](0094-close-in-one-tap-held-suggestions-and-the-brief.md),
   and when routine trouble opens in [0095](0095-one-unit-of-work.md); amends
   [0092](0092-a-watch-is-a-task-that-keeps-looking.md) and
-  [0117](0117-a-task-thread-streams-and-reports-once.md))
+  [0117](0117-a-task-thread-streams-and-reports-once.md)); amended by
+  [0158](0158-a-hand-off-that-timed-out-does-not-ask-the-owner.md): an unsent
+  hand-off is never an ask
 - Date: 2026-12-28
 
 ## Context
@@ -45,7 +47,7 @@ already has: status, waits, hand-offs, trouble, `waitingFor`, result,
   is not unread.
 - **A bot's suggestion** goes under a folded "Ideas from your bots" section.
 - **An unsent T3 Code hand-off** is `waiting` while `retryUnsent` still retries
-  it. It becomes a `fix` ask only once the run deadline has passed.
+  it. Past the run deadline it fails and asks nothing (0158).
 
 **A routine opens trouble only when it needs the owner.** Trouble opens when
 the routine is paused, when a run ends `needs_you`, or when it fails twice in
@@ -101,5 +103,3 @@ update closes 15 minutes after the owner saw it, at the next check-in tick
   morning brief.
 - T3 Code's pre-expiry sign-in warning is still a push, but not an ask: the
   sign-in still works until it runs out.
-- `retryUnsent`'s deadline decides when an unsent hand-off starts to ask, so
-  it must stay `pastDeadline` in `handoffs.verify.ts`.

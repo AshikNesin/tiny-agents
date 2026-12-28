@@ -39,7 +39,6 @@ export interface HandoffFacts {
   question: string | null;
   summary: string | null;
   updatedAt: Date;
-  givenUp: boolean;
 }
 
 export interface TaskFacts {
@@ -61,7 +60,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const BUSY_HANDOFF_STATES: readonly HandoffStatus[] = ["starting", "running", "stopping"];
 
-const retrying = (handoff: HandoffFacts) => handoff.status === "unsent" && !handoff.givenUp;
+const retrying = (handoff: HandoffFacts) => handoff.status === "unsent";
 
 export function taskPhase(task: TaskFacts): TaskPhase {
   if (task.status === "done") return "done";
@@ -126,13 +125,6 @@ export function handoffAsk(handoff: HandoffFacts): Ask | null {
       summary: firstLine(handoff.question) || `T3 Code needs you: ${handoff.title}`,
     };
   }
-  if (handoff.status === "unsent" && handoff.givenUp) {
-    return {
-      kind: "fix",
-      since: handoff.updatedAt,
-      summary: firstLine(handoff.summary) || `Never sent to T3 Code: ${handoff.title}`,
-    };
-  }
   return null;
 }
 
@@ -140,11 +132,9 @@ export function taskAsk(task: TaskFacts, dayEnds: Date): Ask | null {
   if (task.status === "done") return null;
   const waited = waitAsk(task.waits, task.updatedAt);
   if (waited) return waited;
-  const coded = task.code.map(handoffAsk).find((ask) => ask?.kind === "answer");
+  const coded = task.code.map(handoffAsk).find((ask) => ask !== null);
   if (coded) return coded;
   if (task.trouble) return { kind: "fix", since: task.updatedAt, summary: firstLine(task.trouble) };
-  const givenUp = task.code.map(handoffAsk).find((ask) => ask?.kind === "fix");
-  if (givenUp) return givenUp;
   if (task.botId === null && task.dueAt && task.dueAt.getTime() <= dayEnds.getTime()) {
     const overdue = task.dueAt.getTime() <= dayEnds.getTime() - DAY_MS;
     return { kind: "due", since: task.dueAt, summary: overdue ? "Overdue" : "Due today" };

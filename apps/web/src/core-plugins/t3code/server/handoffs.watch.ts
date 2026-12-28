@@ -27,6 +27,7 @@ import {
   settleRun,
   settleStop,
   unsentSince,
+  dropUnsentBefore,
   verificationOf,
   type OpenRun,
   type OwedReply,
@@ -53,6 +54,7 @@ const RECHECK_MS = 30_000;
 const SUMMARY_MAX = 4_000;
 const FROM = "T3 Code";
 const NO_ANSWER = `No answer from ${FROM} in ${RUN_DEADLINE_TEXT}.`;
+const NEVER_SENT = `${FROM} could not be reached for ${RUN_DEADLINE_TEXT}, so this was never started. Start it again if it is still wanted.`;
 
 type FinalVerdict = Extract<Verdict, { kind: "final" }>;
 
@@ -274,9 +276,9 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
       });
     }
     await settle(run.id, {
-      status: "needs_user",
+      status: "failed",
       summary: NO_ANSWER,
-      question: NO_ANSWER,
+      question: null,
       report: null,
       verification: null,
       reply: noteReply(handoff, NO_ANSWER),
@@ -318,6 +320,21 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
     }
   }
 
+  async function dropUnsent() {
+    const dropped = await dropUnsentBefore(new Date(Date.now() - RUN_DEADLINE_MS), NEVER_SENT);
+    for (const row of dropped) {
+      deps.notify(
+        codeUpdate(
+          { id: row.id, title: row.title, path: await pathOf(row), from: FROM },
+          "failed",
+          NEVER_SENT,
+          row.id,
+        ),
+      );
+    }
+    if (dropped.length > 0) announcePluginChange({ type: "tasks.changed" });
+  }
+
   async function sweep() {
     for (const owed of await owedReplies()) {
       if (stopped || sending.has(owed.runId)) continue;
@@ -345,6 +362,7 @@ export function startHandoffWatch(deps: WatchDeps): HandoffWatch {
     }
     await poll();
     await retryUnsent();
+    await dropUnsent();
     await sweep();
     await sandboxWorker()?.sweep();
   }

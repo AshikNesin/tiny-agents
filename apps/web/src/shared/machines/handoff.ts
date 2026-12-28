@@ -7,7 +7,7 @@ export const handoffMachine = defineMachine({
   initial: ["starting"],
   transitions: {
     starting: ["running", "unsent"],
-    unsent: ["running"],
+    unsent: ["running", "failed"],
     running: ["needs_user", "done", "failed", "stopping"],
     needs_user: ["running", "done", "failed", "stopping"],
     stopping: ["stopped"],

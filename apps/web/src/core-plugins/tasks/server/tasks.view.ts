@@ -13,7 +13,6 @@ import type { CodeHandoffData } from "../../t3code/contract";
 import {
   handoffsOfConversations,
   listHandoffs,
-  pastDeadline,
   t3codeStatus,
   viewHandoffs,
 } from "../../t3code/server/public";
@@ -114,7 +113,7 @@ async function handoffsByConversation(
   return byConversation;
 }
 
-function handoffFacts(handoff: CodeHandoffData, now: Date): HandoffFacts {
+function handoffFacts(handoff: CodeHandoffData): HandoffFacts {
   return {
     status: handoff.status,
     dismissed: handoff.dismissed,
@@ -122,7 +121,6 @@ function handoffFacts(handoff: CodeHandoffData, now: Date): HandoffFacts {
     question: handoff.question,
     summary: handoff.summary,
     updatedAt: handoff.updatedAt,
-    givenUp: handoff.status === "unsent" && pastDeadline(handoff.createdAt, now),
   };
 }
 
@@ -156,7 +154,7 @@ export async function viewTasks(
       ...row,
       busy: row.conversationId !== null && busy.has(row.conversationId),
       waits: wait,
-      code: code.map((handoff) => handoffFacts(handoff, now)),
+      code: code.map(handoffFacts),
     };
     const ask = taskAsk(facts, dayEnds);
     const {
@@ -219,7 +217,7 @@ async function outsideAsks(
   }
   for (const handoff of await listHandoffs()) {
     if (handoff.inTask) continue;
-    const ask = handoffAsk(handoffFacts(handoff, now));
+    const ask = handoffAsk(handoffFacts(handoff));
     if (!ask) continue;
     const key = askKey.handoff(handoff.id);
     asks.push({
