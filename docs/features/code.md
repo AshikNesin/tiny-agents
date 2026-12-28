@@ -133,9 +133,11 @@ the worker said (`pullRequests`, `checks`). The result's shape,
   (`packages/t3code/src/mcp.ts`), and open runs are
   read at the same time, so one slow run holds up no other.
 - A run has a deadline, `RUN_DEADLINE_MS` (6 hours). Past it, a run with no
-  answer shows **Needs you**: "No answer from T3 Code in 6h."
+  answer shows **Failed**: "No answer from T3 Code in 6h." It does not ask
+  the owner.
 - A request that could not be sent because T3 Code was down is sent again,
-  under the same id, once T3 Code answers a check.
+  under the same id, once T3 Code answers a check. If T3 Code stays down
+  past the deadline, the request shows **Failed** and is not sent later.
 - `code_stop` steers the cancel into the orchestrator's running turn, or
   queues it when no turn runs. The hand-off shows **Stopping** until that
   turn ends, then **Stopped**.

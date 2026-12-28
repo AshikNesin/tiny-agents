@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { schemaFor } from "@tiny-agents/std";
 import type { HandoffStatus } from "../../../shared/machines/handoff";
@@ -143,6 +143,25 @@ export async function markUnsent(id: string, reason: string): Promise<void> {
     summary: reason,
     updatedAt: new Date(),
   });
+}
+
+export async function dropUnsentBefore(before: Date, reason: string): Promise<HandoffRow[]> {
+  const stale = await db
+    .select()
+    .from(handoffs)
+    .where(and(eq(handoffs.status, "unsent"), lte(handoffs.createdAt, before)));
+  return stale.filter((row) =>
+    transition(
+      db,
+      handoffs,
+      "failed",
+      and(eq(handoffs.id, row.id), eq(handoffs.status, "unsent")),
+      {
+        summary: reason,
+        updatedAt: new Date(),
+      },
+    ),
+  );
 }
 
 export async function unsentSince(since: Date): Promise<HandoffRow[]> {

@@ -39,7 +39,6 @@ function handoff(over: Partial<HandoffFacts>): HandoffFacts {
     question: null,
     summary: null,
     updatedAt: ASKED,
-    givenUp: false,
     ...over,
   };
 }
@@ -105,14 +104,14 @@ const cases: { name: string; task: TaskFacts; phase: string; ask: unknown }[] = 
     ask: { kind: "fix", since: UPDATED, summary: "Paused after 3 runs in a row went wrong." },
   },
   {
-    name: "an unsent hand-off past its retry window asks for a fix",
+    name: "a hand-off that timed out and failed asks nothing",
     task: {
       ...handed,
       result: "Asked T3 Code",
-      code: [handoff({ status: "unsent", summary: "T3 Code is offline.", givenUp: true })],
+      code: [handoff({ status: "failed", summary: "No answer from T3 Code in 6h." })],
     },
     phase: "reported",
-    ask: { kind: "fix", since: ASKED, summary: "T3 Code is offline." },
+    ask: null,
   },
   {
     name: "an unsent hand-off the app will send again asks nothing and waits",
