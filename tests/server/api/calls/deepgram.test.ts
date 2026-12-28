@@ -114,7 +114,7 @@ describe("Deepgram VoiceLine adapter", () => {
           },
         },
         think: {
-          provider: { type: "open_ai", model: "gpt-6-luna" },
+          provider: { type: "open_ai", model: "gpt-6-luna", reasoning_mode: "none" },
           prompt: INPUT.persona,
           functions: [
             {
@@ -261,6 +261,25 @@ describe("Deepgram VoiceLine adapter", () => {
 
     socket.close();
     expect(events.at(-1)).toEqual({ type: "closed", reason: "code_1000" });
+  });
+
+  it("disables reasoning on OpenAI reasoning presets when function tools are attached, and omits it on non-reasoning presets", () => {
+    const providerFor = (thinkModel: string) =>
+      (
+        buildSettingsMessage({ ...INPUT, thinkModel }).agent as {
+          think: { provider: Record<string, unknown>; functions: unknown[] };
+        }
+      ).think;
+
+    for (const model of ["open_ai/gpt-6-luna", "open_ai/gpt-5.4-mini"]) {
+      const think = providerFor(model);
+      expect(think.functions.length).toBeGreaterThan(0);
+      expect(think.provider).toMatchObject({ type: "open_ai", reasoning_mode: "none" });
+    }
+
+    const nonReasoning = providerFor("open_ai/gpt-4.1-mini");
+    expect(nonReasoning.provider).toEqual({ type: "open_ai", model: "gpt-4.1-mini" });
+    expect(nonReasoning.provider).not.toHaveProperty("reasoning_mode");
   });
 
   it("maps speech eagerness to Flux end-of-turn thresholds", () => {
