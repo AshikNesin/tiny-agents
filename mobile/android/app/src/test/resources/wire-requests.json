@@ -463,6 +463,33 @@
   },
   {
     "body": {
+      "key": "task:id1",
+      "until": "2026-12-28T08:00:00Z"
+    },
+    "call": "snoozeAsk",
+    "method": "POST",
+    "path": "/api/v1/tasks/snooze",
+    "route": "/api/v1/tasks/snooze"
+  },
+  {
+    "body": {
+      "key": "chat:b2",
+      "until": null
+    },
+    "call": "snoozeAsk",
+    "method": "POST",
+    "path": "/api/v1/tasks/snooze",
+    "route": "/api/v1/tasks/snooze"
+  },
+  {
+    "body": {},
+    "call": "markTaskSeen",
+    "method": "POST",
+    "path": "/api/v1/tasks/id1/seen",
+    "route": "/api/v1/tasks/:id/seen"
+  },
+  {
+    "body": {
       "description": "d",
       "priority": "high",
       "title": "T"
@@ -478,6 +505,15 @@
       "priority": "low",
       "status": "done",
       "title": "T"
+    },
+    "call": "updateTask",
+    "method": "PATCH",
+    "path": "/api/v1/tasks/id1",
+    "route": "/api/v1/tasks/:id"
+  },
+  {
+    "body": {
+      "dueAt": "2026-12-28T08:00:00Z"
     },
     "call": "updateTask",
     "method": "PATCH",

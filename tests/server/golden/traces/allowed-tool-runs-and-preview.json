@@ -85,32 +85,42 @@
     "status": 200,
     "body": {
       "success": true,
-      "data": [
-        {
-          "id": "<id2>",
-          "title": "Call mom",
-          "description": "",
-          "status": "todo",
-          "priority": "medium",
-          "dueAt": null,
-          "completedAt": null,
-          "createdAt": "2026-11-06T06:30:00.000Z",
-          "updatedAt": "2026-11-06T06:30:00.000Z",
-          "conversationId": null,
-          "origin": "you",
-          "result": null,
-          "trouble": null,
-          "waitingFor": null,
-          "closeProposed": false,
-          "bot": null,
-          "waits": {
-            "approvals": 0,
-            "questions": 0
-          },
-          "code": [],
-          "state": "todo"
-        }
-      ]
+      "data": {
+        "tasks": [
+          {
+            "id": "<id2>",
+            "title": "Call mom",
+            "description": "",
+            "status": "todo",
+            "priority": "medium",
+            "dueAt": null,
+            "completedAt": null,
+            "createdAt": "2026-11-06T06:30:00.000Z",
+            "updatedAt": "2026-11-06T06:30:00.000Z",
+            "conversationId": null,
+            "origin": "bot",
+            "result": null,
+            "trouble": null,
+            "waitingFor": null,
+            "closeProposed": false,
+            "bot": {
+              "id": "<id1>",
+              "name": "Tasker"
+            },
+            "waits": {
+              "approvals": 0,
+              "questions": 0
+            },
+            "code": [],
+            "phase": "todo",
+            "ask": null,
+            "unread": false,
+            "snoozedUntil": null
+          }
+        ],
+        "asks": [],
+        "needsYou": 0
+      }
     }
   },
   {

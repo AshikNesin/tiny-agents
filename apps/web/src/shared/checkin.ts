@@ -68,6 +68,10 @@ export function startOfLocalDay(now: Date, timeZone: string): Date {
   return dayjs(now).tz(timeZone).startOf("day").toDate();
 }
 
+export function endOfLocalDay(now: Date, timeZone: string): Date {
+  return dayjs(now).tz(timeZone).endOf("day").toDate();
+}
+
 export interface ExchangeLine {
   id: string;
   who: "owner" | "bot";

@@ -3,7 +3,7 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { fauxAssistantMessage } from "../../../../packages/agent/src/testing";
 import type { ChatEvent, ChatPage } from "../../../../packages/agent/src";
 import type {
-  Task,
+  TaskHome,
   TaskHandOver,
   TaskThread,
 } from "../../../../apps/web/src/core-plugins/tasks/contract";
@@ -56,8 +56,10 @@ async function handed(text: string, botId: string): Promise<string> {
   });
   const id = made.body.data!.task.id;
   await until(async () => {
-    const list = await call<Task[]>("/tasks");
-    return list.body.data!.find((row) => row.id === id)?.state === "review" ? true : undefined;
+    const list = await call<TaskHome>("/tasks");
+    return list.body.data!.tasks.find((row) => row.id === id)?.phase === "reported"
+      ? true
+      : undefined;
   }, "the first result");
   return id;
 }
@@ -199,12 +201,14 @@ describe("telling the owner about a task", () => {
     const unfollow = await followTaskThread(tasksHost(), id, { write: () => {}, end: () => {} });
     await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Add breakfast" } });
     await until(async () => {
-      const list = await call<Task[]>("/tasks");
-      return list.body.data![0]!.result === "Did: Add breakfast" ? true : undefined;
+      const list = await call<TaskHome>("/tasks");
+      return list.body.data!.tasks[0]!.result === "Did: Add breakfast" ? true : undefined;
     }, "the second result");
     unfollow();
 
     expect(pushes()).toEqual([]);
+    const [read] = (await call<TaskHome>("/tasks")).body.data!.tasks;
+    expect(read).toMatchObject({ phase: "reported", unread: false });
   });
 
   it("says a task went wrong when the model fails", async () => {
@@ -221,8 +225,8 @@ describe("telling the owner about a task", () => {
     });
     const id = made.body.data!.task.id;
     await until(async () => {
-      const list = await call<Task[]>("/tasks");
-      return list.body.data![0]!.trouble ? true : undefined;
+      const list = await call<TaskHome>("/tasks");
+      return list.body.data!.tasks[0]!.trouble ? true : undefined;
     }, "the trouble");
 
     expect(pushes()).toEqual([

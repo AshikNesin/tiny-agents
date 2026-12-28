@@ -54,3 +54,10 @@ export const replySchema = z
   });
 
 export const taskApprovalSchema = approvalSchema;
+
+const ASK_KEY = /^(?:(?:task|chat|handoff):[\w-]{1,64}|t3code:sign_in)$/;
+
+export const snoozeSchema = z.object({
+  key: z.string().regex(ASK_KEY, "Unknown ask"),
+  until: z.coerce.date().nullable(),
+});

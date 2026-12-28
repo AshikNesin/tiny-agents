@@ -37,7 +37,6 @@
     "apps/web/src/core-plugins/tasks/web/schedule/RoutineRow.tsx": 1,
     "apps/web/src/core-plugins/tasks/web/task-ui.tsx": 1,
     "apps/web/src/core-plugins/tasks/web/TaskFacts.tsx": 6,
-    "apps/web/src/core-plugins/tasks/web/Tasks.tsx": 1,
     "apps/web/src/core-plugins/terminal/web/TerminalView.tsx": 1,
     "apps/web/src/core-plugins/vault/web/VaultItemDetail.tsx": 2,
     "packages/jobs/src/client/components/JobActions.tsx": 1,

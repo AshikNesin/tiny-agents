@@ -97,7 +97,7 @@ beforeEach(() => {
   api = fakeApi();
   signedInAs(api, "owner");
   tasks = [];
-  api.get("/tasks", () => tasks);
+  api.get("/tasks", () => ({ tasks, asks: [], needsYou: 0 }));
 });
 
 function runningTask(botId: string): Task {
@@ -114,7 +114,10 @@ function runningTask(botId: string): Task {
     bot: { id: botId, name: `Bot ${botId}` },
     conversationId: `task-${botId}`,
     origin: "you",
-    state: "working",
+    phase: "running",
+    ask: null,
+    unread: false,
+    snoozedUntil: null,
     result: null,
     trouble: null,
     waitingFor: null,

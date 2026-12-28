@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
 import java.net.URLEncoder
+import java.time.Instant
 
 data class SignIn(val token: String, val user: SessionUser)
 
@@ -289,7 +290,15 @@ class TinyAgentsApi(private val client: ApiClient) {
     suspend fun routineRuns(id: String, limit: Int = 20): List<RoutineRun> =
         client.getObject("/routines/${enc(id)}/runs", mapOf("limit" to limit.toString())).arr("runs").mapObjects(RoutineRun::from)
 
-    suspend fun tasks(): List<OwnerTask> = list(client.get("/tasks")).mapObjects(OwnerTask::from)
+    suspend fun taskHome(): TaskHome = TaskHome.from(client.getObject("/tasks"))
+
+    suspend fun tasks(): List<OwnerTask> = taskHome().tasks
+
+    suspend fun snoozeAsk(key: String, until: Long?): Long? =
+        client.postObject("/tasks/snooze", jsonOf("key" to key, "until" to until?.let { Instant.ofEpochMilli(it).toString() }))
+            .instantOrNull("snoozedUntil")
+
+    suspend fun markTaskSeen(id: String): OwnerTask = OwnerTask.from(client.postObject("/tasks/${enc(id)}/seen"))
 
     suspend fun createTask(title: String, description: String = "", priority: String = "medium"): OwnerTask =
         OwnerTask.from(client.postObject("/tasks", jsonOf("title" to title, "description" to description, "priority" to priority)))
@@ -300,11 +309,18 @@ class TinyAgentsApi(private val client: ApiClient) {
         description: String? = null,
         status: String? = null,
         priority: String? = null,
+        dueAt: Long? = null,
     ): OwnerTask =
         OwnerTask.from(
             client.patch(
                 "/tasks/${enc(id)}",
-                jsonOfNotNull("title" to title, "description" to description, "status" to status, "priority" to priority),
+                jsonOfNotNull(
+                    "title" to title,
+                    "description" to description,
+                    "status" to status,
+                    "priority" to priority,
+                    "dueAt" to dueAt?.let { Instant.ofEpochMilli(it).toString() },
+                ),
             )
                 as? JSONObject ?: JSONObject(),
         )

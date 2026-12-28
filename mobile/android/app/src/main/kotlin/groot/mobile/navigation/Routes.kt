@@ -20,7 +20,6 @@ object Routes {
     const val TASKS = "tasks"
     const val TASKS_TAB = "tasks?tab={tab}&bot={bot}"
     const val SCHEDULED_TAB = "scheduled"
-    const val DONE_TAB = "done"
     const val TASK = "tasks/{taskId}"
     const val SKILLS = "skills"
     const val MEMORY = "memory?botId={botId}"
@@ -39,6 +38,12 @@ object Routes {
     fun tasks(tab: String? = null, bot: String? = null): String {
         val query = listOfNotNull(tab?.let { "tab=${Uri.encode(it)}" }, bot?.let { "bot=${Uri.encode(it)}" })
         return if (query.isEmpty()) TASKS else "$TASKS?${query.joinToString("&")}"
+    }
+
+    fun tasksTab(value: String?): String? = when (value) {
+        "activity", "progress", "done" -> "activity"
+        "todos", SCHEDULED_TAB -> value
+        else -> null
     }
     fun task(taskId: String) = "tasks/${Uri.encode(taskId)}"
     fun vaultNew(kind: String) = "vault/new/${Uri.encode(kind)}"

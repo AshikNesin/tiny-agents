@@ -49,10 +49,10 @@ class TasksScheduledTest {
         val opened = mutableListOf<String>()
         var created = 0
         compose.setContent {
-            var tab by remember { mutableStateOf(TasksTab.Open) }
+            var tab by remember { mutableStateOf(TasksTab.NeedsYou) }
             GrootTheme {
                 TasksScreen(
-                    state = Loadable.Ready(sampleTasks),
+                    state = Loadable.Ready(sampleHome),
                     tab = tab,
                     onTabChange = { tab = it },
                     draft = TaskDraft(),
@@ -78,7 +78,7 @@ class TasksScheduledTest {
         compose.setContent {
             GrootTheme {
                 TasksScreen(
-                    state = Loadable.Ready(sampleTasks),
+                    state = Loadable.Ready(sampleHome),
                     tab = TasksTab.Scheduled,
                     onTabChange = {},
                     draft = TaskDraft(),

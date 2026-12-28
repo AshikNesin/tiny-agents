@@ -34,14 +34,21 @@
     "failed",
     "cancelled"
   ],
-  "taskState": [
-    "needs_you",
-    "review",
-    "working",
-    "waiting",
-    "suggested",
+  "taskPhase": [
     "todo",
+    "running",
+    "waiting",
+    "reported",
+    "stopped",
+    "failed",
     "done"
+  ],
+  "taskAsk": [
+    "approve",
+    "answer",
+    "fix",
+    "sign_in",
+    "due"
   ],
   "taskOrigin": [
     "you",

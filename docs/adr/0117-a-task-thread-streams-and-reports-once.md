@@ -5,7 +5,7 @@
   [0089](0089-home-is-the-landing-page-and-a-task-has-a-page.md): the
   task page streams instead of polling; builds on
   [0097](0097-a-task-thread-is-drawn-by-the-chat.md) and
-  [0107](0107-a-steer-gets-its-own-answer.md))
+  [0107](0107-a-steer-gets-its-own-answer.md)); a stop is recorded in `stopped_at` since [0157](0157-home-flags-only-what-waits-on-the-owner.md)
 - Date: 2026-12-20
 
 ## Context

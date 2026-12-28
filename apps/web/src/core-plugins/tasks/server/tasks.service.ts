@@ -1,7 +1,7 @@
 import { clip } from "@tiny-agents/std";
-import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import { botSelfStarts, db, tasks, transition } from "../../../server/db";
+import { askSnoozes, botSelfStarts, db, tasks, transition } from "../../../server/db";
 import {
   EXPIRED_REASON,
   SNOOZED_FOR_MS,
@@ -34,6 +34,8 @@ export interface TaskRow {
   waitingFor: string | null;
   followedUpAt: Date | null;
   closeProposed: boolean;
+  seenAt: Date | null;
+  stoppedAt: Date | null;
 }
 
 export type DelegatedTask = TaskRow & { botId: string; conversationId: string };
@@ -98,6 +100,8 @@ function toRow(row: DbTask): TaskRow {
     waitingFor: row.waitingFor,
     followedUpAt: row.followedUpAt,
     closeProposed: row.closeProposed,
+    seenAt: row.seenAt,
+    stoppedAt: row.stoppedAt,
   };
 }
 
@@ -199,18 +203,78 @@ export interface TaskWork {
   trouble?: string | null;
   waitingFor?: string | null;
   closeProposed?: boolean;
+  seenAt?: Date | null;
+  stoppedAt?: Date | null;
 }
 
 export async function recordTaskWork(id: string, work: TaskWork): Promise<void> {
-  await db.update(tasks).set(work).where(eq(tasks.id, id));
+  const asked = work.trouble ? { updatedAt: new Date() } : {};
+  await db
+    .update(tasks)
+    .set({ ...work, ...asked })
+    .where(eq(tasks.id, id));
   announceTasksChanged();
+}
+
+export async function markTaskSeen(id: string, now: Date): Promise<TaskRow | undefined> {
+  const row = await db.update(tasks).set({ seenAt: now }).where(eq(tasks.id, id)).returning().get();
+  if (!row) return undefined;
+  announceTasksChanged();
+  return toRow(row);
+}
+
+const CLOSE_AFTER_SEEN_MS = 15 * 60 * 1000;
+
+export async function closeSeenProposals(now: Date, busy: ReadonlySet<string>): Promise<number> {
+  const due = await db
+    .select({ id: tasks.id, conversationId: tasks.conversationId })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.closeProposed, true),
+        ne(tasks.status, "done"),
+        isNull(tasks.trouble),
+        isNull(tasks.stoppedAt),
+        isNotNull(tasks.result),
+        lt(tasks.seenAt, new Date(now.getTime() - CLOSE_AFTER_SEEN_MS)),
+      ),
+    );
+  let closed = 0;
+  for (const row of due) {
+    if (row.conversationId !== null && busy.has(row.conversationId)) continue;
+    if (transition(db, tasks, "done", eq(tasks.id, row.id), { completedAt: now })) closed += 1;
+  }
+  return announcedIf(closed > 0) ? closed : 0;
+}
+
+export async function snoozeAsk(key: string, until: Date | null): Promise<void> {
+  if (until === null) await db.delete(askSnoozes).where(eq(askSnoozes.key, key));
+  else {
+    await db
+      .insert(askSnoozes)
+      .values({ key, until })
+      .onConflictDoUpdate({ target: askSnoozes.key, set: { until } });
+  }
+  announceTasksChanged();
+}
+
+export async function activeSnoozes(now: Date): Promise<Map<string, Date>> {
+  await db.delete(askSnoozes).where(lt(askSnoozes.until, now));
+  const rows = await db.select().from(askSnoozes).where(gt(askSnoozes.until, now));
+  return new Map(rows.map((row) => [row.key, row.until]));
 }
 
 export async function reopenTask(id: string, options: { start?: boolean } = {}): Promise<void> {
   db.transaction((tx) => {
     const task = eq(tasks.id, id);
     tx.update(tasks)
-      .set({ completedAt: null, trouble: null, waitingFor: null, closeProposed: false })
+      .set({
+        completedAt: null,
+        trouble: null,
+        waitingFor: null,
+        closeProposed: false,
+        stoppedAt: null,
+      })
       .where(task)
       .run();
     transition(
@@ -233,6 +297,7 @@ export async function reassignTask(id: string, botId: string): Promise<void> {
       trouble: null,
       waitingFor: null,
       closeProposed: false,
+      stoppedAt: null,
     })
     .where(eq(tasks.id, id));
   announceTasksChanged();
@@ -277,6 +342,7 @@ export async function openRoutineTrouble(input: {
       .update(tasks)
       .set({
         trouble: input.reason,
+        updatedAt: new Date(),
         completedAt: null,
         dismissedAt: null,
         dismissReason: null,

@@ -1,11 +1,16 @@
 package groot.mobile
 
 import groot.mobile.data.api.RoutineRunStatus
+import groot.mobile.data.api.RoutineTrouble
+import groot.mobile.feature.manage.routineAsks
+import groot.mobile.feature.manage.routineLine
 import groot.mobile.feature.chat.firstShown
 import groot.mobile.feature.chat.runStatusWord
 import groot.mobile.feature.chat.runsSummary
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneOffset
 
 class RoutineRunsTest {
     private val name = "Process emails from key senders"
@@ -56,5 +61,42 @@ class RoutineRunsTest {
             routineRun("r$i", name, i * 15L, status = mapOf(8 to "failed", 12 to "timed_out", 16 to "needs_you")[i] ?: "delivered")
         }
         assertEquals(listOf("r0", "r1", "r2", "r3", "r4", "r8", "r12", "r16"), firstShown(newestFirst).map { it.id })
+    }
+
+    private fun at(text: String) = Instant.parse(text).toEpochMilli()
+
+    private val now = at("2026-11-14T10:00:00Z")
+
+    private fun scheduled(streak: Int = 0, trouble: RoutineTrouble? = null, next: Long? = at("2026-11-14T11:00:00Z")) =
+        routine("r1", "Inbox sweep", "b1", "Ops", "Every hour", blockedStreak = streak, lastTrouble = trouble).copy(nextRunAt = next)
+
+    private fun line(routine: groot.mobile.data.api.Routine) = routineLine(routine, now, ZoneOffset.UTC)
+
+    @Test
+    fun `one failed run only says quietly when it failed and when it runs again`() {
+        val once = scheduled(streak = 1, trouble = RoutineTrouble(needsYou = false, at = at("2026-11-14T08:15:00Z")))
+        assertEquals("Failed once at 08:15 · runs again today 11:00", line(once))
+        assertEquals(false, routineAsks(once))
+        assertEquals(
+            "Failed once yesterday 22:05",
+            line(scheduled(streak = 1, trouble = RoutineTrouble(needsYou = false, at = at("2026-11-13T22:05:00Z")), next = null)),
+        )
+    }
+
+    @Test
+    fun `a routine that failed twice in a row or needs the owner says it is in Needs you`() {
+        val twice = scheduled(streak = 2, trouble = RoutineTrouble(needsYou = false, at = at("2026-11-14T09:00:00Z")))
+        val blocked = scheduled(streak = 1, trouble = RoutineTrouble(needsYou = true, at = at("2026-11-14T09:00:00Z")))
+        assertEquals("In Needs you · Next run today 11:00", line(twice))
+        assertEquals("In Needs you · Next run today 11:00", line(blocked))
+        assertEquals(listOf(true, true), listOf(routineAsks(twice), routineAsks(blocked)))
+    }
+
+    @Test
+    fun `a healthy, paused or auto-paused routine reads as before`() {
+        assertEquals("Next run today 11:00", line(scheduled()))
+        assertEquals("Next run today 11:00", line(scheduled(trouble = RoutineTrouble(needsYou = false, at = at("2026-11-13T09:00:00Z")))))
+        assertEquals("Paused", line(scheduled().copy(enabled = false)))
+        assertEquals("Paused after 3 runs in a row went wrong", line(scheduled().copy(enabled = false, pausedReason = "Paused after 3 runs in a row went wrong")))
     }
 }

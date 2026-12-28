@@ -11,11 +11,12 @@ import {
   dismissSchema,
   moveSchema,
   replySchema,
+  snoozeSchema,
   taskApprovalSchema,
   updateTaskSchema,
 } from "./tasks.schema";
 import { tasksHost } from "./tasks.host";
-import { viewTask, viewTasks } from "./tasks.view";
+import { viewHome, viewTask } from "./tasks.view";
 import { makeWatchHook, watchHookState } from "./tasks.watch";
 import {
   answerTaskQuestions,
@@ -45,8 +46,22 @@ function parseWaitId(value: string | undefined): number {
 }
 
 router.on(E.list, async (c) =>
-  reply(c, await viewTasks(await taskService.listTasks(), getAgentRuntime())),
+  reply(c, await viewHome(await taskService.listTasks(), getAgentRuntime())),
 );
+
+router.on(E.snooze, "signedIn", async (c) => {
+  const { key, until } = await parseBody(c, snoozeSchema);
+  const kept = until !== null && until.getTime() > Date.now() ? until : null;
+  await taskService.snoozeAsk(key, kept);
+  return reply(c, { snoozedUntil: kept?.toISOString() ?? null });
+});
+
+router.on(E.seen, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const row = await taskService.markTaskSeen(id, new Date());
+  if (!row) throw Boom.notFound("Task not found");
+  return reply(c, await viewTask(row, getAgentRuntime()));
+});
 
 router.on(E.handOver, "signedIn", async (c) => {
   const payload = await parseBody(c, handOverSchema);

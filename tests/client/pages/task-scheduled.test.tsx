@@ -57,6 +57,7 @@ const routine: Routine = {
   nextRunAt: "2026-10-21T03:30:00.000Z",
   done: false,
   blockedStreak: 0,
+  lastTrouble: null,
   pausedReason: null,
   hasHook: false,
   progress: null,
@@ -175,6 +176,41 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     expect(screen.getByText(/took 1m 4s/)).toBeTruthy();
     expect(screen.getByText("sent you a message")).toBeTruthy();
     expect(screen.getByText("manual")).toBeTruthy();
+  });
+
+  it("notes one failed run quietly with the next run, and points to Needs you once it asks", async () => {
+    loadPage(
+      [
+        {
+          ...routine,
+          name: "failed-once",
+          nextRunAt: "2026-11-07T01:30:00.000Z",
+          blockedStreak: 1,
+          lastTrouble: { status: "failed", at: "2026-11-06T01:30:00.000Z" },
+        },
+        {
+          ...routine,
+          id: "r2",
+          name: "failed-twice",
+          nextRunAt: "2026-11-07T01:30:00.000Z",
+          blockedStreak: 2,
+          lastTrouble: { status: "failed", at: "2026-11-06T01:30:00.000Z" },
+        },
+      ],
+      [],
+    );
+    mount();
+
+    const row = (name: string) =>
+      screen.getByRole("button", { name: `Edit ${name}` }).closest("li")!;
+    expect(
+      await screen.findByText("Failed once at 07:00 · runs again tomorrow 07:00"),
+    ).toBeInTheDocument();
+    expect(within(row("failed-once")).queryByText("Needs attention")).toBeNull();
+    expect(
+      within(row("failed-twice")).getByText("In Needs you · Next run Sat, 07 Nov 2026, 07:00 IST"),
+    ).toBeInTheDocument();
+    expect(within(row("failed-twice")).getByText("Needs attention")).toBeInTheDocument();
   });
 
   it("renders a recent run's markdown output with no link to the retired Traces page", async () => {

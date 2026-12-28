@@ -21,6 +21,7 @@ import { conversationRef } from "../../../../apps/web/src/server/api/bots/bots.c
 import type {
   Task,
   TaskHandOver,
+  TaskHome,
   TaskThread,
 } from "../../../../apps/web/src/core-plugins/tasks/contract";
 import { api, createTestApp, type TestApp } from "../../helpers";
@@ -190,7 +191,7 @@ async function say(to: Bot, text: string) {
   }, "the bot to answer in its chat");
 }
 
-const listed = async () => (await call<Task[]>("/tasks")).body.data!;
+const listed = async () => (await call<TaskHome>("/tasks")).body.data!.tasks;
 const check = (row: Bot, now: Date) => checkIn(tasksHost(), row, now, "UTC");
 const suggestion = (title: string, botId: string, createdAt: Date) => ({
   title,
@@ -212,7 +213,8 @@ describe("a bot's check-in", () => {
         title: "Draft the launch post",
         description: `You asked and it is not done.\n\nFrom your chat: "${ASK}"`,
         origin: "suggestion",
-        state: "suggested",
+        phase: "todo",
+        ask: null,
         bot: { name: "Marketing" },
       },
     ]);
@@ -311,7 +313,7 @@ describe("a bot's check-in", () => {
     expect(started.status).toBe(200);
     const done = await until(async () => {
       const [row] = await listed();
-      return row?.state === "review" ? row : undefined;
+      return row?.phase === "reported" ? row : undefined;
     }, "the started suggestion to report");
     expect(done.result).toBe(
       `Did: Draft the launch post\n\nYou asked and it is not done.\n\nFrom your chat: "${ASK}"`,
@@ -353,7 +355,7 @@ describe("a bot's check-in", () => {
 
     const done = await until(async () => {
       const [row] = await listed();
-      return row?.state === "review" ? row : undefined;
+      return row?.phase === "reported" ? row : undefined;
     }, "the self-started task to report");
     expect(done).toMatchObject({ origin: "suggestion", title: "Draft the launch post" });
   });
@@ -444,7 +446,7 @@ describe("a bot's check-in", () => {
     await set(new Date(NEXT_NOON.getTime() - 8 * DAY_MS));
     await tickCheckins(tasksHost(), NEXT_NOON, "UTC");
 
-    expect(await listed()).toMatchObject([{ id: suggested!.id, state: "suggested" }]);
+    expect(await listed()).toMatchObject([{ id: suggested!.id, phase: "todo", ask: null }]);
     expect(asked).toHaveLength(1);
   });
 
@@ -471,14 +473,14 @@ describe("a bot's check-in", () => {
     const morning = new Date("2026-12-15T08:05:00Z");
 
     expect(await tickMorning(tasksHost(), morning, "UTC", (text) => pushed.push(text))).toBe(
-      "3 suggested",
+      "3 ideas from your bots",
     );
     expect(
       await tickMorning(tasksHost(), new Date("2026-12-15T09:00:00Z"), "UTC", (text) =>
         pushed.push(text),
       ),
     ).toBeUndefined();
-    expect(pushed).toEqual(["3 suggested"]);
+    expect(pushed).toEqual(["3 ideas from your bots"]);
   });
 
   it("sends no brief on a day with nothing to say, and none before the morning", async () => {
@@ -517,7 +519,7 @@ describe("a bot's check-in", () => {
       json: { text: "Get the March invoice", botId: books.id },
     });
     const id = handed.body.data!.task.id;
-    await until(async () => (await listed())[0]?.state === "waiting", "the task to wait");
+    await until(async () => (await listed())[0]?.phase === "waiting", "the task to wait");
     await db
       .update(tasks)
       .set({ updatedAt: new Date("2026-12-13T12:00:00Z") })
@@ -546,7 +548,7 @@ describe("a bot's check-in", () => {
       json: { text: "Get the March invoice", botId: books.id },
     });
     const id = handed.body.data!.task.id;
-    await until(async () => (await listed())[0]?.state === "waiting", "the task to wait");
+    await until(async () => (await listed())[0]?.phase === "waiting", "the task to wait");
     await db
       .update(tasks)
       .set({ updatedAt: new Date("2026-12-13T12:00:00Z") })

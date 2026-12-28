@@ -48,8 +48,8 @@ export async function buildOpeningBriefing(input: {
     for (const title of waiting.needsYou) {
       push(`Task needs you: ${title}`);
     }
-    for (const title of waiting.readyForReview) {
-      push(`Task ready for review: ${title}`);
+    for (const title of waiting.updates) {
+      push(`New update: ${title}`);
     }
   }
 

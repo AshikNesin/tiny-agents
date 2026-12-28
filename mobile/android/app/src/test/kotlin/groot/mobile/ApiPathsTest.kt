@@ -147,9 +147,14 @@ class ApiPathsTest {
         call("resumeRoutine") { api.resumeRoutine(id) }
         call("runRoutine") { api.runRoutine(id) }
         call("routineRuns") { api.routineRuns(id) }
+        call("taskHome") { api.taskHome() }
         call("tasks") { api.tasks() }
+        call("snoozeAsk") { api.snoozeAsk("task:$id", 1_798_444_800_000L) }
+        call("snoozeAsk") { api.snoozeAsk("chat:b2", null) }
+        call("markTaskSeen") { api.markTaskSeen(id) }
         call("createTask") { api.createTask("T", "d", "high") }
         call("updateTask") { api.updateTask(id, "T", "d", "done", "low") }
+        call("updateTask") { api.updateTask(id, dueAt = 1_798_444_800_000L) }
         call("deleteTask") { api.deleteTask(id) }
         call("handOverTask") { api.handOverTask("Book a flight", id, watch = true) }
         call("taskThread") { api.taskThread(id) }

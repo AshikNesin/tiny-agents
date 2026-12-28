@@ -49,19 +49,39 @@ data class CodeHandoff(
     }
 }
 
-enum class TaskState(val wire: String?) {
-    NeedsYou("needs_you"),
-    Review("review"),
-    Working("working"),
-    Waiting("waiting"),
-    Suggested("suggested"),
+enum class TaskPhase(val wire: String?) {
     Todo("todo"),
+    Running("running"),
+    Waiting("waiting"),
+    Reported("reported"),
+    Stopped("stopped"),
+    Failed("failed"),
     Done("done"),
     Unknown(null),
     ;
 
     companion object {
-        fun of(wire: String?): TaskState = entries.firstOrNull { it.wire == wire } ?: Unknown
+        fun of(wire: String?): TaskPhase = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
+enum class AskKind(val wire: String?) {
+    Approve("approve"),
+    Answer("answer"),
+    Fix("fix"),
+    SignIn("sign_in"),
+    Due("due"),
+    Unknown(null),
+    ;
+
+    companion object {
+        fun of(wire: String?): AskKind = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
+data class TaskAsk(val kind: AskKind, val since: Long, val summary: String) {
+    companion object {
+        fun from(json: JSONObject) = TaskAsk(AskKind.of(json.string("kind")), json.instant("since"), json.string("summary"))
     }
 }
 
@@ -88,11 +108,15 @@ data class OwnerTask(
     val dueAt: Long?,
     val completedAt: Long?,
     val createdAt: Long,
+    val updatedAt: Long = createdAt,
     val botId: String? = null,
     val botName: String? = null,
     val conversationId: String? = null,
     val origin: TaskOrigin = TaskOrigin.You,
-    val state: TaskState = if (status == "done") TaskState.Done else TaskState.Todo,
+    val phase: TaskPhase = if (status == "done") TaskPhase.Done else TaskPhase.Todo,
+    val ask: TaskAsk? = null,
+    val unread: Boolean = false,
+    val snoozedUntil: Long? = null,
     val result: String? = null,
     val trouble: String? = null,
     val waitingFor: String? = null,
@@ -115,11 +139,15 @@ data class OwnerTask(
                 dueAt = json.instantOrNull("dueAt"),
                 completedAt = json.instantOrNull("completedAt"),
                 createdAt = json.instant("createdAt"),
+                updatedAt = json.instant("updatedAt"),
                 botId = bot?.string("id"),
                 botName = bot?.string("name"),
                 conversationId = json.stringOrNull("conversationId"),
                 origin = TaskOrigin.of(json.string("origin", "you")),
-                state = TaskState.of(json.string("state", if (status == "done") "done" else "todo")),
+                phase = TaskPhase.of(json.string("phase", if (status == "done") "done" else "todo")),
+                ask = json.objOrNull("ask")?.let(TaskAsk::from),
+                unread = json.bool("unread"),
+                snoozedUntil = json.instantOrNull("snoozedUntil"),
                 result = json.stringOrNull("result"),
                 trouble = json.stringOrNull("trouble"),
                 waitingFor = json.stringOrNull("waitingFor"),
@@ -132,14 +160,64 @@ data class OwnerTask(
     }
 }
 
-data class TaskBotRef(val id: String, val name: String)
+data class TaskBotRef(val id: String, val name: String) {
+    companion object {
+        fun from(json: JSONObject) = TaskBotRef(json.string("id"), json.string("name"))
+    }
+}
+
+enum class OutsideAskKind(val wire: String?) {
+    Chat("chat"),
+    Handoff("handoff"),
+    SignIn("t3code_sign_in"),
+    Unknown(null),
+    ;
+
+    companion object {
+        fun of(wire: String?): OutsideAskKind = entries.firstOrNull { it.wire == wire } ?: Unknown
+    }
+}
+
+data class OutsideAsk(
+    val key: String,
+    val kind: OutsideAskKind,
+    val title: String,
+    val ask: TaskAsk,
+    val snoozedUntil: Long?,
+    val bot: TaskBotRef? = null,
+    val handoff: CodeHandoff? = null,
+) {
+    companion object {
+        fun from(json: JSONObject) = OutsideAsk(
+            key = json.string("key"),
+            kind = OutsideAskKind.of(json.string("kind")),
+            title = json.string("title"),
+            ask = TaskAsk.from(json.objOrNull("ask") ?: JSONObject()),
+            snoozedUntil = json.instantOrNull("snoozedUntil"),
+            bot = json.objOrNull("bot")?.let(TaskBotRef::from),
+            handoff = json.objOrNull("handoff")?.let(CodeHandoff::from),
+        )
+    }
+}
+
+data class TaskHome(val tasks: List<OwnerTask>, val asks: List<OutsideAsk> = emptyList(), val needsYou: Int = 0) {
+    companion object {
+        fun from(json: JSONObject) = TaskHome(
+            tasks = json.arr("tasks").mapObjects(OwnerTask::from),
+            asks = json.arr("asks").mapObjects(OutsideAsk::from),
+            needsYou = json.int("needsYou"),
+        )
+    }
+}
+
+fun taskAskKey(taskId: String): String = "task:$taskId"
 
 data class TaskHandOver(val task: OwnerTask, val routed: String, val alternative: TaskBotRef? = null) {
     companion object {
         fun from(json: JSONObject) = TaskHandOver(
             task = OwnerTask.from(json.objOrNull("task") ?: JSONObject()),
             routed = json.string("routed", "chosen"),
-            alternative = json.objOrNull("alternative")?.let { TaskBotRef(it.string("id"), it.string("name")) },
+            alternative = json.objOrNull("alternative")?.let(TaskBotRef::from),
         )
     }
 }

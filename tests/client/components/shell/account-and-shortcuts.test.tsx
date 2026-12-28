@@ -84,7 +84,7 @@ beforeEach(() => {
   api.get("/bots", () => []);
   api.get("/code/status", () => ({ harnesses: [] }));
   api.get("/models", () => ({ models: [], defaultModelId: null }));
-  api.get("/tasks", () => []);
+  api.get("/tasks", () => ({ tasks: [], asks: [], needsYou: 0 }));
   api.get("/options", () => clockOptions());
   api.post("/auth/logout", () => ({}));
   useBotsStore.setState({ bots: [] });
@@ -198,24 +198,7 @@ describe("a page header on a phone", () => {
 
 describe("every page's header", () => {
   it("shows how many things need the owner on a settings page too", async () => {
-    api.get("/bots", () => [
-      {
-        id: "b1",
-        conversationId: "c1",
-        name: "Helper",
-        description: "",
-        modelId: null,
-        lastMessagePreview: null,
-        lastActivityAt: "2026-10-21T03:30:00.000Z",
-        lastReadAt: null,
-        unread: false,
-        replying: false,
-        approvals: 1,
-        questions: 0,
-        pinnedAt: null,
-        isDefault: false,
-      },
-    ]);
+    api.get("/tasks", () => ({ tasks: [], asks: [], needsYou: 1 }));
     renderShell("/settings/account");
 
     expect(await screen.findByRole("link", { name: "1 needs you" })).toHaveAttribute(

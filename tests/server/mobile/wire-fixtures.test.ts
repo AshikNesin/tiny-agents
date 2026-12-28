@@ -22,7 +22,11 @@ import type { ConnectionStatus } from "../../../apps/web/src/core-plugins/connec
 import type { TaskWait } from "../../../apps/web/src/core-plugins/tasks/contract";
 import type { TerminalStatusWire } from "../../../apps/web/src/core-plugins/terminal/contract";
 import { routineRunLabels } from "../../../apps/web/src/shared/machines/routine-run";
-import { taskStateLabels, type TaskOrigin } from "../../../apps/web/src/shared/task-state";
+import {
+  askLabels,
+  taskPhaseLabels,
+  type TaskOrigin,
+} from "../../../apps/web/src/shared/task-state";
 import type {
   ChatMessage,
   ChatMessageStatus,
@@ -380,7 +384,8 @@ const ENUMS = {
     aborted: true,
   }),
   routineRunStatus: Object.keys(routineRunLabels),
-  taskState: Object.keys(taskStateLabels),
+  taskPhase: Object.keys(taskPhaseLabels),
+  taskAsk: Object.keys(askLabels),
   taskOrigin: every<TaskOrigin>({
     you: true,
     bot: true,

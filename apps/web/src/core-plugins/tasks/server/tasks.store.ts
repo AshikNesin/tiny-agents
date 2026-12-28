@@ -1,4 +1,5 @@
 import type { TaskRecord, TaskStore } from "@tiny-agents/agent";
+import { ownerOrNone } from "../../../server/api/bots/bots.owner";
 import { createTask, listTasks, removeTask, updateTask, type TaskRow } from "./tasks.service";
 
 function toRecord(row: TaskRow): TaskRecord {
@@ -15,7 +16,8 @@ function toRecord(row: TaskRow): TaskRecord {
 
 export function createTaskStore(): TaskStore {
   return {
-    async create(_conversationId, input) {
+    async create(conversationId, input) {
+      const addedBy = (await ownerOrNone(conversationId))?.bot.id;
       return toRecord(
         await createTask({
           title: input.title,
@@ -23,6 +25,7 @@ export function createTaskStore(): TaskStore {
           priority: input.priority,
           dueAt: input.dueAt ? new Date(input.dueAt) : null,
           sourceKey: input.idempotencyKey,
+          ...(addedBy ? { botId: addedBy, origin: "bot" as const } : {}),
         }),
       );
     },

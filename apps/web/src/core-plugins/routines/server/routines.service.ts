@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { bots, db, routineRuns, routines } from "../../../server/db";
@@ -11,6 +11,7 @@ import {
   type RoutineData,
   type RoutineEnds,
   type RoutineRunData,
+  type RoutineTroubleData,
   type Schedule,
 } from "../contract";
 import { parseCheckState } from "./routines.check";
@@ -44,7 +45,39 @@ function checkOf(value: unknown): RoutineCheck | null {
     : null;
 }
 
-function toApi(row: RoutineRow): RoutineData {
+async function lastTroubles(rows: RoutineRow[]): Promise<Map<string, RoutineTroubleData>> {
+  const ids = rows.filter((row) => row.blockedStreak > 0).map((row) => row.id);
+  const found = new Map<string, RoutineTroubleData>();
+  if (ids.length === 0) return found;
+  const runs = await db
+    .select({
+      routineId: routineRuns.routineId,
+      status: routineRuns.status,
+      finishedAt: routineRuns.finishedAt,
+    })
+    .from(routineRuns)
+    .where(
+      and(
+        inArray(routineRuns.routineId, ids),
+        inArray(routineRuns.status, ["failed", "needs_you"]),
+        isNotNull(routineRuns.finishedAt),
+      ),
+    )
+    .orderBy(desc(routineRuns.finishedAt));
+  for (const run of runs) {
+    if (found.has(run.routineId) || run.finishedAt === null) continue;
+    if (run.status !== "failed" && run.status !== "needs_you") continue;
+    found.set(run.routineId, { status: run.status, at: run.finishedAt });
+  }
+  return found;
+}
+
+async function toApiAll(rows: RoutineRow[]): Promise<RoutineData[]> {
+  const troubles = await lastTroubles(rows);
+  return rows.map((row) => toApi(row, troubles.get(row.id) ?? null));
+}
+
+function toApi(row: RoutineRow, lastTrouble: RoutineTroubleData | null): RoutineData {
   const schedule = safeParseSchedule(row.schedule);
   const timeZone = timeZoneOf(row);
   const lastCheckedAt = parseCheckState(row.checkState).lastCheckedAt;
@@ -64,6 +97,7 @@ function toApi(row: RoutineRow): RoutineData {
     nextRunAt: row.nextRunAt,
     done: !row.enabled && row.pausedReason === null && isDone(row, schedule),
     blockedStreak: row.blockedStreak,
+    lastTrouble,
     pausedReason: row.pausedReason,
     hasHook: row.hookTokenHash !== null,
     progress: row.progress,
@@ -126,11 +160,12 @@ export async function list(): Promise<RoutineData[]> {
     with: routineWithBot,
     orderBy: [desc(routines.enabled), asc(routines.nextRunAt), desc(routines.createdAt)],
   });
-  return rows.map(toApi);
+  return toApiAll(rows);
 }
 
 export async function get(id: string): Promise<RoutineData> {
-  return toApi(await findRoutine(id));
+  const [routine] = await toApiAll([await findRoutine(id)]);
+  return routine!;
 }
 
 function assertFutureOnce(schedule: Schedule): void {

@@ -7,8 +7,12 @@ The clickable reference is the prototype the owner approved on 2026-12-14
 
 ## Principles
 
-1. **Work first.** Status is the main noun: Needs you, Working, Ready for
-   review, To do. Lead with what the person must do next.
+1. **Work first.** Status is the main noun. An ask (approve, answer, fix,
+   sign in, due) is the only thing marked as needing the person. Every other
+   task reads as its phase: running, waiting, an update, stopped, failed or
+   done (`taskPhaseLabels` and `askLabels` in
+   `apps/web/src/shared/task-state.ts`). Lead with what the person must do
+   next.
 2. **Leave things out.** No page subtitle that restates the title, no hero
    icons, no avatars or author names in a transcript, no card around a list,
    no decorative colour, no gradients, no glow.
@@ -18,7 +22,7 @@ The clickable reference is the prototype the owner approved on 2026-12-14
    spacing. A bordered, filled surface is for the one thing that floats or
    asks for a decision (composer, approval card, dialog, menu).
 5. **Colour means state.** `text-warning`/`bg-warning/15` needs you,
-   `bg-info` running, `text-success` done or connected, `text-destructive`
+   `bg-primary` a new update, `bg-info` running, `text-success` done or connected, `text-destructive`
    failed or destructive. Everything else is foreground at different
    strengths (`text-foreground`, `text-muted-foreground`,
    `text-muted-foreground/70`).

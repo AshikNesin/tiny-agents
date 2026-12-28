@@ -48,12 +48,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
 import groot.mobile.data.OwnerChoice
+import groot.mobile.data.attempt
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.TaskMessage
 import groot.mobile.data.api.TaskOrigin
-import groot.mobile.data.api.TaskState
+import groot.mobile.data.api.TaskPhase
 import groot.mobile.data.api.TaskThread
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.api.WatchHookStatus
@@ -129,7 +130,11 @@ fun TaskRoute(container: AppContainer, taskId: String, onBack: () -> Unit) {
     var hookUrl by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val page = (state as? Loadable.Ready)?.value
-    val busy = page?.thread?.busy == true || page?.task?.state == TaskState.Working
+    val busy = page?.thread?.busy == true || (page?.task?.phase == TaskPhase.Running && page.task.ask == null)
+    val unread = page?.task?.unread == true
+    LaunchedEffect(unread) {
+        if (unread) attempt { container.api.markTaskSeen(taskId) }
+    }
     LaunchedEffect(busy) {
         while (busy) {
             delay(BUSY_POLL_MS)
@@ -381,7 +386,7 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
 }
 
 @Composable
-private fun HandoffRow(handoff: CodeHandoff, onOpenLink: (String) -> Unit) {
+internal fun HandoffRow(handoff: CodeHandoff, onOpenLink: (String) -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.xs)) {
         Text(handoff.title, style = MaterialTheme.typography.bodyLarge)

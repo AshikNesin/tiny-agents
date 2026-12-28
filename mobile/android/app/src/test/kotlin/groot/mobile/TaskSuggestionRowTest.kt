@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.kit.theme.GrootTheme
 import groot.mobile.data.api.Routine
+import groot.mobile.data.api.TaskHome
 import groot.mobile.feature.manage.RoutineListActions
 import groot.mobile.feature.manage.TaskDraft
 import groot.mobile.feature.manage.TaskListActions
@@ -27,17 +28,17 @@ class TaskSuggestionRowTest {
     private val suggestion = handedTask(
         "s1",
         "Fetch refund amount for Chennai-Madurai ticket",
-        state = "suggested",
+        phase = "todo",
         origin = "suggestion",
         description = "The owner asked how much refund they'd get.",
-    ).copy(status = "todo")
+    ).copy(status = "todo", conversationId = null)
 
     private fun show(started: MutableList<String>, dismissed: MutableList<Pair<String, String?>>, reasons: MutableList<String>) {
         compose.setContent {
             GrootTheme {
                 TasksScreen(
-                    state = Loadable.Ready(listOf(suggestion)),
-                    tab = TasksTab.Open,
+                    state = Loadable.Ready(TaskHome(listOf(suggestion))),
+                    tab = TasksTab.Activity,
                     onTabChange = {},
                     draft = TaskDraft(),
                     botName = null,
@@ -54,6 +55,8 @@ class TaskSuggestionRowTest {
                 )
             }
         }
+        compose.onNodeWithText("Start").assertDoesNotExist()
+        compose.onNodeWithText("Ideas from your bots  1").performClick()
     }
 
     @Test

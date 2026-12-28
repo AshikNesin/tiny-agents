@@ -2,14 +2,16 @@ package groot.mobile
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.mobile.data.api.OwnerTask
-import groot.mobile.data.api.TaskState
+import groot.mobile.data.api.AskKind
+import groot.mobile.data.api.TaskPhase
 import groot.mobile.data.api.arr
 import groot.mobile.data.api.mapObjects
 import groot.mobile.data.api.string
+import groot.mobile.data.tasks.askLabel
 import groot.mobile.data.tasks.handoffStatusLabel
 import groot.mobile.data.tasks.originLine
 import groot.mobile.data.tasks.taskLine
-import groot.mobile.data.tasks.taskStateLabel
+import groot.mobile.data.tasks.taskPhaseLabel
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,8 +45,13 @@ class TaskWordsTest {
     }
 
     @Test
-    fun `a task's state is named as on the web`() = eachLabel("states") { state, label ->
-        assertEquals(state, label, taskStateLabel(TaskState.of(state)))
+    fun `a task's phase is named as on the web`() = eachLabel("phases") { phase, label ->
+        assertEquals(phase, label, taskPhaseLabel(TaskPhase.of(phase)))
+    }
+
+    @Test
+    fun `what an ask wants of the owner is named as on the web`() = eachLabel("asks") { kind, label ->
+        assertEquals(kind, label, askLabel(AskKind.of(kind)))
     }
 
     @Test

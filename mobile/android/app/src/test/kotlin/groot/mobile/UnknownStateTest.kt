@@ -16,6 +16,7 @@ import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.PushoverStatus
 import groot.mobile.data.api.Routine
 import groot.mobile.data.api.RoutineRunCard
+import groot.mobile.data.api.TaskHome
 import groot.mobile.data.api.TaskThread
 import groot.mobile.data.tasks.originLine
 import groot.mobile.feature.chat.ChatActions
@@ -66,12 +67,12 @@ class UnknownStateTest {
         }
     }
 
-    private fun showTasks(task: OwnerTask, thread: TaskThread) {
+    private fun showTasks(task: OwnerTask, thread: TaskThread, tab: TasksTab) {
         compose.setContent {
             GrootTheme {
                 TasksScreen(
-                    state = Loadable.Ready(listOf(task)),
-                    tab = TasksTab.Open,
+                    state = Loadable.Ready(TaskHome(listOf(task), needsYou = if (task.ask != null) 1 else 0)),
+                    tab = tab,
                     onTabChange = {},
                     draft = TaskDraft(),
                     botName = null,
@@ -87,14 +88,23 @@ class UnknownStateTest {
         }
     }
 
-    private fun task(state: String, origin: String = "you") =
-        OwnerTask.from(JSONObject("""{"id":"t1","title":"Book flights","description":"To Tokyo","status":"todo","state":"$state","origin":"$origin","bot":{"id":"b1","name":"Travel"}}"""))
+    private fun task(phase: String, origin: String = "you", ask: String = "null") =
+        OwnerTask.from(
+            JSONObject(
+                """{"id":"t1","title":"Book flights","description":"To Tokyo","status":"in_progress","phase":"$phase","ask":$ask,"origin":"$origin",
+                   "conversationId":"7","bot":{"id":"b1","name":"Travel"}}""",
+            ),
+        )
 
     private fun run(id: String, status: String, time: String) = RoutineRunCard.from(
         JSONObject("""{"id":"$id","routineId":"r","routineName":"Hourly check","status":"$status","trigger":"schedule","scheduledFor":"2026-11-06T${time}:00Z","finishedAt":"2026-11-06T${time}:00Z","output":null,"error":null}"""),
     )
 
     private val noWaits = TaskThread(emptyList(), emptyList(), busy = false)
+
+    private companion object {
+        const val APPROVAL = """{"kind":"approve","since":"2026-11-06T06:30:00.000Z","summary":"Approve: pay"}"""
+    }
 
     @Test
     fun `a step in a state the app does not know is called unknown, folded and open`() {
@@ -122,16 +132,25 @@ class UnknownStateTest {
     }
 
     @Test
-    fun `a task in a state the app does not know stays in the open list under its own heading`() {
-        showTasks(task("snoozed"), noWaits)
-        compose.onNodeWithText("Unknown, update the app  1").assertIsDisplayed()
+    fun `a task in a phase the app does not know stays under Running and says so`() {
+        showTasks(task("snoozed"), noWaits, TasksTab.Activity)
+        compose.onNodeWithText("Running  1").assertIsDisplayed()
         compose.onNodeWithText("Book flights").assertIsDisplayed()
         compose.onNodeWithText("Unknown, update the app").assertIsDisplayed()
     }
 
     @Test
+    fun `an ask of a kind the app does not know still waits in Needs you with its words and Later`() {
+        showTasks(task("running", ask = """{"kind":"pay","since":"2026-11-06T06:30:00.000Z","summary":"Pay the deposit"}"""), noWaits, TasksTab.NeedsYou)
+        compose.onNodeWithText("Needs you  1").assertIsDisplayed()
+        compose.onNodeWithText("Pay the deposit").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Unknown, update the app").assertIsDisplayed()
+        compose.onNodeWithText("Later").assertIsDisplayed()
+    }
+
+    @Test
     fun `a wait of a kind the app does not know is not shown as an empty question`() {
-        showTasks(task("needs_you"), TaskThread.from(JSONObject("""{"messages":[],"waits":[{"kind":"payment","taskId":4}],"busy":false}""")))
+        showTasks(task("running", ask = APPROVAL), TaskThread.from(JSONObject("""{"messages":[],"waits":[{"kind":"payment","taskId":4}],"busy":false}""")), TasksTab.NeedsYou)
         compose.onNodeWithText("Something here waits for you. Update the app to answer it.").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithText("Send answers").fetchSemanticsNodes().size)
     }
@@ -148,7 +167,7 @@ class UnknownStateTest {
 
     @Test
     fun `an origin, a run outcome, a connection and a Pushover state the app does not know are called unknown`() {
-        assertEquals("Unknown origin, update the app", originLine(task("todo", origin = "mail")))
+        assertEquals("Unknown origin, update the app", originLine(task("running", origin = "mail")))
         assertEquals("Hourly check · unknown, update the app · 12:00", runsSummary(listOf(run("r1", "deferred", "06:30"))).text)
         assertEquals("Unknown, update the app", statusLabel(ConnectionStatus.of("rate_limited")))
         assertEquals("Unknown, update the app", pushoverFacts(PushoverStatus.from(JSONObject("""{"channel":"pushover","state":"rate_limited","requiredEnv":[],"devices":[]}"""))))

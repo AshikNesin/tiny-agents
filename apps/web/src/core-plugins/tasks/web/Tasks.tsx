@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useHotkey } from "@groot/ui/hotkeys";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, Check, CheckCircle2, ChevronDown } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, ListTodo } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
@@ -13,20 +13,8 @@ import {
 } from "@groot/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { cn } from "@groot/ui/lib/utils";
-import type { ReactNode } from "react";
-import type { Task } from "../contract";
-import { asksOwner } from "../../../shared/machines/handoff";
-import {
-  botLine,
-  inboxTabs,
-  nextStep,
-  rowTitle,
-  taskLine,
-  type InboxGroup,
-  type InboxRow,
-  type InboxSection,
-} from "./task-inbox";
-import { useNow, useSnoozeStore } from "./snoozes";
+import type { Task, TaskHome } from "../contract";
+import { homeLists, isIdea, itemHref, itemTitle, taskLine, type AskItem } from "./task-inbox";
 import {
   Age,
   Due,
@@ -38,67 +26,106 @@ import {
   SnoozedRow,
   TitleLine,
   Who,
-  formatUntil,
 } from "./inbox-parts";
-import { toast } from "sonner";
 import { useUiStore } from "../../../client/store/ui";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
-import { useTaskActions, useTaskInbox, useWaitsSettled } from "./queries";
+import { useTaskActions, useTaskHome, useWaitsSettled } from "./queries";
 import { PageKeys, useApprovalCommands, type KeyCommand } from "../../../client/components/keys";
 import { useBotsStore } from "../../../client/store/bots";
 import { PageHeader } from "@groot/shell/components/layout/PageHeader";
-import { HandoffSummary } from "../../t3code/web/public";
 import { PaneTabs } from "../../../client/components/PaneTabs";
 import { HandOver } from "./HandOver";
+import { AskCard } from "./ask-card";
 import { useArrival, useInboxCursor, useListKeysAroundFields } from "./inbox-keys";
 import { TaskScheduled, useScheduled } from "./TaskScheduled";
-import { BotWaitsInPlace, TaskWaitsInPlace } from "./TaskWaits";
 import {
   QUIET_SELECT,
   ROW,
   ROW_LIST,
   StateDot,
   TRIAGE_LIST,
-  TriageCard,
   HIGHLIGHT,
   highlightProps,
   INBOX_LIST,
   FROM_HOME,
 } from "./task-ui";
 
-type Tab = "inbox" | "progress" | "scheduled" | "done";
+type Tab = "inbox" | "activity" | "todos" | "scheduled";
 
 const tabOf = (value: string | null): Tab =>
-  value === "progress" || value === "scheduled" || value === "done" ? value : "inbox";
+  value === "activity" || value === "progress" || value === "done"
+    ? "activity"
+    : value === "todos" || value === "scheduled"
+      ? value
+      : "inbox";
 
-function onlyBot(sections: InboxSection[], botId: string | null): InboxSection[] {
-  if (!botId) return sections;
-  return sections.flatMap((section) => {
-    const rows = section.rows.filter((row) =>
-      row.kind === "task"
-        ? row.task.bot?.id === botId
-        : row.kind === "bot"
-          ? row.bot.id === botId
-          : row.kind === "handoff"
-            ? row.handoff.bot.id === botId
-            : false,
-    );
-    return rows.length > 0 ? [{ ...section, rows }] : [];
-  });
-}
+type Section = "later" | "updates" | "running" | "ideas" | "done";
+
+const SECTION_LABEL: Record<Section, string> = {
+  later: "Later",
+  updates: "Updates",
+  running: "Running",
+  ideas: "Ideas from your bots",
+  done: "Done",
+};
+
+const FOLDED_FIRST: ReadonlySet<Section> = new Set(["later", "ideas", "done"]);
+
+const sectionName = (section: Section) =>
+  FOLDED_FIRST.has(section) ? `home:${section}:open` : `home:${section}`;
 
 const ALL_BOTS = "all";
 
-const foldName = (group: InboxGroup) => `home:${group.key}`;
-const spotOf = (group: InboxGroup, row: InboxRow) => `${group.key}/${row.key}`;
-const countRows = (groups: readonly InboxGroup[]) =>
-  groups.reduce((count, group) => count + group.rows.length, 0);
+const EMPTY_HOME: TaskHome = { tasks: [], asks: [], needsYou: 0 };
+
+type Row =
+  | { spot: string; kind: "ask"; item: AskItem }
+  | { spot: string; kind: "later"; item: AskItem }
+  | { spot: string; kind: "task"; task: Task };
+
+const plural = (count: number, noun: string) => (count === 1 ? `1 ${noun}` : `${count} ${noun}s`);
+
+function quietLine(running: number, fresh: number): string {
+  const parts = [
+    running > 0 ? `${running} running` : "",
+    fresh > 0 ? plural(fresh, "new update") : "",
+  ].filter(Boolean);
+  return parts.length > 0
+    ? `${parts.join(" · ")}. A card shows here when only you can move something on.`
+    : "Every loop is closed. Hand something over above.";
+}
+
+function quietCount(count: number | null | undefined): ReactNode {
+  return count === null || count === undefined ? (
+    <span aria-hidden className="invisible text-xs tabular-nums">
+      0
+    </span>
+  ) : (
+    <span className="text-muted-foreground/70 text-xs font-normal tabular-nums">{count}</span>
+  );
+}
+
+function rowTask(row: Row | undefined): Task | null {
+  if (!row) return null;
+  if (row.kind === "task") return row.task;
+  return row.item.kind === "task" ? row.item.task : null;
+}
+
+function nextStep(row: Row): { step: "open" | "done" | "start"; label: string } {
+  const task = rowTask(row);
+  if (row.kind === "task" && task && isIdea(task)) return { step: "start", label: "Start" };
+  if (row.kind === "task" && task?.phase === "reported" && task.closeProposed) {
+    return { step: "done", label: "Mark done" };
+  }
+  if (row.kind === "ask" && row.item.ask.kind === "due") return { step: "done", label: "Done" };
+  return { step: "open", label: "Open" };
+}
 
 export function Tasks() {
   const [params, setParams] = useSearchParams();
   const only = params.get("bot");
   const navigate = useNavigate();
-  const { resource, sections: allSections } = useTaskInbox();
+  const { resource, home } = useTaskHome();
   const { refresh } = resource;
   const actions = useTaskActions();
   const bots = useBotsStore((s) => s.bots);
@@ -115,84 +142,81 @@ export function Tasks() {
     );
   const setTab = (next: Tab) => setParam("tab", next === "inbox" ? null : next);
 
-  const tasks = resource.latest;
-  const now = useNow();
-  const snoozes = useSnoozeStore((s) => s.snoozes);
-  const snooze = useSnoozeStore((s) => s.snooze);
-  const wake = useSnoozeStore((s) => s.wake);
+  const lists = useMemo(() => homeLists(home ?? EMPTY_HOME, only), [home, only]);
+  const fresh = lists.updates.filter((task) => task.unread).length;
+  const needsYou = only === null ? (home?.needsYou ?? 0) : lists.queue.length;
   const folded = useUiStore((s) => s.foldedSections);
   const toggleFold = useUiStore((s) => s.toggleSection);
-  const tabs = useMemo(
-    () => inboxTabs(onlyBot(allSections, only), snoozes, now),
-    [allSections, only, snoozes, now],
-  );
-  const groups = tab === "inbox" ? tabs.needs_you : tab === "progress" ? tabs.in_progress : NONE;
-  const done = useMemo(
-    () =>
-      (tasks ?? [])
-        .filter((task) => task.state === "done" && (!only || task.bot?.id === only))
-        .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "")),
-    [tasks, only],
-  );
-  const show = (id: string) => navigate(`/tasks/${id}`, { state: FROM_HOME });
+  const isFolded = (section: Section) =>
+    FOLDED_FIRST.has(section)
+      ? !folded.includes(sectionName(section))
+      : folded.includes(sectionName(section));
   const scheduled = useScheduled(only);
+  const show = (id: string) => navigate(`/tasks/${id}`, { state: FROM_HOME });
 
   const toggle = async (task: Task) => {
     if (task.status !== "done") actions.markDone(task);
     else actions.reopen(task);
   };
-
-  const startSuggested = async (task: Task) => {
+  const startIdea = async (task: Task) => {
     await actions.start(task);
   };
-
   const dismiss = async (task: Task, reason?: DismissReason) => {
     await actions.dismiss(task, reason);
   };
-
-  const later = (row: InboxRow, until: Date) => {
-    snooze(row.key, until.getTime());
-    toast(`Snoozed until ${formatUntil(until.getTime())}`, {
-      description: rowTitle(row),
-      action: { label: "Undo", onClick: () => wake(row.key) },
-    });
-  };
   const [laterFor, setLaterFor] = useState<string | null>(null);
 
-  const rows = useMemo(
-    () =>
-      groups.flatMap((group) =>
-        folded.includes(foldName(group))
+  const activity: [Section, Task[]][] = [
+    ["updates", lists.updates],
+    ["running", lists.running],
+    ["ideas", lists.ideas],
+    ["done", lists.done],
+  ];
+  const rows = useMemo<Row[]>(() => {
+    if (tab === "inbox") {
+      return [
+        ...lists.queue.map((item): Row => ({ spot: `ask/${item.key}`, kind: "ask", item })),
+        ...(isFolded("later")
           ? []
-          : group.rows.map((row) => ({ ...row, group: group.key, spot: spotOf(group, row) })),
-      ),
-    [groups, folded],
-  );
+          : lists.later.map((item): Row => ({ spot: `later/${item.key}`, kind: "later", item }))),
+      ];
+    }
+    if (tab === "activity") {
+      return activity.flatMap(([section, tasks]) =>
+        isFolded(section)
+          ? []
+          : tasks.map((task): Row => ({ spot: `${section}/${task.id}`, kind: "task", task })),
+      );
+    }
+    if (tab === "todos") {
+      return lists.todos.map((task): Row => ({ spot: `todos/${task.id}`, kind: "task", task }));
+    }
+    return [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, lists, folded]);
   const { cursor, current, moveTo, step } = useInboxCursor(rows);
-  const waiting = useMemo(() => {
-    const triage = tabs.needs_you.find((group) => group.key === "needs_you")?.rows ?? [];
-    return {
-      tasks: triage.flatMap((row) =>
-        row.kind === "task" && row.task.waits.approvals + row.task.waits.questions > 0
-          ? [row.task.id]
+  const waiting = useMemo(
+    () => ({
+      tasks: lists.queue.flatMap((item) =>
+        item.kind === "task" && (item.ask.kind === "approve" || item.ask.kind === "answer")
+          ? [item.task.id]
           : [],
       ),
-      bots: triage.flatMap((row) => (row.kind === "bot" ? [row.bot.id] : [])),
-    };
-  }, [tabs]);
+      bots: lists.queue.flatMap((item) =>
+        item.kind === "outside" && item.outside.kind === "chat" ? [item.outside.bot.id] : [],
+      ),
+    }),
+    [lists],
+  );
   const waitsSettled = useWaitsSettled(waiting.tasks, waiting.bots);
-  const currentTask =
-    current?.kind === "task" && current.task.state !== "suggested" ? current.task : null;
-  const canSnooze = tab === "inbox" && current !== undefined;
+  const currentTask = rowTask(current);
+  const canLater = current?.kind === "ask";
   const box = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const arrival = useArrival(
-    resource.status !== "loading" && tasks !== undefined,
-    tabs.needs_you.some((group) => group.key === "needs_you"),
-    () => {
-      if (tab === "inbox" && !current && rows[0]) moveTo(rows[0].spot);
-    },
-  );
+  const loaded = resource.status !== "loading" && home !== undefined;
+  const arrival = useArrival(loaded, lists.queue.length > 0, () => {
+    if (tab === "inbox" && !current && rows[0]) moveTo(rows[0].spot);
+  });
   const enterList = () => {
     box.current?.blur();
     if (!current && rows[0]) moveTo(rows[0].spot);
@@ -201,17 +225,23 @@ export function Tasks() {
   const approvalCommands = useApprovalCommands("Task");
   useHotkey("/", () => box.current?.focus());
   const commands = useMemo<KeyCommand[]>(() => {
-    const openRow = (row: InboxRow) => {
-      if (row.kind === "task") show(row.task.id);
-      else if (row.kind === "bot") navigate(`/chats/${row.bot.id}`);
-      else if (row.kind === "t3code_sign_in") navigate("/settings/mcp");
+    const openRow = (row: Row) => {
+      const task = rowTask(row);
+      if (task) return show(task.id);
+      if (row.kind !== "task") {
+        const href = itemHref(row.item);
+        if (href) navigate(href);
+      }
     };
-    const doNext = (row: InboxRow & { group: InboxGroup["key"] }) => {
-      const { step: next } = row.group === "snoozed" ? { step: "open" as const } : nextStep(row);
-      if (next === "done" && row.kind === "task") void toggle(row.task);
-      else if (next === "start" && row.kind === "task") void startSuggested(row.task);
+    const doNext = (row: Row) => {
+      const task = rowTask(row);
+      const { step: next } = row.kind === "later" ? { step: "open" as const } : nextStep(row);
+      if (next === "done" && task) void toggle(task);
+      else if (next === "start" && task) void startIdea(task);
       else openRow(row);
     };
+    const openable =
+      current !== undefined && (current.kind === "task" || itemHref(current.item) !== null);
     return [
       { id: "next-row", group: "Go to", keys: "j", label: "Next item", run: () => step(1) },
       { id: "prev-row", group: "Go to", keys: "k", label: "Previous item", run: () => step(-1) },
@@ -227,7 +257,7 @@ export function Tasks() {
         group: "Go to",
         keys: "Enter",
         label: "Do the item's next step: open, start or mark done",
-        enabled: current !== undefined && current.kind !== "handoff",
+        enabled: openable,
         run: () => current && doNext(current),
       },
       {
@@ -235,7 +265,7 @@ export function Tasks() {
         group: "Go to",
         keys: "o",
         label: "Open the item",
-        enabled: current !== undefined && current.kind !== "handoff",
+        enabled: openable,
         run: () => current && openRow(current),
       },
       {
@@ -243,39 +273,169 @@ export function Tasks() {
         group: "Task",
         keys: "x",
         label: "Mark the task done",
-        enabled: currentTask !== null && currentTask.status !== "done",
+        enabled: currentTask !== null && currentTask.status !== "done" && !isIdea(currentTask),
         run: () => currentTask && void toggle(currentTask),
       },
       {
         id: "later-row",
         group: "Task",
         keys: "h",
-        label: "Snooze the item for later",
-        enabled: canSnooze,
+        label: "Later: snooze the ask",
+        enabled: canLater,
         run: () => current && setLaterFor(current.spot),
       },
       ...approvalCommands,
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, cursor, current, currentTask, canSnooze, approvalCommands]);
+  }, [rows, cursor, current, currentTask, canLater, approvalCommands]);
   useListKeysAroundFields(
     commands.find((command) => command.id === "open-row"),
     list,
   );
 
-  const suggestions = { onStart: startSuggested, onDismiss: dismiss };
-  const tasksIn = (group: InboxGroup) =>
-    group.rows.flatMap((row) => (row.kind === "task" ? [row.task] : []));
-  const closeAll = (group: InboxGroup) =>
-    group.key === "review"
-      ? { label: "Mark all done", run: () => actions.markAllDone(tasksIn(group)) }
-      : group.key === "suggested"
+  const highlighted = (spot: string) => spot === current?.spot;
+  const laterMenu = (item: AskItem, spot: string) => (
+    <span className={QUIET_ACTIONS}>
+      <LaterMenu
+        title={itemTitle(item)}
+        open={laterFor === spot}
+        onOpenChange={(open) => setLaterFor(open ? spot : null)}
+        onPick={(until) => actions.snooze({ key: item.key, title: itemTitle(item) }, until)}
+      />
+    </span>
+  );
+  const section = (key: Section, titles: string[], body: ReactNode, action?: SectionAction) => (
+    <section key={key} aria-label={SECTION_LABEL[key]}>
+      <GroupHeader
+        label={SECTION_LABEL[key]}
+        titles={titles}
+        folded={isFolded(key)}
+        onToggle={() => toggleFold(sectionName(key))}
+        action={action ?? null}
+      />
+      {!isFolded(key) && body}
+    </section>
+  );
+
+  const inbox = (
+    <>
+      {lists.queue.length === 0 ? (
+        <EmptyState
+          icon={CheckCircle2}
+          title="Nothing needs you"
+          description={quietLine(lists.running.length, fresh)}
+        />
+      ) : (
+        <>
+          {!waitsSettled && <SkeletonList rows={4} secondaryLine />}
+          <ul
+            role="list"
+            aria-label="Needs you"
+            className={cn(TRIAGE_LIST, !waitsSettled && "invisible h-0 overflow-hidden")}
+            aria-hidden={!waitsSettled || undefined}
+          >
+            {lists.queue.map((item) => {
+              const spot = `ask/${item.key}`;
+              return (
+                <AskCard
+                  key={item.key}
+                  item={item}
+                  highlighted={highlighted(spot)}
+                  later={laterMenu(item, spot)}
+                />
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {lists.later.length > 0 &&
+        section(
+          "later",
+          lists.later.map(itemTitle),
+          <ul role="list" className={ROW_LIST}>
+            {lists.later.map((item) => (
+              <SnoozedRow
+                key={item.key}
+                item={item}
+                highlighted={highlighted(`later/${item.key}`)}
+                onWake={() => actions.wake(item.key)}
+              />
+            ))}
+          </ul>,
+        )}
+    </>
+  );
+
+  const taskRows = (key: Section | "todos", tasks: Task[]) => (
+    <ul role="list" className={ROW_LIST}>
+      {tasks.map((task) => {
+        const spot = `${key}/${task.id}`;
+        return key === "ideas" ? (
+          <IdeaRow
+            key={task.id}
+            task={task}
+            highlighted={highlighted(spot)}
+            onStart={startIdea}
+            onDismiss={dismiss}
+          />
+        ) : (
+          <TaskRow
+            key={task.id}
+            task={task}
+            at={key === "done" ? task.completedAt : task.updatedAt}
+            onToggle={toggle}
+            highlighted={highlighted(spot)}
+            hint={
+              <NextHint
+                label={nextStep({ spot, kind: "task", task }).label}
+                show={highlighted(spot)}
+              />
+            }
+          />
+        );
+      })}
+    </ul>
+  );
+  const closeAll = (key: Section, tasks: Task[]): SectionAction | undefined =>
+    key === "ideas"
+      ? {
+          label: "Dismiss all",
+          run: () => void Promise.all(tasks.map((task) => actions.dismiss(task))),
+        }
+      : key === "updates" && tasks.some((task) => task.closeProposed)
         ? {
-            label: "Dismiss all",
-            run: () => void Promise.all(tasksIn(group).map((task) => actions.dismiss(task))),
+            label: "Mark finished ones done",
+            run: () => actions.markAllDone(tasks.filter((task) => task.closeProposed)),
           }
-        : null;
-  const inProgress = countRows(tabs.in_progress);
+        : undefined;
+  const shownActivity = activity.filter(([, tasks]) => tasks.length > 0);
+  const activityView =
+    shownActivity.length === 0 ? (
+      <EmptyState
+        icon={CheckCircle2}
+        title="Nothing going on"
+        description="Work your bots are doing, what they reported and what is done shows here."
+      />
+    ) : (
+      shownActivity.map(([key, tasks]) =>
+        section(
+          key,
+          tasks.map((task) => task.title),
+          taskRows(key, tasks),
+          closeAll(key, tasks),
+        ),
+      )
+    );
+  const todosView =
+    lists.todos.length === 0 ? (
+      <EmptyState
+        icon={ListTodo}
+        title="No to-dos"
+        description="Type one in the box above, such as “Call the dentist fri”."
+      />
+    ) : (
+      taskRows("todos", lists.todos)
+    );
 
   return (
     <div className="flex min-h-full flex-col">
@@ -295,27 +455,27 @@ export function Tasks() {
             label="Task filters"
             value={tab}
             onChange={setTab}
-            tabs={(
-              [
-                ["inbox", "Needs you", tasks ? countRows(tabs.needs_you) : undefined],
-                ["progress", "In progress", tasks ? inProgress : undefined],
-                ["scheduled", "Scheduled", scheduled.count],
-                ["done", "Done", tasks ? done.length : undefined],
-              ] as const
-            ).map(([key, label, count]) => ({
-              key,
-              label,
-              trail:
-                count === undefined ? (
-                  <span aria-hidden className="invisible text-xs tabular-nums">
-                    0
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground/70 text-xs font-normal tabular-nums">
-                    {count}
-                  </span>
-                ),
-            }))}
+            tabs={[
+              {
+                key: "inbox",
+                label: "Needs you",
+                trail: quietCount(home ? needsYou : null),
+              },
+              {
+                key: "activity",
+                label: "Activity",
+                trail:
+                  fresh > 0 ? (
+                    <span className="text-primary text-xs font-normal">{fresh} new</span>
+                  ) : undefined,
+              },
+              {
+                key: "todos",
+                label: "To-dos",
+                trail: quietCount(home ? lists.todos.length : null),
+              },
+              { key: "scheduled", label: "Scheduled", trail: quietCount(scheduled.count) },
+            ]}
           />
           {bots.length > 1 && (
             <Select
@@ -337,7 +497,15 @@ export function Tasks() {
           )}
         </div>
 
-        {resource.status === "failed" && !tasks ? (
+        {tab === "scheduled" ? (
+          <TaskScheduled
+            routines={scheduled.routines}
+            runs={scheduled.runs}
+            refresh={scheduled.refresh}
+            status={scheduled.status}
+            loadError={scheduled.loadError}
+          />
+        ) : resource.status === "failed" && !home ? (
           <ErrorState
             title="Couldn't load tasks"
             description={resource.loadError}
@@ -349,234 +517,29 @@ export function Tasks() {
           />
         ) : resource.status === "loading" ? (
           <SkeletonList rows={4} secondaryLine />
-        ) : tab === "scheduled" ? (
-          <TaskScheduled
-            routines={scheduled.routines}
-            runs={scheduled.runs}
-            refresh={scheduled.refresh}
-            status={scheduled.status}
-            loadError={scheduled.loadError}
-          />
-        ) : tab === "done" ? (
-          done.length === 0 ? (
-            <EmptyState
-              icon={CheckCircle2}
-              title="Nothing done yet"
-              description="Finished tasks land here."
-            />
-          ) : (
-            <ul role="list" className={ROW_LIST}>
-              {done.map((task) => (
-                <TaskRow key={task.id} task={task} at={task.completedAt} onToggle={toggle} />
-              ))}
-            </ul>
-          )
-        ) : groups.length === 0 ? (
-          tab === "inbox" ? (
-            <EmptyState
-              icon={CheckCircle2}
-              title="Nothing needs you"
-              description={
-                inProgress > 0
-                  ? `${inProgress} in progress. You will see it here when a bot needs you.`
-                  : "Every loop is closed. Hand something over above."
-              }
-            />
-          ) : (
-            <EmptyState
-              icon={CheckCircle2}
-              title="Nothing in progress"
-              description="Work a bot is doing, waiting on or that you snoozed shows here."
-            />
-          )
         ) : (
-          <>
-            {!waitsSettled && <SkeletonList rows={4} secondaryLine />}
-            <div
-              ref={list}
-              {...{ [INBOX_LIST]: true }}
-              className={cn("space-y-5", !waitsSettled && "invisible h-0 overflow-hidden")}
-              aria-hidden={!waitsSettled || undefined}
-            >
-              {groups.map((group) => {
-                const isTriage = group.key === "needs_you";
-                const isFolded = folded.includes(foldName(group));
-                return (
-                  <section key={group.key} aria-label={group.label}>
-                    <GroupHeader
-                      group={group}
-                      folded={isFolded}
-                      onToggle={() => toggleFold(foldName(group))}
-                      closeAll={closeAll(group)}
-                    />
-                    {!isFolded && (
-                      <ul role="list" className={isTriage ? TRIAGE_LIST : ROW_LIST}>
-                        {group.rows.map((row) => {
-                          const spot = spotOf(group, row);
-                          const highlighted = spot === current?.spot;
-                          const snoozer =
-                            tab === "inbox" ? (
-                              <span className={QUIET_ACTIONS}>
-                                <LaterMenu
-                                  title={rowTitle(row)}
-                                  open={laterFor === spot}
-                                  onOpenChange={(open) => setLaterFor(open ? spot : null)}
-                                  onPick={(until) => later(row, until)}
-                                />
-                              </span>
-                            ) : null;
-                          return group.key === "snoozed" ? (
-                            <SnoozedRow
-                              key={row.key}
-                              row={row}
-                              until={snoozes[row.key] ?? 0}
-                              highlighted={highlighted}
-                              onWake={() => wake(row.key)}
-                            />
-                          ) : (
-                            <InboxItem
-                              key={row.key}
-                              row={row}
-                              highlighted={highlighted}
-                              state={group.key}
-                              later={snoozer}
-                              onToggle={toggle}
-                              suggestions={suggestions}
-                            />
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </section>
-                );
-              })}
-            </div>
-          </>
+          <div ref={list} {...{ [INBOX_LIST]: true }} className="space-y-5">
+            {tab === "inbox" ? inbox : tab === "activity" ? activityView : todosView}
+          </div>
         )}
       </div>
     </div>
   );
 }
 
-const NONE: InboxGroup[] = [];
+type SectionAction = { label: string; run: () => void };
 
-interface SuggestionActions {
-  onStart: (task: Task) => Promise<void>;
-  onDismiss: (task: Task, reason?: DismissReason) => Promise<void>;
-}
-
-interface InboxItemProps {
-  row: InboxRow;
-  state: InboxSection["state"];
-  onToggle: (task: Task) => Promise<void>;
-  suggestions: SuggestionActions;
-  highlighted: boolean;
-  later: ReactNode;
-}
-
-function InboxItem({ row, state, highlighted, later, onToggle, suggestions }: InboxItemProps) {
-  if (row.kind === "task" && row.task.state === "suggested") {
-    return (
-      <SuggestionRow task={row.task} highlighted={highlighted} later={later} {...suggestions} />
-    );
-  }
-  if (row.kind === "task" && row.task.state === "needs_you") {
-    return (
-      <NeedsYouTaskCard task={row.task} highlighted={highlighted} later={later}>
-        <TaskWaitsInPlace task={row.task} aimed={highlighted} />
-      </NeedsYouTaskCard>
-    );
-  }
-  if (row.kind === "task") {
-    return (
-      <TaskRow
-        task={row.task}
-        at={row.at}
-        onToggle={onToggle}
-        highlighted={highlighted}
-        later={later}
-        hint={<NextHint row={row} show={highlighted} />}
-      />
-    );
-  }
-  if (row.kind === "handoff") {
-    return (
-      <TriageCard highlighted={highlighted} className="flex-row items-start gap-2.5 px-3.5 py-3">
-        <span className="flex h-5 items-center">
-          <StateDot state={state} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <HandoffSummary handoff={row.handoff} by={row.handoff.bot.name} actions compact />
-        </div>
-        <span className="text-muted-foreground/70 shrink-0 text-2xs font-medium">T3 Code</span>
-        {later}
-      </TriageCard>
-    );
-  }
-  const link =
-    row.kind === "bot"
-      ? { to: `/chats/${row.bot.id}`, title: row.bot.name, line: botLine(row.bot), where: "Chat" }
-      : {
-          to: "/settings/mcp",
-          title: "Sign in to T3 Code again",
-          line: "Its sign-in ran out, so bots cannot hand coding work over.",
-          where: "Settings",
-        };
-  const isTriage = state === "needs_you";
-  const body = (
-    <>
-      <StateDot state={state} />
-      <Who name={link.where} />
-      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2.5">
-        <span className={cn("truncate text-sm", isTriage && "font-medium")}>{link.title}</span>
-        <span className="text-muted-foreground truncate text-xs sm:text-sm">{link.line}</span>
-      </span>
-    </>
-  );
-  if (isTriage) {
-    return (
-      <TriageCard highlighted={highlighted}>
-        <div className="group/row flex min-w-0 items-center pr-2">
-          <Link
-            to={link.to}
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 hover:bg-muted/40"
-          >
-            {body}
-            <span className="text-muted-foreground/70 inline-flex shrink-0 items-center gap-1 text-xs sm:hidden">
-              {link.where}
-            </span>
-            <Age at={row.at} />
-          </Link>
-          {later}
-          <ArrowUpRight className="text-muted-foreground/70 mx-2 size-3.5 shrink-0" aria-hidden />
-        </div>
-        {row.kind === "bot" && (
-          <BotWaitsInPlace botId={row.bot.id} botName={row.bot.name} aimed={highlighted} />
-        )}
-      </TriageCard>
-    );
-  }
-  return (
-    <li
-      {...highlightProps(highlighted)}
-      className={cn("group/row rounded-lg", highlighted && HIGHLIGHT)}
-    >
-      <Link to={link.to} className={ROW}>
-        {body}
-        <span className="text-muted-foreground/70 shrink-0 text-xs sm:hidden">{link.where}</span>
-        <Age at={row.at} />
-      </Link>
-    </li>
-  );
-}
-
-function SuggestionRow({
+function IdeaRow({
   task,
   onStart,
   onDismiss,
   highlighted,
-  later,
-}: { task: Task; highlighted?: boolean; later?: ReactNode } & SuggestionActions) {
+}: {
+  task: Task;
+  highlighted?: boolean;
+  onStart: (task: Task) => Promise<void>;
+  onDismiss: (task: Task, reason?: DismissReason) => Promise<void>;
+}) {
   const [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -588,13 +551,12 @@ function SuggestionRow({
       {...highlightProps(highlighted)}
       className={cn(ROW, "group/row flex-wrap", highlighted && HIGHLIGHT)}
     >
-      <StateDot state="suggested" />
+      <StateDot state="todo" />
       <Who name={task.bot?.name ?? "A bot"} />
       <span className="min-w-0 flex-[1_1_12rem]">
         <TitleLine title={task.title} line={taskLine(task)} />
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1">
-        {later}
         <Button
           size="sm"
           variant="ghost"
@@ -643,65 +605,17 @@ function SuggestionRow({
   );
 }
 
-function NeedsYouTaskCard({
-  task,
-  highlighted,
-  later,
-  children,
-}: {
-  task: Task;
-  highlighted?: boolean;
-  later?: ReactNode;
-  children?: ReactNode;
-}) {
-  const hasInlineHandoff = task.code.some(asksOwner);
-  const hasWaits = task.waits.approvals + task.waits.questions > 0;
-  const line =
-    hasInlineHandoff && !hasWaits && !task.trouble ? "T3 Code needs your reply" : taskLine(task);
-  return (
-    <TriageCard highlighted={highlighted}>
-      <div className="group/row flex min-w-0 items-center gap-3 px-3.5 py-2">
-        <StateDot state="needs_you" />
-        <Who name={task.bot?.name ?? "You"} />
-        <Link to={`/tasks/${task.id}`} state={FROM_HOME} className="group min-w-0 flex-1 text-left">
-          <TitleLine title={task.title} line={line} strong>
-            <Due task={task} />
-          </TitleLine>
-        </Link>
-        <Flag task={task} />
-        <Age at={task.updatedAt} />
-        <span className="flex shrink-0 items-center">
-          {later}
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="text-muted-foreground hover:text-foreground"
-            aria-label={`Open "${task.title}"`}
-            title={`Open "${task.title}"`}
-            render={<Link to={`/tasks/${task.id}`} state={FROM_HOME} />}
-          >
-            <ArrowUpRight className="size-3.5" aria-hidden />
-          </Button>
-        </span>
-      </div>
-      {children}
-    </TriageCard>
-  );
-}
-
 function TaskRow({
   task,
   at,
   onToggle,
   highlighted,
-  later,
   hint,
 }: {
   task: Task;
   at: string | null;
   onToggle: (task: Task) => Promise<void>;
   highlighted?: boolean;
-  later?: ReactNode;
   hint?: ReactNode;
 }) {
   const isDone = task.status === "done";
@@ -711,8 +625,11 @@ function TaskRow({
       className={cn("group/row rounded-lg", highlighted && HIGHLIGHT)}
     >
       <div className={ROW}>
-        {task.bot && !isDone ? (
-          <StateDot state={task.state} />
+        {task.bot && task.phase !== "todo" && !isDone ? (
+          <StateDot
+            state={task.unread ? "unread" : task.phase}
+            label={task.unread ? "New" : undefined}
+          />
         ) : (
           <button
             type="button"
@@ -734,14 +651,13 @@ function TaskRow({
         )}
         <Who name={task.bot?.name ?? "You"} />
         <Link to={`/tasks/${task.id}`} state={FROM_HOME} className="min-w-0 flex-1 text-left">
-          <TitleLine title={task.title} line={taskLine(task)} struck={isDone}>
+          <TitleLine title={task.title} line={taskLine(task)} struck={isDone} strong={task.unread}>
             {!isDone && <Due task={task} />}
           </TitleLine>
         </Link>
         {hint}
         {!isDone && <Flag task={task} />}
-        {later}
-        {task.state === "review" && (
+        {task.phase === "reported" && (
           <span
             className={task.closeProposed ? "flex shrink-0" : cn(QUIET_ACTIONS, "max-sm:hidden")}
           >

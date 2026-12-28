@@ -1,6 +1,6 @@
 # ADR 0091: Home is the one list of open work
 
-- Status: **accepted** (builds on [0089](0089-home-is-the-landing-page-and-a-task-has-a-page.md))
+- Status: **accepted** (builds on [0089](0089-home-is-the-landing-page-and-a-task-has-a-page.md)); its Home sections are replaced by [0157](0157-home-flags-only-what-waits-on-the-owner.md)
 - Date: 2026-12-13
 
 ## Context

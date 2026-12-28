@@ -20,7 +20,16 @@ export function announcePluginChange(change: PluginChange): void {
 }
 
 export type RoutineHealth =
-  | { state: "trouble"; routineId: string; routineName: string; botId: string; reason: string }
+  | {
+      state: "trouble";
+      routineId: string;
+      routineName: string;
+      botId: string;
+      reason: string;
+      status: "failed" | "needs_you";
+      streak: number;
+      paused: boolean;
+    }
   | { state: "fine" | "deleted"; routineId: string; at: Date };
 
 export function onRoutineHealth(listener: (health: RoutineHealth) => Promise<void>): () => void {

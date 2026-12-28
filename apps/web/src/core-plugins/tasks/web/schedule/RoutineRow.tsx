@@ -12,11 +12,8 @@ import { Switch } from "@groot/ui/switch";
 import type { Routine } from "../../../routines/contract";
 import { ROW } from "../task-ui";
 import { formatIn } from "../../../../shared/time-zone";
-import {
-  ROUTINE_NEEDS_ATTENTION,
-  friendlySchedule,
-  routineState,
-} from "../../../routines/web/public";
+import { routineTroubleAsks } from "../../../../shared/task-state";
+import { friendlySchedule, routineState } from "../../../routines/web/public";
 
 function nextLine(routine: Routine): string {
   if (routine.enabled && routine.schedule.kind === "manual") {
@@ -28,6 +25,49 @@ function nextLine(routine: Routine): string {
     return `Next run ${formatIn(routine.nextRunAt, routine.timeZone)}`;
   }
   return routine.done ? "Done · edit to pick a new time" : "Paused";
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function dayOf(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(date);
+}
+
+function whenIn(value: string, timeZone: string, now: Date): string {
+  const date = new Date(value);
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+  const day = dayOf(date, timeZone);
+  if (day === dayOf(now, timeZone)) return `today ${time}`;
+  if (day === dayOf(new Date(now.getTime() + DAY_MS), timeZone)) return `tomorrow ${time}`;
+  if (day === dayOf(new Date(now.getTime() - DAY_MS), timeZone)) return `yesterday ${time}`;
+  const dated = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(date);
+  return `${dated} ${time}`;
+}
+
+function troubleLine(routine: Routine, now: Date): { text: string; asks: boolean } | null {
+  const trouble = routine.lastTrouble;
+  if (!routine.enabled || routine.blockedStreak === 0 || !trouble) return null;
+  const asks = routineTroubleAsks({
+    status: trouble.status,
+    streak: routine.blockedStreak,
+    paused: false,
+  });
+  if (asks) return { text: `In Needs you · ${nextLine(routine)}`, asks };
+  const failed = `Failed once ${whenIn(trouble.at, routine.timeZone, now).replace(/^today /, "at ")}`;
+  const text = routine.nextRunAt
+    ? `${failed} · runs again ${whenIn(routine.nextRunAt, routine.timeZone, now)}`
+    : failed;
+  return { text, asks };
 }
 
 export function RoutineRow({
@@ -51,6 +91,7 @@ export function RoutineRow({
 }) {
   const state = routineState(routine);
   const autoPaused = state === "auto_paused";
+  const trouble = troubleLine(routine, new Date());
   return (
     <li className={cn(ROW, "relative")}>
       <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
@@ -64,7 +105,7 @@ export function RoutineRow({
             >
               {routine.name}
             </button>
-            {ROUTINE_NEEDS_ATTENTION.has(state) && (
+            {(autoPaused || trouble?.asks) && (
               <span className="bg-warning/15 text-warning inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium">
                 Needs attention
               </span>
@@ -81,14 +122,6 @@ export function RoutineRow({
                 : ""}
             </p>
           )}
-          {state === "struggling" && (
-            <p className="text-warning text-xs">
-              {routine.blockedStreak === 1
-                ? "The last run went wrong."
-                : `The last ${routine.blockedStreak} runs went wrong.`}{" "}
-              It pauses after 3 in a row.
-            </p>
-          )}
         </div>
         <p
           className={cn(
@@ -96,7 +129,7 @@ export function RoutineRow({
             autoPaused ? "text-warning" : "text-muted-foreground/70",
           )}
         >
-          {autoPaused ? routine.pausedReason : nextLine(routine)}
+          {autoPaused ? routine.pausedReason : (trouble?.text ?? nextLine(routine))}
         </p>
       </div>
       <Switch

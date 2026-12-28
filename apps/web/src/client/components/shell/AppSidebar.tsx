@@ -29,7 +29,7 @@ import { useNavFeatures } from "../../queries/options";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BotsSection } from "./BotsSection";
 import { BrandMark } from "./BrandMark";
-import { useTaskInbox } from "../../../core-plugins/tasks/web/public";
+import { useTaskHome } from "../../../core-plugins/tasks/web/public";
 import { openFeedback } from "../../lib/feedback";
 import { useKeyCommands } from "../keys";
 import { useSignOut } from "./sign-out";
@@ -65,7 +65,7 @@ export function AppSidebar() {
   useOwnerWebPlugins();
   const mainNav = [...primaryNav(), ...toolNav()];
   const nav = featureNav(owner ? mainNav : guestNav(mainNav), features);
-  const { needsYou } = useTaskInbox(owner);
+  const { needsYou } = useTaskHome(owner);
 
   const feedbackRequested = useRef(false);
   useEffect(() => {

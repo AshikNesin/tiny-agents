@@ -36,7 +36,10 @@ const TASK: Task = {
   bot: { id: "b1", name: "Researcher" },
   conversationId: "7",
   origin: "you",
-  state: "review",
+  phase: "reported",
+  ask: null,
+  unread: false,
+  snoozedUntil: null,
   result: null,
   trouble: null,
   waitingFor: null,
@@ -121,7 +124,7 @@ function mount(path: string) {
 describe("an artifact opened from a task's thread", () => {
   beforeEach(() => {
     const api = fakeApi();
-    api.get("/tasks", () => [TASK]);
+    api.get("/tasks", () => ({ tasks: [TASK], asks: [], needsYou: 0 }));
     taskThreads.drop(TASK.id);
     openingWith(
       taskStreams.thread,
