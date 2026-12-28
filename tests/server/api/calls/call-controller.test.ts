@@ -172,7 +172,7 @@ function seedOwnerAndAccount(): string {
     providerId: provider.id,
     voice: "marin",
     speechEagerness: "medium",
-    thinkModel: "open_ai/gpt-6-luna",
+    thinkModel: "open_ai/gpt-5.4-mini",
     dailyLimitUsd: 5,
     approveByVoice: true,
   });
@@ -694,7 +694,7 @@ describe("CallController", () => {
       providerId: openAiProviderId,
       voice: "marin",
       speechEagerness: "medium",
-      thinkModel: "open_ai/gpt-6-luna",
+      thinkModel: "open_ai/gpt-5.4-mini",
       dailyLimitUsd: 0.5,
       approveByVoice: true,
     });

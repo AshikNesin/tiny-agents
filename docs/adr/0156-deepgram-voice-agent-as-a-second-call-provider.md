@@ -57,6 +57,16 @@ Two things differ from GPT-Live and shape the design:
   hand-off therefore becomes a `needsWork` event exactly as with GPT-Live, and
   results come back as `InjectAgentMessage`. Progress notes degrade to
   `UpdatePrompt` lines marked as replacing each other.
+- **A think model must accept function tools at its default effort.** Every
+  session declares `delegate_to_bot`, and Deepgram calls OpenAI through Chat
+  Completions, where OpenAI allows function tools only with
+  `reasoning_effort: "none"`. Deepgram's guide for `reasoning_mode` accepts
+  `low`, `medium` and `high` but not `none`. An OpenAI model that reasons by
+  default (`gpt-6-luna` defaults to `medium`) therefore fails every reply with
+  `FAILED_TO_THINK`, whether or not `reasoning_mode` is sent. Do not add one to
+  `DEEPGRAM_THINK_PRESETS`, and do not set `reasoning_mode` on the others. Try
+  a new preset on a live call with the function attached, since a call without
+  it passes.
 - **Standby closes the line; the browser wakes it.** After
   `DEEPGRAM_SLEEP_AFTER_MS` (60 s) without the owner speaking or anything to
   say, `deepgram.ts` emits `asleep`, closes the Deepgram socket (no `closed`
