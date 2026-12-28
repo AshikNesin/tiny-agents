@@ -123,7 +123,8 @@ function writeSettings(next: VoiceCallSettings): void {
 }
 
 const RETIRED_DEEPGRAM_THINK_MODELS: Readonly<Record<string, string>> = {
-  "open_ai/gpt-5-mini": "open_ai/gpt-6-luna",
+  "open_ai/gpt-5-mini": "open_ai/gpt-5.4-mini",
+  "open_ai/gpt-6-luna": "open_ai/gpt-5.4-mini",
   "anthropic/claude-3-5-haiku-latest": "anthropic/claude-haiku-4-5",
   "google/gemini-2.5-flash": "google/gemini-2.5-flash-lite",
 };

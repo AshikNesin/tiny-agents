@@ -136,7 +136,7 @@ beforeEach(() => {
     providerId: provider.id,
     voice: "marin",
     speechEagerness: "medium",
-    thinkModel: "open_ai/gpt-6-luna",
+    thinkModel: "open_ai/gpt-5.4-mini",
     dailyLimitUsd: 5,
     approveByVoice: true,
   });

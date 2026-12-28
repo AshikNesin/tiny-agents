@@ -190,7 +190,7 @@ const DEEPGRAM_SETTINGS = {
   providerId: null,
   voice: "flux-kit-en",
   speechEagerness: "medium" as const,
-  thinkModel: "open_ai/gpt-6-luna",
+  thinkModel: "open_ai/gpt-5.4-mini",
   dailyLimitUsd: 5,
   approveByVoice: true,
 };
@@ -225,10 +225,11 @@ afterEach(async () => {
 describe("voice calls on the Deepgram provider", () => {
   it("migrates retired Deepgram thinkModel ids saved in kv to live catalog models on read", () => {
     for (const [retired, expected] of [
-      ["open_ai/gpt-5-mini", "open_ai/gpt-6-luna"],
+      ["open_ai/gpt-5-mini", "open_ai/gpt-5.4-mini"],
+      ["open_ai/gpt-6-luna", "open_ai/gpt-5.4-mini"],
       ["anthropic/claude-3-5-haiku-latest", "anthropic/claude-haiku-4-5"],
       ["google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"],
-      ["unknown/old-model", "open_ai/gpt-6-luna"],
+      ["unknown/old-model", "open_ai/gpt-5.4-mini"],
     ] as const) {
       db.insert(kv)
         .values({
@@ -257,9 +258,11 @@ describe("voice calls on the Deepgram provider", () => {
     expect(() => saveCallSettings({ ...DEEPGRAM_SETTINGS, voice: "marin" })).toThrow(
       "Choose one of the Deepgram voices.",
     );
-    expect(() => saveCallSettings({ ...DEEPGRAM_SETTINGS, thinkModel: "nope" })).toThrow(
-      "Choose one of the Deepgram reasoning models.",
-    );
+    for (const thinkModel of ["nope", "open_ai/gpt-6-luna"]) {
+      expect(() => saveCallSettings({ ...DEEPGRAM_SETTINGS, thinkModel })).toThrow(
+        "Choose one of the Deepgram reasoning models.",
+      );
+    }
 
     await expect(saveDeepgramKey("short")).rejects.toMatchObject({
       message: "Enter a Deepgram API key.",
@@ -290,7 +293,7 @@ describe("voice calls on the Deepgram provider", () => {
     expect(deepgram.opened).toHaveLength(1);
     expect(deepgram.opened[0]).toMatchObject({
       voice: "flux-kit-en",
-      thinkModel: "open_ai/gpt-6-luna",
+      thinkModel: "open_ai/gpt-5.4-mini",
       apiKey: "dg-live-key-9876",
     });
     expect(deepgram.opened[0]?.offer).toBeUndefined();
