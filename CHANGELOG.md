@@ -1,5 +1,15 @@
 # tiny-agents
 
+## 1.23.0
+
+### Minor Changes
+
+- [#1056](https://github.com/AshikNesin/tiny-agents/pull/1056) [`0566f7c`](https://github.com/AshikNesin/tiny-agents/commit/0566f7c640d0d446f2f53fe71b77f834c2b5236a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Home now flags only work that stays stopped until you act: an approval, a question, something to fix, a sign-in, or one of your own to-dos that is due. Finished results are unread updates under Activity. So are watch findings and replies you stopped. Bot ideas sit in a folded section. A single failed routine run no longer asks for you. The sidebar, the Needs-you tab and the phone badge all show one count from the server, and "Later" snoozes now sync across devices. See ADR 0157.
+
+### Patch Changes
+
+- [#1058](https://github.com/AshikNesin/tiny-agents/pull/1058) [`cb0c4cd`](https://github.com/AshikNesin/tiny-agents/commit/cb0c4cdc19a418bebfb6eae4dbc5222efd67847a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A coding task that T3 Code never answered, or never received, no longer sits in Needs you. After 6 hours it is marked Failed and you get one notification; hand-offs already stuck this way are cleared. See ADR 0158.
+
 ## 1.22.4
 
 ### Patch Changes
