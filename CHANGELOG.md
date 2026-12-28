@@ -1,5 +1,11 @@
 # tiny-agents
 
+## 1.22.4
+
+### Patch Changes
+
+- [#1051](https://github.com/AshikNesin/tiny-agents/pull/1051) [`338ee1c`](https://github.com/AshikNesin/tiny-agents/commit/338ee1cab0f6766312e4e2ca104c5eb69950c7c8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fix Deepgram voice calls that failed every reply with `FAILED_TO_THINK`: OpenAI refuses function tools on GPT-6 Luna through Deepgram, so calls now default to `gpt-5.4-mini`, and a saved GPT-6 Luna choice moves to it automatically.
+
 ## 1.22.3
 
 ### Patch Changes
