@@ -28,6 +28,7 @@ import { briefOf } from "../brief";
 import { conversationRef } from "../../../server/api/bots/bots.conversation";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";
 import {
+  closeSeenProposals,
   dismissTask,
   dismissedSuggestions,
   expireSuggestions,
@@ -39,7 +40,7 @@ import {
   type TaskRow,
 } from "./tasks.service";
 import { morningBrief } from "./tasks.notifications";
-import { viewTasks } from "./tasks.view";
+import { viewHome, viewTasks } from "./tasks.view";
 import type { TasksHost } from "./tasks.host";
 import { tickWatches } from "./tasks.watch";
 import { followUp, suggestTask } from "./tasks.work";
@@ -102,13 +103,13 @@ interface Known {
 async function knownWork(host: TasksHost, bot: CheckinBot, now: Date): Promise<Known> {
   const rows = await listTasks({ botId: bot.id });
   const views = await viewTasks(rows, host.runtime);
+  const isIdea = (task: (typeof views)[number]) =>
+    task.origin === "suggestion" && task.phase === "todo";
   return {
-    suggestions: views
-      .filter((task) => task.state === "suggested")
-      .map((task) => ({ id: task.id, title: task.title })),
+    suggestions: views.filter(isIdea).map((task) => ({ id: task.id, title: task.title })),
     open: views
-      .filter((task) => task.state !== "done" && task.state !== "suggested")
-      .map((task) => ({ title: task.title, state: task.state })),
+      .filter((task) => task.phase !== "done" && !isIdea(task))
+      .map((task) => ({ title: task.title, state: task.phase })),
     finished: views
       .filter(
         (task) =>
@@ -164,7 +165,9 @@ async function followThrough(
   const stale = (row: TaskRow) =>
     now.getTime() - (row.followedUpAt ?? row.updatedAt).getTime() >= FOLLOW_UP_AFTER_MS;
   const due = rows
-    .filter((row, index) => views[index]?.state === "waiting" && stale(row))
+    .filter(
+      (row, index) => views[index]?.phase === "waiting" && views[index].ask === null && stale(row),
+    )
     .slice(0, FOLLOW_UPS_PER_CHECKIN);
   let done = 0;
   for (const row of due) {
@@ -265,6 +268,7 @@ export async function tickCheckins(
     .where(isNotNull(bots.modelId));
   await offerSnoozedAgain(now);
   await expireSuggestions(now);
+  await closeSeenProposals(now, new Set(host.runtime.busyConversations().map(String)));
   for (const row of rows) {
     try {
       if (row.autonomy === "ask") {
@@ -295,7 +299,8 @@ export async function tickMorning(
   const day = dayStart.toISOString();
   if ((await briefs().get<string>(BRIEF_DAY)) === day) return undefined;
   await briefs().set(BRIEF_DAY, day);
-  const text = briefOf(await viewTasks(await listTasks(), host.runtime), now.getTime());
+  const home = await viewHome(await listTasks(), host.runtime, { now, timeZone });
+  const text = briefOf(home.tasks, home.needsYou, now.getTime());
   if (text) notify(text, day);
   return text;
 }

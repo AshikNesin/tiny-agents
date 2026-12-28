@@ -158,9 +158,9 @@ class ScreenshotTest {
         ScreenScaffold(title = "New bot", onBack = {}) { BotEditor(sampleEditorData.copy(bot = null), sampleBotsState, onSave = {}, onDelete = {}) }
     }
 
-    @Test fun tasksDark() = capture("tasks_dark", ThemeMode.Dark) { Tasks(Loadable.Ready(sampleTasks)) }
+    @Test fun tasksDark() = capture("tasks_dark", ThemeMode.Dark) { Tasks(Loadable.Ready(sampleHome)) }
 
-    @Test fun tasksLight() = capture("tasks_light", ThemeMode.Light) { Tasks(Loadable.Ready(sampleTasks), title = "Call the bank") }
+    @Test fun tasksLight() = capture("tasks_light", ThemeMode.Light) { Tasks(Loadable.Ready(sampleHome), title = "Call the bank") }
 
     @Test fun taskLight() = capture("task_light", ThemeMode.Light) {
         TaskScreen(
@@ -200,7 +200,7 @@ class ScreenshotTest {
         )
     }
 
-    @Test fun tasksEmptyDark() = capture("tasks_empty_dark", ThemeMode.Dark) { Tasks(Loadable.Ready(emptyList())) }
+    @Test fun tasksEmptyDark() = capture("tasks_empty_dark", ThemeMode.Dark) { Tasks(Loadable.Ready(groot.mobile.data.api.TaskHome(emptyList()))) }
 
     @Test fun tasksScheduledDark() = capture("tasks_scheduled_dark", ThemeMode.Dark) { Scheduled(Loadable.Ready(sampleRoutines)) }
 
@@ -337,9 +337,9 @@ class ScreenshotTest {
 
     @Composable
     private fun Tasks(
-        state: Loadable<List<groot.mobile.data.api.OwnerTask>>,
+        state: Loadable<groot.mobile.data.api.TaskHome>,
         title: String = "",
-        tab: TasksTab = TasksTab.Open,
+        tab: TasksTab = TasksTab.NeedsYou,
         routines: Loadable<List<groot.mobile.data.api.Routine>> = Loadable.Loading,
     ) = TasksScreen(
         state = state,
@@ -369,7 +369,7 @@ class ScreenshotTest {
 
     @Composable
     private fun Scheduled(routines: Loadable<List<groot.mobile.data.api.Routine>>) =
-        Tasks(Loadable.Ready(sampleTasks), tab = TasksTab.Scheduled, routines = routines)
+        Tasks(Loadable.Ready(sampleHome), tab = TasksTab.Scheduled, routines = routines)
 
     @Composable
     private fun Live(title: String, status: LiveStatus, isBrowser: Boolean) {

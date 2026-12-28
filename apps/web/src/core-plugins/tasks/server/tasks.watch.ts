@@ -5,22 +5,13 @@ import { logger } from "@groot/core/logger";
 import { routeBodyLimit } from "@groot/core/middlewares/body-limit.middleware";
 import { fillPath } from "../../../shared/api/endpoint";
 import { watchHook, type TaskHookData, type TaskHookStateData } from "../contract";
-import {
-  NEXT_LOOK,
-  checkinDue,
-  isNothingNew,
-  sameTitle,
-  startOfLocalDay,
-} from "../../../shared/checkin";
+import { NEXT_LOOK, checkinDue, isNothingNew, startOfLocalDay } from "../../../shared/checkin";
 import { lookText, taskRequestId } from "../task-protocol";
 import { submitToBot } from "../../../server/api/bots/bots.conversation";
 import { reply, routes } from "../../../server/api/routes";
 import { ownerTimeZone } from "../../../server/api/options/time-zone";
 import { tasksHost, type TasksHost } from "./tasks.host";
 import {
-  DESCRIPTION_CHARS,
-  createTask,
-  dismissedSuggestions,
   findTaskByHook,
   listTasks,
   mayStartItself,
@@ -29,7 +20,6 @@ import {
   requireDelegated,
   requireTask,
   setWatchHook,
-  taskTitle,
   watchHookOf,
   type TaskRow,
 } from "./tasks.service";
@@ -95,38 +85,27 @@ async function fireWatchHook(
   return true;
 }
 
-async function reportFinding(watch: TaskRow & { botId: string }, finding: string): Promise<void> {
-  const title = taskTitle(finding);
-  const known = [
-    ...(await listTasks({ botId: watch.botId })).map((row) => row.title),
-    ...(await dismissedSuggestions(watch.botId)).map((item) => item.title),
-  ];
-  if (known.some((other) => sameTitle(other, title))) return;
-  const [first = "", ...more] = finding.trim().split("\n");
-  const rest = first.trim() === title ? more.join("\n").trim() : finding.trim();
-  await createTask({
-    title,
-    description: (rest || `Found by the watch "${watch.title}"`).slice(0, DESCRIPTION_CHARS),
-    status: "todo",
-    botId: watch.botId,
-    origin: "bot",
-  });
-}
-
 export async function settleWatch(
   watch: TaskRow & { botId: string },
   reply: string,
+  seen: boolean,
 ): Promise<void> {
   const first = watch.result === null;
   if (isNothingNew(reply)) {
     await recordTaskWork(watch.id, {
-      ...(first ? { result: "Nothing to report yet." } : {}),
+      ...(first ? { result: "Nothing to report yet.", seenAt: new Date() } : {}),
       trouble: null,
+      stoppedAt: null,
       waitingFor: NEXT_LOOK,
     });
   } else {
-    await recordTaskWork(watch.id, { result: reply, trouble: null, waitingFor: NEXT_LOOK });
-    if (!first) await reportFinding(watch, reply);
+    await recordTaskWork(watch.id, {
+      result: reply,
+      trouble: null,
+      stoppedAt: null,
+      waitingFor: NEXT_LOOK,
+      seenAt: seen ? new Date() : null,
+    });
   }
 }
 
@@ -142,7 +121,8 @@ export async function tickWatches(
   const dayStart = startOfLocalDay(now, timeZone);
   let looked = 0;
   for (const [index, row] of rows.entries()) {
-    if (views[index]?.state !== "waiting" || row.botId === null) continue;
+    const view = views[index];
+    if (view?.phase !== "waiting" || view.ask !== null || row.botId === null) continue;
     if (!checkinDue(now, row.followedUpAt ?? row.createdAt, timeZone)) continue;
     if (!(await mayStartItself(dayStart))) break;
     try {

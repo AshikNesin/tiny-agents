@@ -51,12 +51,19 @@ export const tasks = sqliteTable(
     dismissReason: text("dismiss_reason"),
     followedUpAt: ms("followed_up_at"),
     closeProposed: bool("close_proposed").notNull().default(false),
+    seenAt: ms("seen_at"),
+    stoppedAt: ms("stopped_at"),
     hookTokenHash: text("hook_token_hash").unique(),
     hookMadeAt: ms("hook_made_at"),
     ...timestamps,
   },
   (t) => [index("tasks_status_due_at_idx").on(t.status, t.dueAt)],
 );
+
+export const askSnoozes = sqliteTable("ask_snoozes", {
+  key: text("key").primaryKey(),
+  until: ms("until").notNull(),
+});
 
 export const bots = sqliteTable("bots", {
   id: id(),

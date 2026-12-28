@@ -8,7 +8,6 @@ import groot.mobile.data.api.ModelsResponse
 import groot.mobile.data.api.SseSignal
 import groot.mobile.data.api.TinyAgentsApi
 import groot.mobile.data.chat.ToolLabels
-import groot.mobile.data.tasks.needsYouCount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -148,7 +147,7 @@ class BotsStore(
     private fun refreshTasks() {
         scope.launch {
             runQuietly {
-                val count = needsYouCount(api.tasks())
+                val count = api.taskHome().needsYou
                 _state.update { it.copy(tasksNeedingYou = count, tasksVersion = it.tasksVersion + 1) }
             }
         }

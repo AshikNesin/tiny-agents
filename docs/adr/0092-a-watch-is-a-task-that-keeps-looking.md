@@ -1,6 +1,6 @@
 # ADR 0092: A watch is a task that keeps looking, and self-started turns have a daily limit
 
-- Status: **accepted** (builds on [0090](0090-bots-check-in-and-suggest-work.md))
+- Status: **accepted** (builds on [0090](0090-bots-check-in-and-suggest-work.md)); a finding is an unread update on the watch since [0157](0157-home-flags-only-what-waits-on-the-owner.md)
 - Date: 2026-12-13
 
 ## Context

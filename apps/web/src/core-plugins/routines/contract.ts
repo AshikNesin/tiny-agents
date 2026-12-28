@@ -19,6 +19,11 @@ export type RoutineEnds = { afterRuns: number } | { until: string };
 
 export type RoutineAction = "say" | "ask";
 
+export interface RoutineTroubleData {
+  status: "failed" | "needs_you";
+  at: Date;
+}
+
 export interface RoutineData {
   id: string;
   botId: string;
@@ -35,6 +40,7 @@ export interface RoutineData {
   nextRunAt: Date | null;
   done: boolean;
   blockedStreak: number;
+  lastTrouble: RoutineTroubleData | null;
   pausedReason: string | null;
   hasHook: boolean;
   progress: string | null;

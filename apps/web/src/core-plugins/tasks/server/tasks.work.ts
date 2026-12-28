@@ -75,6 +75,7 @@ import {
   taskThreadMessages,
 } from "../task-protocol";
 import { type RoutineHealth } from "../../../server/api/plugin-events";
+import { routineTroubleAsks } from "../../../shared/task-state";
 
 const REPORT_CHARS = 600;
 const THREAD_MESSAGES = 40;
@@ -456,11 +457,8 @@ export async function answerTaskQuestions(
   announceTasksChanged();
 }
 
-const STOPPED_RESULT = "Stopped before it reported anything. Reply to carry on.";
-
 async function recordStop(task: TaskRow): Promise<void> {
-  if (task.result === null) await recordTaskWork(task.id, { result: STOPPED_RESULT });
-  else announceTasksChanged();
+  await recordTaskWork(task.id, { stoppedAt: new Date() });
 }
 
 async function recordTrouble(task: TaskRow, trouble: string, key: string): Promise<void> {
@@ -522,17 +520,24 @@ export async function settleTask(
     const waits =
       host.runtime.pendingApprovals(conversationId) + host.runtime.pendingQuestions(conversationId);
     if (waits === 0 && last.text.trim()) {
-      await settleWatch({ ...task, botId: task.botId }, last.text.trim());
+      await settleWatch({ ...task, botId: task.botId }, last.text.trim(), isTaskWatched(task.id));
     }
     return;
   }
   const { text, waitingFor, closeProposed } = splitReply(last.text);
-  await recordTaskWork(task.id, { result: text || null, trouble: null, waitingFor, closeProposed });
+  await recordTaskWork(task.id, {
+    result: text || null,
+    trouble: null,
+    waitingFor,
+    closeProposed,
+    stoppedAt: null,
+    ...(text ? { seenAt: isTaskWatched(task.id) ? new Date() : null } : {}),
+  });
   const waiting =
     host.runtime.pendingApprovals(conversationId) + host.runtime.pendingQuestions(conversationId);
   if (!text || waiting > 0 || task.botId === null) return;
   if (waitingFor === null) await tellOwner(task, { kind: "ready", text, key: last.id });
-  const first = task.result === null || task.result === STOPPED_RESULT;
+  const first = task.result === null;
   const asked = state.messages
     .slice(0, state.messages.indexOf(last))
     .findLast((message) => message.role === "user");
@@ -576,8 +581,9 @@ export async function reportOnDone(host: TasksHost, task: TaskRow): Promise<void
 export async function taskStarted(conversationId: number): Promise<void> {
   const task = await findTaskByConversation(String(conversationId));
   if (!task) return;
-  if (task.trouble !== null) await recordTaskWork(task.id, { trouble: null });
-  announceTasksChanged();
+  if (task.trouble !== null || task.stoppedAt !== null) {
+    await recordTaskWork(task.id, { trouble: null, stoppedAt: null });
+  } else announceTasksChanged();
 }
 
 export async function taskWaitChanged(conversationId: number): Promise<void> {
@@ -595,7 +601,7 @@ export async function taskConversationOwner(
 
 export async function routineHealthChanged(health: RoutineHealth): Promise<void> {
   if (health.state === "trouble") {
-    await openRoutineTrouble(health);
+    if (routineTroubleAsks(health)) await openRoutineTrouble(health);
     return;
   }
   await closeRoutineTrouble(

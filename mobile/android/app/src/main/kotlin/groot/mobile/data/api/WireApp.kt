@@ -309,6 +309,7 @@ data class Routine(
     val done: Boolean,
     val blockedStreak: Int,
     val pausedReason: String?,
+    val lastTrouble: RoutineTrouble? = null,
 ) {
     val state: String
         get() = when {
@@ -332,7 +333,14 @@ data class Routine(
             done = json.bool("done"),
             blockedStreak = json.int("blockedStreak"),
             pausedReason = json.stringOrNull("pausedReason"),
+            lastTrouble = json.objOrNull("lastTrouble")?.let(RoutineTrouble::from),
         )
+    }
+}
+
+data class RoutineTrouble(val needsYou: Boolean, val at: Long) {
+    companion object {
+        fun from(json: JSONObject) = RoutineTrouble(needsYou = json.string("status") == "needs_you", at = json.instant("at"))
     }
 }
 

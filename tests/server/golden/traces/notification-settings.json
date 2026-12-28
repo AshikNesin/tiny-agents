@@ -86,7 +86,7 @@
           {
             "event": "routine.failed",
             "label": "Schedule went wrong",
-            "description": "A schedule started going wrong, needs you, or was paused.",
+            "description": "A schedule failed twice in a row, needs you, or was paused.",
             "category": "notify",
             "defaultEnabled": true
           },

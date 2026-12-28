@@ -1,114 +1,100 @@
 import dayjs from "dayjs";
-import type { BotListEntry } from "../../../shared/api/bots";
-import { asksOwner } from "../../../shared/machines/handoff";
-import type { CodeHandoff } from "../../t3code/contract";
-import type { Task } from "../contract";
-import { taskStateLabels, type TaskState } from "../../../shared/task-state";
-import { groupBots } from "../../../client/lib/bot-groups";
+import { isQueued, type Ask } from "../../../shared/task-state";
+import { askKey, type OutsideAsk, type Task, type TaskHome } from "../contract";
 
-export type InboxRow =
-  | { kind: "task"; key: string; at: string; task: Task }
-  | { kind: "bot"; key: string; at: string; bot: BotListEntry }
-  | { kind: "handoff"; key: string; at: string; handoff: CodeHandoff }
-  | { kind: "t3code_sign_in"; key: string; at: string };
+export type AskItem =
+  | { kind: "task"; key: string; ask: Ask<string>; snoozedUntil: string | null; task: Task }
+  | {
+      kind: "outside";
+      key: string;
+      ask: Ask<string>;
+      snoozedUntil: string | null;
+      outside: OutsideAsk;
+    };
 
-type InboxState = Exclude<TaskState, "done">;
-
-export interface InboxSection {
-  state: InboxState;
-  label: string;
-  rows: InboxRow[];
+export interface HomeLists {
+  queue: AskItem[];
+  later: AskItem[];
+  updates: Task[];
+  running: Task[];
+  ideas: Task[];
+  done: Task[];
+  todos: Task[];
 }
 
-const ORDER: InboxState[] = ["needs_you", "review", "working", "waiting", "suggested", "todo"];
+const since = (item: AskItem) => new Date(item.ask.since).getTime();
+const newest = (a: Task, b: Task) => b.updatedAt.localeCompare(a.updatedAt);
 
-const newestFirst = (a: InboxRow, b: InboxRow) =>
-  new Date(b.at).getTime() - new Date(a.at).getTime();
-
-export type WaitStarts = Map<string, string>;
-
-function oldestWaitFirst(rows: InboxRow[], waitStarts: WaitStarts): InboxRow[] {
-  const since = (row: InboxRow) => new Date(waitStarts.get(row.key) ?? row.at).getTime();
-  return rows.sort((a, b) => since(a) - since(b));
+function dueFirst(a: Task, b: Task): number {
+  if (a.dueAt && b.dueAt) return a.dueAt.localeCompare(b.dueAt);
+  if (a.dueAt || b.dueAt) return a.dueAt ? -1 : 1;
+  return newest(a, b);
 }
 
-function rememberWaitStarts(rows: readonly InboxRow[], waitStarts: WaitStarts) {
-  const waiting = new Set(rows.map((row) => row.key));
-  for (const key of waitStarts.keys()) if (!waiting.has(key)) waitStarts.delete(key);
-  for (const row of rows) if (!waitStarts.has(row.key)) waitStarts.set(row.key, row.at);
+function askItems(home: TaskHome): AskItem[] {
+  const fromTasks = home.tasks.flatMap((task): AskItem[] =>
+    task.ask
+      ? [
+          {
+            kind: "task",
+            key: askKey.task(task.id),
+            ask: task.ask,
+            snoozedUntil: task.snoozedUntil,
+            task,
+          },
+        ]
+      : [],
+  );
+  const outside = home.asks.map((item): AskItem => ({
+    kind: "outside",
+    key: item.key,
+    ask: item.ask,
+    snoozedUntil: item.snoozedUntil,
+    outside: item,
+  }));
+  return [...fromTasks, ...outside];
 }
 
-function dueFirst(a: InboxRow, b: InboxRow): number {
-  const dueA = a.kind === "task" ? a.task.dueAt : null;
-  const dueB = b.kind === "task" ? b.task.dueAt : null;
-  if (dueA && dueB) return new Date(dueA).getTime() - new Date(dueB).getTime();
-  if (dueA || dueB) return dueA ? -1 : 1;
-  return newestFirst(a, b);
+function botOf(item: AskItem): string | null {
+  return item.kind === "task" ? (item.task.bot?.id ?? null) : (item.outside.bot?.id ?? null);
 }
 
-export function inboxSections(
-  tasks: readonly Task[],
-  bots: readonly BotListEntry[],
-  handoffs: readonly CodeHandoff[],
-  t3codeSignIn: { at: string } | null,
-  waitStarts: WaitStarts = new Map(),
-): InboxSection[] {
-  const byState = new Map<InboxState, InboxRow[]>();
-  const add = (state: InboxState, row: InboxRow) => {
-    const rows = byState.get(state);
-    if (rows) rows.push(row);
-    else byState.set(state, [row]);
+export const isIdea = (task: Task) => task.origin === "suggestion" && task.phase === "todo";
+
+const isTodo = (task: Task) =>
+  task.phase === "todo" && (task.bot === null || task.origin === "bot");
+
+export function homeLists(home: TaskHome, onlyBot: string | null = null): HomeLists {
+  const mine = (bot: string | null) => onlyBot === null || bot === onlyBot;
+  const items = askItems(home).filter((item) => mine(botOf(item)));
+  const asked = new Set(items.flatMap((item) => (item.kind === "task" ? [item.task.id] : [])));
+  const tasks = home.tasks.filter((task) => mine(task.bot?.id ?? null));
+  const open = tasks.filter((task) => task.phase !== "done" && !asked.has(task.id));
+  return {
+    queue: items.filter(isQueued).sort((a, b) => since(a) - since(b)),
+    later: items
+      .filter((item) => !isQueued(item))
+      .sort((a, b) => (a.snoozedUntil ?? "").localeCompare(b.snoozedUntil ?? "")),
+    updates: open
+      .filter((task) => task.unread || task.phase === "reported")
+      .sort((a, b) => Number(b.unread) - Number(a.unread) || newest(a, b)),
+    running: open
+      .filter(
+        (task) =>
+          !task.unread &&
+          (task.phase === "running" ||
+            task.phase === "waiting" ||
+            task.phase === "stopped" ||
+            task.phase === "failed" ||
+            (task.phase === "todo" && !isIdea(task) && !isTodo(task))),
+      )
+      .sort(newest),
+    ideas: open.filter(isIdea).sort(newest),
+    done: tasks
+      .filter((task) => task.phase === "done")
+      .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "")),
+    todos: tasks.filter(isTodo).sort(dueFirst),
   };
-  for (const task of tasks) {
-    if (task.state === "done") continue;
-    add(task.state, { kind: "task", key: `task-${task.id}`, at: task.updatedAt, task });
-  }
-  const { needsYou, working } = groupBots([...bots]);
-  for (const bot of needsYou) {
-    add("needs_you", { kind: "bot", key: `bot-${bot.id}`, at: bot.lastActivityAt, bot });
-  }
-  for (const bot of working) {
-    add("working", { kind: "bot", key: `bot-${bot.id}`, at: bot.lastActivityAt, bot });
-  }
-  for (const handoff of handoffs) {
-    if (!asksOwner(handoff) || handoff.inTask) continue;
-    add("needs_you", {
-      kind: "handoff",
-      key: `handoff-${handoff.id}`,
-      at: handoff.updatedAt,
-      handoff,
-    });
-  }
-  if (t3codeSignIn) {
-    add("needs_you", { kind: "t3code_sign_in", key: "t3code-sign-in", at: t3codeSignIn.at });
-  }
-  rememberWaitStarts(byState.get("needs_you") ?? [], waitStarts);
-  return ORDER.flatMap((state) => {
-    const rows = byState.get(state);
-    if (!rows) return [];
-    return [
-      {
-        state,
-        label: taskStateLabels[state].label,
-        rows:
-          state === "needs_you"
-            ? oldestWaitFirst(rows, waitStarts)
-            : rows.sort(state === "todo" ? dueFirst : newestFirst),
-      },
-    ];
-  });
-}
-
-function countText(count: number, noun: string): string {
-  return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
-}
-
-function waitsText(approvals: number, questions: number): string {
-  const parts = [
-    approvals > 0 ? countText(approvals, "approval") : "",
-    questions > 0 ? countText(questions, "question") : "",
-  ].filter(Boolean);
-  return `${parts.join(" and ")} waiting for you`;
 }
 
 function firstLine(text: string): string {
@@ -120,36 +106,31 @@ function firstLine(text: string): string {
   );
 }
 
-function handoffLine(handoffs: readonly CodeHandoff[]): string | undefined {
-  const asking = handoffs.find(asksOwner);
-  if (asking) return firstLine(asking.question ?? "") || `T3 Code needs you: ${asking.title}`;
-  const unsent = handoffs.find((handoff) => handoff.status === "unsent");
-  if (unsent) return firstLine(unsent.summary ?? "") || `Not sent to T3 Code: ${unsent.title}`;
-  return undefined;
-}
-
 export function taskLine(task: Task): string {
   const bot = task.bot?.name ?? "A bot";
-  switch (task.state) {
-    case "needs_you":
-      return task.waits.approvals + task.waits.questions > 0
-        ? waitsText(task.waits.approvals, task.waits.questions)
-        : (task.trouble ?? handoffLine(task.code) ?? "");
-    case "review":
+  if (task.ask) return task.ask.summary;
+  switch (task.phase) {
+    case "reported":
     case "done":
       return firstLine(task.result ?? task.description);
-    case "working": {
+    case "running": {
       const run = task.code.find(
         (handoff) => handoff.status === "running" || handoff.status === "starting",
       );
       return run ? `T3 Code: ${run.title}` : `${bot} is working on it`;
     }
     case "waiting":
+      if (task.origin === "watch") return firstLine(task.result ?? "") || "Watching";
+      if (task.code.some((handoff) => handoff.status === "unsent")) {
+        return "Waiting for T3 Code to answer again";
+      }
       return `Waiting on ${task.waitingFor ?? "someone"}`;
-    case "suggested":
-      return task.description || `Suggested by ${bot}`;
+    case "stopped":
+      return task.result ? `Stopped · ${firstLine(task.result)}` : "Stopped. Reply to carry on.";
+    case "failed":
+      return firstLine(task.trouble ?? "");
     case "todo":
-      return firstLine(task.description);
+      return isIdea(task) ? task.description || `Suggested by ${bot}` : firstLine(task.description);
   }
 }
 
@@ -160,7 +141,7 @@ export function originLine(task: Task): string {
     case "watch":
       return "A watch you set";
     case "bot":
-      return "Found by a watch";
+      return `Added by ${task.bot?.name ?? "a bot"}`;
     case "schedule":
       return "Started by a schedule";
     case "you":
@@ -168,120 +149,28 @@ export function originLine(task: Task): string {
   }
 }
 
-export function botLine(bot: BotListEntry): string {
-  return bot.approvals + bot.questions > 0
-    ? waitsText(bot.approvals, bot.questions)
-    : "Replying in its chat";
+export function itemTitle(item: AskItem): string {
+  return item.kind === "task" ? item.task.title : item.outside.title;
 }
 
-export type InboxTab = "needs_you" | "in_progress";
-
-type InboxGroupKey = InboxState | "snoozed";
-
-export interface InboxGroup {
-  key: InboxGroupKey;
-  label: string;
-  rows: InboxRow[];
+export function itemWho(item: AskItem): string {
+  if (item.kind === "task") return item.task.bot?.name ?? "You";
+  if (item.outside.kind === "chat") return item.outside.bot.name;
+  if (item.outside.kind === "handoff") return item.outside.bot.name;
+  return "Settings";
 }
 
-export type Snoozes = Readonly<Record<string, number>>;
-
-const TAB_OF: Record<InboxState, InboxTab> = {
-  needs_you: "needs_you",
-  review: "needs_you",
-  suggested: "needs_you",
-  todo: "needs_you",
-  working: "in_progress",
-  waiting: "in_progress",
-};
-
-const GROUP_LABEL: Record<InboxGroupKey, string> = {
-  ...Object.fromEntries(ORDER.map((state) => [state, taskStateLabels[state].label])),
-  needs_you: "Blocked on you",
-  snoozed: "Snoozed",
-} as Record<InboxGroupKey, string>;
-
-const PRIORITY_RANK: Record<Task["priority"], number> = { urgent: 0, high: 1, medium: 2, low: 2 };
-
-const rank = (row: InboxRow) => (row.kind === "task" ? PRIORITY_RANK[row.task.priority] : 2);
-
-function isSnoozed(snoozes: Snoozes, key: string, now: number): boolean {
-  return (snoozes[key] ?? 0) > now;
+export function itemHref(item: AskItem): string | null {
+  if (item.kind === "task") return `/tasks/${item.task.id}`;
+  if (item.outside.kind === "chat") return `/chats/${item.outside.bot.id}`;
+  if (item.outside.kind === "t3code_sign_in") return "/settings/mcp";
+  return null;
 }
 
-export function inboxTabs(
-  sections: readonly InboxSection[],
-  snoozes: Snoozes,
-  now: number,
-): Record<InboxTab, InboxGroup[]> {
-  const tabs: Record<InboxTab, InboxGroup[]> = { needs_you: [], in_progress: [] };
-  const snoozed: InboxRow[] = [];
-  for (const section of sections) {
-    const tab = TAB_OF[section.state];
-    const shown: InboxRow[] = [];
-    for (const row of section.rows) {
-      if (tab === "needs_you" && isSnoozed(snoozes, row.key, now)) snoozed.push(row);
-      else shown.push(row);
-    }
-    if (shown.length === 0) continue;
-    const rows =
-      section.state === "todo"
-        ? shown
-        : shown
-            .map((row, at) => ({ row, at }))
-            .sort((a, b) => rank(a.row) - rank(b.row) || a.at - b.at)
-            .map(({ row }) => row);
-    tabs[tab].push({ key: section.state, label: GROUP_LABEL[section.state], rows });
-  }
-  if (snoozed.length > 0) {
-    snoozed.sort((a, b) => (snoozes[a.key] ?? 0) - (snoozes[b.key] ?? 0));
-    tabs.in_progress.push({ key: "snoozed", label: GROUP_LABEL.snoozed, rows: snoozed });
-  }
-  return tabs;
-}
-
-export type NextStep = "open" | "done" | "start";
-
-export function nextStep(row: InboxRow): { step: NextStep; label: string } {
-  if (row.kind === "task" && row.task.state === "suggested") {
-    return { step: "start", label: "Start" };
-  }
-  if (row.kind === "task" && row.task.state === "review" && row.task.closeProposed) {
-    return { step: "done", label: "Mark done" };
-  }
-  return { step: "open", label: "Open" };
-}
-
-export function rowTitle(row: InboxRow): string {
-  switch (row.kind) {
-    case "task":
-      return row.task.title;
-    case "bot":
-      return row.bot.name;
-    case "handoff":
-      return row.handoff.title;
-    case "t3code_sign_in":
-      return "Sign in to T3 Code again";
-  }
-}
-
-export function rowWho(row: InboxRow): string {
-  switch (row.kind) {
-    case "task":
-      return row.task.bot?.name ?? "You";
-    case "bot":
-      return "Chat";
-    case "handoff":
-      return row.handoff.bot.name;
-    case "t3code_sign_in":
-      return "Settings";
-  }
-}
-
-export function groupSummary(rows: readonly InboxRow[], limit = 3): string {
-  const titles = rows.slice(0, limit).map(rowTitle);
-  const more = rows.length - titles.length;
-  return more > 0 ? `${titles.join(" · ")} · and ${more} more` : titles.join(" · ");
+export function groupSummary(titles: readonly string[], limit = 3): string {
+  const shown = titles.slice(0, limit);
+  const more = titles.length - shown.length;
+  return more > 0 ? `${shown.join(" · ")} · and ${more} more` : shown.join(" · ");
 }
 
 export function snoozeChoices(now: Date): { label: string; until: Date }[] {
@@ -298,6 +187,9 @@ export function snoozeChoices(now: Date): { label: string; until: Date }[] {
   ];
 }
 
-export function needsYouCount(sections: readonly InboxSection[]): number {
-  return sections.find((section) => section.state === "needs_you")?.rows.length ?? 0;
+export function nextWake(home: TaskHome | undefined, now: number): number | null {
+  const times = [...(home?.tasks ?? []), ...(home?.asks ?? [])].flatMap((item) =>
+    item.snoozedUntil ? [new Date(item.snoozedUntil).getTime() - now] : [],
+  );
+  return times.length === 0 ? null : Math.max(Math.min(...times), 0);
 }

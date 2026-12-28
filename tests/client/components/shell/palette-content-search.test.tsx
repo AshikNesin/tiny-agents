@@ -32,7 +32,10 @@ const LISBON: Task = {
   bot: { id: "travel", name: "Travel Planner" },
   conversationId: "task-lisbon",
   origin: "you",
-  state: "needs_you",
+  phase: "running",
+  ask: { kind: "answer", since: "2026-10-01T00:00:00.000Z", summary: "4 questions" },
+  unread: false,
+  snoozedUntil: null,
   result: null,
   trouble: null,
   waitingFor: null,
@@ -85,7 +88,7 @@ beforeEach(() => {
   api.get("/bots", () => []);
   api.get("/code/status", () => ({ harnesses: [] }));
   api.get("/models", () => ({ models: [], defaultModelId: null }));
-  api.get("/tasks", () => [LISBON]);
+  api.get("/tasks", () => ({ tasks: [LISBON], asks: [], needsYou: 1 }));
   api.get("/artifacts", () => [WEEK]);
   useBotsStore.setState({ bots: [] });
 });
@@ -108,7 +111,7 @@ describe("tasks and artifacts in the command palette", () => {
     const option = await within(await screen.findByRole("listbox")).findByRole("option", {
       name: /Plan a 4-day trip to Lisbon/,
     });
-    expect(option).toHaveTextContent("Travel Planner · Needs you");
+    expect(option).toHaveTextContent("Travel Planner · 4 questions");
     await user.click(option);
     expect(screen.getByTestId("where")).toHaveTextContent("/tasks/t-lisbon");
   });

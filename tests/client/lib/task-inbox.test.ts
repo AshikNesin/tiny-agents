@@ -1,18 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  botLine,
   groupSummary,
-  inboxSections,
-  inboxTabs,
-  nextStep,
-  snoozeChoices,
-  needsYouCount,
+  homeLists,
+  nextWake,
   originLine,
+  snoozeChoices,
   taskLine,
 } from "../../../apps/web/src/core-plugins/tasks/web/task-inbox";
 import { briefOf } from "../../../apps/web/src/core-plugins/tasks/brief";
-import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
-import type { Task } from "../../../apps/web/src/core-plugins/tasks/contract";
+import type { AskKind } from "../../../apps/web/src/shared/task-state";
+import type { OutsideAsk, Task, TaskHome } from "../../../apps/web/src/core-plugins/tasks/contract";
 import { handoff } from "../fakes/handoff";
 
 function task(id: string, overrides: Partial<Task> = {}): Task {
@@ -29,7 +26,10 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
     bot: { id: "b1", name: "Travel" },
     conversationId: "7",
     origin: "you",
-    state: "working",
+    phase: "running",
+    ask: null,
+    unread: false,
+    snoozedUntil: null,
     result: null,
     trouble: null,
     waitingFor: null,
@@ -40,136 +40,135 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
   };
 }
 
-function bot(id: string, overrides: Partial<BotListEntry> = {}): BotListEntry {
-  return {
-    id,
-    conversationId: id,
-    name: id,
-    description: "",
-    modelId: "m",
-    lastMessagePreview: null,
-    lastActivityAt: "2026-12-01T00:00:00.000Z",
-    lastReadAt: null,
-    unread: false,
-    replying: false,
-    approvals: 0,
-    questions: 0,
-    pinnedAt: null,
-    isDefault: false,
-    ...overrides,
-  };
-}
+const ask = (kind: AskKind, since: string, summary = "Needs you") => ({ kind, since, summary });
 
-describe("inboxSections", () => {
-  it("merges tasks, bots and hand-offs that ask into one list, most urgent section first", () => {
-    const sections = inboxSections(
-      [
-        task("own", { state: "todo", bot: null, conversationId: null, status: "todo" }),
-        task("running"),
-        task("asks", { state: "needs_you", waits: { approvals: 1, questions: 0 } }),
-        task("reported", { state: "review", result: "Booked" }),
-        task("parked", { state: "waiting", waitingFor: "Priya" }),
-        task("finished", { state: "done", status: "done" }),
-      ],
-      [bot("quiet"), bot("approver", { approvals: 1 }), bot("typing", { replying: true })],
-      [
-        handoff("asks", { status: "needs_user", question: "Which branch?" }),
-        handoff("in-task", { status: "needs_user", inTask: true }),
-        handoff("dismissed", { status: "needs_user", question: "Which Select?", dismissed: true }),
-        handoff("working", { status: "running" }),
-        handoff("finished", { status: "done" }),
-      ],
-      null,
-    );
+const chat = (botId: string, since: string, snoozedUntil: string | null = null): OutsideAsk => ({
+  key: `chat:${botId}`,
+  kind: "chat",
+  title: botId,
+  bot: { id: botId, name: botId },
+  ask: ask("approve", since),
+  snoozedUntil,
+});
 
-    expect(sections.map((section) => [section.label, section.rows.map((row) => row.key)])).toEqual([
-      ["Needs you", ["task-asks", "bot-approver", "handoff-asks"]],
-      ["Ready for review", ["task-reported"]],
-      ["Working", ["task-running", "bot-typing"]],
-      ["Waiting", ["task-parked"]],
-      ["To do", ["task-own"]],
-    ]);
-    expect(needsYouCount(sections)).toBe(3);
-  });
+const home = (tasks: Task[], asks: OutsideAsk[] = []): TaskHome => ({ tasks, asks, needsYou: 0 });
+const ids = (tasks: Task[]) => tasks.map((row) => row.id);
+const keys = (items: { key: string }[]) => items.map((item) => item.key);
 
-  it("orders a section newest first, and to-dos by due date with undated ones last", () => {
-    const sections = inboxSections(
-      [
-        task("older", { updatedAt: "2026-12-01T00:00:00.000Z" }),
-        task("newer", { updatedAt: "2026-12-02T00:00:00.000Z" }),
-        task("undated", { state: "todo", bot: null }),
-        task("friday", { state: "todo", bot: null, dueAt: "2026-12-18T00:00:00.000Z" }),
-        task("monday", { state: "todo", bot: null, dueAt: "2026-12-14T00:00:00.000Z" }),
-      ],
-      [],
-      [],
-      null,
-    );
-
-    expect(sections.map((section) => section.rows.map((row) => row.key))).toEqual([
-      ["task-newer", "task-older"],
-      ["task-monday", "task-friday", "task-undated"],
-    ]);
-  });
-
-  it("keeps Needs you oldest waiting first, and a row stays put after one of its waits is answered", () => {
-    const waitStarts = new Map<string, string>();
-    const asks = (id: string, at: string, approvals = 1) =>
-      task(id, { state: "needs_you", updatedAt: at, waits: { approvals, questions: 0 } });
-    const needsYou = (tasks: Task[], bots: BotListEntry[] = []) =>
-      inboxSections(tasks, bots, [], null, waitStarts)[0]!.rows.map((row) => row.key);
-
-    expect(
-      needsYou(
-        [asks("second", "2026-12-02T00:00:00.000Z"), asks("first", "2026-12-01T00:00:00.000Z")],
-        [bot("third", { approvals: 1, lastActivityAt: "2026-12-03T00:00:00.000Z" })],
+describe("homeLists", () => {
+  it("queues every open ask oldest first, from tasks and from outside them", () => {
+    const lists = homeLists(
+      home(
+        [
+          task("late", { ask: ask("fix", "2026-12-03T00:00:00.000Z") }),
+          task("early", { ask: ask("approve", "2026-12-01T00:00:00.000Z") }),
+          task("busy"),
+        ],
+        [chat("b2", "2026-12-02T00:00:00.000Z")],
       ),
-    ).toEqual(["task-first", "task-second", "bot-third"]);
-
-    expect(
-      needsYou(
-        [asks("second", "2026-12-02T00:00:00.000Z"), asks("first", "2026-12-09T00:00:00.000Z")],
-        [bot("third", { approvals: 1, lastActivityAt: "2026-12-03T00:00:00.000Z" })],
-      ),
-    ).toEqual(["task-first", "task-second", "bot-third"]);
-
-    expect(
-      needsYou(
-        [asks("second", "2026-12-02T00:00:00.000Z")],
-        [bot("third", { approvals: 1, lastActivityAt: "2026-12-09T00:00:00.000Z" })],
-      ),
-    ).toEqual(["task-second", "bot-third"]);
-  });
-
-  it("counts nothing as needing you when that section is empty", () => {
-    expect(needsYouCount(inboxSections([task("running")], [], [], null))).toBe(0);
-  });
-
-  it("asks for a new T3 Code sign-in under Needs you when its sign-in ran out", () => {
-    const sections = inboxSections([], [], [], { at: "2026-12-01T00:00:00.000Z" });
-
-    expect(sections.map((section) => [section.label, section.rows.map((row) => row.kind)])).toEqual(
-      [["Needs you", ["t3code_sign_in"]]],
     );
-    expect(needsYouCount(sections)).toBe(1);
+    expect(keys(lists.queue)).toEqual(["task:early", "chat:b2", "task:late"]);
+    expect(ids(lists.running)).toEqual(["busy"]);
+  });
+
+  it("moves a snoozed ask to Later, soonest back first, and keeps its task out of Activity", () => {
+    const lists = homeLists(
+      home(
+        [
+          task("a", {
+            ask: ask("fix", "2026-12-01T00:00:00.000Z"),
+            snoozedUntil: "2026-12-05T09:00:00.000Z",
+          }),
+        ],
+        [chat("b2", "2026-12-01T00:00:00.000Z", "2026-12-04T09:00:00.000Z")],
+      ),
+    );
+    expect(lists.queue).toEqual([]);
+    expect(keys(lists.later)).toEqual(["chat:b2", "task:a"]);
+    expect([...lists.updates, ...lists.running]).toEqual([]);
+  });
+
+  it("sorts work into updates, running, ideas, done and to-dos", () => {
+    const lists = homeLists(
+      home([
+        task("read", { phase: "reported", result: "Done", updatedAt: "2026-12-03T00:00:00.000Z" }),
+        task("fresh", { phase: "reported", result: "New", unread: true }),
+        task("watching", { origin: "watch", phase: "waiting" }),
+        task("stopped", { phase: "stopped" }),
+        task("idea", { phase: "todo", origin: "suggestion", conversationId: null }),
+        task("added", { phase: "todo", origin: "bot", conversationId: null }),
+        task("mine", { phase: "todo", bot: null, conversationId: null }),
+        task("old", { phase: "done", status: "done", completedAt: "2026-12-01T00:00:00.000Z" }),
+        task("new", { phase: "done", status: "done", completedAt: "2026-12-02T00:00:00.000Z" }),
+      ]),
+    );
+    expect(ids(lists.updates)).toEqual(["fresh", "read"]);
+    expect(ids(lists.running)).toEqual(["watching", "stopped"]);
+    expect(ids(lists.ideas)).toEqual(["idea"]);
+    expect(ids(lists.done)).toEqual(["new", "old"]);
+    expect(ids(lists.todos)).toEqual(["added", "mine"]);
+  });
+
+  it("orders to-dos by due date with undated ones last", () => {
+    const todo = (id: string, dueAt: string | null) =>
+      task(id, { phase: "todo", bot: null, conversationId: null, dueAt });
+    const lists = homeLists(
+      home([
+        todo("none", null),
+        todo("later", "2026-12-09T00:00:00.000Z"),
+        todo("soon", "2026-12-02T00:00:00.000Z"),
+      ]),
+    );
+    expect(ids(lists.todos)).toEqual(["soon", "later", "none"]);
+  });
+
+  it("shows one bot's asks and work when a bot is picked", () => {
+    const lists = homeLists(
+      home(
+        [
+          task("travel", { ask: ask("fix", "2026-12-01T00:00:00.000Z") }),
+          task("books", { bot: { id: "b2", name: "Books" } }),
+        ],
+        [chat("b2", "2026-12-01T00:00:00.000Z")],
+      ),
+      "b2",
+    );
+    expect(keys(lists.queue)).toEqual(["chat:b2"]);
+    expect(ids(lists.running)).toEqual(["books"]);
+  });
+});
+
+describe("nextWake", () => {
+  it("counts down to the soonest snooze, and to nothing when none is set", () => {
+    const now = new Date("2026-12-01T09:00:00.000Z").getTime();
+    expect(
+      nextWake(
+        home(
+          [task("a", { snoozedUntil: "2026-12-01T11:00:00.000Z" })],
+          [chat("b2", "2026-12-01T00:00:00.000Z", "2026-12-01T10:00:00.000Z")],
+        ),
+        now,
+      ),
+    ).toBe(3_600_000);
+    expect(nextWake(home([task("a")]), now)).toBeNull();
   });
 });
 
 describe("taskLine", () => {
   it("says what the owner is asked for", () => {
-    expect(taskLine(task("t", { state: "needs_you", waits: { approvals: 1, questions: 2 } }))).toBe(
-      "1 approval and 2 questions waiting for you",
-    );
+    expect(
+      taskLine(task("t", { ask: ask("approve", "2026-12-01T00:00:00.000Z", "Approve: pay") })),
+    ).toBe("Approve: pay");
   });
 
   it("shows the trouble when the work broke", () => {
-    expect(taskLine(task("t", { state: "needs_you", trouble: "The model failed." }))).toBe(
+    expect(taskLine(task("t", { phase: "failed", trouble: "The model failed.\nmore" }))).toBe(
       "The model failed.",
     );
   });
 
-  it("shows the first line of the result when it is ready for review", () => {
-    expect(taskLine(task("t", { state: "review", result: "\nBooked for Friday.\nRef 12" }))).toBe(
+  it("shows the first line of the result when there is an update", () => {
+    expect(taskLine(task("t", { phase: "reported", result: "\nBooked for Friday.\nRef 12" }))).toBe(
       "Booked for Friday.",
     );
   });
@@ -187,49 +186,46 @@ describe("taskLine", () => {
     ).toBe("T3 Code: Rework billing");
   });
 
-  it("shows what a hand-off asks, or why it was never sent", () => {
-    const asks = handoff("h1", { status: "needs_user", question: "Which branch?\nmain or next" });
-    expect(taskLine(task("t", { state: "needs_you", code: [asks] }))).toBe("Which branch?");
-    const unsent = handoff("h2", { status: "unsent", summary: "T3 Code is not set up." });
-    expect(taskLine(task("t", { state: "needs_you", code: [unsent] }))).toBe(
-      "T3 Code is not set up.",
+  it("says a hand-off not sent yet will be tried again", () => {
+    const unsent = handoff("h2", { status: "unsent" });
+    expect(taskLine(task("t", { phase: "waiting", code: [unsent] }))).toBe(
+      "Waiting for T3 Code to answer again",
     );
   });
 
-  it("names the bot at work and who the task waits on", () => {
+  it("names the bot at work, who the task waits on, and a stop the owner made", () => {
     expect(taskLine(task("t"))).toBe("Travel is working on it");
-    expect(taskLine(task("t", { state: "waiting", waitingFor: "Priya" }))).toBe("Waiting on Priya");
+    expect(taskLine(task("t", { phase: "waiting", waitingFor: "Priya" }))).toBe("Waiting on Priya");
+    expect(taskLine(task("t", { phase: "stopped" }))).toBe("Stopped. Reply to carry on.");
+  });
+
+  it("gives an idea's reason, or who suggested it when there is none", () => {
+    const idea = task("s", {
+      phase: "todo",
+      origin: "suggestion",
+      description: "It expires on Friday",
+    });
+    expect(taskLine(idea)).toBe("It expires on Friday");
+    expect(taskLine({ ...idea, description: "" })).toBe("Suggested by Travel");
   });
 });
 
 describe("originLine", () => {
   it("says who or what started the task", () => {
-    const from = (origin: Task["origin"]) =>
-      originLine(task("t1", { origin, bot: { id: "b1", name: "Travel" } }));
+    const from = (origin: Task["origin"]) => originLine(task("t1", { origin }));
     expect(from("you")).toBe("Started by you");
     expect(from("suggestion")).toBe("Suggested by Travel");
     expect(from("watch")).toBe("A watch you set");
-    expect(from("bot")).toBe("Found by a watch");
+    expect(from("bot")).toBe("Added by Travel");
     expect(from("schedule")).toBe("Started by a schedule");
   });
 });
 
-describe("botLine", () => {
-  it("says what a bot's own chat waits for", () => {
-    expect(botLine(bot("b", { questions: 1 }))).toBe("1 question waiting for you");
-    expect(botLine(bot("b", { replying: true }))).toBe("Replying in its chat");
-  });
-
-  it("gives a suggestion's reason, or who suggested it when there is none", () => {
-    const suggestion = task("s", { state: "suggested", description: "It expires on Friday" });
-    expect(taskLine(suggestion)).toBe("It expires on Friday");
-    expect(taskLine({ ...suggestion, description: "" })).toBe("Suggested by Travel");
-  });
-
+describe("briefOf", () => {
   it("briefs what finished in the last day and what is open, and says nothing when idle", () => {
     const now = new Date("2026-12-02T12:00:00.000Z").getTime();
     const done = (id: string, completedAt: string, overrides: Partial<Task> = {}) =>
-      task(id, { state: "done", status: "done", completedAt, ...overrides });
+      task(id, { phase: "done", status: "done", completedAt, ...overrides });
     expect(
       briefOf(
         [
@@ -237,128 +233,38 @@ describe("botLine", () => {
           done("b", "2026-12-01T13:00:00.000Z"),
           done("old", "2026-11-30T09:00:00.000Z"),
           done("mine", "2026-12-02T09:00:00.000Z", { bot: null }),
-          task("n", { state: "needs_you" }),
-          task("s1", { state: "suggested" }),
-          task("s2", { state: "suggested" }),
-          task("w", { state: "working" }),
+          task("u", { phase: "reported", unread: true }),
+          task("s1", { phase: "todo", origin: "suggestion" }),
+          task("s2", { phase: "todo", origin: "suggestion" }),
+          task("w"),
         ],
+        1,
         now,
       ),
-    ).toBe("2 finished in the last day · 1 needs you · 2 suggested");
-    expect(
-      briefOf([task("n1", { state: "needs_you" }), task("n2", { state: "needs_you" })], now),
-    ).toBe("2 need you");
-    expect(briefOf([task("w", { state: "working" })], now)).toBe("");
+    ).toBe("2 finished in the last day · 1 needs you · 1 new update · 2 ideas from your bots");
+    expect(briefOf([], 2, now)).toBe("2 need you");
+    expect(briefOf([task("w")], 0, now)).toBe("");
   });
 
   it("briefs watches apart from work that waits on someone else", () => {
     const now = new Date("2026-12-02T12:00:00.000Z").getTime();
-    const watch = (id: string) =>
-      task(id, { origin: "watch", state: "waiting", waitingFor: "its next look" });
+    const watch = (id: string) => task(id, { origin: "watch", phase: "waiting" });
     expect(
-      briefOf([watch("a"), watch("b"), task("p", { state: "waiting", waitingFor: "Priya" })], now),
-    ).toBe("1 waiting on someone else · 2 watches");
-    expect(briefOf([watch("a")], now)).toBe("1 watch");
-  });
-});
-
-describe("inboxTabs", () => {
-  const NOON = new Date("2026-12-02T12:00:00.000Z").getTime();
-  const sections = () =>
-    inboxSections(
-      [
-        task("ask", { state: "needs_you", waits: { approvals: 1, questions: 0 } }),
-        task("read", { state: "review", result: "Booked" }),
-        task("idea", { state: "suggested", conversationId: null }),
-        task("mine", { state: "todo", status: "todo", bot: null, conversationId: null }),
-        task("busy", { state: "working" }),
-        task("held", { state: "waiting", waitingFor: "the bank" }),
-        task("old", { state: "done", status: "done" }),
-      ],
-      [],
-      [],
-      null,
-    );
-  const keys = (groups: { key: string; rows: { key: string }[] }[]) =>
-    groups.map((group) => [group.key, group.rows.map((row) => row.key)]);
-
-  it("keeps what waits on the owner apart from what is running", () => {
-    const tabs = inboxTabs(sections(), {}, NOON);
-    expect(keys(tabs.needs_you)).toEqual([
-      ["needs_you", ["task-ask"]],
-      ["review", ["task-read"]],
-      ["suggested", ["task-idea"]],
-      ["todo", ["task-mine"]],
-    ]);
-    expect(keys(tabs.in_progress)).toEqual([
-      ["working", ["task-busy"]],
-      ["waiting", ["task-held"]],
-    ]);
-    expect(tabs.needs_you[0]?.label).toBe("Blocked on you");
-  });
-
-  it("moves a snoozed item to In progress until its time, soonest back first", () => {
-    const tabs = inboxTabs(
-      sections(),
-      { "task-read": NOON + 2 * 60_000, "task-ask": NOON + 60_000, "task-mine": NOON - 1 },
-      NOON,
-    );
-    expect(keys(tabs.needs_you)).toEqual([
-      ["suggested", ["task-idea"]],
-      ["todo", ["task-mine"]],
-    ]);
-    expect(keys(tabs.in_progress).at(-1)).toEqual(["snoozed", ["task-ask", "task-read"]]);
-  });
-
-  it("puts urgent and high work first in a group and leaves the rest in order", () => {
-    const review = (id: string, priority: Task["priority"], updatedAt: string) =>
-      task(id, { state: "review", result: "ok", priority, updatedAt });
-    const tabs = inboxTabs(
-      inboxSections(
-        [
-          review("newest", "medium", "2026-12-04T00:00:00.000Z"),
-          review("high", "high", "2026-12-03T00:00:00.000Z"),
-          review("low", "low", "2026-12-02T00:00:00.000Z"),
-          review("urgent", "urgent", "2026-12-01T00:00:00.000Z"),
-        ],
-        [],
-        [],
-        null,
+      briefOf(
+        [watch("a"), watch("b"), task("p", { phase: "waiting", waitingFor: "Priya" })],
+        0,
+        now,
       ),
-      {},
-      NOON,
-    );
-    expect(tabs.needs_you[0]?.rows.map((row) => row.key)).toEqual([
-      "task-urgent",
-      "task-high",
-      "task-newest",
-      "task-low",
-    ]);
-  });
-});
-
-describe("nextStep", () => {
-  const row = (overrides: Partial<Task>) =>
-    ({ kind: "task", key: "task-t", at: "", task: task("t", overrides) }) as const;
-
-  it("recommends the one move that closes the item, or opening it when there is none", () => {
-    expect(nextStep(row({ state: "suggested" }))).toEqual({ step: "start", label: "Start" });
-    expect(nextStep(row({ state: "review", closeProposed: true }))).toEqual({
-      step: "done",
-      label: "Mark done",
-    });
-    expect(nextStep(row({ state: "review" }))).toEqual({ step: "open", label: "Open" });
-    expect(nextStep(row({ state: "needs_you" }))).toEqual({ step: "open", label: "Open" });
+    ).toBe("1 waiting on someone else · 2 watches");
+    expect(briefOf([watch("a")], 0, now)).toBe("1 watch");
   });
 });
 
 describe("groupSummary", () => {
   it("names the first three items of a folded group and counts the rest", () => {
-    const rows = ["Pay rent", "Call mum", "Book a table", "Renew visa", "Buy milk"].map(
-      (title) => ({ kind: "task", key: title, at: "", task: task("t", { title }) }) as const,
-    );
-    expect(groupSummary(rows)).toBe("Pay rent · Call mum · Book a table · and 2 more");
-    expect(groupSummary(rows.slice(0, 2))).toBe("Pay rent · Call mum");
+    const titles = ["Pay rent", "Call mum", "Book a table", "Renew visa", "Buy milk"];
+    expect(groupSummary(titles)).toBe("Pay rent · Call mum · Book a table · and 2 more");
+    expect(groupSummary(titles.slice(0, 2))).toBe("Pay rent · Call mum");
   });
 });
 

@@ -1,26 +1,33 @@
-[
-  {
-    "id": "<id8>",
-    "title": "Book flights",
-    "description": "To Tokyo",
-    "status": "todo",
-    "priority": "high",
-    "dueAt": null,
-    "completedAt": null,
-    "createdAt": "2026-11-06T06:30:00.000Z",
-    "updatedAt": "2026-11-06T06:30:00.000Z",
-    "conversationId": null,
-    "origin": "you",
-    "result": null,
-    "trouble": null,
-    "waitingFor": null,
-    "closeProposed": false,
-    "bot": null,
-    "waits": {
-      "approvals": 0,
-      "questions": 0
-    },
-    "code": [],
-    "state": "todo"
-  }
-]
+{
+  "tasks": [
+    {
+      "id": "<id8>",
+      "title": "Book flights",
+      "description": "To Tokyo",
+      "status": "todo",
+      "priority": "high",
+      "dueAt": null,
+      "completedAt": null,
+      "createdAt": "2026-11-06T06:30:00.000Z",
+      "updatedAt": "2026-11-06T06:30:00.000Z",
+      "conversationId": null,
+      "origin": "you",
+      "result": null,
+      "trouble": null,
+      "waitingFor": null,
+      "closeProposed": false,
+      "bot": null,
+      "waits": {
+        "approvals": 0,
+        "questions": 0
+      },
+      "code": [],
+      "phase": "todo",
+      "ask": null,
+      "unread": false,
+      "snoozedUntil": null
+    }
+  ],
+  "asks": [],
+  "needsYou": 0
+}

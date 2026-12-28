@@ -29,12 +29,12 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TasksFeedTest {
-    private val fixture = JSONArray(File("src/test/resources/wire/get-tasks.json").readText()).getJSONObject(0)
+    private val fixture = JSONObject(File("src/test/resources/wire/get-tasks.json").readText())
 
-    private fun task(id: String, state: String) = JSONObject(fixture.toString()).put("id", id).put("state", state)
+    private fun task(id: String) = JSONObject(fixture.getJSONArray("tasks").getJSONObject(0).toString()).put("id", id)
 
     @Test
-    fun `the feed opening, a tasks change and a question in a task's thread each reread how many tasks need the owner`() {
+    fun `the feed opening, a tasks change and a question in a task's thread each reread the server's needs-you count`() {
         val taskReads = AtomicInteger()
         val feedOpens = AtomicInteger()
         val server = Interceptor { chain ->
@@ -47,8 +47,9 @@ class TasksFeedTest {
                 path.endsWith("/events") -> 403 to "{}"
                 path.endsWith("/tasks") -> {
                     taskReads.incrementAndGet()
-                    val tasks = JSONArray().put(task("t1", "needs_you")).put(task("t2", "needs_you")).put(task("t3", "review"))
-                    200 to JSONObject().put("success", true).put("data", tasks).toString()
+                    val tasks = JSONArray().put(task("t1")).put(task("t2")).put(task("t3"))
+                    val home = JSONObject(fixture.toString()).put("tasks", tasks).put("needsYou", 2)
+                    200 to JSONObject().put("success", true).put("data", home).toString()
                 }
                 else -> 200 to """{"success":true,"data":[]}"""
             }

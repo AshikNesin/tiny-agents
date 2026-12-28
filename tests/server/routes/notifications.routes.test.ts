@@ -67,7 +67,7 @@ describe("notifications routes", () => {
         "Schedule messages",
         "A quiet push with what a schedule sent you. Runs with nothing new send none.",
       ],
-      ["Schedule went wrong", "A schedule started going wrong, needs you, or was paused."],
+      ["Schedule went wrong", "A schedule failed twice in a row, needs you, or was paused."],
     ]);
   });
 

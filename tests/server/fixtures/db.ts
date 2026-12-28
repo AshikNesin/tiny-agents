@@ -23,6 +23,7 @@ import {
   handoffs,
   skills,
   tasks,
+  askSnoozes,
   uploads,
   vaultAuditEvents,
   vaultItems,
@@ -82,6 +83,7 @@ export async function resetAppTables(): Promise<void> {
   await db.delete(vaultItems);
   await db.delete(vaultValues);
   await db.delete(tasks);
+  await db.delete(askSnoozes);
   await db.delete(botGuests);
   await db.delete(guests);
   await db.delete(assistants);

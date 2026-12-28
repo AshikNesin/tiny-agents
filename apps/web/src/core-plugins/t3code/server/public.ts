@@ -2,7 +2,7 @@ export { handoffLink } from "../handoff-link";
 export { followRun } from "./handoffs.follow";
 export { sandboxPullReader } from "./handoffs.github";
 export type { SandboxWorker } from "./handoffs.sandbox";
-export { viewHandoffs } from "./handoffs.service";
+export { listHandoffs, viewHandoffs } from "./handoffs.service";
 export { handoffsOfConversations, workerReportShape } from "./handoffs.store";
 export { pastDeadline, verifyReport } from "./handoffs.verify";
 export type { PullReader } from "./handoffs.verify";

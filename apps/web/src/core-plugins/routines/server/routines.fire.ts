@@ -36,6 +36,7 @@ import {
   clearTrouble,
   disarmRoutine,
   recordTrouble,
+  troubleBefore,
   saveCheckState,
   saveTools,
 } from "./routines.store";
@@ -250,9 +251,10 @@ async function trouble(
   status: "failed" | "needs_you",
   reason: string,
 ): Promise<void> {
-  const { first, pausedReason } = await recordTrouble(routine.id, reason);
+  const { streak, pausedReason } = await recordTrouble(routine.id, reason);
+  const previous = streak > 1 ? await troubleBefore(routine.id, runId) : null;
   const ref = refOf(runId, routine);
-  notifyRoutineRun(ref, { status, reason, first, pausedReason });
+  notifyRoutineRun(ref, { status, reason, streak, previous, pausedReason });
   announceTrouble(runId);
   await announceRoutineHealth({
     state: "trouble",
@@ -260,6 +262,9 @@ async function trouble(
     routineName: routine.name,
     botId: routine.botId,
     reason: pausedReason ?? reason,
+    status,
+    streak,
+    paused: pausedReason !== null,
   });
 }
 

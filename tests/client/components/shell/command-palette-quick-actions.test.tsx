@@ -45,7 +45,10 @@ const NEEDS_YOU_TASK: Task = {
   bot: { id: "bot-code", name: "Code Assistant" },
   conversationId: "task-urgent",
   origin: "you",
-  state: "needs_you",
+  phase: "running",
+  ask: { kind: "approve", since: "2026-10-02T00:00:00.000Z", summary: "Approve: deploy" },
+  unread: false,
+  snoozedUntil: null,
   result: null,
   trouble: null,
   waitingFor: null,
@@ -58,7 +61,8 @@ const OPEN_TASK: Task = {
   ...NEEDS_YOU_TASK,
   id: "t-open",
   title: "Draft Q4 roadmap",
-  state: "todo",
+  phase: "todo",
+  ask: null,
   bot: null,
   updatedAt: "2026-10-01T12:00:00.000Z",
   waits: { approvals: 0, questions: 0 },
@@ -94,7 +98,7 @@ beforeEach(() => {
   api.get("/bots", () => [TRAVEL_BOT, CODE_BOT]);
   api.get("/code/status", () => ({ harnesses: [] }));
   api.get("/models", () => ({ models: [], defaultModelId: null }));
-  api.get("/tasks", () => [OPEN_TASK, NEEDS_YOU_TASK]);
+  api.get("/tasks", () => ({ tasks: [OPEN_TASK, NEEDS_YOU_TASK], asks: [], needsYou: 1 }));
   api.get("/artifacts", () => []);
   api.get("/bots/bot-travel/chats", () => ({ chats: [] }));
   api.get("/bots/bot-code/chats", () => ({ chats: [] }));
@@ -120,7 +124,7 @@ beforeEach(() => {
         id: "t-handed",
         title: body.text,
         bot,
-        state: "working",
+        phase: "running",
       },
       routed: body.botId ? "chosen" : "matched",
       alternative: null,
@@ -147,7 +151,7 @@ describe("global command palette", () => {
     });
     const options = await within(listbox).findAllByRole("option");
     expect(options[0]).toBe(urgentOption);
-    expect(urgentOption).toHaveTextContent("Code Assistant · Needs you");
+    expect(urgentOption).toHaveTextContent("Code Assistant · Approve: deploy");
 
     await user.click(urgentOption);
     expect(screen.getByTestId("where")).toHaveTextContent("/tasks/t-urgent");

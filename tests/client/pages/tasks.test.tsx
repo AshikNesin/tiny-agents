@@ -7,15 +7,16 @@ import { GrootUIProvider } from "@groot/ui/provider";
 import { Tasks } from "../../../apps/web/src/core-plugins/tasks/web/Tasks";
 import { useBotsStore } from "@/store/bots";
 import { useUiStore } from "@/store/ui";
-import { useSnoozeStore } from "../../../apps/web/src/core-plugins/tasks/web/snoozes";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import type { AskKind } from "../../../apps/web/src/shared/task-state";
 import type { Routine } from "../../../apps/web/src/core-plugins/routines/contract";
 import type {
+  OutsideAsk,
   Task,
   TaskCreateBody,
   TaskHandOverBody,
+  TaskHome,
 } from "../../../apps/web/src/core-plugins/tasks/contract";
-import type { T3CodeStatus } from "../../../apps/web/src/core-plugins/t3code/contract";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { handoff } from "../fakes/handoff";
 import { AppQueryProvider } from "../query-provider";
@@ -37,7 +38,10 @@ function task(overrides: Partial<Task>): Task {
     bot: null,
     conversationId: null,
     origin: "you",
-    state: "todo",
+    phase: "todo",
+    ask: null,
+    unread: false,
+    snoozedUntil: null,
     result: null,
     trouble: null,
     waitingFor: null,
@@ -55,7 +59,21 @@ const handed = (overrides: Partial<Task>): Task =>
     status: "in_progress",
     bot: { id: "b1", name: "Travel" },
     conversationId: "7",
-    state: "working",
+    phase: "running",
+    ...overrides,
+  });
+
+const SUMMARY: Record<AskKind, string> = {
+  approve: "Approve: pay_invoice",
+  answer: "Travel has a question for you",
+  fix: "The site was down",
+  sign_in: "Sign in to T3 Code again",
+  due: "Due today",
+};
+
+const asking = (kind: AskKind, overrides: Partial<Task> = {}): Task =>
+  handed({
+    ask: { kind, since: "2026-10-01T00:00:00.000Z", summary: SUMMARY[kind] },
     ...overrides,
   });
 
@@ -79,7 +97,17 @@ function bot(id: string, name: string, overrides: Partial<BotListEntry> = {}): B
   };
 }
 
-const tasksAre = (tasks: Task[]) => api.get("/tasks", () => tasks);
+const queued = (tasks: Task[], asks: OutsideAsk[]) =>
+  [...tasks, ...asks].filter((item) => item.ask !== null && item.snoozedUntil === null).length;
+
+const homeOf = (tasks: Task[], asks: OutsideAsk[] = []): TaskHome => ({
+  tasks,
+  asks,
+  needsYou: queued(tasks, asks),
+});
+
+const tasksAre = (tasks: Task[], asks: OutsideAsk[] = []) =>
+  api.get("/tasks", () => homeOf(tasks, asks));
 
 function Search() {
   return <output data-testid="search">{useLocation().search}</output>;
@@ -106,12 +134,12 @@ function mount(at = "/tasks") {
 }
 
 const section = (name: string) => screen.findByRole("region", { name: new RegExp(`^${name}`) });
+const needsYouList = () => screen.findByRole("list", { name: "Needs you" });
 
 describe("Tasks page", () => {
   beforeEach(() => {
     fireEvent.pointerDown(document.body);
     useUiStore.setState({ homeCursor: null, foldedSections: [] });
-    useSnoozeStore.setState({ snoozes: {} });
     api = fakeApi();
     useBotsStore.setState({
       bots: [bot("b1", "Travel")],
@@ -397,24 +425,21 @@ describe("Tasks page", () => {
   });
 
   it("opens on the first row that needs you, so a approves it at once and the highlight moves to the next", async () => {
-    const asks = (id: string, title: string, taskId: number, updatedAt: string) =>
-      handed({
+    const asks = (id: string, title: string, since: string) =>
+      asking("approve", {
         id,
         title,
-        updatedAt,
-        state: "needs_you",
+        ask: { kind: "approve", since, summary: "Approve: pay_invoice" },
         waits: { approvals: 1, questions: 0 },
       });
     let tasks = [
-      asks("t2", "Pay the invoice", 5, "2026-10-02T00:00:00.000Z"),
-      asks("t1", "Book my flight", 4, "2026-10-01T00:00:00.000Z"),
+      asks("t2", "Pay the invoice", "2026-10-02T00:00:00.000Z"),
+      asks("t1", "Book my flight", "2026-10-01T00:00:00.000Z"),
     ];
-    api.get("/tasks", () => tasks);
+    api.get("/tasks", () => homeOf(tasks));
     api.get<never>("/tasks/:id/thread", (request) => {
       const taskId = request.params.id === "t1" ? 4 : 5;
-      const waiting = tasks.some(
-        (row) => row.id === request.params.id && row.state === "needs_you",
-      );
+      const waiting = tasks.some((row) => row.id === request.params.id && row.ask !== null);
       return {
         messages: [
           {
@@ -443,7 +468,7 @@ describe("Tasks page", () => {
     api.post("/tasks/:id/approvals/:taskId", (request) => {
       tasks = tasks.map((row) =>
         row.id === request.params.id
-          ? { ...row, state: "working", waits: { approvals: 0, questions: 0 } }
+          ? { ...row, ask: null, waits: { approvals: 0, questions: 0 } }
           : row,
       );
       return { decided: "approved" };
@@ -485,8 +510,7 @@ describe("Tasks page", () => {
   });
 
   it("c and / put the cursor in the hand-over box, and ↓ from the empty box goes back to the list", async () => {
-    tasksAre([handed({ state: "needs_you", trouble: "The site was down" })]);
-    api.get("/tasks/:id/thread", () => ({ messages: [], waits: [], busy: false }));
+    tasksAre([asking("fix", { phase: "failed", trouble: "The site was down" })]);
     const user = userEvent.setup();
     mount();
     const box = screen.getByLabelText("What do you want done?");
@@ -531,40 +555,90 @@ describe("Tasks page", () => {
     expect(api.sent("POST", "/tasks/hand-over")).toEqual([]);
   });
 
-  it("groups work by what it needs, with bots' own chats that wait on you", async () => {
-    tasksAre([
-      task({}),
-      handed({
-        id: "t2",
-        title: "Renew passport",
-        state: "needs_you",
-        waits: { approvals: 1, questions: 0 },
-      }),
-      handed({ id: "t3", title: "Book a table", state: "review", result: "Booked for 8pm" }),
-      handed({ id: "t4", title: "Old errand", state: "done", status: "done" }),
-    ]);
-    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Inbox", { questions: 1 })] });
+  it("keeps Needs you to what only you can move on, and puts updates, ideas and to-dos elsewhere", async () => {
+    const chat: OutsideAsk = {
+      key: "chat:b2",
+      kind: "chat",
+      title: "Inbox",
+      bot: { id: "b2", name: "Inbox" },
+      ask: { kind: "answer", since: "2026-10-01T00:00:00.000Z", summary: "1 question waiting" },
+      snoozedUntil: null,
+    };
+    tasksAre(
+      [
+        task({}),
+        asking("approve", {
+          id: "t2",
+          title: "Renew passport",
+          ask: {
+            kind: "approve",
+            since: "2026-10-01T00:00:00.000Z",
+            summary: "Approve: renew_passport",
+          },
+        }),
+        handed({
+          id: "t3",
+          title: "Book a table",
+          phase: "reported",
+          unread: true,
+          result: "Booked for 8pm",
+        }),
+        handed({
+          id: "t5",
+          title: "Renew the domain",
+          phase: "todo",
+          origin: "suggestion",
+          conversationId: null,
+        }),
+        handed({ id: "t4", title: "Old errand", phase: "done", status: "done" }),
+      ],
+      [chat],
+    );
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Inbox")] });
+    const user = userEvent.setup();
     mount();
 
-    const needsYou = await section("Blocked on you");
-    expect(within(needsYou).getByText("Renew passport")).toBeInTheDocument();
-    expect(within(needsYou).getByText("1 approval waiting for you")).toBeInTheDocument();
-    expect(within(needsYou).getByRole("link", { name: /Inbox/ })).toHaveAttribute(
+    const needsYou = await needsYouList();
+    expect(within(needsYou).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(needsYou).getByText("Approve: renew_passport")).toBeInTheDocument();
+    expect(within(needsYou).getByText("1 question waiting")).toBeInTheDocument();
+    expect(within(needsYou).getByRole("link", { name: 'Open "Inbox"' })).toHaveAttribute(
       "href",
       "/chats/b2",
     );
-    expect(
-      within(await section("Ready for review")).getByText("Booked for 8pm"),
-    ).toBeInTheDocument();
-    expect(within(await section("To do")).getByText("Water the plants")).toBeInTheDocument();
+    expect(screen.queryByText("Book a table")).toBeNull();
+    expect(screen.queryByText("Water the plants")).toBeNull();
+    expect(screen.getByRole("tab", { name: /^Activity\s*1 new$/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /^Activity/ }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=activity");
+    expect(within(await section("Updates")).getByText("Booked for 8pm")).toBeInTheDocument();
+    const ideas = await section("Ideas from your bots");
+    expect(within(ideas).getByText("Renew the domain")).toBeInTheDocument();
+    expect(within(ideas).queryByRole("button", { name: 'Start "Renew the domain"' })).toBeNull();
+    const done = await section("Done");
+    expect(within(done).getByText("Old errand")).toBeInTheDocument();
+    expect(within(done).queryByRole("link", { name: /Old errand/ })).toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: /^To-dos/ }));
     expect(screen.getByRole("button", { name: 'Complete "Water the plants"' })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: 'Complete "Renew passport"' })).toBeNull();
+    expect(screen.queryByText("Renew passport")).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
-    expect(screen.queryByText("Old errand")).not.toBeInTheDocument();
+  });
+
+  it("shows the count the server gives on the Needs you tab", async () => {
+    api.get("/tasks", (): TaskHome => ({
+      tasks: [asking("fix", { phase: "failed" })],
+      asks: [],
+      needsYou: 4,
+    }));
+    mount();
+
+    expect(await screen.findByRole("tab", { name: /^Needs you\s*4$/ })).toBeInTheDocument();
   });
 
   it("answers a bot's approval on Home, without opening the task", async () => {
-    tasksAre([handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } })]);
+    tasksAre([asking("approve", { waits: { approvals: 1, questions: 0 } })]);
     api.get("/tasks/:id/thread", () => ({
       messages: [
         {
@@ -611,13 +685,25 @@ describe("Tasks page", () => {
   });
 
   it("answers an approval from a bot's own chat on Home, without opening the chat", async () => {
-    tasksAre([]);
+    tasksAre(
+      [],
+      [
+        {
+          key: "chat:b2",
+          kind: "chat",
+          title: "Inbox",
+          bot: { id: "b2", name: "Inbox" },
+          ask: { kind: "approve", since: "2026-10-01T00:00:00.000Z", summary: "Approve: pay" },
+          snoozedUntil: null,
+        },
+      ],
+    );
     useBotsStore.setState({ bots: [bot("b2", "Inbox", { approvals: 1 })] });
     api.post("/bots/:id/approvals/:taskId", () => ({ decided: "approved" }));
     const user = userEvent.setup();
     mount();
 
-    const needsYou = await section("Blocked on you");
+    await waitFor(() => expect(screen.getByText("Approve: pay")).toBeInTheDocument());
     botStream("b2").send({
       type: "snapshot",
       state: {
@@ -643,6 +729,7 @@ describe("Tasks page", () => {
         queued: [],
       },
     });
+    const needsYou = await needsYouList();
     await user.click(await within(needsYou).findByRole("button", { name: "Approve" }));
 
     await waitFor(() =>
@@ -650,14 +737,14 @@ describe("Tasks page", () => {
         { decision: "approved" },
       ]),
     );
-    expect(within(needsYou).getByRole("link", { name: /Inbox/ })).toHaveAttribute(
+    expect(within(needsYou).getByRole("link", { name: 'Open "Inbox"' })).toHaveAttribute(
       "href",
       "/chats/b2",
     );
   });
 
   it("denies a tool approval inline on Home and removes it once resolved", async () => {
-    tasksAre([handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } })]);
+    tasksAre([asking("approve", { waits: { approvals: 1, questions: 0 } })]);
     api.get("/tasks/:id/thread", () => ({
       messages: [
         {
@@ -700,7 +787,7 @@ describe("Tasks page", () => {
   });
 
   it("supports Always allow and vault approvals inline on Home", async () => {
-    tasksAre([handed({ state: "needs_you", waits: { approvals: 2, questions: 0 } })]);
+    tasksAre([asking("approve", { waits: { approvals: 2, questions: 0 } })]);
     api.get("/tasks/:id/thread", () => ({
       messages: [
         {
@@ -759,7 +846,7 @@ describe("Tasks page", () => {
   });
 
   it("a approves the highlighted row's vault approval on Home", async () => {
-    tasksAre([handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } })]);
+    tasksAre([asking("approve", { waits: { approvals: 1, questions: 0 } })]);
     api.get("/tasks/:id/thread", () => ({
       messages: [
         {
@@ -807,7 +894,7 @@ describe("Tasks page", () => {
   });
 
   it("answers a bot's question on Home with the chat's stepped card, by number key", async () => {
-    tasksAre([handed({ state: "needs_you", waits: { approvals: 0, questions: 1 } })]);
+    tasksAre([asking("answer", { waits: { approvals: 0, questions: 1 } })]);
     api.get("/tasks/:id/thread", () => ({
       messages: [
         {
@@ -858,20 +945,20 @@ describe("Tasks page", () => {
   });
 
   it("replies inline to a task's T3 Code hand-off on Home and keeps an Open link", async () => {
-    const asking = handoff("h1", {
+    const asks = handoff("h1", {
       title: "Rework billing",
       status: "needs_user",
       question: "Approve running the migration?",
       inTask: true,
     });
-    tasksAre([handed({ state: "needs_you", code: [asking] })]);
+    tasksAre([asking("answer", { code: [asks] })]);
     api.get("/tasks/:id/thread", () => ({ messages: [], waits: [], busy: false }));
-    api.post("/t3code/handoffs/:id/reply", () => ({ ...asking, status: "running" }));
+    api.post("/t3code/handoffs/:id/reply", () => ({ ...asks, status: "running" }));
     const user = userEvent.setup();
     mount();
 
-    const needs = await section("Blocked on you");
-    expect(within(needs).getByText("Approve running the migration?")).toBeInTheDocument();
+    const needs = await needsYouList();
+    expect(await within(needs).findByText("Approve running the migration?")).toBeInTheDocument();
 
     await user.type(within(needs).getByRole("textbox", { name: "Your reply" }), "Go ahead");
     await user.click(within(needs).getByRole("button", { name: "Reply" }));
@@ -886,14 +973,60 @@ describe("Tasks page", () => {
     expect(await screen.findByText("task page t9")).toBeInTheDocument();
   });
 
-  it("lists a task that went wrong as one row when no card waits under it", async () => {
-    tasksAre([handed({ state: "needs_you", trouble: "The check URL could not be fetched" })]);
-    api.get("/tasks/:id/thread", () => ({ messages: [], waits: [], busy: false }));
+  it("offers Try again on a task that went wrong, and sends the bot that reply", async () => {
+    tasksAre([
+      asking("fix", {
+        phase: "failed",
+        trouble: "The check URL could not be fetched",
+        ask: {
+          kind: "fix",
+          since: "2026-10-01T00:00:00.000Z",
+          summary: "The check URL could not be fetched",
+        },
+      }),
+    ]);
+    api.post("/tasks/:id/reply", () => handed({}));
+    const user = userEvent.setup();
     mount();
 
-    const needs = await section("Blocked on you");
-    await waitFor(() => expect(api.sent("GET", "/tasks/t9/thread")).toHaveLength(1));
+    const needs = await needsYouList();
     expect(within(needs).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(needs).getByText("The check URL could not be fetched")).toBeInTheDocument();
+    await user.click(within(needs).getByRole("button", { name: "Try again" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/reply").map((request) => request.body)).toEqual([
+        { text: "Try again." },
+      ]),
+    );
+  });
+
+  it("lets you finish a due to-do from Needs you, or move it to tomorrow", async () => {
+    const due = (id: string, title: string) =>
+      task({
+        id,
+        title,
+        dueAt: "2026-11-06T00:00:00.000Z",
+        ask: { kind: "due", since: "2026-11-06T00:00:00.000Z", summary: "Due today" },
+      });
+    tasksAre([due("t1", "Call the dentist"), due("t2", "Pay rent")]);
+    api.patch("/tasks/:id", () => task({}));
+    const user = userEvent.setup();
+    mount();
+
+    const needs = await needsYouList();
+    const card = (title: string) => within(needs).getByText(title).closest("li")!;
+    await user.click(within(card("Call the dentist")).getByRole("button", { name: "Done" }));
+    await user.click(within(card("Pay rent")).getByRole("button", { name: "Tomorrow" }));
+
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/tasks/t2").map((request) => request.body)).toEqual([
+        { dueAt: "2026-11-07T23:59:00.000Z" },
+      ]),
+    );
+    expect(api.sent("PATCH", "/tasks/t1").map((request) => request.body)).toEqual([
+      { status: "done" },
+    ]);
   });
 
   it("counts every schedule the Scheduled tab lists, paused ones included", async () => {
@@ -938,24 +1071,35 @@ describe("Tasks page", () => {
   });
 
   it("keeps the open tab and the picked bot in the address, so a reload stays there", async () => {
-    tasksAre([handed({ id: "t2", state: "done", status: "done", completedAt: "2026-10-02" })]);
+    tasksAre([handed({ id: "t2", phase: "done", status: "done", completedAt: "2026-10-02" })]);
     useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Books")] });
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("tab", { name: /^Done/ }));
-    expect(screen.getByTestId("search")).toHaveTextContent("?tab=done");
+    await user.click(await screen.findByRole("tab", { name: /^To-dos/ }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=todos");
     await user.click(screen.getByRole("combobox", { name: "Show one bot" }));
     await user.click(await screen.findByRole("option", { name: "Books" }));
-    expect(screen.getByTestId("search")).toHaveTextContent("?tab=done&bot=b2");
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=todos&bot=b2");
     await user.click(screen.getByRole("tab", { name: /^Needs you/ }));
     expect(screen.getByTestId("search")).toHaveTextContent("?bot=b2");
   });
 
+  it("opens an old In progress or Done link on the Activity tab", async () => {
+    tasksAre([handed({ phase: "reported", result: "Booked the 9am" })]);
+    mount("/tasks?tab=done");
+
+    expect(await screen.findByRole("tab", { name: /^Activity/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(within(await section("Updates")).getByText("Booked the 9am")).toBeInTheDocument();
+  });
+
   it("opens a handed task on its own page from a real link", async () => {
-    tasksAre([handed({ state: "review", result: "Booked the 9am" })]);
+    tasksAre([handed({ phase: "reported", result: "Booked the 9am" })]);
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=activity");
 
     const row = await screen.findByRole("link", { name: /^Book my flight/ });
     expect(row).toHaveAttribute("href", "/tasks/t9");
@@ -971,7 +1115,7 @@ describe("Tasks page", () => {
     ]);
     useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Books")] });
     const user = userEvent.setup();
-    mount("/tasks?tab=progress");
+    mount("/tasks?tab=activity");
 
     const filter = await screen.findByRole("combobox", { name: "Show one bot" });
     expect(filter).toHaveTextContent("All bots");
@@ -986,9 +1130,9 @@ describe("Tasks page", () => {
 
   it("marks a to-do done from its row", async () => {
     tasksAre([task({})]);
-    api.patch("/tasks/:id", () => task({ status: "done", state: "done" }));
+    api.patch("/tasks/:id", () => task({ status: "done", phase: "done" }));
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=todos");
 
     await user.click(await screen.findByRole("button", { name: 'Complete "Water the plants"' }));
 
@@ -999,13 +1143,42 @@ describe("Tasks page", () => {
     );
   });
 
+  it("lists a to-do a bot added with the bot's name, and keeps a bot's idea off the list", async () => {
+    tasksAre([
+      handed({
+        id: "t3",
+        title: "Renew car insurance",
+        phase: "todo",
+        status: "todo",
+        origin: "bot",
+        conversationId: null,
+      }),
+      handed({
+        id: "t5",
+        title: "Renew the domain",
+        phase: "todo",
+        status: "todo",
+        origin: "suggestion",
+        conversationId: null,
+      }),
+    ]);
+    mount("/tasks?tab=todos");
+
+    const row = (await screen.findByText("Renew car insurance")).closest("li")!;
+    expect(within(row).getByText("Travel")).toBeInTheDocument();
+    expect(
+      within(row).getByRole("button", { name: 'Complete "Renew car insurance"' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Renew the domain")).toBeNull();
+  });
+
   it("keeps the highlighted row when the owner leaves Home and comes back", async () => {
-    api.get("/tasks", () => [
+    tasksAre([
       task({ id: "t1", title: "Water the plants" }),
       task({ id: "t2", title: "File expenses", updatedAt: "2026-09-01T00:00:00.000Z" }),
     ]);
     const user = userEvent.setup();
-    const first = mount();
+    const first = mount("/tasks?tab=todos");
     await screen.findByText("File expenses");
     await user.keyboard("{Escape}jj");
     expect(screen.getByText("File expenses").closest("li")).toHaveAttribute(
@@ -1014,7 +1187,7 @@ describe("Tasks page", () => {
     );
     first.unmount();
 
-    mount();
+    mount("/tasks?tab=todos");
     await screen.findByText("File expenses");
     expect(screen.getByText("File expenses").closest("li")).toHaveAttribute(
       "data-highlighted",
@@ -1025,25 +1198,25 @@ describe("Tasks page", () => {
     );
   });
 
-  it("walks the inbox with j and k, and x marks the highlighted task done before the server answers", async () => {
+  it("walks the list with j and k, and x marks the highlighted task done before the server answers", async () => {
     let tasks = [
       task({ id: "t1", title: "Water the plants" }),
       task({ id: "t2", title: "File expenses", updatedAt: "2026-09-01T00:00:00.000Z" }),
     ];
-    api.get("/tasks", () => tasks);
+    api.get("/tasks", () => homeOf(tasks));
     let answer!: () => void;
     api.patch<{ status: string }>("/tasks/:id", (request) =>
       new Promise<void>((resolve) => (answer = resolve)).then(() => {
         tasks = tasks.map((row) =>
           row.id === request.params.id
-            ? { ...row, status: request.body.status as Task["status"], state: "done" }
+            ? { ...row, status: request.body.status as Task["status"], phase: "done" }
             : row,
         );
         return tasks.find((row) => row.id === request.params.id);
       }),
     );
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=todos");
     await screen.findByText("File expenses");
     const rowOf = (title: string) => screen.getByText(title).closest("li")!;
     await user.keyboard("j");
@@ -1067,14 +1240,14 @@ describe("Tasks page", () => {
 
   it("Undo on the Marked done toast puts the task back", async () => {
     let tasks = [task({ id: "t1", title: "Water the plants" })];
-    api.get("/tasks", () => tasks);
+    api.get("/tasks", () => homeOf(tasks));
     api.patch<{ status: Task["status"] }>("/tasks/:id", (request) => {
       const status = request.body.status;
-      tasks = tasks.map((row) => ({ ...row, status, state: status === "done" ? "done" : "todo" }));
+      tasks = tasks.map((row) => ({ ...row, status, phase: status === "done" ? "done" : "todo" }));
       return tasks[0];
     });
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=todos");
     await screen.findByText("Water the plants");
 
     await user.keyboard("{Escape}jx");
@@ -1098,7 +1271,7 @@ describe("Tasks page", () => {
       }),
     );
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=todos");
 
     await user.click(await screen.findByRole("button", { name: 'Complete "Water the plants"' }));
 
@@ -1111,7 +1284,7 @@ describe("Tasks page", () => {
   it("opens the highlighted row with Enter", async () => {
     tasksAre([handed({})]);
     const user = userEvent.setup();
-    mount("/tasks?tab=progress");
+    mount("/tasks?tab=activity");
     await screen.findByText("Book my flight");
 
     await user.keyboard("{Escape}{Enter}");
@@ -1121,75 +1294,118 @@ describe("Tasks page", () => {
     expect(await screen.findByText("task page t9")).toBeInTheDocument();
   });
 
-  it("keeps running work off the first tab and says how much is in progress", async () => {
-    tasksAre([handed({}), handed({ id: "t8", title: "File expenses", state: "waiting" })]);
+  it("keeps running work, stops and single failures off Needs you, and lists them under Activity", async () => {
+    tasksAre([
+      handed({}),
+      handed({ id: "t8", title: "File expenses", phase: "waiting", waitingFor: "the bank" }),
+      handed({ id: "t7", title: "Clean the inbox", phase: "stopped" }),
+      handed({
+        id: "t6",
+        title: "Check the fares",
+        phase: "reported",
+        unread: true,
+        result: "Up 5%",
+      }),
+    ]);
     const user = userEvent.setup();
     mount();
 
     expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
     expect(
-      screen.getByText("2 in progress. You will see it here when a bot needs you."),
+      screen.getByText(
+        "3 running · 1 new update. A card shows here when only you can move something on.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Book my flight")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Needs you\s*0$/ })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: /^In progress/ }));
-    expect(screen.getByTestId("search")).toHaveTextContent("?tab=progress");
-    expect(within(await section("Working")).getByText("Book my flight")).toBeInTheDocument();
-    expect(within(await section("Waiting")).getByText("File expenses")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^Activity/ }));
+    const running = await section("Running");
+    expect(within(running).getByText("Book my flight")).toBeInTheDocument();
+    expect(within(running).getByText("Waiting on the bank")).toBeInTheDocument();
+    expect(within(running).getByText("Stopped. Reply to carry on.")).toBeInTheDocument();
+    expect(within(await section("Updates")).getByText("Up 5%")).toBeInTheDocument();
   });
 
-  it("snoozes an item off Needs you until later, and Bring back returns it", async () => {
-    tasksAre([handed({ state: "review", result: "Booked the 9am" })]);
-    const user = userEvent.setup();
-    mount();
-
-    await user.click(await screen.findByRole("button", { name: 'Snooze "Book my flight"' }));
-    await user.click(await screen.findByRole("menuitem", { name: /^Tomorrow/ }));
-
-    expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
-    expect(await screen.findByText(/^Snoozed until /)).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /^In progress/ }));
-    const snoozed = await section("Snoozed");
-    expect(within(snoozed).getByText("Book my flight")).toBeInTheDocument();
-
-    await user.click(within(snoozed).getByRole("button", { name: 'Bring back "Book my flight"' }));
-    await user.click(screen.getByRole("tab", { name: /^Needs you/ }));
-    expect(
-      within(await section("Ready for review")).getByText("Book my flight"),
-    ).toBeInTheDocument();
-  });
-
-  it("h opens the snooze choices for the highlighted row", async () => {
-    tasksAre([handed({ state: "review", result: "Booked the 9am" })]);
-    const user = userEvent.setup();
-    mount();
-    await screen.findByText("Book my flight");
-
-    await user.keyboard("{Escape}jh");
-
-    expect(await screen.findByRole("menuitem", { name: /^In an hour/ })).toBeInTheDocument();
-  });
-
-  it("closes every result that is ready for review with Mark all done", async () => {
-    let tasks = [
-      handed({ id: "t2", title: "Book a table", state: "review", result: "Booked for 8pm" }),
-      handed({ id: "t3", title: "Renew passport", state: "review", result: "Form sent" }),
-    ];
-    api.get("/tasks", () => tasks);
-    api.patch<{ status: string }>("/tasks/:id", (request) => {
-      tasks = tasks.map((row) =>
-        row.id === request.params.id ? { ...row, status: "done", state: "done" } : row,
-      );
-      return tasks.find((row) => row.id === request.params.id);
+  it("puts an ask off until later on the server, and Bring back returns it", async () => {
+    let snoozedUntil: string | null = null;
+    const current = () => asking("fix", { phase: "failed", snoozedUntil });
+    api.get("/tasks", () => homeOf([current()]));
+    api.post<{ until: string | null }>("/tasks/snooze", (request) => {
+      snoozedUntil = request.body.until;
+      return { snoozedUntil };
     });
     const user = userEvent.setup();
     mount();
 
-    const review = await section("Ready for review");
-    await user.click(within(review).getByRole("button", { name: "Mark all done" }));
+    await user.click(await screen.findByRole("button", { name: 'Later: "Book my flight"' }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Tomorrow/ }));
 
-    await waitFor(() => expect(screen.queryByText("Book a table")).not.toBeInTheDocument());
-    expect(screen.queryByText("Renew passport")).not.toBeInTheDocument();
+    expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/snooze").map((request) => request.body)).toEqual([
+        { key: "task:t9", until: "2026-11-07T09:00:00.000Z" },
+      ]),
+    );
+    expect(screen.getByRole("tab", { name: /^Needs you\s*0$/ })).toBeInTheDocument();
+    const later = await section("Later");
+    expect(within(later).getByText("Book my flight")).toBeInTheDocument();
+    await user.click(within(later).getByRole("button", { name: /^Later/ }));
+
+    await user.click(within(later).getByRole("button", { name: 'Bring back "Book my flight"' }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/snooze").map((request) => request.body)).toEqual([
+        { key: "task:t9", until: "2026-11-07T09:00:00.000Z" },
+        { key: "task:t9", until: null },
+      ]),
+    );
+    expect(await needsYouList()).toHaveTextContent("Book my flight");
+    expect(screen.getByRole("tab", { name: /^Needs you\s*1$/ })).toBeInTheDocument();
+  });
+
+  it("h opens the Later choices for the highlighted ask", async () => {
+    tasksAre([asking("fix", { phase: "failed" })]);
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText("Book my flight");
+
+    await user.keyboard("{Escape}h");
+
+    expect(await screen.findByRole("menuitem", { name: /^In an hour/ })).toBeInTheDocument();
+  });
+
+  it("closes every update its bot says is finished with one tap", async () => {
+    let tasks = [
+      handed({
+        id: "t2",
+        title: "Book a table",
+        phase: "reported",
+        result: "Booked for 8pm",
+        closeProposed: true,
+      }),
+      handed({
+        id: "t3",
+        title: "Renew passport",
+        phase: "reported",
+        result: "Form sent",
+        closeProposed: true,
+      }),
+      handed({ id: "t4", title: "Compare laptops", phase: "reported", result: "The 14 inch one" }),
+    ];
+    api.get("/tasks", () => homeOf(tasks));
+    api.patch<{ status: string }>("/tasks/:id", (request) => {
+      tasks = tasks.map((row) =>
+        row.id === request.params.id ? { ...row, status: "done", phase: "done" } : row,
+      );
+      return tasks.find((row) => row.id === request.params.id);
+    });
+    const user = userEvent.setup();
+    mount("/tasks?tab=activity");
+
+    const updates = await section("Updates");
+    await user.click(within(updates).getByRole("button", { name: "Mark finished ones done" }));
+
     expect(await screen.findByText("Marked 2 done")).toBeInTheDocument();
     expect(api.sent("PATCH", "/tasks/t2").map((request) => request.body)).toEqual([
       { status: "done" },
@@ -1197,13 +1413,14 @@ describe("Tasks page", () => {
     expect(api.sent("PATCH", "/tasks/t3").map((request) => request.body)).toEqual([
       { status: "done" },
     ]);
+    expect(api.sent("PATCH", "/tasks/t4")).toEqual([]);
   });
 
   it("Enter does the highlighted row's next step: it closes a result the bot says is finished", async () => {
-    tasksAre([handed({ state: "review", result: "Booked the 9am", closeProposed: true })]);
-    api.patch<{ status: string }>("/tasks/:id", () => handed({ state: "done", status: "done" }));
+    tasksAre([handed({ phase: "reported", result: "Booked the 9am", closeProposed: true })]);
+    api.patch<{ status: string }>("/tasks/:id", () => handed({ phase: "done", status: "done" }));
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=activity");
     await screen.findByText("Book my flight");
 
     await user.keyboard("{Escape}j");
@@ -1217,13 +1434,20 @@ describe("Tasks page", () => {
     ]);
   });
 
-  it("Enter starts a highlighted suggestion, and o opens it instead", async () => {
-    const suggestion = handed({ id: "t5", state: "suggested", conversationId: null });
-    tasksAre([suggestion]);
-    api.post("/tasks/t5/start", () => ({ ...suggestion, state: "working" }));
+  it("Enter starts a highlighted idea, and o opens it instead", async () => {
+    const idea = handed({
+      id: "t5",
+      phase: "todo",
+      status: "todo",
+      origin: "suggestion",
+      conversationId: null,
+    });
+    tasksAre([idea]);
+    api.post("/tasks/t5/start", () => ({ ...idea, phase: "running" }));
+    useUiStore.setState({ foldedSections: ["home:ideas:open"] });
     const user = userEvent.setup();
-    mount();
-    await screen.findByText("Book my flight");
+    mount("/tasks?tab=activity");
+    await screen.findByRole("button", { name: 'Start "Book my flight"' });
 
     await user.keyboard("{Escape}j{Enter}");
     await waitFor(() => expect(api.sent("POST", "/tasks/t5/start")).toHaveLength(1));
@@ -1233,23 +1457,23 @@ describe("Tasks page", () => {
   });
 
   it("folds a group to one line that names what is in it", async () => {
-    tasksAre([task({}), task({ id: "t2", title: "File expenses" })]);
+    tasksAre([handed({}), handed({ id: "t2", title: "File expenses" })]);
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=activity");
 
-    const todo = await section("To do");
-    await user.click(within(todo).getByRole("button", { name: /^To do/ }));
+    const running = await section("Running");
+    await user.click(within(running).getByRole("button", { name: /^Running/ }));
 
-    expect(within(todo).queryByRole("link", { name: "Water the plants" })).toBeNull();
-    expect(within(todo).getByText("Water the plants · File expenses")).toBeInTheDocument();
-    await user.click(within(todo).getByRole("button", { name: /^To do/ }));
-    expect(within(todo).getByRole("link", { name: "Water the plants" })).toBeInTheDocument();
+    expect(within(running).queryByRole("link", { name: /^Book my flight/ })).toBeNull();
+    expect(within(running).getByText("Book my flight · File expenses")).toBeInTheDocument();
+    await user.click(within(running).getByRole("button", { name: /^Running/ }));
+    expect(within(running).getByRole("link", { name: /^Book my flight/ })).toBeInTheDocument();
   });
 
   it("opens a to-do on its page like any task, with no dialog", async () => {
     tasksAre([task({})]);
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=todos");
 
     const row = await screen.findByRole("link", { name: "Water the plants" });
     expect(row).toHaveAttribute("href", "/tasks/t1");
@@ -1259,48 +1483,50 @@ describe("Tasks page", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("lists finished work on the Done tab", async () => {
+  it("lists finished work under Done, folded until opened", async () => {
     tasksAre([
-      handed({ id: "t4", title: "Old errand", state: "done", status: "done", result: "Sent it" }),
+      handed({ id: "t4", title: "Old errand", phase: "done", status: "done", result: "Sent it" }),
     ]);
     const user = userEvent.setup();
     mount();
 
     expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /Done/ }));
+    await user.click(screen.getByRole("tab", { name: /^Activity/ }));
+    const done = await section("Done");
+    expect(within(done).queryByText("Sent it")).toBeNull();
+    await user.click(within(done).getByRole("button", { name: /^Done/ }));
 
-    expect(screen.getByText("Old errand")).toBeInTheDocument();
-    expect(screen.getByText("Sent it")).toBeInTheDocument();
+    expect(within(done).getByText("Old errand")).toBeInTheDocument();
+    expect(within(done).getByText("Sent it")).toBeInTheDocument();
   });
 
-  it("starts a suggestion or dismisses it from its row", async () => {
-    const suggestion = handed({
+  it("starts an idea or dismisses it from its row", async () => {
+    const idea = handed({
       id: "t5",
       title: "Renew the domain",
       description: "It expires on Friday",
       status: "todo",
       conversationId: null,
       origin: "suggestion",
-      state: "suggested",
+      phase: "todo",
     });
-    tasksAre([suggestion, { ...suggestion, id: "t6", title: "Chase the invoice" }]);
-    api.post("/tasks/t5/start", () => ({ ...suggestion, state: "working" }));
+    tasksAre([idea, { ...idea, id: "t6", title: "Chase the invoice" }]);
+    api.post("/tasks/t5/start", () => ({ ...idea, phase: "running" }));
     api.post("/tasks/t6/dismiss", () => ({ ok: true }));
+    useUiStore.setState({ foldedSections: ["home:ideas:open"] });
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=activity");
 
-    const suggested = await section("Suggested");
-    expect(within(suggested).getAllByText("It expires on Friday")).toHaveLength(2);
-    await user.click(within(suggested).getByRole("button", { name: 'Start "Renew the domain"' }));
-    await user.click(
-      within(suggested).getByRole("button", { name: 'Dismiss "Chase the invoice"' }),
-    );
+    const ideas = await section("Ideas from your bots");
+    expect(within(ideas).getAllByText("It expires on Friday")).toHaveLength(2);
+    await user.click(within(ideas).getByRole("button", { name: 'Start "Renew the domain"' }));
+    await user.click(within(ideas).getByRole("button", { name: 'Dismiss "Chase the invoice"' }));
 
     await waitFor(() => expect(api.sent("POST", "/tasks/t6/dismiss")).toHaveLength(1));
     expect(api.sent("POST", "/tasks/t5/start")).toHaveLength(1);
   });
 
-  it("dismisses a suggestion with a reason the bot keeps", async () => {
+  it("dismisses an idea with a reason the bot keeps", async () => {
     tasksAre([
       handed({
         id: "t6",
@@ -1308,12 +1534,13 @@ describe("Tasks page", () => {
         status: "todo",
         conversationId: null,
         origin: "suggestion",
-        state: "suggested",
+        phase: "todo",
       }),
     ]);
     api.post("/tasks/t6/dismiss", () => ({ deleted: true }));
+    useUiStore.setState({ foldedSections: ["home:ideas:open"] });
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=activity");
 
     await user.click(
       await screen.findByRole("button", { name: 'Dismiss "Chase the invoice" with a reason' }),
@@ -1332,18 +1559,18 @@ describe("Tasks page", () => {
     );
   });
 
-  it("marks a task ready for review done in one tap, whether or not its bot proposed it", async () => {
+  it("marks an update done in one tap, whether or not its bot proposed it", async () => {
     tasksAre([
-      handed({ state: "review", result: "Renewed until 2028", closeProposed: true }),
-      handed({ id: "t2", title: "Compare laptops", state: "review", result: "The 14 inch one" }),
+      handed({ phase: "reported", result: "Renewed until 2028", closeProposed: true }),
+      handed({ id: "t2", title: "Compare laptops", phase: "reported", result: "The 14 inch one" }),
     ]);
-    api.patch("/tasks/:id", () => handed({ status: "done", state: "done" }));
+    api.patch("/tasks/:id", () => handed({ status: "done", phase: "done" }));
     const user = userEvent.setup();
-    mount();
+    mount("/tasks?tab=activity");
 
-    const review = await section("Ready for review");
-    await user.click(within(review).getByRole("button", { name: 'Mark "Book my flight" done' }));
-    await user.click(within(review).getByRole("button", { name: 'Mark "Compare laptops" done' }));
+    const updates = await section("Updates");
+    await user.click(within(updates).getByRole("button", { name: 'Mark "Book my flight" done' }));
+    await user.click(within(updates).getByRole("button", { name: 'Mark "Compare laptops" done' }));
 
     await waitFor(() => {
       expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([
@@ -1381,30 +1608,36 @@ describe("Tasks page", () => {
   });
 
   it("lists a hand-off that asks under Needs you and sends your reply to T3 Code", async () => {
-    tasksAre([]);
-    const asking = handoff("h1", {
+    const asks = handoff("h1", {
       title: "Rework billing",
       status: "needs_user",
       question: "Run the migration on staging first?",
     });
-    api.get("/t3code/handoffs", () => [
-      asking,
-      handoff("h2", { title: "Inside a task", status: "needs_user", inTask: true }),
-      handoff("h3", { title: "Still going", status: "running" }),
-    ]);
-    api.post("/t3code/handoffs/:id/reply", () => ({ ...asking, status: "running" }));
+    const outside = (item: typeof asks): OutsideAsk => ({
+      key: "handoff:h1",
+      kind: "handoff",
+      title: item.title,
+      bot: { id: "b1", name: "Travel" },
+      handoff: item,
+      ask: {
+        kind: "answer",
+        since: "2026-12-01T00:00:00.000Z",
+        summary: "Run the migration on staging first?",
+      },
+      snoozedUntil: null,
+    });
+    tasksAre([], [outside(asks)]);
+    api.post("/t3code/handoffs/:id/reply", () => ({ ...asks, status: "running" }));
     const user = userEvent.setup();
     mount();
 
-    const needs = await section("Blocked on you");
+    const needs = await needsYouList();
     expect(within(needs).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(needs).getByText("Rework billing")).toBeInTheDocument();
-    expect(within(needs).getByText("Travel · acme/site")).toBeInTheDocument();
-    expect(within(needs).getByText("Run the migration on staging first?")).toBeInTheDocument();
+    expect(within(needs).getAllByText("Rework billing").length).toBeGreaterThan(0);
     expect(within(needs).getByRole("button", { name: "Reply" })).toBeDisabled();
 
     await user.type(within(needs).getByRole("textbox", { name: "Your reply" }), "Yes, staging");
-    api.get("/t3code/handoffs", () => [{ ...asking, status: "running" }]);
+    tasksAre([]);
     await user.click(within(needs).getByRole("button", { name: "Reply" }));
 
     await waitFor(() =>
@@ -1415,11 +1648,23 @@ describe("Tasks page", () => {
     await waitFor(() => expect(screen.queryByText("Rework billing")).toBeNull());
   });
 
-  it("stops a hand-off that asks from its row", async () => {
-    tasksAre([]);
-    const asking = handoff("h1", { title: "Rework billing", status: "needs_user" });
-    api.get("/t3code/handoffs", () => [asking]);
-    api.post("/t3code/handoffs/:id/stop", () => ({ ...asking, status: "stopped" }));
+  it("stops a hand-off that asks from its card", async () => {
+    const asks = handoff("h1", { title: "Rework billing", status: "needs_user" });
+    tasksAre(
+      [],
+      [
+        {
+          key: "handoff:h1",
+          kind: "handoff",
+          title: "Rework billing",
+          bot: { id: "b1", name: "Travel" },
+          handoff: asks,
+          ask: { kind: "answer", since: "2026-12-01T00:00:00.000Z", summary: "T3 Code needs you" },
+          snoozedUntil: null,
+        },
+      ],
+    );
+    api.post("/t3code/handoffs/:id/stop", () => ({ ...asks, status: "stopped" }));
     const user = userEvent.setup();
     mount();
 
@@ -1428,43 +1673,29 @@ describe("Tasks page", () => {
     await waitFor(() => expect(api.sent("POST", "/t3code/handoffs/h1/stop")).toHaveLength(1));
   });
 
-  it("dismisses a hand-off that asks, and keeps it off Needs you while it stays dismissed", async () => {
-    tasksAre([]);
-    const asking = handoff("h1", {
-      title: "Fix Select scroll",
-      status: "needs_user",
-      question: "Which Select?",
-    });
-    api.get("/t3code/handoffs", () => [asking]);
-    api.post("/t3code/handoffs/:id/dismiss", () => ({ ...asking, dismissed: true }));
-    const user = userEvent.setup();
-    mount();
-
-    const needs = await section("Blocked on you");
-    api.get("/t3code/handoffs", () => [{ ...asking, dismissed: true }]);
-    await user.click(within(needs).getByRole("button", { name: "Dismiss Fix Select scroll" }));
-
-    await waitFor(() => expect(api.sent("POST", "/t3code/handoffs/h1/dismiss")).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByText("Fix Select scroll")).toBeNull());
-    expect(screen.queryByRole("region", { name: /^Needs you/ })).toBeNull();
-  });
-
   it("asks you to sign in to T3 Code again when its sign-in ran out", async () => {
-    tasksAre([]);
-    api.get("/t3code", (): T3CodeStatus => ({
-      ready: false,
-      problem: "sign_in",
-      detail: "The T3 Code sign-in ran out.",
-      signedIn: false,
-      tokenExpiresAt: null,
-      renews: false,
-      checkedAt: "2026-10-01T00:00:00.000Z",
-      baseUrl: "https://t3.test",
-    }));
+    tasksAre(
+      [],
+      [
+        {
+          key: "t3code:sign_in",
+          kind: "t3code_sign_in",
+          title: "Sign in to T3 Code again",
+          bot: null,
+          ask: {
+            kind: "sign_in",
+            since: "2026-10-01T00:00:00.000Z",
+            summary: "The T3 Code sign-in ran out.",
+          },
+          snoozedUntil: null,
+        },
+      ],
+    );
     mount();
 
-    const needs = await section("Blocked on you");
-    expect(within(needs).getByRole("link", { name: /Sign in to T3 Code again/ })).toHaveAttribute(
+    const needs = await needsYouList();
+    expect(within(needs).getByText("The T3 Code sign-in ran out.")).toBeInTheDocument();
+    expect(within(needs).getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/settings/mcp",
     );

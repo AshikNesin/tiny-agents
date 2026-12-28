@@ -35,7 +35,7 @@ import { useLiveChatCommandGroup } from "./live-chat-commands";
 import { pastChatGroup } from "../../../core-plugins/past-chats/web/public";
 import { useSearchCommandGroups } from "./search-commands";
 import { usePastChatsByBot } from "../../queries/bots";
-import { useTaskInbox } from "../../../core-plugins/tasks/web/public";
+import { useTaskHome } from "../../../core-plugins/tasks/web/public";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { sidebarCommand } from "./sidebar-command";
 import { botActionGroup, botChatGroup, createCommands, themeSwitchCommand } from "./bot-commands";
@@ -112,13 +112,13 @@ function Shell() {
 
   const restricted = viewerRole(useViewer()) !== "owner";
   const shellConfig = { ...useShellConfig(), navButton: <NavButton /> };
-  const { needsYou } = useTaskInbox(!restricted);
+  const { needsYou } = useTaskHome(!restricted);
   const setNeedsYou = useUiStore((s) => s.setNeedsYou);
   useEffect(() => setNeedsYou(needsYou), [needsYou, setNeedsYou]);
   const paletteOpen = useCommandPaletteStore((s) => s.open);
   const searchable = useMemo(() => (restricted ? [] : bots), [bots, restricted]);
   const pastChats = usePastChatsByBot(searchable, paletteOpen);
-  const search = useSearchCommandGroups(paletteOpen && !restricted, navigate, bots);
+  const search = useSearchCommandGroups(paletteOpen && !restricted, navigate);
   const openBotId = matchPath("/chats/:botId", pathname)?.params.botId;
   const liveChat = useLiveChatCommandGroup(
     restricted ? undefined : bots.find((bot) => bot.id === openBotId),

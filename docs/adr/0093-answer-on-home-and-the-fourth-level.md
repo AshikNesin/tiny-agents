@@ -3,7 +3,7 @@
 - Status: **accepted** (builds on [0090](0090-bots-check-in-and-suggest-work.md),
   [0091](0091-home-is-the-one-list-of-open-work.md) and
   [0092](0092-a-watch-is-a-task-that-keeps-looking.md); the fallback-bot
-  parts are superseded by [0103](0103-no-fallback-bot-the-owner-picks-a-default.md))
+  parts are superseded by [0103](0103-no-fallback-bot-the-owner-picks-a-default.md)); its Needs-you mapping is replaced by [0157](0157-home-flags-only-what-waits-on-the-owner.md)
 - Date: 2026-12-13
 
 ## Context

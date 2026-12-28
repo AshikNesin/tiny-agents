@@ -252,7 +252,7 @@ describe("starting a coding task", () => {
     expect(t3.queued).toEqual([]);
   });
 
-  it("shows a task whose code never reached T3 Code as needing the owner, until a later start goes through", async () => {
+  it("shows a task whose code never reached T3 Code as waiting for it, asking nothing while it is sent again", async () => {
     const bot = await seedBot();
     const thread = await conversation();
     const [task] = await db
@@ -261,17 +261,17 @@ describe("starting a coding task", () => {
       .returning();
     const state = async () => {
       const view = await viewTask(await requireTask(task!.id), runtime);
-      return [view.state, view.code.map((handoff) => handoff.status)];
+      return [view.phase, view.ask, view.code.map((handoff) => handoff.status)];
     };
 
     t3.state.unreachable = true;
     await startFrom(thread, "k1");
-    expect(await state()).toEqual(["needs_you", ["unsent"]]);
+    expect(await state()).toEqual(["waiting", null, ["unsent"]]);
     await db.update(handoffs).set({ createdAt: new Date(Date.now() - 60_000) });
 
     t3.state.unreachable = false;
     ok(await startFrom(thread, "k2"));
-    expect(await state()).toEqual(["working", ["unsent", "running"]]);
+    expect(await state()).toEqual(["running", null, ["unsent", "running"]]);
   });
 });
 
@@ -897,7 +897,7 @@ describe("dismissing a hand-off that waits for the owner", () => {
     expect(await viewHandoff(task)).toMatchObject({ status: "needs_user", dismissed: false });
   });
 
-  it("takes a dismissed hand-off out of its task's needs-you count", async () => {
+  it("takes a dismissed hand-off's ask off its task", async () => {
     const bot = await seedBot();
     const turn = watch();
     const ref = await conversation();
@@ -908,10 +908,16 @@ describe("dismissing a hand-off that waits for the owner", () => {
     const { task } = ok(await startFrom(ref, "k1"));
     t3.finish(runOf(1), asking(task, "Which Select?"));
     await turn();
-    expect((await viewTask(await requireTask(row!.id), runtime)).state).toBe("needs_you");
+    expect((await viewTask(await requireTask(row!.id), runtime)).ask).toMatchObject({
+      kind: "answer",
+      summary: "Which Select?",
+    });
 
     await dismiss(task);
-    expect((await viewTask(await requireTask(row!.id), runtime)).state).toBe("working");
+    expect(await viewTask(await requireTask(row!.id), runtime)).toMatchObject({
+      phase: "running",
+      ask: null,
+    });
   });
 
   it("refuses to dismiss a hand-off that is not waiting for the owner", async () => {

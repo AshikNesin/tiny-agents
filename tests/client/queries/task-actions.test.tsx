@@ -29,7 +29,10 @@ function task(overrides: Partial<Task>): Task {
     bot: { id: "b1", name: "Travel" },
     conversationId: "7",
     origin: "you",
-    state: "working",
+    phase: "running",
+    ask: null,
+    unread: false,
+    snoozedUntil: null,
     result: null,
     trouble: null,
     waitingFor: null,
@@ -56,8 +59,8 @@ function Probe() {
   useTaskThread("t1");
   return (
     <ul>
-      {(tasks ?? []).map((row) => (
-        <li key={row.id}>{`${row.title} · ${row.status} · ${row.state}`}</li>
+      {(tasks?.tasks ?? []).map((row) => (
+        <li key={row.id}>{`${row.title} · ${row.status} · ${row.ask?.kind ?? row.phase}`}</li>
       ))}
     </ul>
   );
@@ -78,7 +81,7 @@ describe("useTaskActions", () => {
   beforeEach(() => {
     api = fakeApi();
     server = [task({})];
-    api.get("/tasks", () => server);
+    api.get("/tasks", () => ({ tasks: server, asks: [], needsYou: 0 }));
     api.get("/tasks/:id/thread", () => emptyThread);
   });
 
@@ -91,7 +94,7 @@ describe("useTaskActions", () => {
       }),
     );
     mount();
-    await screen.findByText("Book my flight · in_progress · working");
+    await screen.findByText("Book my flight · in_progress · running");
     const listReads = api.sent("GET", "/tasks").length;
     const threadReads = api.sent("GET", "/tasks/t1/thread").length;
 
@@ -100,7 +103,7 @@ describe("useTaskActions", () => {
       saving = actions.save(server[0]!, { title: "Book a train" });
     });
 
-    expect(await screen.findByText("Book a train · in_progress · working")).toBeInTheDocument();
+    expect(await screen.findByText("Book a train · in_progress · running")).toBeInTheDocument();
     expect(api.sent("GET", "/tasks")).toHaveLength(listReads);
 
     answered.resolve();
@@ -108,7 +111,7 @@ describe("useTaskActions", () => {
 
     expect(api.sent("GET", "/tasks")).toHaveLength(listReads + 1);
     expect(api.sent("GET", "/tasks/t1/thread")).toHaveLength(threadReads + 1);
-    expect(screen.getByText("Book a train · in_progress · working")).toBeInTheDocument();
+    expect(screen.getByText("Book a train · in_progress · running")).toBeInTheDocument();
   });
 
   it("save puts the old value back and says why when the server refuses", async () => {
@@ -116,11 +119,11 @@ describe("useTaskActions", () => {
       throw new ApiFailure(400, "Title is too long");
     });
     mount();
-    await screen.findByText("Book my flight · in_progress · working");
+    await screen.findByText("Book my flight · in_progress · running");
 
     await act(() => actions.save(server[0]!, { title: "x".repeat(10) }));
 
-    expect(screen.getByText("Book my flight · in_progress · working")).toBeInTheDocument();
+    expect(screen.getByText("Book my flight · in_progress · running")).toBeInTheDocument();
     expect(await screen.findByText("Title is too long")).toBeInTheDocument();
   });
 
@@ -129,7 +132,7 @@ describe("useTaskActions", () => {
     server = [
       task({
         status: "done",
-        state: "done",
+        phase: "done",
         completedAt: "2026-10-02T00:00:00.000Z",
         waitingFor: "the landlord's reply",
       }),
@@ -147,25 +150,28 @@ describe("useTaskActions", () => {
     answered.resolve();
   });
 
-  it("reopening a task whose coding work asks a question shows that it needs the owner", async () => {
+  it("reopening a task shows what the server then says it needs", async () => {
     const answered = deferred<void>();
-    server = [
-      task({
-        status: "done",
-        state: "done",
-        completedAt: "2026-10-02T00:00:00.000Z",
-        result: "Opened a pull request",
-        code: [handoff("asks", { status: "needs_user", question: "Which branch?" })],
+    server = [task({ status: "done", phase: "done", completedAt: "2026-10-02T00:00:00.000Z" })];
+    api.patch("/tasks/:id", () =>
+      answered.promise.then(() => {
+        server = [
+          task({
+            code: [handoff("asks", { status: "needs_user", question: "Which branch?" })],
+            ask: { kind: "answer", since: "2026-10-03T00:00:00.000Z", summary: "Which branch?" },
+          }),
+        ];
+        return server[0];
       }),
-    ];
-    api.patch("/tasks/:id", () => answered.promise.then(() => server[0]));
+    );
     mount();
     await screen.findByText("Book my flight · done · done");
 
     act(() => actions.reopen(server[0]!));
 
-    expect(await screen.findByText("Book my flight · in_progress · needs_you")).toBeInTheDocument();
+    expect(await screen.findByText("Book my flight · in_progress · running")).toBeInTheDocument();
     answered.resolve();
+    expect(await screen.findByText("Book my flight · in_progress · answer")).toBeInTheDocument();
   });
 
   it("reopening a to-do puts it back to do", async () => {
@@ -174,7 +180,7 @@ describe("useTaskActions", () => {
         bot: null,
         conversationId: null,
         status: "done",
-        state: "done",
+        phase: "done",
         completedAt: "2026-10-02T00:00:00.000Z",
       }),
     ];

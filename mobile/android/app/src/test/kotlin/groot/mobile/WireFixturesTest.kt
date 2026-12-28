@@ -24,7 +24,6 @@ import groot.mobile.data.api.MessageRole
 import groot.mobile.data.api.MessageStatus
 import groot.mobile.data.api.ModelsResponse
 import groot.mobile.data.api.NotificationSettingsView
-import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.PushoverState
 import groot.mobile.data.api.PushoverStatus
 import groot.mobile.data.api.Routine
@@ -35,7 +34,9 @@ import groot.mobile.data.api.SessionUser
 import groot.mobile.data.api.Skill
 import groot.mobile.data.api.StepUpToken
 import groot.mobile.data.api.TaskOrigin
-import groot.mobile.data.api.TaskState
+import groot.mobile.data.api.AskKind
+import groot.mobile.data.api.TaskHome
+import groot.mobile.data.api.TaskPhase
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.api.TerminalList
 import groot.mobile.data.api.TerminalStatus
@@ -215,6 +216,7 @@ class WireFixturesTest {
         assertEquals(Schedule.Interval(60), routine.schedule)
         assertEquals("Every hour", routine.scheduleDescription)
         assertEquals("scheduled", routine.state)
+        assertEquals(null, routine.lastTrouble)
         assertEquals(now + 3_600_000L, routine.nextRunAt)
 
         val run = parsed<List<RoutineRun>>("get-routines-id-runs").single()
@@ -243,11 +245,17 @@ class WireFixturesTest {
 
     @Test
     fun `tasks, skills and guests parse`() {
-        val task = parsed<List<OwnerTask>>("get-tasks").single()
+        val home = parsed<TaskHome>("get-tasks")
+        assertEquals(0, home.needsYou)
+        assertEquals(emptyList<Any>(), home.asks)
+        val task = home.tasks.single()
         assertEquals("Book flights", task.title)
         assertEquals("high", task.priority)
         assertEquals("todo", task.status)
-        assertEquals(TaskState.Todo, task.state)
+        assertEquals(TaskPhase.Todo, task.phase)
+        assertEquals(null, task.ask)
+        assertEquals(false, task.unread)
+        assertEquals(null, task.snoozedUntil)
         assertEquals(TaskOrigin.You, task.origin)
         assertEquals(null, task.botName)
         assertEquals(0, task.approvals + task.questions)
@@ -359,7 +367,8 @@ class WireFixturesTest {
             "messageStatus" to MessageStatus::of,
             "toolStatus" to ToolStatus::of,
             "routineRunStatus" to RoutineRunStatus::of,
-            "taskState" to TaskState::of,
+            "taskPhase" to TaskPhase::of,
+            "taskAsk" to AskKind::of,
             "taskOrigin" to TaskOrigin::of,
             "taskWait" to { TaskWait.from(jsonOf("kind" to it))::class },
             "connectionStatus" to ConnectionStatus::of,
@@ -388,7 +397,7 @@ class WireFixturesTest {
             "get-routines" to list(Routine::from),
             "get-routines-id-runs" to obj { it.arr("runs").mapObjects(RoutineRun::from) },
             "get-skills" to list(Skill::from),
-            "get-tasks" to list(OwnerTask::from),
+            "get-tasks" to obj(TaskHome::from),
             "get-bots-id-browser" to obj(LiveStatus::from),
             "get-bots-id-computer" to obj(LiveStatus::from),
             "get-browser" to obj(LiveProfileList::from),
@@ -450,7 +459,6 @@ class WireFixturesTest {
                 "$.slug", "$.createdAt", "$.updatedAt", "$.versions[].title", "$.versions[].createdAt",
             ),
             "get-bots-id-artifacts-artifactid-versions-seq" to setOf("$.op", "$.createdAt"),
-            "get-tasks" to setOf("$[].updatedAt"),
             "get-uploads-id-text" to setOf("$.format", "$.label"),
             "get-vault" to setOf(
                 "$.backends[].capabilities.delete", "$.backends[].capabilities.reveal", "$.backends[].capabilities.update",

@@ -8,7 +8,7 @@ import type {
 import type { Jsonified } from "../../shared/json";
 import type { TaskStatus } from "../../shared/machines/task";
 import type { DismissReason } from "../../shared/checkin";
-import type { TaskOrigin, TaskState } from "../../shared/task-state";
+import type { Ask, TaskOrigin, TaskPhase } from "../../shared/task-state";
 import type { CodeHandoffData } from "../t3code/contract";
 import type { ApprovalIntent } from "../../shared/api/bots";
 import type { Deleted } from "../../shared/api/common";
@@ -30,13 +30,56 @@ export interface TaskData {
   bot: TaskBotRef | null;
   conversationId: string | null;
   origin: TaskOrigin;
-  state: TaskState;
+  phase: TaskPhase;
+  ask: Ask | null;
+  unread: boolean;
+  snoozedUntil: Date | null;
   result: string | null;
   trouble: string | null;
   waitingFor: string | null;
   closeProposed: boolean;
   waits: { approvals: number; questions: number };
   code: CodeHandoffData[];
+}
+
+export const askKey = {
+  task: (id: string) => `task:${id}`,
+  chat: (botId: string) => `chat:${botId}`,
+  handoff: (id: string) => `handoff:${id}`,
+  signIn: "t3code:sign_in",
+} as const;
+
+interface OutsideAskBase {
+  key: string;
+  title: string;
+  ask: Ask;
+  snoozedUntil: Date | null;
+}
+
+export type OutsideAskData = OutsideAskBase &
+  (
+    | { kind: "chat"; bot: TaskBotRef }
+    | { kind: "handoff"; bot: TaskBotRef; handoff: CodeHandoffData }
+    | { kind: "t3code_sign_in"; bot: null }
+  );
+
+export type OutsideAsk = Jsonified<OutsideAskData>;
+
+export interface TaskHomeData {
+  tasks: TaskData[];
+  asks: OutsideAskData[];
+  needsYou: number;
+}
+
+export type TaskHome = Jsonified<TaskHomeData>;
+
+export interface TaskSnoozeBody {
+  key: string;
+  until: string | null;
+}
+
+export interface TaskSnoozed {
+  snoozedUntil: string | null;
 }
 
 export interface TaskMoveBody {
@@ -139,7 +182,9 @@ export interface WatchHookAccepted {
 export const watchHook = endpoint<WatchHookAccepted>()("post", "/watches/hooks/:token");
 
 export const taskEndpoints = {
-  list: endpoint<Task[]>()("get", "/tasks"),
+  list: endpoint<TaskHome>()("get", "/tasks"),
+  snooze: endpoint<TaskSnoozed, TaskSnoozeBody>()("post", "/tasks/snooze"),
+  seen: endpoint<Task>()("post", "/tasks/:id/seen"),
   create: endpoint<Task, TaskCreateBody>()("post", "/tasks"),
   update: endpoint<Task, TaskUpdateBody>()("patch", "/tasks/:id"),
   remove: endpoint<Deleted>()("delete", "/tasks/:id"),

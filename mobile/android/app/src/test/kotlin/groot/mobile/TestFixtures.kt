@@ -32,7 +32,11 @@ import groot.mobile.data.api.Schedule
 import groot.mobile.data.api.Skill
 import groot.mobile.data.api.Source
 import groot.mobile.data.api.TaskOrigin
-import groot.mobile.data.api.TaskState
+import groot.mobile.data.api.TaskPhase
+import groot.mobile.data.api.TaskAsk
+import groot.mobile.data.api.AskKind
+import groot.mobile.data.api.TaskHome
+import groot.mobile.data.api.RoutineTrouble
 import groot.mobile.data.api.TerminalTab
 import groot.mobile.data.api.Takeover
 import groot.mobile.data.api.CredentialField
@@ -231,36 +235,57 @@ fun task(id: String, title: String, status: String = "todo", priority: String = 
 fun handedTask(
     id: String,
     title: String,
-    state: String,
+    phase: String,
     origin: String = "you",
     description: String = "",
     approvals: Int = 0,
     waitingFor: String? = null,
     result: String? = null,
+    ask: TaskAsk? = null,
+    unread: Boolean = false,
 ) = task(id, title, status = "in_progress", description = description).copy(
     botId = "b1",
     botName = "Travel",
+    conversationId = "7",
     origin = TaskOrigin.of(origin),
-    state = TaskState.of(state),
+    phase = TaskPhase.of(phase),
+    ask = ask,
+    unread = unread,
     approvals = approvals,
     waitingFor = waitingFor,
     result = result,
 )
 
+fun ask(kind: String, summary: String, minutesAgo: Long = 5) = TaskAsk(AskKind.of(kind), FIXED_NOW - minutesAgo * 60_000, summary)
+
 val sampleTasks = listOf(
     task("t1", "Renew the passport before the Singapore trip", priority = "urgent", description = "Appointment slots open on Mondays"),
     task("t2", "Send the Q3 invoice to Acme", status = "in_progress", priority = "high"),
-    handedTask("t4", "Pay the hotel", state = "needs_you", approvals = 1),
-    handedTask("t5", "Draft the launch post", state = "suggested", origin = "suggestion", description = "You asked for it last week."),
-    handedTask("t6", "Book the flight to Lisbon", state = "working"),
-    handedTask("t7", "Get the March invoice", state = "waiting", waitingFor = "Priya to send it"),
-    handedTask("t8", "Compare three laptops", state = "review", result = "The 14 inch one is the best fit."),
+    handedTask("t4", "Pay the hotel", phase = "running", approvals = 1, ask = ask("approve", "Approve: pay_invoice")),
+    handedTask("t5", "Draft the launch post", phase = "todo", origin = "suggestion", description = "You asked for it last week.").copy(conversationId = null),
+    handedTask("t6", "Book the flight to Lisbon", phase = "running"),
+    handedTask("t7", "Get the March invoice", phase = "waiting", waitingFor = "Priya to send it"),
+    handedTask("t8", "Compare three laptops", phase = "reported", result = "The 14 inch one is the best fit.", unread = true),
     task("t3", "Book a table for Saturday dinner"),
     task("t4", "Read the paper Researcher summarised", priority = "low"),
     task("t5", "Pay the electricity bill", status = "done"),
 )
 
-fun routine(id: String, name: String, botId: String, botName: String, description: String, enabled: Boolean = true, blockedStreak: Int = 0, pausedReason: String? = null) = Routine(
+val sampleHome = TaskHome(sampleTasks, needsYou = 1)
+
+fun home(vararg tasks: OwnerTask, needsYou: Int = tasks.count { it.ask != null && it.snoozedUntil == null }) = TaskHome(tasks.toList(), needsYou = needsYou)
+
+fun routine(
+    id: String,
+    name: String,
+    botId: String,
+    botName: String,
+    description: String,
+    enabled: Boolean = true,
+    blockedStreak: Int = 0,
+    pausedReason: String? = null,
+    lastTrouble: RoutineTrouble? = null,
+) = Routine(
     id = id,
     botId = botId,
     botName = botName,
@@ -273,12 +298,13 @@ fun routine(id: String, name: String, botId: String, botName: String, descriptio
     done = false,
     blockedStreak = blockedStreak,
     pausedReason = pausedReason,
+    lastTrouble = lastTrouble,
 )
 
 val sampleRoutines = listOf(
     routine("r1", "Morning summary", "b2", "Researcher", "Every day at 09:00"),
     routine("r2", "Invoice reminders", "b5", "Finance", "Weekdays at 10:30"),
-    routine("r3", "Fare watch, Chennai to Singapore", "b1", "Travel Planner", "Every 6 hours", blockedStreak = 2),
+    routine("r3", "Fare watch, Chennai to Singapore", "b1", "Travel Planner", "Every 6 hours", blockedStreak = 2, lastTrouble = RoutineTrouble(needsYou = false, at = FIXED_NOW - 3_600_000)),
     routine("r4", "Weekly draft review", "b4", "Writer", "Fridays at 17:00", enabled = false),
     routine("r5", "Server disk check", "b3", "Ops", "Every hour", enabled = false, pausedReason = "Paused after 3 runs in a row went wrong"),
 )

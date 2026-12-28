@@ -1,7 +1,7 @@
 # ADR 0094: Close in one tap, held suggestions, and the morning brief
 
 - Status: **accepted** (builds on [0090](0090-bots-check-in-and-suggest-work.md) and
-  [0093](0093-answer-on-home-and-the-fourth-level.md))
+  [0093](0093-answer-on-home-and-the-fourth-level.md)); close-after-seen and the brief wording are replaced by [0157](0157-home-flags-only-what-waits-on-the-owner.md)
 - Date: 2026-12-14
 
 ## Context

@@ -2,6 +2,7 @@ import type { Notification } from "@groot/core/notification/notifier";
 import { scrubText } from "@groot/core/notification/scrub";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { chatPath, SCHEDULED_PATH } from "../../../shared/app-links";
+import { routineTroubleAsks } from "../../../shared/task-state";
 import {
   eventPicker,
   type PlacedEvent,
@@ -19,7 +20,7 @@ export const ROUTINE_EVENTS = [
   {
     event: "routine.failed",
     label: "Schedule went wrong",
-    description: "A schedule started going wrong, needs you, or was paused.",
+    description: "A schedule failed twice in a row, needs you, or was paused.",
     category: "notify",
     defaultEnabled: true,
     order: 80,
@@ -67,7 +68,7 @@ export function routineTrouble(
       ? "It went wrong several runs in a row. Fix what it needs, then resume it."
       : trouble === "needs_you"
         ? "It could not go on without you."
-        : "The schedule's run failed.";
+        : "The schedule failed again.";
   return {
     ...eventOf("routine.failed"),
     title,
@@ -85,7 +86,8 @@ export type RoutineOutcome =
   | {
       status: "failed" | "needs_you";
       reason: string;
-      first: boolean;
+      streak: number;
+      previous: "failed" | "needs_you" | null;
       pausedReason: string | null;
     };
 
@@ -98,9 +100,18 @@ export function notifyRoutineRun(
     notifier.notify(routineMessage(run, outcome.text));
     return;
   }
+  const asksNow = routineTroubleAsks({
+    status: outcome.status,
+    streak: outcome.streak,
+    paused: outcome.pausedReason !== null,
+  });
+  const askedBefore =
+    outcome.previous !== null &&
+    routineTroubleAsks({ status: outcome.previous, streak: outcome.streak - 1, paused: false });
+  if (!asksNow || askedBefore) return;
   if (outcome.pausedReason) {
     notifier.notify(routineTrouble(run, "paused", outcome.pausedReason));
     return;
   }
-  if (outcome.first) notifier.notify(routineTrouble(run, outcome.status, outcome.reason));
+  notifier.notify(routineTrouble(run, outcome.status, outcome.reason));
 }

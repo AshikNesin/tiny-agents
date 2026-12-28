@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { createId } from "@groot/core/utils/id.utils";
-import { db, routines } from "../../../server/db";
+import { db, routineRuns, routines } from "../../../server/db";
 import {
   type RoutineAction,
   type RoutineCheck,
@@ -87,14 +87,14 @@ export async function disarmRoutine(id: string, pausedReason: string | null = nu
 export async function recordTrouble(
   id: string,
   reason: string,
-): Promise<{ first: boolean; pausedReason: string | null }> {
+): Promise<{ streak: number; pausedReason: string | null }> {
   return db.transaction((tx) => {
     const row = tx
       .select({ enabled: routines.enabled, blockedStreak: routines.blockedStreak })
       .from(routines)
       .where(eq(routines.id, id))
       .get();
-    if (!row) return { first: false, pausedReason: null };
+    if (!row) return { streak: 0, pausedReason: null };
     const streak = row.blockedStreak + 1;
     const pause = row.enabled && streak >= FAILURES_BEFORE_PAUSE;
     const pausedReason = pause
@@ -110,8 +110,28 @@ export async function recordTrouble(
       })
       .where(eq(routines.id, id))
       .run();
-    return { first: streak === 1, pausedReason };
+    return { streak, pausedReason };
   });
+}
+
+export async function troubleBefore(
+  routineId: string,
+  runId: string,
+): Promise<"failed" | "needs_you" | null> {
+  const row = await db
+    .select({ status: routineRuns.status })
+    .from(routineRuns)
+    .where(
+      and(
+        eq(routineRuns.routineId, routineId),
+        ne(routineRuns.id, runId),
+        inArray(routineRuns.status, ["failed", "needs_you"]),
+      ),
+    )
+    .orderBy(desc(routineRuns.finishedAt))
+    .limit(1)
+    .get();
+  return row?.status === "failed" || row?.status === "needs_you" ? row.status : null;
 }
 
 export async function clearTrouble(id: string): Promise<void> {

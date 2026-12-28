@@ -280,24 +280,54 @@ describe("runs that go wrong", () => {
     expect(row?.pausedReason).toMatch(/^Paused after 3 runs in a row went wrong\. Last: /);
   });
 
-  it("opens one Needs-you task for the owner and closes it when a run goes well", async () => {
+  it("lists the last run that went wrong while the streak lasts, and nothing once a run goes well", async () => {
+    const { routine } = await seedRoutine({
+      schedule: { kind: "interval", minutes: 60 },
+      model: "missing-model",
+    });
+    expect((await service.get(routine.id)).lastTrouble).toBeNull();
+
+    const row = (await routineOf(routine.id))!;
+    await tickRoutines(routinesHost(), new Date(row.nextRunAt!.getTime() + 1000));
+    await settled(routine.id);
+
+    const [listed] = await service.list();
+    expect(listed).toMatchObject({
+      blockedStreak: 1,
+      lastTrouble: { status: "failed", at: new Date("2026-11-06T06:30:00.000Z") },
+    });
+    expect((await service.get(routine.id)).lastTrouble).toEqual(listed!.lastTrouble);
+
+    await db.update(routines).set({ model: null }).where(eq(routines.id, routine.id));
+    const next = (await routineOf(routine.id))!;
+    await tickRoutines(routinesHost(), new Date(next.nextRunAt!.getTime() + 1000));
+    await until(async () => (await routineOf(routine.id))!.blockedStreak === 0, "the streak ended");
+
+    expect((await service.get(routine.id)).lastTrouble).toBeNull();
+  });
+
+  it("asks the owner only from the second failed run in a row, and stops asking when a run goes well", async () => {
     const { bot, routine } = await seedRoutine({
       schedule: { kind: "interval", minutes: 60 },
       model: "missing-model",
     });
-
-    for (let hour = 0; hour < 2; hour++) {
+    const failOnce = async () => {
       const row = (await routineOf(routine.id))!;
       await tickRoutines(routinesHost(), new Date(row.nextRunAt!.getTime() + 1000));
       await settled(routine.id);
-    }
+    };
+
+    await failOnce();
+    expect(await viewTasks(await listTasks(), runtime)).toEqual([]);
+    await failOnce();
 
     const open = await viewTasks(await listTasks(), runtime);
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({
       title: 'Schedule "Digest" went wrong',
       origin: "schedule",
-      state: "needs_you",
+      phase: "failed",
+      ask: { kind: "fix" },
       bot: { id: bot.id, name: "Helper" },
       conversationId: null,
     });
@@ -310,7 +340,8 @@ describe("runs that go wrong", () => {
 
     const [closed] = await viewTasks(await listTasks(), runtime);
     expect(closed).toMatchObject({
-      state: "done",
+      phase: "done",
+      ask: null,
       trouble: null,
       result: "The routine ran fine again.",
     });
@@ -321,12 +352,14 @@ describe("runs that go wrong", () => {
       schedule: { kind: "interval", minutes: 60 },
       model: "missing-model",
     });
-    const row = (await routineOf(routine.id))!;
-    await tickRoutines(routinesHost(), new Date(row.nextRunAt!.getTime() + 1000));
-    await settled(routine.id);
+    for (let hour = 0; hour < 2; hour++) {
+      const row = (await routineOf(routine.id))!;
+      await tickRoutines(routinesHost(), new Date(row.nextRunAt!.getTime() + 1000));
+      await settled(routine.id);
+    }
     expect((await viewTasks(await listTasks(), runtime))[0]).toMatchObject({
       title: 'Schedule "Digest" went wrong',
-      state: "needs_you",
+      ask: { kind: "fix" },
     });
 
     await service.remove(routine.id);
@@ -334,7 +367,7 @@ describe("runs that go wrong", () => {
     const [closed] = await viewTasks(await listTasks(), runtime);
     expect(closed).toMatchObject({
       title: 'Schedule "Digest" went wrong',
-      state: "done",
+      phase: "done",
       trouble: null,
       result: "The schedule was deleted.",
     });

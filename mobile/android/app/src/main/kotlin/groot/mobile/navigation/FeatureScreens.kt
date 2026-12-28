@@ -84,11 +84,7 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
         ),
     ) { entry ->
         val back = { leave(entry) }
-        val tab = when (entry.arguments?.getString("tab")) {
-            Routes.SCHEDULED_TAB -> TasksTab.Scheduled
-            Routes.DONE_TAB -> TasksTab.Done
-            else -> TasksTab.Open
-        }
+        val tab = TasksTab.of(entry.arguments?.getString("tab"))
         ScreenContainer {
             TasksRoute(container, initialTab = tab, initialBot = entry.arguments?.getString("bot"), onOpenTask = { navigate(Routes.task(it)) }, onBack = back)
         }

@@ -38,7 +38,10 @@ function handed(overrides: Partial<Task> = {}): Task {
     bot: { id: "b1", name: "Travel" },
     conversationId: "7",
     origin: "you",
-    state: "working",
+    phase: "running",
+    ask: null,
+    unread: false,
+    snoozedUntil: null,
     result: null,
     trouble: null,
     waitingFor: null,
@@ -48,6 +51,15 @@ function handed(overrides: Partial<Task> = {}): Task {
     ...overrides,
   };
 }
+
+const ASK = {
+  approve: { kind: "approve", since: "2026-10-01T00:00:00.000Z", summary: "Approve: pay_invoice" },
+  answer: { kind: "answer", since: "2026-10-01T00:00:00.000Z", summary: "Travel has a question" },
+  fix: { kind: "fix", since: "2026-10-01T00:00:00.000Z", summary: "It went wrong" },
+} as const;
+
+const tasksAre = (list: () => Task[]) =>
+  api.get("/tasks", () => ({ tasks: list(), asks: [], needsYou: 0 }));
 
 function bot(id: string, name: string): BotListEntry {
   return {
@@ -165,9 +177,7 @@ describe("a task's page", () => {
   });
 
   it("answers a bot's approval on the task with the chat's own card", async () => {
-    api.get("/tasks", () => [
-      handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } }),
-    ]);
+    tasksAre(() => [handed({ ask: ASK.approve, waits: { approvals: 1, questions: 0 } })]);
     threadIs({
       messages: [
         said("user", "m1", "Book my flight"),
@@ -203,9 +213,7 @@ describe("a task's page", () => {
   });
 
   it("leaves the reply box alone while an approval waits, so a approves it on arrival", async () => {
-    api.get("/tasks", () => [
-      handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } }),
-    ]);
+    tasksAre(() => [handed({ ask: ASK.approve, waits: { approvals: 1, questions: 0 } })]);
     threadIs({
       messages: [
         said("assistant", "m2", "I found a fare.", {
@@ -245,9 +253,7 @@ describe("a task's page", () => {
   });
 
   const parkedOnAQuestion = () => {
-    api.get("/tasks", () => [
-      handed({ state: "needs_you", waits: { approvals: 0, questions: 1 } }),
-    ]);
+    tasksAre(() => [handed({ ask: ASK.answer, waits: { approvals: 0, questions: 1 } })]);
     threadIs({
       messages: [
         said("user", "m1", "Plan a trip to Lisbon"),
@@ -294,7 +300,7 @@ describe("a task's page", () => {
   });
 
   it("shows the work a bot handed to T3 Code as the hand-off card, with its live state", async () => {
-    api.get("/tasks", () => [handed()]);
+    tasksAre(() => [handed()]);
     api.get("/t3code/handoffs/:id", () =>
       handoff("h42", {
         title: "Remove user ID",
@@ -338,7 +344,7 @@ describe("a task's page", () => {
   });
 
   it("shows a reply delivered from GitHub as a reply card with its links", async () => {
-    api.get("/tasks", () => [handed()]);
+    tasksAre(() => [handed()]);
     threadIs({
       messages: [
         said("user", "m1", "[PR #813](https://github.com/o/r/pull/813) opened.", {
@@ -358,7 +364,7 @@ describe("a task's page", () => {
   });
 
   it("sends a reply on the task's own thread", async () => {
-    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    tasksAre(() => [handed({ phase: "reported", result: "Booked the 9am" })]);
     threadIs({ messages: [], waits: [], busy: false });
     api.post("/tasks/:id/reply", () => handed());
     const user = userEvent.setup();
@@ -376,8 +382,24 @@ describe("a task's page", () => {
     );
   });
 
+  it("marks a new update seen once the owner opens it, and only then", async () => {
+    let unread = true;
+    tasksAre(() => [handed({ phase: "reported", result: "Booked the 9am", unread })]);
+    threadIs({ messages: [said("assistant", "e2", "Booked the 9am")], waits: [], busy: false });
+    api.post("/tasks/:id/seen", () => {
+      unread = false;
+      return handed({ phase: "reported", result: "Booked the 9am" });
+    });
+    mount();
+
+    await waitFor(() => expect(api.sent("POST", "/tasks/t9/seen")).toHaveLength(1));
+    expect(await screen.findByRole("heading", { name: "Book my flight" })).toBeInTheDocument();
+    await waitFor(() => expect(api.sent("GET", "/tasks").length).toBeGreaterThan(1));
+    expect(api.sent("POST", "/tasks/t9/seen")).toHaveLength(1);
+  });
+
   it("shows the owner's reply at once, then the bot's answer as it is written", async () => {
-    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    tasksAre(() => [handed({ phase: "reported", result: "Booked the 9am" })]);
     threadIs({ messages: [said("assistant", "e2", "Booked the 9am")], waits: [], busy: false });
     let accept = (_task: Task) => {};
     api.post("/tasks/:id/reply", () => new Promise<Task>((resolve) => (accept = resolve)));
@@ -408,7 +430,7 @@ describe("a task's page", () => {
   });
 
   it("says why a reply was refused, takes it back out of the thread and keeps it in the box", async () => {
-    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    tasksAre(() => [handed({ phase: "reported", result: "Booked the 9am" })]);
     threadIs({ messages: [], waits: [], busy: false });
     api.post("/tasks/:id/reply", () => {
       throw new ApiFailure(409, "The bot is gone");
@@ -426,7 +448,7 @@ describe("a task's page", () => {
   });
 
   it("shows a reply held while the bot works, and cancels or edits it", async () => {
-    api.get("/tasks", () => [handed({ state: "working" })]);
+    tasksAre(() => [handed({ phase: "running" })]);
     threadIs({
       messages: [said("user", "m1", "Book my flight")],
       waits: [],
@@ -461,7 +483,7 @@ describe("a task's page", () => {
 
   it("offers files, not a mention, from the reply box's + button", async () => {
     useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Money")] });
-    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    tasksAre(() => [handed({ phase: "reported", result: "Booked the 9am" })]);
     threadIs({ messages: [], waits: [], busy: false });
     const user = userEvent.setup();
     mount();
@@ -473,7 +495,7 @@ describe("a task's page", () => {
   });
 
   it("sends a file with the reply", async () => {
-    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    tasksAre(() => [handed({ phase: "reported", result: "Booked the 9am" })]);
     threadIs({ messages: [], waits: [], busy: false });
     api.post("/uploads", () => ({
       ref: {
@@ -509,7 +531,7 @@ describe("a task's page", () => {
   });
 
   it("lists what the task handed to T3 Code, with no tabs", async () => {
-    api.get("/tasks", () => [
+    tasksAre(() => [
       handed({
         origin: "suggestion",
         code: [
@@ -555,7 +577,7 @@ describe("a task's page", () => {
       question: "Approve running the migration?",
       inTask: true,
     });
-    api.get("/tasks", () => [handed({ state: "needs_you", code: [asking] })]);
+    tasksAre(() => [handed({ ask: ASK.answer, code: [asking] })]);
     api.post("/t3code/handoffs/:id/reply", () => ({ ...asking, status: "running" }));
     threadIs({ messages: [], waits: [], busy: false });
     const user = userEvent.setup();
@@ -564,7 +586,7 @@ describe("a task's page", () => {
     const handoffs = await screen.findByRole("region", { name: "Coding work" });
     expect(within(handoffs).getByText("Approve running the migration?")).toBeInTheDocument();
     await user.type(within(handoffs).getByRole("textbox", { name: "Your reply" }), "Go ahead");
-    api.get("/tasks", () => [handed({ code: [{ ...asking, status: "running", question: null }] })]);
+    tasksAre(() => [handed({ code: [{ ...asking, status: "running", question: null }] })]);
     await user.click(within(handoffs).getByRole("button", { name: "Reply" }));
 
     await waitFor(() =>
@@ -577,7 +599,7 @@ describe("a task's page", () => {
   });
 
   it("moves the task to another bot", async () => {
-    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    tasksAre(() => [handed({ phase: "reported", result: "Booked the 9am" })]);
     threadIs({ messages: [], waits: [], busy: false });
     api.post("/tasks/:id/move", () => handed({ bot: { id: "b2", name: "Money" } }));
     useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Money")] });
@@ -599,12 +621,13 @@ describe("a task's page", () => {
   });
 
   it("lets the owner tell the bot what to do about a task that went wrong before it ran", async () => {
-    api.get("/tasks", () => [
+    tasksAre(() => [
       handed({
         title: 'Schedule "Backups" went wrong',
         conversationId: null,
         origin: "schedule",
-        state: "needs_you",
+        phase: "failed",
+        ask: ASK.fix,
         trouble: "The disk is full.",
       }),
     ]);
@@ -629,10 +652,11 @@ describe("a task's page", () => {
   });
 
   it("links the settings page a failed task's trouble names", async () => {
-    api.get("/tasks", () => [
+    tasksAre(() => [
       handed({
         conversationId: null,
-        state: "needs_you",
+        phase: "failed",
+        ask: ASK.fix,
         trouble:
           'It could not start: Model "m" can\'t run right now (disabled). Check Settings → Models.',
       }),
@@ -649,7 +673,7 @@ describe("a task's page", () => {
   });
 
   it("shows that a watch has a webhook URL without making a new one", async () => {
-    api.get("/tasks", () => [handed({ origin: "watch", state: "waiting" })]);
+    tasksAre(() => [handed({ origin: "watch", phase: "waiting" })]);
     threadIs({ messages: [], waits: [], busy: false });
     api.get("/tasks/:id/hook", () => ({ exists: true, madeAt: "2026-10-01T00:00:00.000Z" }));
     const user = userEvent.setup();
@@ -665,7 +689,7 @@ describe("a task's page", () => {
   });
 
   it("makes a webhook URL only when asked, and shows it once to copy", async () => {
-    api.get("/tasks", () => [handed({ origin: "watch", state: "waiting" })]);
+    tasksAre(() => [handed({ origin: "watch", phase: "waiting" })]);
     threadIs({ messages: [], waits: [], busy: false });
     api.get("/tasks/:id/hook", () => ({ exists: false, madeAt: null }));
     api.post("/tasks/:id/hook", () => ({
@@ -697,7 +721,7 @@ describe("a task's page", () => {
   });
 
   it("shows a watch's own checks as quiet lines, not as messages the owner wrote", async () => {
-    api.get("/tasks", () => [handed({ origin: "watch", state: "waiting" })]);
+    tasksAre(() => [handed({ origin: "watch", phase: "waiting" })]);
     threadIs({
       messages: [
         said("user", "m1", "New invoices in the books inbox"),
@@ -724,7 +748,7 @@ describe("a task's page", () => {
   });
 
   it("offers no webhook on a task that is not a watch", async () => {
-    api.get("/tasks", () => [handed()]);
+    tasksAre(() => [handed()]);
     threadIs({ messages: [], waits: [], busy: false });
     mount();
 
@@ -733,9 +757,9 @@ describe("a task's page", () => {
   });
 
   it("marks the task done and goes back to Home", async () => {
-    api.get("/tasks", () => [handed({ state: "review", result: "Booked" })]);
+    tasksAre(() => [handed({ phase: "reported", result: "Booked" })]);
     threadIs({ messages: [], waits: [], busy: false });
-    api.patch("/tasks/:id", () => handed({ status: "done", state: "done" }));
+    api.patch("/tasks/:id", () => handed({ status: "done", phase: "done" }));
     const user = userEvent.setup();
     mount();
 
@@ -748,9 +772,9 @@ describe("a task's page", () => {
   });
 
   it("marks the task done with Escape then x from the reply box, and Undo on the toast reopens it", async () => {
-    api.get("/tasks", () => [handed({ state: "review", result: "Booked" })]);
+    tasksAre(() => [handed({ phase: "reported", result: "Booked" })]);
     threadIs({ messages: [], waits: [], busy: false });
-    api.patch("/tasks/:id", () => handed({ status: "done", state: "done" }));
+    api.patch("/tasks/:id", () => handed({ status: "done", phase: "done" }));
     const user = userEvent.setup();
     mount();
     expect(await screen.findByRole("button", { name: "Mark done" })).toHaveAttribute(
@@ -776,7 +800,7 @@ describe("a task's page", () => {
 
   it("deletes at once from the menu, and sends the delete only once Undo is gone", async () => {
     let tasks = [handed()];
-    api.get("/tasks", () => tasks);
+    tasksAre(() => tasks);
     threadIs({ messages: [], waits: [], busy: false });
     api.delete("/tasks/:id", () => {
       tasks = [];
@@ -799,7 +823,7 @@ describe("a task's page", () => {
   });
 
   it("keeps the task when Undo is pressed on the Deleted toast", async () => {
-    api.get("/tasks", () => [handed()]);
+    tasksAre(() => [handed()]);
     threadIs({ messages: [], waits: [], busy: false });
     api.delete("/tasks/:id", () => ({ deleted: true }));
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
@@ -815,7 +839,7 @@ describe("a task's page", () => {
   });
 
   it("sends a held delete at once when the page is closed", async () => {
-    api.get("/tasks", () => [handed()]);
+    tasksAre(() => [handed()]);
     threadIs({ messages: [], waits: [], busy: false });
     api.delete("/tasks/:id", () => ({ deleted: true }));
     const user = userEvent.setup();
@@ -830,25 +854,25 @@ describe("a task's page", () => {
   });
 
   it("goes back to the Home entry it came from when the task is done", async () => {
-    api.get("/tasks", () => [handed({ state: "review", result: "Booked" })]);
+    tasksAre(() => [handed({ phase: "reported", result: "Booked" })]);
     threadIs({ messages: [], waits: [], busy: false });
-    api.patch("/tasks/:id", () => handed({ status: "done", state: "done" }));
+    api.patch("/tasks/:id", () => handed({ status: "done", phase: "done" }));
     const user = userEvent.setup();
     mount({ pathname: "/tasks/t9", state: { from: "home" } } as unknown as string, [
-      "/tasks?tab=done",
+      "/tasks?tab=activity",
     ]);
 
     await user.click(await screen.findByRole("button", { name: "Mark done" }));
 
-    expect(await screen.findByText("home?tab=done")).toBeInTheDocument();
+    expect(await screen.findByText("home?tab=activity")).toBeInTheDocument();
   });
 
   it("reopens a finished bot task to its bot, with Undo", async () => {
-    let tasks = [handed({ status: "done", state: "done", result: "Booked" })];
-    api.get("/tasks", () => tasks);
+    let tasks = [handed({ status: "done", phase: "done", result: "Booked" })];
+    tasksAre(() => tasks);
     threadIs({ messages: [], waits: [], busy: false });
     api.patch<{ status: Task["status"] }>("/tasks/:id", (request) => {
-      tasks = [handed({ status: request.body.status, result: "Booked", state: "review" })];
+      tasks = [handed({ status: request.body.status, result: "Booked", phase: "reported" })];
       return tasks[0];
     });
     const user = userEvent.setup();
@@ -869,7 +893,7 @@ describe("a task's page", () => {
 
   it("offers a retry when the tasks fail to load, instead of saying the task is gone", async () => {
     let fail = true;
-    api.get("/tasks", () => {
+    tasksAre(() => {
       if (fail) throw new Error("offline");
       return [handed()];
     });
@@ -886,7 +910,7 @@ describe("a task's page", () => {
   });
 
   it("says so when the task no longer exists", async () => {
-    api.get("/tasks", () => []);
+    tasksAre(() => []);
     mount("/tasks/missing");
 
     expect(await screen.findByText("This task is gone")).toBeInTheDocument();
@@ -899,7 +923,7 @@ describe("a to-do's page", () => {
       id: "t1",
       title: "Water the plants",
       status: "todo",
-      state: "todo",
+      phase: "todo",
       bot: null,
       conversationId: null,
       ...overrides,
@@ -915,7 +939,7 @@ describe("a to-do's page", () => {
   });
 
   it("sets the due date from typed words like fri 5pm", async () => {
-    api.get("/tasks", () => [todo()]);
+    tasksAre(() => [todo()]);
     api.patch("/tasks/:id", () => todo());
     const user = userEvent.setup();
     mount("/tasks/t1");
@@ -931,7 +955,7 @@ describe("a to-do's page", () => {
   });
 
   it("sets the due date with one press of a preset, and says when typed words are no date", async () => {
-    api.get("/tasks", () => [todo({ dueAt: "2026-11-13T17:00:00.000Z" })]);
+    tasksAre(() => [todo({ dueAt: "2026-11-13T17:00:00.000Z" })]);
     api.patch("/tasks/:id", () => todo());
     const user = userEvent.setup();
     mount("/tasks/t1");
@@ -952,7 +976,7 @@ describe("a to-do's page", () => {
   });
 
   it("renames it, sets its priority and keeps notes", async () => {
-    api.get("/tasks", () => [todo()]);
+    tasksAre(() => [todo()]);
     api.patch("/tasks/:id", () => todo());
     const user = userEvent.setup();
     mount("/tasks/t1");
@@ -976,7 +1000,7 @@ describe("a to-do's page", () => {
   });
 
   it("hands the to-do to a bot from its page", async () => {
-    api.get("/tasks", () => [todo()]);
+    tasksAre(() => [todo()]);
     api.post("/tasks/:id/move", () => todo({ bot: { id: "b1", name: "Travel" } }));
     const user = userEvent.setup();
     mount("/tasks/t1");

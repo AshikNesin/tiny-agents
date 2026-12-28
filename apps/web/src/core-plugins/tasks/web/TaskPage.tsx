@@ -12,7 +12,7 @@ import {
 } from "@groot/ui/dropdown-menu";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import type { Task } from "../contract";
-import { taskStateLabels } from "../../../shared/task-state";
+import { askLabels, taskPhaseLabels } from "../../../shared/task-state";
 import { MachineStatusBadge } from "../../../client/components/MachineStatusBadge";
 import { errorMessage } from "../../../client/lib/errors";
 import { ChatComposer, type ChatComposerHandle } from "../../../client/components/ChatComposer";
@@ -27,7 +27,7 @@ import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { TypingIndicator } from "../../../client/components/ui/transcript-parts";
 import { TASK_THREAD } from "../../../client/lib/chat-mode";
 import { taskDraftKey } from "../../../client/lib/composer-browser";
-import { useTaskActions, useTaskInbox } from "./queries";
+import { useTaskActions, useTaskHome } from "./queries";
 import { useTaskChat } from "./task-threads";
 import type { ChatHandle } from "../../../client/store/use-chat";
 import { PageKeys, useApprovalCommands, type KeyCommand } from "../../../client/components/keys";
@@ -47,8 +47,8 @@ import { TaskFacts, TaskTitle } from "./TaskFacts";
 
 export function TaskPage() {
   const { id } = useParams();
-  const { resource } = useTaskInbox();
-  const task = resource.latest?.find((row) => row.id === id);
+  const { resource, tasks } = useTaskHome();
+  const task = tasks?.find((row) => row.id === id);
   if (task) return <TaskView key={task.id} task={task} />;
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -58,7 +58,7 @@ export function TaskPage() {
       <div className="flex min-h-0 flex-1 items-center justify-center p-6">
         {resource.status === "loading" ? (
           <SkeletonList rows={4} secondaryLine className="w-full max-w-3xl self-start" />
-        ) : resource.status === "failed" && !resource.latest ? (
+        ) : resource.status === "failed" && !tasks ? (
           <ErrorState
             title="Couldn't load this task"
             description={resource.loadError}
@@ -90,6 +90,11 @@ function TaskView({ task }: { task: Task }) {
   const done = task.status === "done";
 
   const actions = useTaskActions();
+  const unread = task.unread;
+  useEffect(() => {
+    if (unread) void actions.seen(task);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unread, task.id, actions]);
   const finish = () => {
     actions.markDone(task);
     leave();
@@ -155,7 +160,10 @@ function TaskView({ task }: { task: Task }) {
       >
         <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <TaskTitle key={task.id} task={task} />
-          <MachineStatusBadge status={task.state} labels={taskStateLabels} />
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <MachineStatusBadge status={task.phase} labels={taskPhaseLabels} />
+            {task.ask && <MachineStatusBadge status={task.ask.kind} labels={askLabels} />}
+          </span>
         </div>
       </BackHeader>
 
@@ -254,7 +262,7 @@ function TaskThread({ task }: { task: Task }) {
           onEdit={(item) => void editQueued(item)}
         />
       )}
-      {task.bot && (task.conversationId || task.trouble) && (
+      {task.bot && (
         <TaskComposer
           composerRef={composerRef}
           task={task}

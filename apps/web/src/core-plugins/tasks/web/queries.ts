@@ -3,63 +3,56 @@ import { useEffect, useMemo, useState } from "react";
 import { type QueryClient, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "zustand";
 import { toast } from "sonner";
-import type {
-  Task,
-  TaskAnswerBody,
-  TaskApprovalBody,
-  TaskHandOverBody,
-  TaskUpdateBody,
+import {
+  askKey,
+  type Task,
+  type TaskAnswerBody,
+  type TaskApprovalBody,
+  type TaskHandOverBody,
+  type TaskHome,
+  type TaskUpdateBody,
 } from "../contract";
 import type { TaskStatus } from "../../../shared/machines/task";
 import { TASKS_KEY, tasksApi } from "./tasks-api";
 import { isHeld, undoableDelete } from "../../../client/lib/held-delete";
 import { errorMessage } from "../../../client/lib/errors";
 import type { QuickTask } from "./task-quick-add";
-import { taskState } from "../../../shared/task-state";
-import { inboxSections, needsYouCount, type WaitStarts } from "./task-inbox";
-import type { CodeHandoff } from "../../t3code/contract";
-import { onTasksChanged, useBotsStore } from "../../../client/store/bots";
+import { nextWake } from "./task-inbox";
+import { onTasksChanged } from "../../../client/store/bots";
 import { chatSessions } from "../../../client/store/chats";
 import { RESOURCE_QUERY, useResource } from "../../../client/queries/resource";
-import { useHandoffs, useT3CodeStatus } from "../../t3code/web/public";
 
 const BUSY_POLL_MS = 3_000;
-const NO_HANDOFFS: readonly CodeHandoff[] = [];
+const WAKE_SLACK_MS = 1_000;
 
 const heldKey = (id: string) => `task:${id}`;
 
-const listShown = async () => (await tasksApi.list()).filter((task) => !isHeld(heldKey(task.id)));
+const homeShown = async (): Promise<TaskHome> => {
+  const home = await tasksApi.list();
+  return { ...home, tasks: home.tasks.filter((task) => !isHeld(heldKey(task.id))) };
+};
 
-function useTasks(enabled = true) {
-  const resource = useResource(TASKS_KEY, listShown, "Failed to load tasks", {
+function useHome(enabled = true) {
+  const resource = useResource(TASKS_KEY, homeShown, "Failed to load tasks", {
     enabled,
+    refetchInterval: (query) => {
+      const wake = nextWake(query.state.data, Date.now());
+      return wake === null ? false : wake + WAKE_SLACK_MS;
+    },
   });
   const { refresh } = resource;
   useEffect(() => onTasksChanged(() => void refresh()), [refresh]);
   return resource;
 }
 
-const WAIT_STARTS: WaitStarts = new Map();
-
-export function useTaskInbox(enabled = true) {
-  const resource = useTasks(enabled);
-  const bots = useBotsStore((s) => s.bots);
-  const handoffs = useHandoffs(enabled).latest ?? NO_HANDOFFS;
-  const t3code = useT3CodeStatus(enabled).latest;
-  const signInAt = t3code?.problem === "sign_in" ? (t3code.checkedAt ?? "") : null;
-  const tasks = resource.latest;
-  const sections = useMemo(
-    () =>
-      inboxSections(
-        tasks ?? [],
-        bots,
-        handoffs,
-        signInAt === null ? null : { at: signInAt },
-        WAIT_STARTS,
-      ),
-    [tasks, bots, handoffs, signInAt],
-  );
-  return { resource, sections, needsYou: needsYouCount(sections) };
+export function useTaskHome(enabled = true) {
+  const resource = useHome(enabled);
+  return {
+    resource,
+    home: resource.latest,
+    tasks: resource.latest?.tasks,
+    needsYou: resource.latest?.needsYou ?? 0,
+  };
 }
 
 const threadKey = (id: string) => ["tasks", "thread", id] as const;
@@ -106,35 +99,42 @@ export function useTaskThread(id: string) {
 const NO_BOTS: ReadonlySet<string> = new Set();
 
 export function useWorkingBotIds(enabled: boolean): ReadonlySet<string> {
-  const tasks = useTasks(enabled).latest;
+  const tasks = useHome(enabled).latest?.tasks;
   return useMemo(() => {
     const ids = (tasks ?? []).flatMap((task) =>
-      task.state === "working" && task.bot ? [task.bot.id] : [],
+      task.phase === "running" && task.bot ? [task.bot.id] : [],
     );
     return ids.length === 0 ? NO_BOTS : new Set(ids);
   }, [tasks]);
 }
 
-export const usePaletteTasks = (enabled: boolean) => useTasks(enabled).latest;
+export const usePaletteTasks = (enabled: boolean) => useHome(enabled).latest;
 
 const TASKS_PREFIX = ["tasks"] as const;
 
-function patchTask(tasks: Task[] | undefined, id: string, patch: Partial<Task>) {
-  return tasks?.map((task) => (task.id === id ? { ...task, ...patch } : task));
+function patchTasks(home: TaskHome | undefined, change: (task: Task) => Task) {
+  return home ? { ...home, tasks: home.tasks.map(change) } : home;
 }
 
 function reopenedStatus(task: Pick<Task, "bot">): TaskStatus {
   return task.bot ? "in_progress" : "todo";
 }
 
-function reopenedState(task: Task): Task["state"] {
-  return taskState({ ...task, assigned: task.bot !== null, status: reopenedStatus(task) }, false);
-}
+type StatusFacts = Pick<Task, "status" | "phase" | "ask" | "completedAt">;
+
+const factsOf = (task: Task): StatusFacts => ({
+  status: task.status,
+  phase: task.phase,
+  ask: task.ask,
+  completedAt: task.completedAt,
+});
 
 function taskActions(client: QueryClient) {
   const refresh = () => client.invalidateQueries({ queryKey: TASKS_PREFIX });
   const patch = (id: string, change: Partial<Task>) =>
-    client.setQueryData<Task[]>(TASKS_KEY, (tasks) => patchTask(tasks, id, change));
+    client.setQueryData<TaskHome>(TASKS_KEY, (home) =>
+      patchTasks(home, (task) => (task.id === id ? { ...task, ...change } : task)),
+    );
 
   const attempt = async <T>(failed: string, call: () => Promise<T>): Promise<T | null> => {
     try {
@@ -152,52 +152,54 @@ function taskActions(client: QueryClient) {
     return result;
   };
 
-  const changeStatus =
-    (label: string, to: (task: Task) => Pick<Task, "status" | "state" | "completedAt">) =>
-    (task: Task) => {
-      const before = client.getQueryData<Task[]>(TASKS_KEY);
-      const next = to(task);
-      patch(task.id, next);
-      const changed = tasksApi
-        .update({ params: { id: task.id }, body: { status: next.status } })
-        .then(
-          () => true,
-          (error: unknown) => {
-            client.setQueryData(TASKS_KEY, before);
-            toast.error(errorMessage(error, "Failed to update the task"));
-            return false;
-          },
-        )
-        .finally(() => void refresh());
-      const undo = async () => {
-        if (!(await changed)) return;
-        patch(task.id, { status: task.status, state: task.state, completedAt: task.completedAt });
-        const undone = await attempt("Failed to undo", () =>
-          tasksApi.update({ params: { id: task.id }, body: { status: task.status } }),
-        );
-        if (undone === null) await refresh();
-      };
-      toast(label, { action: { label: "Undo", onClick: () => void undo() } });
+  const changeStatus = (label: string, to: (task: Task) => StatusFacts) => (task: Task) => {
+    const before = client.getQueryData<TaskHome>(TASKS_KEY);
+    const next = to(task);
+    patch(task.id, next);
+    const changed = tasksApi
+      .update({ params: { id: task.id }, body: { status: next.status } })
+      .then(
+        () => true,
+        (error: unknown) => {
+          client.setQueryData(TASKS_KEY, before);
+          toast.error(errorMessage(error, "Failed to update the task"));
+          return false;
+        },
+      )
+      .finally(() => void refresh());
+    const undo = async () => {
+      if (!(await changed)) return;
+      patch(task.id, factsOf(task));
+      const undone = await attempt("Failed to undo", () =>
+        tasksApi.update({ params: { id: task.id }, body: { status: task.status } }),
+      );
+      if (undone === null) await refresh();
     };
+    toast(label, { action: { label: "Undo", onClick: () => void undo() } });
+  };
 
   return {
     markDone: changeStatus("Marked done", () => ({
       status: "done",
-      state: "done",
+      phase: "done",
+      ask: null,
       completedAt: new Date().toISOString(),
     })),
     reopen: changeStatus("Reopened", (task) => ({
       status: reopenedStatus(task),
-      state: reopenedState(task),
+      phase: !task.bot ? "todo" : task.waitingFor ? "waiting" : "running",
+      ask: null,
       completedAt: null,
     })),
     markAllDone: (tasks: readonly Task[]) => {
       if (tasks.length === 0) return;
-      const before = client.getQueryData<Task[]>(TASKS_KEY);
+      const before = client.getQueryData<TaskHome>(TASKS_KEY);
       const setStatus = (task: Task, status: TaskStatus) =>
         tasksApi.update({ params: { id: task.id }, body: { status } });
       const completedAt = new Date().toISOString();
-      for (const task of tasks) patch(task.id, { status: "done", state: "done", completedAt });
+      for (const task of tasks) {
+        patch(task.id, { status: "done", phase: "done", ask: null, completedAt });
+      }
       const changed = Promise.all(tasks.map((task) => setStatus(task, "done")))
         .then(
           () => true,
@@ -210,9 +212,7 @@ function taskActions(client: QueryClient) {
         .finally(() => void refresh());
       const undo = async () => {
         if (!(await changed)) return;
-        for (const task of tasks) {
-          patch(task.id, { status: task.status, state: task.state, completedAt: task.completedAt });
-        }
+        for (const task of tasks) patch(task.id, factsOf(task));
         await attempt("Failed to undo", () =>
           Promise.all(tasks.map((task) => setStatus(task, task.status))),
         );
@@ -227,15 +227,15 @@ function taskActions(client: QueryClient) {
         title: "Deleted",
         description: task.title,
         hide: () =>
-          client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
-            tasks?.filter((row) => row.id !== task.id),
+          client.setQueryData<TaskHome>(TASKS_KEY, (home) =>
+            home ? { ...home, tasks: home.tasks.filter((row) => row.id !== task.id) } : home,
           ),
         remove: (options) => tasksApi.remove({ params: { id: task.id }, ...options }),
         failed: "Failed to delete the task",
         refresh: () => void refresh(),
       }),
     save: async (task: Task, input: TaskUpdateBody) => {
-      const before = client.getQueryData<Task[]>(TASKS_KEY);
+      const before = client.getQueryData<TaskHome>(TASKS_KEY);
       patch(task.id, input);
       const saved = await attempt("Failed to save the task", () =>
         tasksApi.update({ params: { id: task.id }, body: input }),
@@ -263,18 +263,71 @@ function taskActions(client: QueryClient) {
       ),
     handOver: (body: TaskHandOverBody) =>
       attempt("Failed to hand this over", () => tasksApi.handOver({ body })),
+    retry: (task: Task) =>
+      attempt("Failed to try again", () =>
+        tasksApi.reply({ params: { id: task.id }, body: { text: "Try again." } }),
+      ),
     start: (task: Task) =>
       attempt("Failed to start it", () => tasksApi.start({ params: { id: task.id } })),
     dismiss: (task: Task, reason?: DismissReason) =>
       attempt("Failed to dismiss it", () =>
         tasksApi.dismiss({ params: { id: task.id }, body: reason ? { reason } : {} }),
       ),
+    seen: async (task: Pick<Task, "id">) => {
+      patch(task.id, { unread: false });
+      await attempt("Failed to mark it seen", () => tasksApi.seen({ params: { id: task.id } }));
+    },
+    snooze: (item: { key: string; title: string }, until: Date) => {
+      const before = client.getQueryData<TaskHome>(TASKS_KEY);
+      const at = until.toISOString();
+      client.setQueryData<TaskHome>(TASKS_KEY, (home) => snoozedIn(home, item.key, at));
+      const wake = () => {
+        client.setQueryData<TaskHome>(TASKS_KEY, (home) => snoozedIn(home, item.key, null));
+        void attempt("Failed to bring it back", () =>
+          tasksApi.snooze({ body: { key: item.key, until: null } }),
+        );
+      };
+      void attempt("Failed to snooze it", () =>
+        tasksApi.snooze({ body: { key: item.key, until: at } }),
+      ).then((done) => {
+        if (done === null) client.setQueryData(TASKS_KEY, before);
+      });
+      toast(`Snoozed until ${formatUntil(until.getTime())}`, {
+        description: item.title,
+        action: { label: "Undo", onClick: wake },
+      });
+    },
+    wake: (key: string) => {
+      client.setQueryData<TaskHome>(TASKS_KEY, (home) => snoozedIn(home, key, null));
+      void attempt("Failed to bring it back", () =>
+        tasksApi.snooze({ body: { key, until: null } }),
+      );
+    },
     decide: (id: string, taskId: number, body: TaskApprovalBody) =>
       settled(() => tasksApi.decide({ params: { id, taskId }, body })),
     answer: (id: string, taskId: number, body: TaskAnswerBody) =>
       settled(() => tasksApi.answer({ params: { id, taskId }, body })),
   };
 }
+
+function snoozedIn(home: TaskHome | undefined, key: string, until: string | null) {
+  if (!home) return home;
+  return {
+    ...home,
+    tasks: home.tasks.map((task) =>
+      askKey.task(task.id) === key ? { ...task, snoozedUntil: until } : task,
+    ),
+    asks: home.asks.map((ask) => (ask.key === key ? { ...ask, snoozedUntil: until } : ask)),
+    needsYou: Math.max(home.needsYou + (until === null ? 1 : -1), 0),
+  };
+}
+
+export const formatUntil = (until: number) =>
+  new Date(until).toLocaleString(undefined, {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 
 export function useTaskActions(): ReturnType<typeof taskActions> {
   const client = useQueryClient();

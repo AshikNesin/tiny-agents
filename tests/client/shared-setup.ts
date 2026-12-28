@@ -26,7 +26,6 @@ const stores = Object.values(
       "../../apps/web/src/client/components/keys.tsx",
       "../../apps/web/src/client/lib/approval-keys.ts",
       "../../apps/web/src/core-plugins/*/web/store.ts",
-      "../../apps/web/src/core-plugins/*/web/snoozes.ts",
       "../../packages/shell/src/store/*.ts",
     ],
     { eager: true },

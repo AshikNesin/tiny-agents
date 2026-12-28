@@ -42,6 +42,7 @@ import groot.mobile.feature.manage.TaskDraft
 import groot.mobile.feature.manage.TaskListActions
 import groot.mobile.feature.manage.TasksScreen
 import groot.mobile.feature.manage.TasksTab
+import groot.mobile.data.api.TaskHome
 import groot.mobile.ui.components.Loadable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -241,8 +242,8 @@ class TaskFrictionsTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.5f)) {
                 GrootTheme {
                     TasksScreen(
-                        state = Loadable.Ready(emptyList()),
-                        tab = TasksTab.Open,
+                        state = Loadable.Ready(TaskHome(emptyList())),
+                        tab = TasksTab.NeedsYou,
                         onTabChange = {},
                         draft = TaskDraft(text = "Call the bank"),
                         botName = null,

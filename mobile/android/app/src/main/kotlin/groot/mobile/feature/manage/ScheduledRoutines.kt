@@ -145,14 +145,37 @@ internal fun RoutineSheets(
     }
 }
 
+private const val ROUTINE_ASKS_AFTER = 2
+
+internal fun routineAsks(routine: Routine): Boolean {
+    val trouble = routine.lastTrouble ?: return false
+    return routine.enabled && routine.blockedStreak > 0 && (trouble.needsYou || routine.blockedStreak >= ROUTINE_ASKS_AFTER)
+}
+
+internal fun routineLine(routine: Routine, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String? {
+    val next = routine.nextRunAt?.let { "Next run ${upcoming(it, now, zone)}" }
+    val trouble = routine.lastTrouble
+    return when {
+        routine.state == "paused" -> "Paused"
+        routine.state == "done" -> "Done"
+        routine.state == "auto_paused" -> routine.pausedReason
+        routineAsks(routine) -> listOfNotNull("In Needs you", next).joinToString(" · ")
+        trouble != null && routine.blockedStreak > 0 -> {
+            val failed = "Failed once ${upcoming(trouble.at, now, zone).replace(Regex("^today "), "at ")}"
+            routine.nextRunAt?.let { "$failed · runs again ${upcoming(it, now, zone)}" } ?: failed
+        }
+        else -> next
+    }
+}
+
 @Composable
 private fun RoutineCard(routine: Routine, onClick: () -> Unit) {
     AppCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(S.sm)) {
             StatusDot(
-                when (routine.state) {
-                    "scheduled" -> Accents.success
-                    "struggling", "auto_paused" -> Accents.warning
+                when {
+                    routine.state == "auto_paused" || routineAsks(routine) -> Accents.warning
+                    routine.enabled -> Accents.success
                     else -> MaterialTheme.colorScheme.outline
                 },
             )
@@ -160,16 +183,7 @@ private fun RoutineCard(routine: Routine, onClick: () -> Unit) {
             Text(routine.botName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
-            listOfNotNull(
-                scheduleText(routine.scheduleDescription),
-                when (routine.state) {
-                    "paused" -> "Paused"
-                    "done" -> "Done"
-                    "auto_paused" -> routine.pausedReason
-                    "struggling" -> "Last run went wrong"
-                    else -> routine.nextRunAt?.let { "Next ${upcoming(it)}" }
-                },
-            ).joinToString(" · "),
+            listOfNotNull(scheduleText(routine.scheduleDescription), routineLine(routine)).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = S.xs),

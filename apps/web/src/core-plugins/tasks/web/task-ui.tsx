@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import { isEditable } from "@groot/ui/hotkeys";
-import type { TaskState } from "../../../shared/task-state";
+import type { TaskPhase } from "../../../shared/task-state";
 
 export const FROM_HOME = { from: "home" } as const;
 
@@ -70,20 +70,25 @@ export function TriageCard({
 export const QUIET_SELECT =
   "h-7 w-auto max-w-48 gap-1 rounded-lg border-transparent bg-transparent px-2 py-0 text-ui text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-transparent dark:hover:bg-muted/50";
 
-const DOT: Record<TaskState, string> = {
-  needs_you: "bg-warning",
-  working: "bg-info animate-pulse",
-  review: "bg-success",
+type Dot = TaskPhase | "ask" | "unread";
+
+const DOT: Record<Dot, string> = {
+  ask: "bg-warning",
+  unread: "bg-primary",
+  running: "bg-info animate-pulse",
+  reported: "bg-success",
+  failed: "bg-destructive",
   waiting: "bg-muted-foreground/50",
-  suggested: "bg-muted-foreground/50",
+  stopped: "bg-muted-foreground/50",
   todo: "bg-muted-foreground/50",
   done: "bg-muted-foreground/50",
 };
 
-export function StateDot({ state }: { state: TaskState }) {
+export function StateDot({ state, label }: { state: Dot; label?: string }) {
   return (
-    <span className="flex w-4 shrink-0 justify-center" aria-hidden>
+    <span className="flex w-4 shrink-0 justify-center" aria-hidden={label ? undefined : true}>
       <span className={cn("size-1.5 rounded-full", DOT[state])} />
+      {label && <span className="sr-only">{label}</span>}
     </span>
   );
 }

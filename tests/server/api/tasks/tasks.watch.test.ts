@@ -9,6 +9,7 @@ import { submitToBot } from "../../../../apps/web/src/server/api/bots/bots.conve
 import type {
   Task,
   TaskHandOver,
+  TaskHome,
   TaskThread,
 } from "../../../../apps/web/src/core-plugins/tasks/contract";
 import { api, createTestApp, type TestApp } from "../../helpers";
@@ -32,15 +33,17 @@ const FOUND = "Invoice from Acme arrived\nIt is for 420 pounds, due Friday.";
 let app: TestApp;
 let stop: (() => Promise<void>) | undefined;
 let look: string;
+let firstLook: string;
 
 async function open(suggestion?: string) {
   look = "NOTHING NEW";
+  firstLook = "Two invoices are in the inbox.";
   const runtime = await openAppRuntime({
     reply: (text) =>
       text.startsWith("Check-in:")
         ? look
         : text.startsWith("Take a first look")
-          ? "Two invoices are in the inbox."
+          ? firstLook
           : `Did: ${text}`,
   });
   await resetAppTables();
@@ -67,7 +70,7 @@ async function bot(name: string, autonomy: "ask" | "look" | "prepare" = "ask") {
   return made.body.data!.id;
 }
 
-const listed = async () => (await call<Task[]>("/tasks")).body.data!;
+const listed = async () => (await call<TaskHome>("/tasks")).body.data!.tasks;
 const lastReply = async (id: string) =>
   (await call<TaskThread>(`/tasks/${id}/thread`)).body.data!.messages.at(-1)?.text;
 
@@ -78,13 +81,13 @@ async function watch(botId: string): Promise<string> {
   });
   expect(handed.status).toBe(201);
   const id = handed.body.data!.task.id;
-  await until(async () => (await listed())[0]?.state === "waiting", "the first look to finish");
+  await until(async () => (await listed())[0]?.phase === "waiting", "the first look to finish");
   await db.update(tasks).set({ createdAt: MORNING }).where(eq(tasks.id, id));
   return id;
 }
 
 describe("a watch", () => {
-  it("takes a first look, then waits for its next one without reporting a finding", async () => {
+  it("takes a first look, shows what it saw as an unread update, then waits for its next one", async () => {
     await open();
     await watch(await bot("Books"));
 
@@ -92,10 +95,22 @@ describe("a watch", () => {
       {
         title: "New invoices in the books inbox",
         origin: "watch",
-        state: "waiting",
+        phase: "waiting",
+        ask: null,
+        unread: true,
         waitingFor: "its next look",
         result: "Two invoices are in the inbox.",
       },
+    ]);
+  });
+
+  it("has nothing new to read when its first look finds nothing", async () => {
+    await open();
+    firstLook = "NOTHING NEW";
+    await watch(await bot("Books"));
+
+    expect(await listed()).toMatchObject([
+      { phase: "waiting", ask: null, unread: false, result: "Nothing to report yet." },
     ]);
   });
 
@@ -105,32 +120,31 @@ describe("a watch", () => {
 
     expect(await tickWatches(tasksHost(), NOON, "UTC")).toBe(1);
     await until(async () => (await lastReply(id)) === "NOTHING NEW", "the look to finish");
-    await until(async () => (await listed())[0]?.state === "waiting", "the watch to wait again");
+    await until(async () => (await listed())[0]?.phase === "waiting", "the watch to wait again");
 
     expect(await listed()).toHaveLength(1);
     expect((await listed())[0]).toMatchObject({ result: "Two invoices are in the inbox." });
     expect(await tickWatches(tasksHost(), NOON, "UTC")).toBe(0);
   });
 
-  it("puts what it found on Home once, for the owner to start or dismiss", async () => {
+  it("puts what it found on the watch as an unread update, not a new task to start", async () => {
     await open();
     const id = await watch(await bot("Books"));
+    expect((await call<Task>(`/tasks/${id}/seen`, { method: "POST" })).body.data).toMatchObject({
+      unread: false,
+    });
     look = FOUND;
 
     await tickWatches(tasksHost(), NOON, "UTC");
     const found = await until(async () => {
-      const rows = await listed();
-      return rows.length === 2 ? rows.find((row) => row.id !== id) : undefined;
+      const [row] = await listed();
+      return row?.result === FOUND && row.phase === "waiting" ? row : undefined;
     }, "the finding to show");
-    expect(found).toMatchObject({
-      title: "Invoice from Acme arrived",
-      description: "It is for 420 pounds, due Friday.",
-      origin: "bot",
-      state: "suggested",
-      bot: { name: "Books" },
-    });
+    expect(await listed()).toHaveLength(1);
+    expect(found).toMatchObject({ id, origin: "watch", unread: true, ask: null });
 
-    await until(async () => (await listed()).find((row) => row.id === id)?.state === "waiting", "");
+    await call(`/tasks/${id}/seen`, { method: "POST" });
+    expect((await listed())[0]).toMatchObject({ unread: false, result: FOUND });
     await tickWatches(tasksHost(), AFTERNOON, "UTC");
     await until(
       async () =>
@@ -139,7 +153,8 @@ describe("a watch", () => {
         ).length === 2,
       "the second look to finish",
     );
-    expect(await listed()).toHaveLength(2);
+    await until(async () => (await listed())[0]?.unread === true, "the new finding to be unread");
+    expect(await listed()).toHaveLength(1);
   });
 
   it("looks at once when its webhook URL is called, at most once a minute", async () => {
@@ -155,10 +170,7 @@ describe("a watch", () => {
     const first = await deliver('{"subject":"Invoice from Acme"}');
     expect(first.status).toBe(202);
     expect(first.body.data).toEqual({ fired: true });
-    await until(
-      async () => (await listed()).some((row) => row.title === "Invoice from Acme arrived"),
-      "the finding to show",
-    );
+    await until(async () => (await listed())[0]?.result === FOUND, "the finding to show");
     const asked = (await call<TaskThread>(`/tasks/${id}/thread`)).body.data!.messages.filter(
       (message) => message.role === "user",
     );
@@ -220,19 +232,18 @@ describe("a watch", () => {
     expect([hook.status, state.status]).toEqual([409, 409]);
   });
 
-  it("keeps a long one-line finding whole under its shortened title", async () => {
+  it("keeps a long one-line finding whole on the watch", async () => {
     await open();
     const id = await watch(await bot("Books"));
     look = `The Acme invoice arrived ${"and it is larger than the last one ".repeat(6)}so check it.`;
 
     await tickWatches(tasksHost(), NOON, "UTC");
     const found = await until(async () => {
-      const rows = await listed();
-      return rows.length === 2 ? rows.find((row) => row.id !== id) : undefined;
+      const [row] = await listed();
+      return row?.result === look ? row : undefined;
     }, "the finding to show");
 
-    expect(found.title.endsWith("…")).toBe(true);
-    expect(found.description).toBe(look);
+    expect(found).toMatchObject({ id, title: "New invoices in the books inbox", unread: true });
   });
 
   it("stops looking once the owner marks it done", async () => {
@@ -308,6 +319,8 @@ describe("the daily limit on turns bots start themselves", () => {
 
     await checkIn(tasksHost(), { ...row, autonomy: "prepare" }, EVENING, "UTC");
 
-    expect(await listed()).toMatchObject([{ title: "Draft the launch post", state: "suggested" }]);
+    expect(await listed()).toMatchObject([
+      { title: "Draft the launch post", origin: "suggestion", phase: "todo", ask: null },
+    ]);
   });
 });

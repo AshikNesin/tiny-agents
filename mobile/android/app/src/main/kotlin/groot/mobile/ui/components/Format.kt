@@ -34,6 +34,7 @@ fun upcoming(epochMs: Long, now: Long = System.currentTimeMillis(), zone: ZoneId
     val at = Instant.ofEpochMilli(epochMs).atZone(zone)
     val time = TIME_OF_DAY.format(at)
     return when (ChronoUnit.DAYS.between(Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), at.toLocalDate())) {
+        -1L -> "yesterday $time"
         0L -> "today $time"
         1L -> "tomorrow $time"
         else -> "${shortDate(epochMs, zone)}, $time"

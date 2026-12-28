@@ -9,6 +9,7 @@ import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-c
 import type {
   Task,
   TaskHandOver,
+  TaskHome,
   TaskThread,
 } from "../../../../apps/web/src/core-plugins/tasks/contract";
 import { eq } from "drizzle-orm";
@@ -67,16 +68,20 @@ async function bot(
 }
 
 async function task(id: string): Promise<Task> {
-  const list = await call<Task[]>("/tasks");
-  const found = list.body.data!.find((row) => row.id === id);
+  const list = await call<TaskHome>("/tasks");
+  const found = list.body.data!.tasks.find((row) => row.id === id);
   if (!found) throw new Error(`Task ${id} is not listed`);
   return found;
 }
 
-const inState = (id: string, state: Task["state"]) =>
+type Seen = Task["phase"] | "asks";
+
+const seenAs = (row: Task): Seen => (row.ask ? "asks" : row.phase);
+
+const inState = (id: string, state: Seen) =>
   until(async () => {
     const row = await task(id);
-    return row.state === state ? row : undefined;
+    return seenAs(row) === state ? row : undefined;
   }, `the task to be ${state}`);
 
 async function thread(id: string): Promise<TaskThread> {
@@ -104,7 +109,7 @@ describe("handing a task over", () => {
       },
     });
     const id = handed.body.data!.task.id;
-    const done = await inState(id, "review");
+    const done = await inState(id, "reported");
     expect(done.result).toBe("Booked: Book a hotel in Lisbon for Friday");
     expect(done.conversationId).not.toBe(travel.conversationId);
     expect((await thread(id)).messages.map((message) => message.tools)).toEqual([[], []]);
@@ -241,7 +246,7 @@ describe("handing a task over", () => {
     });
     const id = handed.body.data!.task.id;
 
-    const asking = await inState(id, "needs_you");
+    const asking = await inState(id, "asks");
     expect(asking.waits).toEqual({ approvals: 0, questions: 1 });
     const asked = await thread(id);
     expect(asked.messages.at(-1)).toMatchObject({
@@ -261,7 +266,7 @@ describe("handing a task over", () => {
     });
 
     expect(answered.status).toBe(200);
-    expect((await inState(id, "review")).result).toBe("Booked the aisle seat.");
+    expect((await inState(id, "reported")).result).toBe("Booked the aisle seat.");
   });
 
   it("counts each question the bot asked, as its question card does", async () => {
@@ -285,7 +290,7 @@ describe("handing a task over", () => {
       json: { text: "Book my flight", botId: travel.id },
     });
 
-    const asking = await inState(handed.body.data!.task.id, "needs_you");
+    const asking = await inState(handed.body.data!.task.id, "asks");
 
     expect(asking.waits).toEqual({ approvals: 0, questions: 3 });
   });
@@ -326,7 +331,7 @@ describe("handing a task over", () => {
       json: { text: "Book a table", botId: travel.id },
     });
     const id = handed.body.data!.task.id;
-    expect((await inState(id, "review")).closeProposed).toBe(true);
+    expect((await inState(id, "reported")).closeProposed).toBe(true);
     await call(`/tasks/${id}`, { method: "PATCH", json: { status: "done" } });
 
     const reopened = await call<Task>(`/tasks/${id}`, {
@@ -335,7 +340,7 @@ describe("handing a task over", () => {
     });
 
     expect(reopened.body.data).toMatchObject({
-      state: "review",
+      phase: "reported",
       result: "Booked the table.",
       closeProposed: false,
     });
@@ -349,9 +354,9 @@ describe("handing a task over", () => {
       json: { text: "Book a table", botId: travel.id },
     });
     const id = handed.body.data!.task.id;
-    await inState(id, "review");
+    await inState(id, "reported");
     await call(`/tasks/${id}`, { method: "PATCH", json: { status: "done" } });
-    expect((await task(id)).state).toBe("done");
+    expect((await task(id)).phase).toBe("done");
 
     const replied = await call<Task>(`/tasks/${id}/reply`, {
       method: "POST",
@@ -364,7 +369,7 @@ describe("handing a task over", () => {
       const row = await task(id);
       return row.result === "Did: Make it for four people" ? row : undefined;
     }, "the second result");
-    expect(again.state).toBe("review");
+    expect(again.phase).toBe("reported");
   });
 
   it("is working while code it handed to T3 Code still runs, and lists that code", async () => {
@@ -375,7 +380,7 @@ describe("handing a task over", () => {
       json: { text: "Rework billing", botId: web.id },
     });
     const id = handed.body.data!.task.id;
-    const reported = await inState(id, "review");
+    const reported = await inState(id, "reported");
     const [handoff] = await db
       .insert(handoffs)
       .values({
@@ -389,7 +394,7 @@ describe("handing a task over", () => {
       .returning();
 
     expect(await task(id)).toMatchObject({
-      state: "working",
+      phase: "running",
       code: [{ id: handoff!.id, title: "Rework billing", status: "running", inTask: true }],
     });
 
@@ -398,7 +403,7 @@ describe("handing a task over", () => {
       pullRequests: '[{"url":"https://github.com/acme/web/pull/7","state":"open"}]',
     });
     expect(await task(id)).toMatchObject({
-      state: "review",
+      phase: "reported",
       code: [
         {
           status: "done",
@@ -424,7 +429,7 @@ describe("handing a task over", () => {
       json: { text: "Rework billing", botId: web.id },
     });
     const id = handed.body.data!.task.id;
-    const reported = await inState(id, "review");
+    const reported = await inState(id, "reported");
     const [handoff] = await db
       .insert(handoffs)
       .values({
@@ -436,18 +441,19 @@ describe("handing a task over", () => {
         status: "running",
       })
       .returning();
-    expect((await task(id)).state).toBe("working");
+    expect((await task(id)).phase).toBe("running");
 
     transition(db, handoffs, "needs_user", eq(handoffs.id, handoff!.id), {
       question: "Approve running the migration?",
     });
     expect(await task(id)).toMatchObject({
-      state: "needs_you",
+      phase: "running",
+      ask: { kind: "answer", summary: "Approve running the migration?" },
       code: [{ status: "needs_user", question: "Approve running the migration?" }],
     });
 
     transition(db, handoffs, "done", eq(handoffs.id, handoff!.id));
-    expect((await task(id)).state).toBe("review");
+    expect(await task(id)).toMatchObject({ phase: "reported", ask: null });
     await db.insert(handoffs).values({
       botId: web.id,
       conversationId: reported.conversationId,
@@ -455,9 +461,15 @@ describe("handing a task over", () => {
       brief: "Rework invoices",
       idempotencyKey: "k-invoices-unsent",
       status: "unsent",
+      summary: "T3 Code is offline.",
       createdAt: new Date(Date.now() + 1000),
     });
-    expect((await task(id)).state).toBe("needs_you");
+    expect(await task(id)).toMatchObject({ phase: "waiting", ask: null });
+    await db
+      .update(handoffs)
+      .set({ createdAt: new Date(Date.now() - 7 * 60 * 60 * 1000) })
+      .where(eq(handoffs.idempotencyKey, "k-invoices-unsent"));
+    expect((await task(id)).ask).toMatchObject({ kind: "fix", summary: "T3 Code is offline." });
   });
 
   it("lets a bot set to do it and tell the owner work without asking first", async () => {
@@ -469,7 +481,7 @@ describe("handing a task over", () => {
         method: "POST",
         json: { text: "Renew the domain", botId },
       });
-      return (await inState(handed.body.data!.task.id, "review")).conversationId!;
+      return (await inState(handed.body.data!.task.id, "reported")).conversationId!;
     };
 
     expect(await runtime.yolo(Number(await handOverTo(careful.id)))).toBe(false);
@@ -502,13 +514,13 @@ describe("handing a task over", () => {
         })
       ).body.data!.task.id;
 
-    const done = await inState(await handOverTo(safe.id), "review");
+    const done = await inState(await handOverTo(safe.id), "reported");
     expect(done.result).toBe("Added it.");
-    expect((await call<Task[]>("/tasks")).body.data!.map((row) => row.title)).toContain(
+    expect((await call<TaskHome>("/tasks")).body.data!.tasks.map((row) => row.title)).toContain(
       "Buy stamps",
     );
 
-    const asked = await inState(await handOverTo(careful.id), "needs_you");
+    const asked = await inState(await handOverTo(careful.id), "asks");
     expect(asked.waits).toEqual({ approvals: 1, questions: 0 });
   });
 
@@ -521,7 +533,7 @@ describe("handing a task over", () => {
       json: { text: "Pay the hotel", botId: travel.id },
     });
     const id = handed.body.data!.task.id;
-    const first = await inState(id, "review");
+    const first = await inState(id, "reported");
 
     const moved = await call<Task>(`/tasks/${id}/move`, {
       method: "POST",
@@ -532,7 +544,7 @@ describe("handing a task over", () => {
     expect(moved.body.data!.bot).toEqual({ id: money.id, name: "Money" });
     const second = await until(async () => {
       const row = await task(id);
-      return row.result !== null && row.state === "review" ? row : undefined;
+      return row.result !== null && row.phase === "reported" ? row : undefined;
     }, "the second bot to report");
     expect(second.result).toBe(
       "Did: Pay the hotel\n\nAnother bot worked on this before you and reported:\n\nDid: Pay the hotel",
@@ -559,7 +571,10 @@ describe("handing a task over", () => {
       },
     });
     const id = made.body.data!.id;
-    expect(made.body.data!.state).toBe("todo");
+    expect(made.body.data!).toMatchObject({
+      phase: "todo",
+      ask: { kind: "due", since: "2026-11-06T17:00:00.000Z", summary: "Due today" },
+    });
 
     const moved = await call<Task>(`/tasks/${id}/move`, {
       method: "POST",
@@ -568,7 +583,7 @@ describe("handing a task over", () => {
 
     expect(moved.status).toBe(200);
     expect(moved.body.data!.bot).toEqual({ id: travel.id, name: "Travel" });
-    const reviewed = await inState(id, "review");
+    const reviewed = await inState(id, "reported");
     expect(reviewed.result).toBe("Did: Renew the passport\n\nOld one runs out in March");
     expect(reviewed.priority).toBe("high");
     expect(reviewed.dueAt).toBe("2026-11-06T17:00:00.000Z");
@@ -612,7 +627,7 @@ describe("handing a task over", () => {
       return row.result ? row : undefined;
     }, "the task to report");
     expect(finished).toMatchObject({
-      state: "review",
+      phase: "reported",
       result: "Renewed it until 2028.",
       closeProposed: true,
     });
@@ -652,9 +667,16 @@ describe("handing a task over", () => {
       routineName: "Backups",
       botId: ops.id,
       reason: "The disk is full.",
+      status: "failed",
+      streak: 2,
+      paused: false,
     });
-    const [listed] = (await call<Task[]>("/tasks")).body.data!;
-    expect(listed).toMatchObject({ state: "needs_you", conversationId: null });
+    const [listed] = (await call<TaskHome>("/tasks")).body.data!.tasks;
+    expect(listed).toMatchObject({
+      phase: "failed",
+      ask: { kind: "fix", summary: "The disk is full." },
+      conversationId: null,
+    });
 
     const replied = await call<Task>(`/tasks/${listed!.id}/reply`, {
       method: "POST",
@@ -662,7 +684,7 @@ describe("handing a task over", () => {
     });
 
     expect(replied.status).toBe(200);
-    const done = await inState(listed!.id, "review");
+    const done = await inState(listed!.id, "reported");
     expect(done.trouble).toBeNull();
     expect(done.result).toBe(
       'Looked: Schedule "Backups" went wrong\n\nYour schedule "Backups" did not finish. Find out ' +
@@ -694,7 +716,7 @@ describe("handing a task over", () => {
       json: { text: "Book my flight", botId: travel.id },
     });
     const id = handed.body.data!.task.id;
-    await inState(id, "needs_you");
+    await inState(id, "asks");
     return id;
   }
 
@@ -744,7 +766,7 @@ describe("handing a task over", () => {
   it("refuses a reply on a to-do no bot holds", async () => {
     await open({});
     const made = await call<Task>("/tasks", { method: "POST", json: { title: "Buy milk" } });
-    expect(made.body.data).toMatchObject({ state: "todo", bot: null });
+    expect(made.body.data).toMatchObject({ phase: "todo", bot: null });
 
     const replied = await call(`/tasks/${made.body.data!.id}/reply`, {
       method: "POST",
@@ -772,7 +794,7 @@ describe("what a task reports to its bot's chat", () => {
       json: { text: "Book a hotel", botId: travel.id },
     });
     const id = handed.body.data!.task.id;
-    await inState(id, "review");
+    await inState(id, "reported");
 
     await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Add breakfast" } });
     await withResult(id, "Did: Add breakfast");
@@ -799,7 +821,7 @@ describe("what a task reports to its bot's chat", () => {
       json: { text: "Get my visa", botId: travel.id },
     });
     const id = handed.body.data!.task.id;
-    await inState(id, "review");
+    await inState(id, "reported");
 
     await followUp(tasksHost(), id, new Date("2026-12-20T09:00:00Z"));
     await withResult(id, "The visa arrived.");
@@ -838,19 +860,18 @@ describe("a task whose turn did not finish", () => {
       json: { text: "Book a hotel", botId: travel.id },
     });
     const id = handed.body.data!.task.id;
-    await inState(id, "review");
+    await inState(id, "reported");
     await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Say more" } });
     await replying(id);
 
     const stopped = await call(`/tasks/${id}/stop`, { method: "POST" });
 
     expect(stopped.status).toBe(200);
-    await until(async () => ((await thread(id)).busy ? undefined : true), "the turn to end");
-    expect(await task(id)).toMatchObject({ state: "review", result: "Booked the hotel." });
+    expect(await inState(id, "stopped")).toMatchObject({ result: "Booked the hotel.", ask: null });
     expect(await reports(travel.conversationId)).toEqual(["**Book a hotel**\n\nBooked the hotel."]);
   });
 
-  it("says it was stopped, not that half a reply is the result, when nothing was reported yet", async () => {
+  it("is stopped, not reported, when the owner stops it before it reported anything", async () => {
     await open({ reply: () => LONG, tokensPerSecond: 20 });
     const travel = await bot("Travel");
     const handed = await call<TaskHandOver>("/tasks/hand-over", {
@@ -862,8 +883,8 @@ describe("a task whose turn did not finish", () => {
 
     await call(`/tasks/${id}/stop`, { method: "POST" });
 
-    const row = await inState(id, "review");
-    expect(row.result).toBe("Stopped before it reported anything. Reply to carry on.");
+    const row = await inState(id, "stopped");
+    expect(row).toMatchObject({ result: null, ask: null, unread: false });
     expect(await reports(travel.conversationId)).toEqual([]);
   });
 
@@ -888,11 +909,15 @@ describe("a task whose turn did not finish", () => {
       json: { text: "Book a hotel\nNear the old town, two nights", botId: travel.id },
     });
     const id = handed.body.data!.task.id;
-    expect(await task(id)).toMatchObject({ state: "needs_you", conversationId: null });
+    expect(await task(id)).toMatchObject({
+      phase: "failed",
+      ask: { kind: "fix" },
+      conversationId: null,
+    });
 
     await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Try again" } });
 
-    const done = await inState(id, "review");
+    const done = await inState(id, "reported");
     expect(done.result).toContain("Near the old town, two nights");
     expect(done.result).toContain("The owner says: Try again");
   });
@@ -905,13 +930,13 @@ describe("a task whose turn did not finish", () => {
       json: { text: "Book a hotel", botId: travel.id },
     });
     const id = handed.body.data!.task.id;
-    await inState(id, "review");
+    await inState(id, "reported");
     await stop?.();
     await db.update(tasks).set({ result: null }).where(eq(tasks.id, id));
 
     stop = startTestSettled(runtime, { plugins: ["tasks"] });
 
-    expect((await inState(id, "review")).result).toBe("Booked the hotel.");
+    expect((await inState(id, "reported")).result).toBe("Booked the hotel.");
     expect(await reports(travel.conversationId)).toEqual(["**Book a hotel**\n\nBooked the hotel."]);
   });
 });

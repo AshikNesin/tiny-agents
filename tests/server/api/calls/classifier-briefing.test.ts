@@ -307,7 +307,7 @@ describe("busy-work classifier, opening briefing, and closing missed-work check"
     });
     expect(env.opened[0]?.persona).toContain("## Waiting on the owner");
     expect(env.opened[0]?.persona).toContain("Task needs you: Approve production deploy");
-    expect(env.opened[0]?.persona).toContain("Task ready for review: Q4 revenue summary");
+    expect(env.opened[0]?.persona).toContain("New update: Q4 revenue summary");
 
     env.lines[0]!.emit({ type: "closed", eventId: "c1" });
     await env.controller.redialCall({ callId: started.callId, offer: "v=0\r\n2", userId: ownerId });

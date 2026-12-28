@@ -30,6 +30,7 @@ function routine(id: string, overrides: Partial<Routine> = {}): Routine {
     nextRunAt: FIXED_NOW,
     done: false,
     blockedStreak: 0,
+    lastTrouble: null,
     pausedReason: null,
     hasHook: false,
     progress: null,

@@ -36,7 +36,8 @@ test.describe("Home", () => {
     await page.getByRole("textbox", { name: "What do you want done?" }).fill(title);
     await page.getByRole("button", { name: "Hand over" }).click();
 
-    const row = section(page, "Ready for review").getByRole("link", {
+    await page.getByRole("tab", { name: /^Activity/ }).click();
+    const row = section(page, "Updates").getByRole("link", {
       name: new RegExp(`^${title}`),
     });
     await expect(row).toBeVisible({ timeout: 60_000 });
@@ -48,7 +49,9 @@ test.describe("Home", () => {
     await expect(page.getByRole("textbox", { name: /reply/i })).toBeVisible();
   });
 
-  test("a watch takes a first look and then waits for its next one", async ({ page }) => {
+  test("a watch takes a first look and lists it under Activity, asking nothing of the owner", async ({
+    page,
+  }) => {
     await login(page);
     const name = `Lookout ${Date.now()}`;
     await createBot(page, name);
@@ -60,9 +63,10 @@ test.describe("Home", () => {
     await page.getByRole("textbox", { name: "What do you want done?" }).fill(title);
     await page.getByRole("button", { name: "Start watching" }).click();
 
-    await page.getByRole("tab", { name: /^In progress/ }).click();
-    const row = section(page, "Waiting").getByRole("link", { name: new RegExp(`^${title}`) });
+    await page.getByRole("tab", { name: /^Activity/ }).click();
+    const row = page.getByRole("link", { name: new RegExp(`^${title}`) });
     await expect(row).toBeVisible({ timeout: 60_000 });
-    await expect(row).toContainText("Waiting on its next look");
+    await page.getByRole("tab", { name: /^Needs you/ }).click();
+    await expect(page.getByRole("link", { name: new RegExp(`^${title}`) })).toHaveCount(0);
   });
 });

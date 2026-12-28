@@ -1049,6 +1049,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/tasks/:id/seen"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/tasks/:id/start"
   },
   {
@@ -1058,6 +1062,10 @@
   {
     "method": "POST",
     "path": "/api/v1/tasks/hand-over"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/snooze"
   },
   {
     "method": "POST",

@@ -10,8 +10,3 @@ export function routineState(routine: {
   if (routine.pausedReason !== null) return "auto_paused";
   return routine.done ? "done" : "paused";
 }
-
-export const ROUTINE_NEEDS_ATTENTION: ReadonlySet<RoutineState> = new Set([
-  "struggling",
-  "auto_paused",
-]);

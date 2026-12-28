@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -44,6 +46,7 @@ import groot.mobile.feature.manage.TaskPageActions
 import groot.mobile.feature.manage.TaskScreen
 import groot.mobile.feature.manage.TasksScreen
 import groot.mobile.feature.manage.TasksTab
+import groot.mobile.data.api.TaskHome
 import groot.mobile.feature.manage.WatchHookSheet
 import groot.mobile.ui.components.Loadable
 import groot.mobile.ui.components.LocalContainer
@@ -68,6 +71,10 @@ class WebParityTest {
     val compose = createComposeRule()
 
     private val server = "https://ta.example.com"
+
+    private companion object {
+        const val PHONE = "w412dp-h915dp-xxhdpi"
+    }
 
     private val listActions = TaskListActions(
         onDraftChange = {}, onPickBot = {}, onHandOver = {}, onAddOwn = {}, onToggle = {}, onOpen = {}, onStart = {},
@@ -194,14 +201,15 @@ class WebParityTest {
     }
 
     @Test
+    @Config(qualifiers = PHONE)
     fun `Tasks shows one bot's work when that bot is picked`() {
-        val tasks = sampleTasks + handedTask("t9", "Summarise the paper", state = "working").copy(botId = "b2", botName = "Researcher")
+        val tasks = TaskHome(sampleTasks + handedTask("t9", "Summarise the paper", phase = "running").copy(botId = "b2", botName = "Researcher"), needsYou = 1)
         compose.setContent {
             var only by remember { mutableStateOf<String?>(null) }
             GrootTheme {
                 TasksScreen(
                     state = Loadable.Ready(tasks),
-                    tab = TasksTab.Open,
+                    tab = TasksTab.Activity,
                     onTabChange = {},
                     draft = TaskDraft(),
                     botName = null,
@@ -213,12 +221,102 @@ class WebParityTest {
                 )
             }
         }
-        compose.onNodeWithText("Pay the hotel").assertExists()
-        compose.onNodeWithText("Researcher").performClick()
+        compose.onNodeWithText("Get the March invoice").assertExists()
+        compose.onNode(hasText("Researcher") and hasAnyAncestor(hasContentDescription("Show one bot"))).performClick()
         compose.onNodeWithText("Summarise the paper").assertIsDisplayed()
-        compose.onNodeWithText("Pay the hotel").assertDoesNotExist()
+        compose.onNodeWithText("Get the March invoice").assertDoesNotExist()
         compose.onNodeWithText("All bots").performClick()
         compose.onNodeWithText("Book the flight to Lisbon").assertExists()
+    }
+
+    private fun showHome(home: TaskHome, tab: TasksTab, actions: TaskListActions = listActions, waits: Map<String, List<groot.mobile.data.api.TaskWait>> = emptyMap()) {
+        compose.setContent {
+            var shown by remember { mutableStateOf(tab) }
+            GrootTheme {
+                TasksScreen(
+                    state = Loadable.Ready(home),
+                    tab = shown,
+                    onTabChange = { shown = it },
+                    draft = TaskDraft(),
+                    botName = null,
+                    waits = waits,
+                    actions = actions,
+                    routines = Loadable.Ready(sampleRoutines),
+                    routineActions = RoutineListActions(canCreate = true, onCreate = {}, onOpen = {}, onRetry = {}),
+                )
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `Needs you counts what the server counts and answers an approval in place`() {
+        val decided = mutableListOf<Pair<String, Boolean>>()
+        showHome(
+            sampleHome.copy(needsYou = 3),
+            TasksTab.NeedsYou,
+            listActions.copy(onDecide = { task, _, approved -> decided += task.id to approved }),
+            waits = mapOf("t4" to listOf(groot.mobile.data.api.TaskWait.Approval(4, "pay_invoice", "{\"amount\":120}"))),
+        )
+        compose.onNodeWithText("Needs you  3").assertIsDisplayed()
+        compose.onNodeWithText("Pay the hotel").assertIsDisplayed()
+        compose.onNodeWithText("Approve: pay_invoice").assertIsDisplayed()
+        compose.onNodeWithText("Approve").performClick()
+        assertEquals(listOf("t4" to true), decided)
+        compose.onNodeWithText("Compare three laptops").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `a due to-do is done or moved to tomorrow from its card, and every ask can wait till later`() {
+        val due = task("d1", "Call the dentist").copy(ask = ask("due", "Due today"))
+        val done = mutableListOf<String>()
+        val tomorrow = mutableListOf<String>()
+        val later = mutableListOf<String>()
+        showHome(
+            home(due),
+            TasksTab.NeedsYou,
+            listActions.copy(onToggle = { done += it.id }, onDueTomorrow = { tomorrow += it.id }, onLater = { later += it.key }),
+        )
+        compose.onNodeWithText("Due today").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Tomorrow").performClick()
+        compose.onNodeWithText("Later").performClick()
+        assertEquals(listOf(listOf("d1"), listOf("d1"), listOf("task:d1")), listOf(done, tomorrow, later))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `a snoozed ask folds under Later and comes back on a tap`() {
+        val snoozed = handedTask("a1", "Reply to Priya", phase = "running", ask = ask("answer", "Which day?")).copy(snoozedUntil = FIXED_NOW + 3_600_000)
+        val woken = mutableListOf<String>()
+        showHome(home(snoozed, needsYou = 0), TasksTab.NeedsYou, listActions.copy(onWake = { woken += it.key }))
+        compose.onNodeWithText("Nothing needs you").assertDoesNotExist()
+        compose.onNodeWithText("Reply to Priya").assertDoesNotExist()
+        compose.onNodeWithText("Later  1").performClick()
+        compose.onNodeWithText("Reply to Priya").assertIsDisplayed()
+        compose.onNodeWithText("Bring back").performClick()
+        assertEquals(listOf("task:a1"), woken)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `Activity shows updates and running work, with ideas and done folded`() {
+        showHome(sampleHome, TasksTab.NeedsYou)
+        compose.onNodeWithText("Pay the hotel").assertIsDisplayed()
+        compose.onNodeWithText("Activity").performClick()
+        compose.onNodeWithText("Updates  1").assertIsDisplayed()
+        compose.onNodeWithText("Compare three laptops").assertIsDisplayed()
+        compose.onNodeWithText("Running  2").assertIsDisplayed()
+        compose.onNodeWithText("Book the flight to Lisbon").assertIsDisplayed()
+        compose.onNodeWithText("Draft the launch post").assertDoesNotExist()
+        compose.onNodeWithText("Pay the electricity bill").assertDoesNotExist()
+        compose.onNodeWithText("Pay the hotel").assertDoesNotExist()
+        compose.onNodeWithText("Done  1").performClick()
+        compose.onNodeWithText("Pay the electricity bill").assertIsDisplayed()
+        compose.onNodeWithText("To-dos").performClick()
+        compose.onNodeWithText("Book a table for Saturday dinner").assertIsDisplayed()
+        compose.onNodeWithText("Compare three laptops").assertDoesNotExist()
     }
 
     @Test
@@ -226,7 +324,7 @@ class WebParityTest {
         compose.setContent {
             GrootTheme {
                 TasksScreen(
-                    state = Loadable.Ready(sampleTasks),
+                    state = Loadable.Ready(sampleHome),
                     tab = TasksTab.Scheduled,
                     onTabChange = {},
                     draft = TaskDraft(),
@@ -246,9 +344,16 @@ class WebParityTest {
     @Test
     fun `a Tasks link keeps its tab and bot`() {
         assertEquals(AppLink.Screen("tasks?bot=b2"), parseAppLink("$server/tasks?bot=b2", server))
-        assertEquals(AppLink.Screen("tasks?tab=done&bot=b2"), parseAppLink("$server/tasks?tab=done&bot=b2", server))
+        assertEquals(AppLink.Screen("tasks?tab=activity&bot=b2"), parseAppLink("$server/tasks?tab=activity&bot=b2", server))
+        assertEquals(AppLink.Screen("tasks?tab=activity&bot=b2"), parseAppLink("$server/tasks?tab=done&bot=b2", server))
+        assertEquals(AppLink.Screen("tasks?tab=activity"), parseAppLink("$server/tasks?tab=progress", server))
+        assertEquals(AppLink.Screen("tasks?tab=todos"), parseAppLink("$server/tasks?tab=todos", server))
         assertEquals(AppLink.Screen("tasks?tab=scheduled"), parseAppLink("$server/tasks?tab=scheduled", server))
         assertEquals(AppLink.Screen("tasks"), parseAppLink("$server/tasks?tab=inbox", server))
+        assertEquals(
+            listOf(TasksTab.NeedsYou, TasksTab.Activity, TasksTab.Activity, TasksTab.Todos, TasksTab.Scheduled),
+            listOf(null, "activity", "done", "todos", "scheduled").map(TasksTab::of),
+        )
     }
 
     @Test
