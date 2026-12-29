@@ -7,6 +7,7 @@ import callsRoutes from "./server/calls.routes";
 import { attachCallsWs, issueCallMediaTicket } from "./server/calls.ws";
 import { createDeepgramVoiceLine } from "./server/deepgram";
 import { createGptLiveVoiceLine } from "./server/gpt-live";
+import { createPiSpeechVoiceLine } from "./server/pi-speech";
 
 export const callsPlugin: AppPlugin = definePlugin({
   id: "calls",
@@ -26,6 +27,7 @@ export const callsPlugin: AppPlugin = definePlugin({
     const controller = new CallController({
       voiceLine: createGptLiveVoiceLine(),
       deepgramVoiceLine: createDeepgramVoiceLine(),
+      piSpeechVoiceLine: createPiSpeechVoiceLine(),
       issueMediaTicket: issueCallMediaTicket,
       runtime,
       channel,

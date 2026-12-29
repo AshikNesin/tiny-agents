@@ -225,7 +225,7 @@ export async function cleanupOpenCallRows(input: {
     : undefined;
   let closed = 0;
   for (const row of openRecords) {
-    if (row.providerSessionId && row.provider !== "deepgram" && apiKey) {
+    if (row.providerSessionId && row.provider === "openai" && apiKey) {
       await input.voiceLines.openai
         .closeSession?.(row.providerSessionId, apiKey)
         .catch((error: unknown) => {

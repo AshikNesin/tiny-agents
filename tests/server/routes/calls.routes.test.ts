@@ -6,6 +6,7 @@ import type { VoiceCallSettingsData } from "../../../apps/web/src/core-plugins/c
 import { setDeepgramKeyVerifierForTests } from "../../../apps/web/src/core-plugins/calls/server/calls.settings";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
+import { FAKE_TOKEN, FakePiSpeech } from "../api/calls/fake-pi-speech";
 
 const app = createTestApp();
 let ownerToken: string;
@@ -119,6 +120,7 @@ describe("voice calls routes", () => {
       voice: "marin",
       speechEagerness: "medium",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 5,
       approveByVoice: true,
     });
@@ -134,6 +136,7 @@ describe("voice calls routes", () => {
         voice: "vesper",
         speechEagerness: "low",
         thinkModel: "open_ai/gpt-5.4-mini",
+        speechSpeed: 1,
         dailyLimitUsd: 12.5,
         approveByVoice: false,
       },
@@ -146,6 +149,7 @@ describe("voice calls routes", () => {
       voice: "vesper",
       speechEagerness: "low",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 12.5,
       approveByVoice: false,
     });
@@ -160,6 +164,7 @@ describe("voice calls routes", () => {
         voice: "marin",
         speechEagerness: "low",
         thinkModel: "open_ai/gpt-5.4-mini",
+        speechSpeed: 1,
         dailyLimitUsd: 12.5,
         approveByVoice: false,
       },
@@ -222,6 +227,74 @@ describe("voice calls routes", () => {
     expect(removed.status).toBe(200);
     expect(removed.body.data?.deepgramKeyHint).toBeNull();
     expect(db.select().from(vaultItems).all()).toHaveLength(0);
+  });
+
+  it("saves, samples and removes a pi-speech server for the owner only", async () => {
+    const speech = await new FakePiSpeech().listen();
+    const sample = { voice: "supertonic-F3", speechSpeed: 1.35 };
+    try {
+      for (const [method, path, json] of [
+        ["PUT", "pi-speech-server", { url: speech.url, token: FAKE_TOKEN }],
+        ["DELETE", "pi-speech-server", undefined],
+        ["POST", "pi-speech-sample", sample],
+      ] as const) {
+        const refused = await api(app, `/api/v1/calls/${path}`, {
+          method,
+          token: guestToken,
+          json,
+        });
+        expect(refused.status).toBe(403);
+      }
+
+      const early = await api(app, "/api/v1/calls/pi-speech-sample", {
+        method: "POST",
+        token: ownerToken,
+        json: sample,
+      });
+      expect(early.status).toBe(409);
+
+      const saved = await api<VoiceCallSettingsData>(app, "/api/v1/calls/pi-speech-server", {
+        method: "PUT",
+        token: ownerToken,
+        json: { url: speech.url, token: FAKE_TOKEN },
+      });
+      expect(saved.status).toBe(200);
+      expect(saved.body.data?.piSpeechUrl).toBe(speech.url);
+      expect(JSON.stringify(saved.body)).not.toContain(FAKE_TOKEN);
+
+      const played = await api<{ wavBase64: string }>(app, "/api/v1/calls/pi-speech-sample", {
+        method: "POST",
+        token: ownerToken,
+        json: sample,
+      });
+      expect(played.status).toBe(200);
+      expect(Buffer.from(played.body.data!.wavBase64, "base64").toString()).toBe("RIFF-sample");
+      expect(speech.samples).toEqual([
+        {
+          text: "Hi, this is how I will sound when you call me.",
+          voice: "supertonic-F3",
+          speed: 1.35,
+        },
+      ]);
+
+      speech.ready = false;
+      const unready = await api(app, "/api/v1/calls/pi-speech-sample", {
+        method: "POST",
+        token: ownerToken,
+        json: sample,
+      });
+      expect(unready.status).toBe(424);
+      expect(JSON.stringify(unready.body)).toContain("no speech models yet");
+
+      const removed = await api<VoiceCallSettingsData>(app, "/api/v1/calls/pi-speech-server", {
+        method: "DELETE",
+        token: ownerToken,
+      });
+      expect(removed.body.data?.piSpeechUrl).toBeNull();
+      expect(db.select().from(vaultItems).all()).toHaveLength(0);
+    } finally {
+      speech.close();
+    }
   });
 
   it("refuses starting a call and opening the stream while voice calls are off", async () => {

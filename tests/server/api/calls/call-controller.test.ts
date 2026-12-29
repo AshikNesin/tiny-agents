@@ -173,6 +173,7 @@ function seedOwnerAndAccount(): string {
     voice: "marin",
     speechEagerness: "medium",
     thinkModel: "open_ai/gpt-5.4-mini",
+    speechSpeed: 1,
     dailyLimitUsd: 5,
     approveByVoice: true,
   });
@@ -695,6 +696,7 @@ describe("CallController", () => {
       voice: "marin",
       speechEagerness: "medium",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 0.5,
       approveByVoice: true,
     });

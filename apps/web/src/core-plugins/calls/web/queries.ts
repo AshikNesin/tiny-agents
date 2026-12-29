@@ -1,6 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useResource } from "../../../client/queries/resource";
-import type { SaveDeepgramKeyBody, SaveVoiceCallSettingsBody } from "../contract";
+import type {
+  SaveDeepgramKeyBody,
+  SavePiSpeechServerBody,
+  SaveVoiceCallSettingsBody,
+  VoiceSampleBody,
+} from "../contract";
 import { callsApi } from "./calls-api";
 
 const CALLS_SETTINGS_KEY = ["calls", "settings"] as const;
@@ -41,5 +46,31 @@ export function useDeleteDeepgramKey() {
     onSuccess: (data) => {
       queryClient.setQueryData(CALLS_SETTINGS_KEY, data);
     },
+  });
+}
+
+export function useSavePiSpeechServer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SavePiSpeechServerBody) => callsApi.savePiSpeechServer({ body }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(CALLS_SETTINGS_KEY, data);
+    },
+  });
+}
+
+export function useDeletePiSpeechServer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => callsApi.deletePiSpeechServer(),
+    onSuccess: (data) => {
+      queryClient.setQueryData(CALLS_SETTINGS_KEY, data);
+    },
+  });
+}
+
+export function usePiSpeechSample() {
+  return useMutation({
+    mutationFn: (body: VoiceSampleBody) => callsApi.piSpeechSample({ body }),
   });
 }

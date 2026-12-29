@@ -134,6 +134,7 @@ beforeEach(() => {
     voice: "marin",
     speechEagerness: "medium",
     thinkModel: "open_ai/gpt-5.4-mini",
+    speechSpeed: 1,
     dailyLimitUsd: 5,
     approveByVoice: true,
   });

@@ -29,7 +29,7 @@ export function startErrorMessage(error: unknown): { code?: VoiceCallErrorCode; 
       case "NO_ACCOUNT":
         return {
           code,
-          message: "Add a voice provider key in Settings → Features before starting a call.",
+          message: "Set up a voice provider in Settings → Features before starting a call.",
         };
       case "ACCOUNT_LOCKED":
         return {

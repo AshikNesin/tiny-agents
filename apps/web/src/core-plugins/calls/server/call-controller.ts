@@ -31,6 +31,7 @@ import {
   callSnapshot,
   callSummary,
   callUsageSeconds,
+  createActiveCall,
   DEFAULT_TIMINGS,
   MAX_SEEN_EVENTS,
   queuePendingSpeech,
@@ -48,7 +49,7 @@ import {
   submitOwnerWords,
   type HandoffHost,
 } from "./calls.handoff";
-import { applyChatEvents, freshChatWatch, type ChatWatchSink } from "./calls.observer";
+import { applyChatEvents, freshChatWatch, hushReplies, type ChatWatchSink } from "./calls.observer";
 import { admitCall, type AdmittedCall } from "./calls.admission";
 import { holdLineAwake, waitsOnOwner, workRuns } from "./calls.busy";
 import {
@@ -95,6 +96,7 @@ import { relayMediaFor, voiceLineFor, type VoiceLines } from "./calls.lines";
 export interface CallControllerDeps {
   voiceLine: VoiceLine;
   deepgramVoiceLine?: VoiceLine;
+  piSpeechVoiceLine?: VoiceLine;
   issueMediaTicket?: (input: CallMediaTicket) => string;
   resolveDeepgramKey?: () => Promise<string | undefined>;
   runtime: AgentRuntime;
@@ -125,6 +127,7 @@ export class CallController {
     this.#voiceLines = {
       openai: deps.voiceLine,
       ...(deps.deepgramVoiceLine ? { deepgram: deps.deepgramVoiceLine } : {}),
+      ...(deps.piSpeechVoiceLine ? { "pi-speech": deps.piSpeechVoiceLine } : {}),
     };
     this.#issueMediaTicket = deps.issueMediaTicket;
     this.#resolveDeepgramKey = deps.resolveDeepgramKey;
@@ -186,7 +189,7 @@ export class CallController {
     if (!active || active.ending || Number(active.conversationId) !== request.conversationId) {
       return undefined;
     }
-    const note = buildModelCallNote(recentLinesForModel(active));
+    const note = buildModelCallNote(recentLinesForModel(active), active.line.readsVerbatim);
     return {
       messages: [
         ...request.messages,
@@ -329,13 +332,15 @@ export class CallController {
         ...(input.offer ? { offer: input.offer } : {}),
         persona,
         history,
-        ...(provider === "deepgram"
+        ...(provider !== "openai"
           ? { greeting: buildOpeningGreeting(input.bot.name, briefingLines) }
           : {}),
         voice: input.settings.voice,
         speechEagerness: input.settings.speechEagerness,
         thinkModel: input.settings.thinkModel,
+        speechSpeed: input.settings.speechSpeed,
         apiKey: input.apiKey,
+        ...(input.serverUrl ? { serverUrl: input.serverUrl } : {}),
       });
     } catch (error) {
       markCallEnded({ callId, costUsd: 0 });
@@ -349,70 +354,13 @@ export class CallController {
       throw Boom.conflict("Call could not move to live state.");
     }
 
-    const active: ActiveCall = {
+    const active = createActiveCall({
+      ...input,
       callId,
-      botId: input.bot.id,
-      botName: input.bot.name,
-      botDescription: input.bot.description,
-      botSystemPrompt: input.bot.systemPrompt,
-      botModelId: input.bot.modelId,
-      botMemoryEnabled: input.bot.memoryEnabled,
-      tz: input.tz,
-      apiKey: input.apiKey,
-      settings: input.settings,
-      conversationId: input.bot.conversationId,
-      userId: input.userId,
-      tokenVersion: readTokenVersion(input.userId),
-      status: "live",
       startedAt,
       line,
-      transcript: [],
-      captionSeq: 0,
-      handedOffIndex: 0,
-      handledLineIds: new Set(),
-      voiceDecisions: [],
-      lastHandoffLines: [],
-      handoffSeq: 0,
-      activeDelegationId: undefined,
-      pendingDelegationId: undefined,
-      seenEvents: new Set(),
-      activity: null,
-      prompt: null,
-      warning: null,
-      botBusy: chat.busy,
-      cancelRequested: false,
-      runStartedAt: startedAt,
-      waitManager: null as unknown as VoiceWaitManager,
-      phaseMode: "active",
-      phaseSince: startedAt,
-      activeMs: 0,
-      standbyMs: 0,
-      priorSessionBilledSeconds: 0,
-      currentSessionReportedSeconds: 0,
-      spentBeforeCallUsd: input.spentBefore,
-      dailyLimitUsd: input.settings.dailyLimitUsd,
-      dailyWarningSent: false,
-      pendingToSpeak: [],
-      redialSeq: 0,
-      redialAttempts: 0,
-      redialStartedAt: null,
-      redialReason: null,
-      redialTimeoutTimer: undefined,
-      ...freshChatWatch(),
-      chatSub: undefined,
-      offLine: () => {},
-      offWait: () => {},
-      offChatChange: () => {},
-      stopWatchingBot: () => {},
-      releaseLiveAccess: () => {},
-      handoffTimer: undefined,
-      statusTimer: undefined,
-      idleTimer: undefined,
-      pageGoneTimer: undefined,
-      usageTimer: undefined,
-      dailyLimitTimer: undefined,
-      ending: null,
-    };
+      busy: chat.busy,
+    });
 
     active.waitManager = new VoiceWaitManager({
       callId,
@@ -553,6 +501,7 @@ export class CallController {
       },
       now: this.#now,
       progressThrottleMs: this.#timings.progressThrottleMs,
+      readsVerbatim: () => active.line.readsVerbatim === true,
     };
   }
 
@@ -580,6 +529,10 @@ export class CallController {
         const line = appendCallCaption(active, "owner", event.delta, this.#now(), event.complete);
         if (line) this.#broadcast({ type: "caption", callId: active.callId, line });
         active.waitManager.onOwnerHeard(event, line?.id ?? null);
+        if (event.hush && line) {
+          active.handledLineIds.add(line.id);
+          active.handedOffIndex = active.transcript.length;
+        }
         resetIdleTimer(active, host);
         return;
       }
@@ -601,8 +554,16 @@ export class CallController {
           resetIdleTimer(active, host);
           return;
         }
-        this.#scheduleHandoff(active, event.delegationId);
+        this.#scheduleHandoff(
+          active,
+          event.delegationId,
+          event.wordsComplete ? 0 : this.#timings.handoffWaitMs,
+        );
         resetIdleTimer(active, host);
+        return;
+      case "interrupted":
+        hushReplies(active);
+        active.waitManager.onInterrupted();
         return;
       case "asleep":
         handleAsleepEvent(active, host);
@@ -651,7 +612,7 @@ export class CallController {
     };
   }
 
-  #scheduleHandoff(active: ActiveCall, delegationId: string): void {
+  #scheduleHandoff(active: ActiveCall, delegationId: string, waitMs: number): void {
     active.pendingDelegationId = delegationId;
     if (active.handoffTimer) clearTimeout(active.handoffTimer);
     active.handoffTimer = setTimeout(() => {
@@ -668,7 +629,7 @@ export class CallController {
           active.activeDelegationId,
         );
       });
-    }, this.#timings.handoffWaitMs);
+    }, waitMs);
     active.handoffTimer.unref?.();
   }
 

@@ -5,11 +5,20 @@ import {
   type ChatMessage,
 } from "@tiny-agents/agent";
 import { gatedCall } from "@tiny-agents/agent/wire";
-import { fallbackToolLabel, formatSpokenAnswer, splitFirstParagraph } from "./calls.text";
+import { hasUnspeakableBlock, sentencesReadyLength } from "./calls.speakable";
+import {
+  DETAILS_IN_CHAT,
+  fallbackToolLabel,
+  formatSpokenAnswer,
+  splitFirstParagraph,
+} from "./calls.text";
+
+const MAX_READ_ALOUD_CHARS = 600;
 
 interface ReplyTrack {
   spokeFirst: boolean;
   spokeDetailsTail: boolean;
+  spokenChars: number;
   notedPreamble: boolean;
   announcedEnd: boolean;
 }
@@ -55,6 +64,15 @@ export interface ChatWatchSink {
   consumeCancelAnnouncement(): boolean;
   now(): number;
   readonly progressThrottleMs: number;
+  readonly readsVerbatim: () => boolean;
+}
+
+export function hushReplies(state: ChatWatchState): void {
+  for (const track of [...state.replies.values(), state.pendingLiveTransfer]) {
+    if (!track) continue;
+    track.spokeFirst = true;
+    track.spokeDetailsTail = true;
+  }
 }
 
 interface ToolLabels {
@@ -160,6 +178,7 @@ function inspectMessage(
     track = {
       spokeFirst: false,
       spokeDetailsTail: false,
+      spokenChars: 0,
       notedPreamble: false,
       announcedEnd: false,
     };
@@ -211,6 +230,11 @@ function inspectMessage(
     return;
   }
 
+  if (sink.readsVerbatim()) {
+    readAloud(state, message, track, sink);
+    return;
+  }
+
   if (calls.length > 0) {
     if (
       message.status === "done" &&
@@ -233,6 +257,35 @@ function inspectMessage(
   }
   if (track.spokeFirst && !track.spokeDetailsTail && message.status === "done" && split.hasMore) {
     track.spokeDetailsTail = true;
-    sink.say("The details are in the chat.", state.activeDelegationId);
+    sink.say(DETAILS_IN_CHAT, state.activeDelegationId);
+  }
+}
+
+function readAloud(
+  state: ChatWatchState,
+  message: ChatMessage,
+  track: ReplyTrack,
+  sink: ChatWatchSink,
+): void {
+  const about = state.activeDelegationId;
+  const usesTools = (message.toolCalls?.length ?? 0) > 0;
+  const { spoken, hasMore, complete } = splitFirstParagraph(message.text);
+  if (!track.spokeFirst && spoken) {
+    const whole = complete || usesTools || message.status === "done";
+    if (!whole && hasUnspeakableBlock(spoken)) return;
+    const end = whole ? spoken.length : sentencesReadyLength(spoken, track.spokenChars);
+    const next = spoken.slice(track.spokenChars, end);
+    track.spokenChars = end;
+    if (next.trim()) sink.say(formatSpokenAnswer(next, false), about);
+    const cutShort = !whole && end >= MAX_READ_ALOUD_CHARS;
+    track.spokeFirst = whole || cutShort;
+    if (cutShort) {
+      track.spokeDetailsTail = true;
+      sink.say(DETAILS_IN_CHAT, about);
+    }
+  }
+  if (track.spokeFirst && !track.spokeDetailsTail && !usesTools && hasMore) {
+    track.spokeDetailsTail = true;
+    sink.say(DETAILS_IN_CHAT, about);
   }
 }

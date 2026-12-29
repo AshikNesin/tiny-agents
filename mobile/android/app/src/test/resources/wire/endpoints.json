@@ -29,6 +29,10 @@
   },
   {
     "method": "DELETE",
+    "path": "/api/v1/calls/pi-speech-server"
+  },
+  {
+    "method": "DELETE",
     "path": "/api/v1/computer/:profile"
   },
   {
@@ -745,6 +749,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/calls/pi-speech-sample"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/calls/redial"
   },
   {
@@ -1130,6 +1138,10 @@
   {
     "method": "PUT",
     "path": "/api/v1/calls/deepgram-key"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/calls/pi-speech-server"
   },
   {
     "method": "PUT",

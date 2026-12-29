@@ -10,11 +10,13 @@ import { SETTINGS_ROW, SettingsGroup, SwitchRow } from "../../../client/componen
 import { errorMessage } from "../../../client/lib/errors";
 import {
   DEFAULT_DEEPGRAM_VOICE,
+  DEFAULT_PI_SPEECH_VOICE,
   DEFAULT_VOICE_CALL_VOICE,
   DEEPGRAM_THINK_PRESETS,
   DEEPGRAM_VOICES,
+  PI_SPEECH_VOICES,
   SPEECH_EAGERNESS_VALUES,
-  VOICE_CALL_VOICES,
+  VOICE_CALL_PROVIDERS,
   type DeepgramThinkPreset,
   type SpeechEagerness,
   type VoiceCallProvider,
@@ -22,6 +24,7 @@ import {
   type VoiceCallSettingsData,
   type VoiceCallVoice,
 } from "../contract";
+import { PiSpeechServerField, SpeechSpeedField } from "./PiSpeechFields";
 import {
   useCallSettings,
   useDeleteDeepgramKey,
@@ -64,6 +67,23 @@ const DEEPGRAM_VOICE_LABELS: Record<(typeof DEEPGRAM_VOICES)[number], string> = 
   }),
 ) as Record<(typeof DEEPGRAM_VOICES)[number], string>;
 
+const PI_SPEECH_VOICE_LABELS = Object.fromEntries(
+  PI_SPEECH_VOICES.map((voice) => {
+    const [, kind, number] = /^supertonic-([FM])(\d)$/.exec(voice)!;
+    const name = `${kind === "F" ? "Feminine" : "Masculine"} ${number}`;
+    return [voice, voice === DEFAULT_PI_SPEECH_VOICE ? `${name} (default)` : name];
+  }),
+);
+
+const PROVIDER_VOICES: Record<
+  VoiceCallProvider,
+  { initial: string; labels: Readonly<Record<string, string>> }
+> = {
+  openai: { initial: DEFAULT_VOICE_CALL_VOICE, labels: VOICE_LABELS },
+  deepgram: { initial: DEFAULT_DEEPGRAM_VOICE, labels: DEEPGRAM_VOICE_LABELS },
+  "pi-speech": { initial: DEFAULT_PI_SPEECH_VOICE, labels: PI_SPEECH_VOICE_LABELS },
+};
+
 const PROVIDER_COPY: Record<
   VoiceCallProvider,
   { label: string; description: string; switch: string }
@@ -82,6 +102,13 @@ const PROVIDER_COPY: Record<
     switch:
       "Talk to a bot in real time over the Deepgram Voice Agent API while it works in the chat. Audio runs through this server so the Deepgram key stays here.",
   },
+  "pi-speech": {
+    label: "pi-speech (your own server)",
+    description:
+      "Speech is recognized and spoken by a pi-speech server you run, so call audio goes to no voice company. What you say becomes a chat message, and your bot's own model answers it. There is no charge per minute.",
+    switch:
+      "Talk to a bot in real time through your own pi-speech server while it works in the chat.",
+  },
 };
 
 function sameSettings(a: VoiceCallSettings, b: VoiceCallSettings): boolean {
@@ -91,6 +118,7 @@ function sameSettings(a: VoiceCallSettings, b: VoiceCallSettings): boolean {
     a.providerId === b.providerId &&
     a.thinkModel === b.thinkModel &&
     a.voice === b.voice &&
+    a.speechSpeed === b.speechSpeed &&
     a.speechEagerness === b.speechEagerness &&
     a.dailyLimitUsd === b.dailyLimitUsd &&
     a.approveByVoice === b.approveByVoice
@@ -135,10 +163,8 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
 
   const chooseProvider = (provider: VoiceCallProvider) => {
     setKeyText("");
-    edit({
-      provider,
-      voice: provider === "deepgram" ? DEFAULT_DEEPGRAM_VOICE : DEFAULT_VOICE_CALL_VOICE,
-    });
+    setLimitText(null);
+    edit({ provider, voice: PROVIDER_VOICES[provider].initial });
   };
 
   const saveDeepgramKey = async () => {
@@ -209,18 +235,20 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
             />
             <div className={SETTINGS_ROW}>
               <div className="space-y-4">
-                <p className="text-muted-foreground text-xs">
-                  Spent today: ${data.spentTodayUsd.toFixed(2)} of $
-                  {data.settings.dailyLimitUsd.toFixed(2)}
-                </p>
+                {form.provider !== "pi-speech" && (
+                  <p className="text-muted-foreground text-xs">
+                    Spent today: ${data.spentTodayUsd.toFixed(2)} of $
+                    {data.settings.dailyLimitUsd.toFixed(2)}
+                  </p>
+                )}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="calls-provider">Voice provider</Label>
                   <Select
                     value={form.provider}
                     onValueChange={(value) => {
-                      if (typeof value !== "string") return;
-                      if (value === "openai" || value === "deepgram") chooseProvider(value);
+                      const next = VOICE_CALL_PROVIDERS.find((provider) => provider === value);
+                      if (next) chooseProvider(next);
                     }}
                   >
                     <SelectTrigger
@@ -231,11 +259,18 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="openai">{PROVIDER_COPY.openai.label}</SelectItem>
-                      <SelectItem value="deepgram">{PROVIDER_COPY.deepgram.label}</SelectItem>
+                      {VOICE_CALL_PROVIDERS.map((provider) => (
+                        <SelectItem key={provider} value={provider}>
+                          {PROVIDER_COPY[provider].label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
+
+                {form.provider === "pi-speech" && (
+                  <PiSpeechServerField savedUrl={data.piSpeechUrl} />
+                )}
 
                 {form.provider === "deepgram" && (
                   <div className="space-y-1.5">
@@ -349,12 +384,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                   <Select
                     value={form.voice}
                     onValueChange={(value) => {
-                      if (typeof value !== "string") return;
-                      if (
-                        form.provider === "deepgram"
-                          ? DEEPGRAM_VOICES.includes(value as (typeof DEEPGRAM_VOICES)[number])
-                          : VOICE_CALL_VOICES.includes(value as VoiceCallVoice)
-                      ) {
+                      if (value && value in PROVIDER_VOICES[form.provider].labels) {
                         edit({ voice: value });
                       }
                     }}
@@ -363,18 +393,25 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {(form.provider === "deepgram" ? DEEPGRAM_VOICES : VOICE_CALL_VOICES).map(
-                        (voice) => (
+                      {Object.entries(PROVIDER_VOICES[form.provider].labels).map(
+                        ([voice, label]) => (
                           <SelectItem key={voice} value={voice}>
-                            {form.provider === "deepgram"
-                              ? DEEPGRAM_VOICE_LABELS[voice as (typeof DEEPGRAM_VOICES)[number]]
-                              : VOICE_LABELS[voice as VoiceCallVoice]}
+                            {label}
                           </SelectItem>
                         ),
                       )}
                     </SelectContent>
                   </Select>
                 </div>
+
+                {form.provider === "pi-speech" && (
+                  <SpeechSpeedField
+                    voice={PI_SPEECH_VOICES.find((voice) => voice === form.voice)}
+                    speed={form.speechSpeed}
+                    canPlay={data.piSpeechUrl !== null}
+                    onChange={(speechSpeed) => edit({ speechSpeed })}
+                  />
+                )}
 
                 {form.provider === "deepgram" && (
                   <div className="space-y-1.5">
@@ -442,22 +479,24 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                   </Select>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="calls-daily-limit">Daily spending limit (USD)</Label>
-                  <Input
-                    id="calls-daily-limit"
-                    type="number"
-                    min="0.5"
-                    max="500"
-                    step="0.5"
-                    className="w-full max-w-36"
-                    value={limitValue}
-                    onChange={(event) => setLimitText(event.target.value)}
-                  />
-                  <p className="text-muted-foreground text-xs">
-                    Default $5. Calls speak a warning and end when you reach this amount in a day.
-                  </p>
-                </div>
+                {form.provider !== "pi-speech" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="calls-daily-limit">Daily spending limit (USD)</Label>
+                    <Input
+                      id="calls-daily-limit"
+                      type="number"
+                      min="0.5"
+                      max="500"
+                      step="0.5"
+                      className="w-full max-w-36"
+                      value={limitValue}
+                      onChange={(event) => setLimitText(event.target.value)}
+                    />
+                    <p className="text-muted-foreground text-xs">
+                      Default $5. Calls speak a warning and end when you reach this amount in a day.
+                    </p>
+                  </div>
+                )}
 
                 <div>
                   <Button type="submit" disabled={!changed || !limitValid || save.isPending}>

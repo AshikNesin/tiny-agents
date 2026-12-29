@@ -4,6 +4,7 @@ import { getAgentRuntime } from "../../../server/api/bots/bots.runtime";
 import { CallController } from "./call-controller";
 import { createDeepgramVoiceLine } from "./deepgram";
 import { createGptLiveVoiceLine } from "./gpt-live";
+import { createPiSpeechVoiceLine } from "./pi-speech";
 import { issueCallMediaTicket } from "./calls.ws";
 
 const STATE_KEY = "calls.controller";
@@ -19,6 +20,7 @@ export function getCallController(): CallController {
   const created = new CallController({
     voiceLine: createGptLiveVoiceLine(),
     deepgramVoiceLine: createDeepgramVoiceLine(),
+    piSpeechVoiceLine: createPiSpeechVoiceLine(),
     issueMediaTicket: issueCallMediaTicket,
     runtime,
     channel: botChannel(runtime),

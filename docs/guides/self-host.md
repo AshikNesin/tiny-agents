@@ -10,14 +10,15 @@ Features**.
 
 Measured on the production build (Linux, one process, SQLite on local disk):
 
-| Setup                                | RAM                                                           | Disk                                  |
-| ------------------------------------ | ------------------------------------------------------------- | ------------------------------------- |
-| Basic: chat, bots, routines, tasks   | about 125 MB idle in Docker, about 260 MB under load          | image about 260 MB, data from 1 MB    |
-| + Browser on this server, no sandbox | Chromium adds about 450 MB for one page, 650 MB for two       | about 300 MB more (Chromium)          |
-| + Voice input                        | about 730 MB more while it transcribes (estimate)             | 731 MB model, downloaded on first use |
-| + Sandbox, Computer                  | almost nothing here: they run on a separate VM                | on the VM                             |
-| + Web search                         | nothing extra: it calls the TinyFish API                      | none                                  |
-| + Voice calls                        | nothing extra: audio runs directly between browser and OpenAI | none                                  |
+| Setup                                | RAM                                                     | Disk                                  |
+| ------------------------------------ | ------------------------------------------------------- | ------------------------------------- |
+| Basic: chat, bots, routines, tasks   | about 125 MB idle in Docker, about 260 MB under load    | image about 260 MB, data from 1 MB    |
+| + Browser on this server, no sandbox | Chromium adds about 450 MB for one page, 650 MB for two | about 300 MB more (Chromium)          |
+| + Voice input                        | about 730 MB more while it transcribes (estimate)       | 731 MB model, downloaded on first use |
+| + Sandbox, Computer                  | almost nothing here: they run on a separate VM          | on the VM                             |
+| + Web search                         | nothing extra: it calls the TinyFish API                | none                                  |
+| + Voice calls (OpenAI or Deepgram)   | nothing extra                                           | none                                  |
+| + Voice calls (your own pi-speech)   | about 1 to 1.3 GB, on whichever machine runs pi-speech  | 1.1 GB of models there                |
 
 So:
 
@@ -137,7 +138,27 @@ Open **Settings → Features**. Each switch shows its own settings:
 - **Computer** (in **Settings → Sandbox**): a desktop on the sandbox VM.
 - **Web search:** paste a TinyFish key.
 - **Voice input:** a mic in the composers.
-- **Voice calls:** real-time voice calls over OpenAI GPT-Live using an OpenAI account on `api.openai.com` from **Settings → Models**.
+- **Voice calls:** talk to a bot in real time. Pick who does the speech in
+  **Settings → Features**: OpenAI GPT-Live, with an account on
+  `api.openai.com` from **Settings → Models**; Deepgram, with its API key; or
+  your own pi-speech server, below.
+
+### Voice calls on your own server
+
+[pi-speech](https://github.com/badlogic/pi-roam-voice/tree/main/speech) hears
+and speaks on a CPU, so call audio goes to no voice company. Run it on this
+machine or on one it can reach. Its voices have their own licence (OpenRAIL-M);
+read it before you download them.
+
+```bash
+export VOICE_TOKEN=$(openssl rand -hex 32); echo "$VOICE_TOKEN"
+HOST=127.0.0.1 PORT=8000 ./pi-speech serve --download --data ~/.cache/pi-speech
+```
+
+The first start downloads the models. Then choose **pi-speech** as the voice
+provider and save `http://127.0.0.1:8000` with the token. From Docker,
+`127.0.0.1` is the container itself: use the host's private or Tailscale
+address, and set `HOST` to match. An address on the internet needs `https`.
 
 ## Back up
 

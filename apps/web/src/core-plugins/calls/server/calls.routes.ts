@@ -6,12 +6,16 @@ import { reply, routes } from "../../../server/api/routes";
 import { openSse } from "../../../server/api/streams/streams.sse";
 import {
   callEndpoints as E,
+  PI_SPEECH_VOICES,
+  SPEECH_SPEEDS,
   callStreams as S,
   type HangUpCallBody,
   type RedialCallBody,
   type SaveDeepgramKeyBody,
+  type SavePiSpeechServerBody,
   type StartCallBody,
   type VoiceCallSettingsData,
+  type VoiceSampleBody,
 } from "../contract";
 import { getCallController, peekCallController } from "./calls.instance";
 import {
@@ -25,6 +29,12 @@ import {
   saveVoiceCallSettingsSchema,
   spentTodayUsd,
 } from "./calls.settings";
+import {
+  deletePiSpeechServer,
+  readPiSpeechServerRef,
+  savePiSpeechServer,
+  speakSample,
+} from "./pi-speech-server";
 
 const startCallBodySchema = schemaFor<StartCallBody>()(
   z.object({
@@ -45,6 +55,20 @@ const redialCallBodySchema = schemaFor<RedialCallBody>()(
 const saveDeepgramKeyBodySchema = schemaFor<SaveDeepgramKeyBody>()(
   z.object({
     apiKey: z.string().min(10).max(200),
+  }),
+);
+
+const savePiSpeechServerBodySchema = schemaFor<SavePiSpeechServerBody>()(
+  z.object({
+    url: z.string().trim().min(1).max(500),
+    token: z.string().trim().min(1).max(500),
+  }),
+);
+
+const voiceSampleBodySchema = schemaFor<VoiceSampleBody>()(
+  z.object({
+    voice: z.enum(PI_SPEECH_VOICES),
+    speechSpeed: z.literal(SPEECH_SPEEDS),
   }),
 );
 
@@ -69,6 +93,7 @@ function settingsData(): VoiceCallSettingsData {
     settings: readCallSettings(),
     accounts: eligibleOpenAiAccounts(),
     deepgramKeyHint: readDeepgramKeyRef()?.hint ?? null,
+    piSpeechUrl: readPiSpeechServerRef()?.url ?? null,
     spentTodayUsd: controller ? controller.spentTodayUsd() : spentTodayUsd(),
     activeCall: controller ? controller.activeSummary() : null,
   };
@@ -104,6 +129,28 @@ router.on(E.deleteDeepgramKey, "signedIn", async (c) => {
   requireOwner(c);
   await deleteDeepgramKey();
   return reply(c, settingsData());
+});
+
+router.on(E.savePiSpeechServer, "signedIn", async (c) => {
+  requireOwner(c);
+  const parsed = savePiSpeechServerBodySchema.safeParse(await c.req.json());
+  if (!parsed.success) throw Boom.badRequest("Enter the server address and its token.");
+  await savePiSpeechServer(parsed.data);
+  return reply(c, settingsData());
+});
+
+router.on(E.deletePiSpeechServer, "signedIn", async (c) => {
+  requireOwner(c);
+  await deletePiSpeechServer();
+  return reply(c, settingsData());
+});
+
+router.on(E.piSpeechSample, "signedIn", async (c) => {
+  requireOwner(c);
+  const parsed = voiceSampleBodySchema.safeParse(await c.req.json());
+  if (!parsed.success) throw Boom.badRequest("Choose one of the pi-speech voices and speeds.");
+  const wav = await speakSample(parsed.data);
+  return reply(c, { wavBase64: wav.toString("base64") });
 });
 
 router.on(E.start, "signedIn", async (c) => {

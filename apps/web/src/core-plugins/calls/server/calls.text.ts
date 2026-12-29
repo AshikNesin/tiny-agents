@@ -9,6 +9,7 @@ import {
   type MemorySnapshot,
 } from "@tiny-agents/agent";
 import type { CallCaptionLine, VoiceCallEndReason } from "../contract";
+import { hasUnspeakableBlock, speakableText } from "./calls.speakable";
 import type { PendingSpeech, SpokenLine } from "./voice-line";
 
 dayjs.extend(utc);
@@ -18,6 +19,7 @@ const MAX_APPEND_BYTES = 500;
 const MAX_HISTORY_MESSAGES = 128;
 const MAX_HISTORY_BYTES = 16_000;
 const MAX_INSTRUCTIONS_CHARS = 48_000;
+export const DETAILS_IN_CHAT = "The details are in the chat.";
 const ELLIPSIS = "…";
 
 function clampUtf8(text: string, maxBytes = MAX_APPEND_BYTES): string {
@@ -58,9 +60,10 @@ export function splitFirstParagraph(text: string): SplitParagraph {
 }
 
 export function formatSpokenAnswer(firstParagraph: string, hasMore: boolean): string {
-  const scrubbed = secretRedactor.scrub(firstParagraph).trim();
+  const scrubbed = speakableText(secretRedactor.scrub(firstParagraph));
   const tooLong = Buffer.byteLength(scrubbed, "utf8") > MAX_APPEND_BYTES;
-  const tail = hasMore || tooLong ? " The details are in the chat." : "";
+  const tail =
+    hasMore || tooLong || hasUnspeakableBlock(firstParagraph) ? ` ${DETAILS_IN_CHAT}` : "";
   if (!scrubbed) return tail.trim();
   if (!tail) return clampUtf8(scrubbed);
   const tailBytes = Buffer.byteLength(tail, "utf8");
@@ -165,7 +168,15 @@ export function buildOpeningGreeting(botName: string, briefingLines: readonly st
   );
 }
 
-export function buildModelCallNote(recentLines: readonly CallCaptionLine[]): string {
+const ANSWER_SHAPE_NOTE =
+  "Begin your reply with what you would say aloud: one or two plain sentences with no markdown or lists. Then a blank line, then anything worth reading in the chat.";
+const READ_ALOUD_NOTE =
+  "Your first paragraph is read aloud word for word, so make it one to three short sentences a person would say on the phone, with no markdown, lists, links or code. Then a blank line, then anything worth reading in the chat. Before you use tools, say what you are about to do in one short sentence, so the owner is not left in silence.";
+
+export function buildModelCallNote(
+  recentLines: readonly CallCaptionLine[],
+  readsVerbatim = false,
+): string {
   const transcriptLines = recentLines
     .filter((line) => line.text.trim().length > 0)
     .slice(-16)
@@ -177,7 +188,7 @@ export function buildModelCallNote(recentLines: readonly CallCaptionLine[]): str
       ? ["Recent call lines since the last hand-off:", ...transcriptLines]
       : []),
     "The owner's message was transcribed from live speech. Names, spellings, and numbers may be wrong; double-check before acting on them.",
-    "Begin your reply with what you would say aloud: one or two plain sentences with no markdown or lists. Then a blank line, then anything worth reading in the chat.",
+    readsVerbatim ? READ_ALOUD_NOTE : ANSWER_SHAPE_NOTE,
   ];
   return secretRedactor.scrub(parts.join("\n"));
 }

@@ -17,6 +17,7 @@ export type LineEvent =
       eventId: string;
       delta: string;
       complete?: boolean;
+      hush?: boolean;
       startMs?: number;
       endMs?: number;
     }
@@ -25,10 +26,18 @@ export type LineEvent =
       eventId: string;
       delta: string;
       complete?: boolean;
+      line?: string;
       startMs?: number;
       endMs?: number;
     }
-  | { type: "needsWork"; eventId: string; delegationId: string; offsetMs?: number }
+  | {
+      type: "needsWork";
+      eventId: string;
+      delegationId: string;
+      offsetMs?: number;
+      wordsComplete?: boolean;
+    }
+  | { type: "interrupted"; eventId: string }
   | { type: "usage"; eventId: string; seconds: number }
   | { type: "asleep"; eventId: string }
   | { type: "awake"; eventId: string }
@@ -45,7 +54,9 @@ export interface OpenVoiceLineInput {
   voice: string;
   speechEagerness: SpeechEagerness;
   thinkModel?: string;
+  speechSpeed?: number;
   apiKey: string;
+  serverUrl?: string;
 }
 
 export type LineSignal = "userStartedSpeaking" | "agentStartedSpeaking" | "agentAudioDone";
@@ -61,6 +72,7 @@ export interface OpenLine {
   readonly answer: string;
   readonly transport: VoiceCallTransport;
   readonly media?: LineMedia;
+  readonly readsVerbatim?: boolean;
   onEvent(listener: (event: LineEvent) => void): () => void;
   say(text: string, about?: string): void;
   note(text: string, about?: string): void;

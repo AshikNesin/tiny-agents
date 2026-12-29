@@ -7,6 +7,7 @@ import type {
   CallStreamEvent,
   RedialCallResult,
   VoiceCallEndReason,
+  VoiceCallErrorCode,
   VoiceCallProvider,
 } from "../contract";
 import { voiceCallMachine } from "../machine";
@@ -19,10 +20,16 @@ import {
   type CallTimings,
   type RedialReason,
 } from "./calls.active";
-import { callCostUsd, callsEnabled } from "./calls.settings";
+import { callCostUsd, callsEnabled, dailyLimitReached } from "./calls.settings";
 import { transitionCallRecord } from "./calls.store";
 import { buildHistorySeed, buildRedialDirective, buildSessionInstructions } from "./calls.text";
 import { VoiceLineError, type LineEvent, type OpenLine, type VoiceLine } from "./voice-line";
+
+const LINE_ERROR_CODES: Readonly<Record<VoiceCallProvider, VoiceCallErrorCode>> = {
+  openai: "OPENAI_ERROR",
+  deepgram: "DEEPGRAM_ERROR",
+  "pi-speech": "PI_SPEECH_ERROR",
+};
 
 export interface RedialHost {
   voiceLineFor(provider: VoiceCallProvider): VoiceLine;
@@ -138,11 +145,10 @@ export async function performRedial(
   }
   const now = host.now();
   const usage = callUsageSeconds(active, now);
-  if (
+  const spent =
     active.spentBeforeCallUsd +
-      callCostUsd(usage.activeSeconds, usage.standbySeconds, active.settings.provider) >=
-    active.dailyLimitUsd
-  ) {
+    callCostUsd(usage.activeSeconds, usage.standbySeconds, active.settings.provider);
+  if (dailyLimitReached(active.settings.provider, spent, active.dailyLimitUsd)) {
     await host.endCall(active, "daily_limit");
     throw Boom.conflict("Daily voice call limit reached.", undefined, "DAILY_LIMIT");
   }
@@ -181,7 +187,7 @@ export async function performRedial(
     throw Boom.conflict(
       "Could not reconnect the voice line.",
       undefined,
-      lineErrorCode(active.settings.provider),
+      LINE_ERROR_CODES[active.settings.provider],
     );
   }
 
@@ -232,7 +238,9 @@ export async function performRedial(
       voice: active.settings.voice,
       speechEagerness: active.settings.speechEagerness,
       thinkModel: active.settings.thinkModel,
+      speechSpeed: active.settings.speechSpeed,
       apiKey: active.apiKey,
+      ...(active.serverUrl ? { serverUrl: active.serverUrl } : {}),
     });
   } catch (error) {
     const afterNow = host.now();
@@ -286,10 +294,6 @@ export async function performRedial(
 
   host.broadcast({ type: "status", callId: active.callId, status: "live" });
   return lineResult(active, newLine, host);
-}
-
-function lineErrorCode(provider: VoiceCallProvider): "OPENAI_ERROR" | "DEEPGRAM_ERROR" {
-  return provider === "deepgram" ? "DEEPGRAM_ERROR" : "OPENAI_ERROR";
 }
 
 export function lineResult(

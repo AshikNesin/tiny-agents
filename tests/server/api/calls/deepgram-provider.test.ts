@@ -191,6 +191,7 @@ const DEEPGRAM_SETTINGS = {
   voice: "flux-kit-en",
   speechEagerness: "medium" as const,
   thinkModel: "open_ai/gpt-5.4-mini",
+  speechSpeed: 1 as const,
   dailyLimitUsd: 5,
   approveByVoice: true,
 };

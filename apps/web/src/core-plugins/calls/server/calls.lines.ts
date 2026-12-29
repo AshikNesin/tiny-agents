@@ -1,18 +1,15 @@
-import type { VoiceCallProvider, VoiceCallTransport } from "../contract";
+import type { VoiceCallProvider } from "../contract";
 import type { ActiveCall } from "./calls.active";
 import type { LineMedia, VoiceLine } from "./voice-line";
 
-export interface VoiceLines {
-  readonly openai: VoiceLine;
-  readonly deepgram?: VoiceLine;
-}
-
-export function transportForProvider(provider: VoiceCallProvider): VoiceCallTransport {
-  return provider === "deepgram" ? "ws" : "webrtc";
-}
+export type VoiceLines = { readonly openai: VoiceLine } & Partial<
+  Readonly<Record<VoiceCallProvider, VoiceLine>>
+>;
 
 export function voiceLineFor(lines: VoiceLines, provider: VoiceCallProvider): VoiceLine {
-  return provider === "deepgram" ? (lines.deepgram ?? lines.openai) : lines.openai;
+  const line = lines[provider];
+  if (!line) throw new Error(`This call controller has no ${provider} voice line.`);
+  return line;
 }
 
 export function relayMediaFor(

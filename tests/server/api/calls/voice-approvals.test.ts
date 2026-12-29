@@ -115,6 +115,7 @@ beforeEach(() => {
     voice: "marin",
     speechEagerness: "medium",
     thinkModel: "open_ai/gpt-5.4-mini",
+    speechSpeed: 1,
     dailyLimitUsd: 5,
     approveByVoice: true,
   });
@@ -453,6 +454,14 @@ describe("voice approvals and questions in CallController", () => {
     );
     expect(line.said[0]?.text).not.toContain("secret-recipient@private.test");
 
+    line.emit({
+      type: "said",
+      eventId: "s_other",
+      delta: "One moment.",
+      line: "One moment.",
+      startMs: 100,
+      endMs: 400,
+    });
     line.emit({ type: "heard", eventId: "h_early", delta: "yes", startMs: 500, endMs: 700 });
     await new Promise((r) => setTimeout(r, 90));
     expect(runtime.pendingApprovals(convId)).toBe(1);
@@ -642,6 +651,7 @@ describe("voice approvals and questions in CallController", () => {
       voice: "marin",
       speechEagerness: "medium",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 5,
       approveByVoice: false,
     });
@@ -686,6 +696,7 @@ describe("voice approvals and questions in CallController", () => {
       voice: "marin",
       speechEagerness: "medium",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 5,
       approveByVoice: true,
     });

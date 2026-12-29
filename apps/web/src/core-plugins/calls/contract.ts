@@ -21,9 +21,32 @@ export const VOICE_CALL_VOICES = [
 
 export type VoiceCallVoice = (typeof VOICE_CALL_VOICES)[number];
 
-export const VOICE_CALL_PROVIDERS = ["openai", "deepgram"] as const;
+export const VOICE_CALL_PROVIDERS = ["openai", "deepgram", "pi-speech"] as const;
 
 export type VoiceCallProvider = (typeof VOICE_CALL_PROVIDERS)[number];
+
+export const PI_SPEECH_VOICES = [
+  "supertonic-F1",
+  "supertonic-F2",
+  "supertonic-F3",
+  "supertonic-F4",
+  "supertonic-F5",
+  "supertonic-M1",
+  "supertonic-M2",
+  "supertonic-M3",
+  "supertonic-M4",
+  "supertonic-M5",
+] as const;
+
+export type PiSpeechVoice = (typeof PI_SPEECH_VOICES)[number];
+
+export const DEFAULT_PI_SPEECH_VOICE: PiSpeechVoice = "supertonic-F1";
+
+export const SPEECH_SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5] as const;
+
+export type SpeechSpeed = (typeof SPEECH_SPEEDS)[number];
+
+export const DEFAULT_SPEECH_SPEED: SpeechSpeed = 1;
 
 export const DEEPGRAM_VOICES = [
   "flux-kit-en",
@@ -114,6 +137,12 @@ export const DEFAULT_DEEPGRAM_THINK: DeepgramThinkPreset["id"] = "open_ai/gpt-5.
 
 export type VoiceCallTransport = "webrtc" | "ws";
 
+export const VOICE_PROVIDER_TRANSPORT: Readonly<Record<VoiceCallProvider, VoiceCallTransport>> = {
+  openai: "webrtc",
+  deepgram: "ws",
+  "pi-speech": "ws",
+};
+
 export const VOICE_RELAY_SAMPLE_RATE = 24_000;
 
 export const CALLS_WS_PATH = "/api/v1/calls/ws";
@@ -150,7 +179,8 @@ export type VoiceCallErrorCode =
   | "ALREADY_ON_CALL"
   | "SHARED_BOT"
   | "OPENAI_ERROR"
-  | "DEEPGRAM_ERROR";
+  | "DEEPGRAM_ERROR"
+  | "PI_SPEECH_ERROR";
 
 export interface CallCaptionLine {
   id: string;
@@ -204,6 +234,7 @@ export interface VoiceCallSettings {
   voice: string;
   speechEagerness: SpeechEagerness;
   thinkModel: string;
+  speechSpeed: SpeechSpeed;
   dailyLimitUsd: number;
   approveByVoice: boolean;
 }
@@ -212,6 +243,7 @@ export interface VoiceCallSettingsData {
   settings: VoiceCallSettings;
   accounts: VoiceCallAccountOption[];
   deepgramKeyHint: string | null;
+  piSpeechUrl: string | null;
   spentTodayUsd: number;
   activeCall: ActiveCallSummary | null;
 }
@@ -223,12 +255,27 @@ export interface SaveVoiceCallSettingsBody {
   voice: string;
   speechEagerness: SpeechEagerness;
   thinkModel: string;
+  speechSpeed: SpeechSpeed;
   dailyLimitUsd: number;
   approveByVoice: boolean;
 }
 
 export interface SaveDeepgramKeyBody {
   apiKey: string;
+}
+
+export interface SavePiSpeechServerBody {
+  url: string;
+  token: string;
+}
+
+export interface VoiceSampleBody {
+  voice: PiSpeechVoice;
+  speechSpeed: SpeechSpeed;
+}
+
+export interface VoiceSampleResult {
+  wavBase64: string;
 }
 
 export interface ActiveCallSummary {
@@ -288,6 +335,12 @@ export const callEndpoints = {
     "/calls/deepgram-key",
   ),
   deleteDeepgramKey: endpoint<VoiceCallSettingsData>()("delete", "/calls/deepgram-key"),
+  savePiSpeechServer: endpoint<VoiceCallSettingsData, SavePiSpeechServerBody>()(
+    "put",
+    "/calls/pi-speech-server",
+  ),
+  deletePiSpeechServer: endpoint<VoiceCallSettingsData>()("delete", "/calls/pi-speech-server"),
+  piSpeechSample: endpoint<VoiceSampleResult, VoiceSampleBody>()("post", "/calls/pi-speech-sample"),
   start: endpoint<StartCallResult, StartCallBody>()("post", "/calls/start"),
   redial: endpoint<RedialCallResult, RedialCallBody>()("post", "/calls/redial"),
   hangUp: endpoint<HangUpCallResult, HangUpCallBody>()("post", "/calls/hang-up"),

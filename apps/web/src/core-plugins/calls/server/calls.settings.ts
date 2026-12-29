@@ -22,8 +22,11 @@ import {
   DEFAULT_DAILY_LIMIT_USD,
   DEFAULT_DEEPGRAM_THINK,
   DEFAULT_SPEECH_EAGERNESS,
+  DEFAULT_SPEECH_SPEED,
   DEFAULT_VOICE_CALL_VOICE,
+  PI_SPEECH_VOICES,
   SPEECH_EAGERNESS_VALUES,
+  SPEECH_SPEEDS,
   VOICE_CALL_PROVIDERS,
   VOICE_CALL_VOICES,
   type SaveVoiceCallSettingsBody,
@@ -50,14 +53,20 @@ export interface VoiceProviderRates {
 export const VOICE_PROVIDER_RATES: Readonly<Record<VoiceCallProvider, VoiceProviderRates>> = {
   openai: { activePerSecond: 0.05 / 60, standbyPerSecond: 0.02 / 60 },
   deepgram: { activePerSecond: 0.075 / 60, standbyPerSecond: 0 },
+  "pi-speech": { activePerSecond: 0, standbyPerSecond: 0 },
 };
 
-function voicesFor(provider: VoiceCallProvider): readonly string[] {
-  return provider === "deepgram" ? DEEPGRAM_VOICES : VOICE_CALL_VOICES;
-}
+const PROVIDER_VOICES: Readonly<
+  Record<VoiceCallProvider, { readonly name: string; readonly voices: readonly string[] }>
+> = {
+  openai: { name: "GPT-Live", voices: VOICE_CALL_VOICES },
+  deepgram: { name: "Deepgram", voices: DEEPGRAM_VOICES },
+  "pi-speech": { name: "pi-speech", voices: PI_SPEECH_VOICES },
+};
 
 const voiceField = z.string().min(1);
 const thinkField = z.string().min(1);
+const speechSpeedField = z.literal(SPEECH_SPEEDS);
 
 const voiceCallSettingsSchema = schemaFor<VoiceCallSettings>()(
   z.object({
@@ -67,6 +76,7 @@ const voiceCallSettingsSchema = schemaFor<VoiceCallSettings>()(
     voice: voiceField.catch(DEFAULT_VOICE_CALL_VOICE),
     speechEagerness: z.enum(SPEECH_EAGERNESS_VALUES).catch(DEFAULT_SPEECH_EAGERNESS),
     thinkModel: thinkField.catch(DEFAULT_DEEPGRAM_THINK),
+    speechSpeed: speechSpeedField.catch(DEFAULT_SPEECH_SPEED),
     dailyLimitUsd: z.number().min(MIN_DAILY_LIMIT_USD).max(MAX_DAILY_LIMIT_USD),
     approveByVoice: z.boolean(),
   }),
@@ -80,6 +90,7 @@ export const saveVoiceCallSettingsSchema = schemaFor<SaveVoiceCallSettingsBody>(
     voice: voiceField,
     speechEagerness: z.enum(SPEECH_EAGERNESS_VALUES),
     thinkModel: thinkField,
+    speechSpeed: speechSpeedField,
     dailyLimitUsd: z.number().min(MIN_DAILY_LIMIT_USD).max(MAX_DAILY_LIMIT_USD),
     approveByVoice: z.boolean(),
   }),
@@ -94,6 +105,7 @@ const DEFAULT_SETTINGS: VoiceCallSettings = {
   voice: DEFAULT_VOICE_CALL_VOICE,
   speechEagerness: DEFAULT_SPEECH_EAGERNESS,
   thinkModel: DEFAULT_DEEPGRAM_THINK,
+  speechSpeed: DEFAULT_SPEECH_SPEED,
   dailyLimitUsd: DEFAULT_DAILY_LIMIT_USD,
   approveByVoice: DEFAULT_APPROVE_BY_VOICE,
 };
@@ -160,16 +172,16 @@ export function saveCallSettings(input: SaveVoiceCallSettingsBody): VoiceCallSet
         "Choose an enabled OpenAI account on api.openai.com with a saved API key.",
       );
     }
-    if (!voicesFor(provider).includes(input.voice)) {
-      throw Boom.badRequest("Choose one of the GPT-Live voices.");
-    }
-  } else {
-    if (!voicesFor(provider).includes(input.voice)) {
-      throw Boom.badRequest("Choose one of the Deepgram voices.");
-    }
-    if (!DEEPGRAM_THINK_PRESETS.some((preset) => preset.id === input.thinkModel)) {
-      throw Boom.badRequest("Choose one of the Deepgram reasoning models.");
-    }
+  }
+  const { name, voices } = PROVIDER_VOICES[provider];
+  if (!voices.includes(input.voice)) {
+    throw Boom.badRequest(`Choose one of the ${name} voices.`);
+  }
+  if (
+    provider === "deepgram" &&
+    !DEEPGRAM_THINK_PRESETS.some((preset) => preset.id === input.thinkModel)
+  ) {
+    throw Boom.badRequest("Choose one of the Deepgram reasoning models.");
   }
   const next: VoiceCallSettings = {
     enabled: input.enabled,
@@ -178,6 +190,7 @@ export function saveCallSettings(input: SaveVoiceCallSettingsBody): VoiceCallSet
     voice: input.voice,
     speechEagerness: input.speechEagerness,
     thinkModel: input.thinkModel,
+    speechSpeed: input.speechSpeed,
     dailyLimitUsd: Math.round(input.dailyLimitUsd * 100) / 100,
     approveByVoice: input.approveByVoice,
   };
@@ -266,6 +279,12 @@ function deepgramKeyVerifier(): (apiKey: string) => Promise<void> {
   );
 }
 
+export async function dropCallCredential(handle: string): Promise<void> {
+  forgetAppCredential(handle);
+  const row = db.select().from(vaultItems).where(eq(vaultItems.handle, handle)).get();
+  if (row) await deleteItemRow(row, { purge: true });
+}
+
 export async function saveDeepgramKey(apiKey: string): Promise<DeepgramKeyRef> {
   const key = apiKey.trim();
   if (key.length < 10 || key.length > 200) {
@@ -281,11 +300,7 @@ export async function saveDeepgramKey(apiKey: string): Promise<DeepgramKeyRef> {
     hosts: [DEEPGRAM_HOST],
     inject: { as: "header", name: "Authorization", format: "Token {value}" },
   });
-  if (previous) {
-    forgetAppCredential(previous.handle);
-    const old = db.select().from(vaultItems).where(eq(vaultItems.handle, previous.handle)).get();
-    if (old) await deleteItemRow(old, { purge: true });
-  }
+  if (previous) await dropCallCredential(previous.handle);
   const ref = { handle: row.handle, hint: keyHint(key) };
   db.insert(kv)
     .values({ key: DEEPGRAM_KEY_REF, value: JSON.stringify(ref), expiresAt: null })
@@ -297,10 +312,7 @@ export async function saveDeepgramKey(apiKey: string): Promise<DeepgramKeyRef> {
 export async function deleteDeepgramKey(): Promise<void> {
   const previous = readDeepgramKeyRef();
   db.delete(kv).where(eq(kv.key, DEEPGRAM_KEY_REF)).run();
-  if (!previous) return;
-  forgetAppCredential(previous.handle);
-  const old = db.select().from(vaultItems).where(eq(vaultItems.handle, previous.handle)).get();
-  if (old) await deleteItemRow(old, { purge: true });
+  if (previous) await dropCallCredential(previous.handle);
 }
 
 export async function resolveDeepgramCallKey(
@@ -327,6 +339,14 @@ export function callCostUsd(
     Math.max(0, activeSeconds) * rates.activePerSecond +
     Math.max(0, standbySeconds) * rates.standbyPerSecond;
   return Math.round(raw * 10_000) / 10_000;
+}
+
+export function dailyLimitReached(
+  provider: VoiceCallProvider,
+  spentUsd: number,
+  limitUsd: number,
+): boolean {
+  return VOICE_PROVIDER_RATES[provider].activePerSecond > 0 && spentUsd >= limitUsd;
 }
 
 export function spentTodayUsd(timeZone = ownerTimeZone(), now = Date.now()): number {
