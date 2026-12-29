@@ -6,25 +6,28 @@ import { reply, routes } from "../../../server/api/routes";
 import { openSse } from "../../../server/api/streams/streams.sse";
 import {
   callEndpoints as E,
+  LOCAL_VOICES,
+  SPEECH_SPEEDS,
   callStreams as S,
   type HangUpCallBody,
   type RedialCallBody,
   type SaveDeepgramKeyBody,
   type StartCallBody,
   type VoiceCallSettingsData,
+  type VoiceSampleBody,
 } from "../contract";
 import { getCallController, peekCallController } from "./calls.instance";
 import {
   callsEnabled,
-  deleteDeepgramKey,
-  eligibleOpenAiAccounts,
   readCallSettings,
-  readDeepgramKeyRef,
   saveCallSettings,
-  saveDeepgramKey,
   saveVoiceCallSettingsSchema,
   spentTodayUsd,
 } from "./calls.settings";
+import { deleteDeepgramKey, readDeepgramKeyRef, saveDeepgramKey } from "./providers/deepgram.key";
+import { localVoiceEngine, speakSample } from "./providers/local.engine";
+import { downloadLocalVoice, localVoiceStatus } from "./providers/local.models";
+import { eligibleOpenAiAccounts } from "./providers/openai.account";
 
 const startCallBodySchema = schemaFor<StartCallBody>()(
   z.object({
@@ -48,6 +51,13 @@ const saveDeepgramKeyBodySchema = schemaFor<SaveDeepgramKeyBody>()(
   }),
 );
 
+const voiceSampleBodySchema = schemaFor<VoiceSampleBody>()(
+  z.object({
+    voice: z.enum(LOCAL_VOICES),
+    speechSpeed: z.literal(SPEECH_SPEEDS),
+  }),
+);
+
 const hangUpBodySchema = schemaFor<HangUpCallBody>()(
   z.object({
     callId: z.string().min(1).optional(),
@@ -63,12 +73,13 @@ function requireOwner(c: Parameters<typeof requireUser>[0]): number {
   return requireUser(c).userId;
 }
 
-function settingsData(): VoiceCallSettingsData {
+async function settingsData(): Promise<VoiceCallSettingsData> {
   const controller = peekCallController();
   return {
     settings: readCallSettings(),
     accounts: eligibleOpenAiAccounts(),
     deepgramKeyHint: readDeepgramKeyRef()?.hint ?? null,
+    localVoice: await localVoiceStatus(),
     spentTodayUsd: controller ? controller.spentTodayUsd() : spentTodayUsd(),
     activeCall: controller ? controller.activeSummary() : null,
   };
@@ -76,9 +87,9 @@ function settingsData(): VoiceCallSettingsData {
 
 const router = routes();
 
-router.on(E.settings, (c) => {
+router.on(E.settings, async (c) => {
   requireOwner(c);
-  return reply(c, settingsData());
+  return reply(c, await settingsData());
 });
 
 router.on(E.saveSettings, "signedIn", async (c) => {
@@ -89,7 +100,7 @@ router.on(E.saveSettings, "signedIn", async (c) => {
   if (!parsed.data.enabled) {
     await peekCallController()?.hangUp("feature_disabled");
   }
-  return reply(c, settingsData());
+  return reply(c, await settingsData());
 });
 
 router.on(E.saveDeepgramKey, "signedIn", async (c) => {
@@ -97,13 +108,30 @@ router.on(E.saveDeepgramKey, "signedIn", async (c) => {
   const parsed = saveDeepgramKeyBodySchema.safeParse(await c.req.json());
   if (!parsed.success) throw Boom.badRequest("Enter a Deepgram API key.");
   await saveDeepgramKey(parsed.data.apiKey);
-  return reply(c, settingsData());
+  return reply(c, await settingsData());
 });
 
 router.on(E.deleteDeepgramKey, "signedIn", async (c) => {
   requireOwner(c);
   await deleteDeepgramKey();
-  return reply(c, settingsData());
+  return reply(c, await settingsData());
+});
+
+router.on(E.downloadLocalVoice, "signedIn", async (c) => {
+  requireOwner(c);
+  void downloadLocalVoice();
+  return reply(c, await settingsData());
+});
+
+router.on(E.localVoiceSample, "signedIn", async (c) => {
+  requireOwner(c);
+  const parsed = voiceSampleBodySchema.safeParse(await c.req.json());
+  if (!parsed.success) throw Boom.badRequest("Choose one of the local voices and speeds.");
+  if (!(await localVoiceEngine().ready())) {
+    throw Boom.conflict("Download the speech models first.");
+  }
+  const wav = await speakSample(parsed.data);
+  return reply(c, { wavBase64: wav.toString("base64") });
 });
 
 router.on(E.start, "signedIn", async (c) => {

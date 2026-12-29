@@ -9,7 +9,7 @@ import {
   type CallTimings,
 } from "./calls.active";
 import { cancelWakeRedialOnAwake, startServerRedial, type RedialHost } from "./calls.redial";
-import { callCostUsd } from "./calls.settings";
+import { callCostUsd, dailyLimitReached } from "./voice-provider";
 import { transitionCallRecord } from "./calls.store";
 import { scrubAndClamp } from "./calls.text";
 
@@ -118,8 +118,9 @@ export function checkDailyLimit(active: ActiveCall, host: StandbyHost): void {
   const usage = callUsageSeconds(active, host.now());
   const total =
     active.spentBeforeCallUsd +
-    callCostUsd(usage.activeSeconds, usage.standbySeconds, active.settings.provider);
-  if (total < active.dailyLimitUsd || active.dailyWarningSent) return;
+    callCostUsd(active.provider.rates, usage.activeSeconds, usage.standbySeconds);
+  if (active.dailyWarningSent) return;
+  if (!dailyLimitReached(active.provider.rates, total, active.dailyLimitUsd)) return;
   active.dailyWarningSent = true;
   const warning = `Daily voice call limit ($${active.dailyLimitUsd.toFixed(2)}) reached. Ending the call shortly.`;
   active.warning = warning;

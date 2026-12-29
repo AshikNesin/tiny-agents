@@ -17,6 +17,7 @@ import { conversationRef } from "../../../server/api/bots/bots.conversation";
 import type { ActiveCallPrompt } from "../contract";
 import { readCallSettings } from "./calls.settings";
 import { fallbackToolLabel, scrubAndClamp } from "./calls.text";
+import { isHushCommand } from "./calls.turns";
 
 export type ApprovalUtteranceKind = "yes" | "no" | "unclear" | "message";
 
@@ -227,6 +228,8 @@ interface ActiveApprovalPrompt {
   readonly askLabel: string;
   readonly intent: string | null;
   readonly actionClass: "prepare" | "commit";
+  promptText: string;
+  promptCutOff: boolean;
   promptSpoken: boolean;
   promptSpeechEndMs: number | null;
   ownerChunks: TimedChunk[];
@@ -240,6 +243,8 @@ interface ActiveQuestionPrompt {
   readonly kind: "question";
   readonly taskId: number;
   readonly question: OwnerQuestion;
+  promptText: string;
+  promptCutOff: boolean;
   promptSpoken: boolean;
   promptSpeechEndMs: number | null;
   ownerChunks: TimedChunk[];
@@ -339,7 +344,8 @@ export class VoiceWaitManager {
     void this.#openNext();
   }
 
-  onAssistantSaid(event: { startMs?: number; endMs?: number }): void {
+  onAssistantSaid(event: { startMs?: number; endMs?: number; line?: string }): void {
+    const asksNow = event.line === undefined || event.line === this.#active?.promptText;
     if (
       typeof event.startMs === "number" &&
       typeof event.endMs === "number" &&
@@ -351,7 +357,7 @@ export class VoiceWaitManager {
       if (this.#assistantRanges.length > MAX_ASSISTANT_RANGES) {
         this.#assistantRanges.shift();
       }
-      if (this.#active) {
+      if (this.#active && asksNow) {
         this.#active.promptSpoken = true;
         this.#active.promptSpeechEndMs = Math.max(
           this.#active.promptSpeechEndMs ?? event.endMs,
@@ -360,9 +366,24 @@ export class VoiceWaitManager {
       }
       return;
     }
-    if (this.#active) {
+    if (this.#active && asksNow) {
       this.#active.promptSpoken = true;
     }
+  }
+
+  onInterrupted(): void {
+    const prompt = this.#active;
+    if (!prompt || prompt.deciding) return;
+    prompt.promptCutOff = prompt.promptSpeechEndMs === null;
+    if (prompt.promptCutOff) prompt.promptSpoken = false;
+  }
+
+  #ask(prompt: ActiveVoicePrompt, text: string): void {
+    prompt.promptText = scrubAndClamp(text);
+    prompt.promptCutOff = false;
+    prompt.promptSpoken = false;
+    prompt.promptSpeechEndMs = null;
+    this.#host.say(prompt.promptText, this.#host.activeDelegationId());
   }
 
   onOwnerHeard(
@@ -454,6 +475,8 @@ export class VoiceWaitManager {
             askLabel: eligibility.askLabel,
             intent: eligibility.intent,
             actionClass: eligibility.actionClass,
+            promptText: "",
+            promptCutOff: false,
             promptSpoken: false,
             promptSpeechEndMs: null,
             ownerChunks: [],
@@ -473,7 +496,7 @@ export class VoiceWaitManager {
           const promptText = eligibility.intent
             ? `I need your approval to ${eligibility.askLabel}: ${eligibility.intent}. Should I go ahead?`
             : `I need your approval to ${eligibility.askLabel}. Should I go ahead?`;
-          this.#host.say(promptText, this.#host.activeDelegationId());
+          this.#ask(this.#active, promptText);
           return;
         }
 
@@ -503,6 +526,8 @@ export class VoiceWaitManager {
           kind: "question",
           taskId: next.taskId,
           question,
+          promptText: "",
+          promptCutOff: false,
           promptSpoken: false,
           promptSpeechEndMs: null,
           ownerChunks: [],
@@ -520,7 +545,7 @@ export class VoiceWaitManager {
             : null,
           voiceAllowed: true,
         });
-        this.#host.say(buildQuestionPrompt(question), this.#host.activeDelegationId());
+        this.#ask(this.#active, buildQuestionPrompt(question));
         return;
       }
     } finally {
@@ -544,9 +569,15 @@ export class VoiceWaitManager {
       ownerChunks: chunks,
     });
 
+    if (!timing.ok && prompt.promptCutOff && isHushCommand(utterance)) {
+      this.#host.markLinesHandled(lineIds);
+      return;
+    }
+
     if (prompt.kind === "question") {
       if (!timing.ok) {
         this.#host.markLinesHandled(lineIds);
+        if (prompt.promptCutOff) this.#ask(prompt, prompt.promptText);
         return;
       }
       this.#host.markLinesHandled(lineIds);
@@ -558,7 +589,10 @@ export class VoiceWaitManager {
     const parsed = parseApprovalUtterance(utterance);
     if (parsed === "yes" || parsed === "no") {
       this.#host.markLinesHandled(lineIds);
-      if (!timing.ok) return;
+      if (!timing.ok) {
+        if (prompt.promptCutOff) this.#ask(prompt, prompt.promptText);
+        return;
+      }
       prompt.deciding = true;
       await this.#decideApproval(prompt, parsed === "yes" ? "approved" : "denied");
       return;
@@ -566,15 +600,13 @@ export class VoiceWaitManager {
 
     if (parsed === "unclear") {
       this.#host.markLinesHandled(lineIds);
-      if (!timing.ok) return;
+      if (!timing.ok) {
+        if (prompt.promptCutOff) this.#ask(prompt, prompt.promptText);
+        return;
+      }
       if (prompt.clarifyCount === 0) {
         prompt.clarifyCount = 1;
-        prompt.promptSpoken = false;
-        prompt.promptSpeechEndMs = null;
-        this.#host.say(
-          "Sorry, I need a clear yes or no. Say yes to approve, or no to decline.",
-          this.#host.activeDelegationId(),
-        );
+        this.#ask(prompt, "Sorry, I need a clear yes or no. Say yes to approve, or no to decline.");
         return;
       }
       if (this.#active === prompt) this.#active = null;
@@ -592,7 +624,7 @@ export class VoiceWaitManager {
       return;
     }
 
-    if (!timing.ok && timing.reason !== "missing_timing") {
+    if (!timing.ok && timing.reason !== "missing_timing" && !prompt.promptCutOff) {
       return;
     }
     const delegationId = prompt.suppressedDelegationId;

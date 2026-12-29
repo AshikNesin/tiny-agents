@@ -2,7 +2,7 @@
 
 **The design in one line:** a voice model holds the conversation, and your bot does the work. The two run at the same time, so you can keep talking, interrupt, or change your mind while the bot is busy.
 
-- Status: approved by the owner on 2026-12-26. Steps 1 and 2 are implemented (`apps/web/src/core-plugins/calls/`); Step 3 is next. Deepgram was added as a second provider on 2026-12-27 ([ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md)); its live test is still to run.
+- Status: approved by the owner on 2026-12-26. Steps 1 and 2 are implemented (`apps/web/src/core-plugins/calls/`); Step 3 is next. Deepgram was added as a second provider on 2026-12-27 ([ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md)); its live test is still to run. A voice that runs on this server was added on 2026-12-29 ([ADR 0159](../../adr/0159-local-voice-calls-run-in-the-app.md)); a scripted call on its real models passed that day, and a call from a real browser and microphone is still to run.
 - Evidence: [notes/prior-art.md](notes/prior-art.md) and the live test in [notes/step-0-results.md](notes/step-0-results.md). Anything still marked **(test first)** is a guess.
 
 ## Decisions the owner made
@@ -234,7 +234,7 @@ This adds a new outside party that hears you, so building it needs an ADR and a 
 
 The bot's own tokens are extra, and the same as typing. A daily limit in settings, suggested at $5, ends the call with a spoken warning first.
 
-On Deepgram every connected minute costs $0.075. It has no pause, so standing by closes the line after a minute of quiet and reopens it on your first words; that standby is free, and only the minute before it closes bills. A 5-minute chat is $0.375. `VOICE_PROVIDER_RATES` in `calls.settings.ts` owns both providers' numbers.
+On Deepgram every connected minute costs $0.075. It has no pause, so standing by closes the line after a minute of quiet and reopens it on your first words; that standby is free, and only the minute before it closes bills. A 5-minute chat is $0.375. `VOICE_PROVIDER_RATES` in `calls.settings.ts` owns the numbers. A call on this server costs nothing, so the daily limit does not apply to it.
 
 ## Build order
 
@@ -248,7 +248,7 @@ On Deepgram every connected minute costs $0.075. It has no pause, so standing by
 
 **Step 4: Android.** A native call screen with a microphone foreground service, so it runs with the screen locked.
 
-**Later, if you want them:** the bot rings you when something is urgent, camera or screen sharing ("what's this error?"), and a fully local voice.
+**Later, if you want them:** the bot rings you when something is urgent, and camera or screen sharing ("what's this error?"). A fully local voice came with [ADR 0159](../../adr/0159-local-voice-calls-run-in-the-app.md).
 
 ## How we will know it works
 

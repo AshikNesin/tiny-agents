@@ -193,11 +193,13 @@ function setupShellApi() {
       voice: "marin",
       speechEagerness: "medium",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 5,
       approveByVoice: true,
     },
     accounts: [{ id: "p1", name: "OpenAI", status: "ok" }],
     deepgramKeyHint: null,
+    localVoice: { state: "ready" },
     spentTodayUsd: 0,
     activeCall: null,
   }));
@@ -347,7 +349,7 @@ function installRelayFakes() {
       return context as unknown as AudioContext;
     },
   });
-  return { sockets, processors, sources, levels, contexts };
+  return { sockets, processors, sources, levels, contexts, context };
 }
 
 const DEEPGRAM_SETTINGS_DATA = (
@@ -360,11 +362,13 @@ const DEEPGRAM_SETTINGS_DATA = (
     voice: "flux-kit-en",
     speechEagerness: "medium",
     thinkModel: "open_ai/gpt-5.4-mini",
+    speechSpeed: 1,
     dailyLimitUsd: 5,
     approveByVoice: true,
   },
   accounts: [],
   deepgramKeyHint: "dg-l…9876",
+  localVoice: { state: "ready" },
   spentTodayUsd: 0,
   activeCall: null,
   ...patch,
@@ -444,7 +448,7 @@ describe("voice calls UI", () => {
     await user.click(await screen.findByRole("button", { name: "Call Atlas" }));
     await waitFor(() => expect(answer).toBeTypeOf("function"));
 
-    await user.click(screen.getByTestId("voice-call-hangup"));
+    await user.click(await screen.findByTestId("voice-call-hangup"));
     expect(currentTrack.stopped).toBe(true);
     answer({
       callId: "call_late",
@@ -477,7 +481,7 @@ describe("voice calls UI", () => {
     });
     await user.click(screen.getByRole("button", { name: "Call Atlas" }));
     expect(await screen.findByTestId("voice-call-error")).toHaveTextContent(
-      "Add a voice provider key in Settings → Features",
+      "Set up a voice provider in Settings → Features",
     );
 
     api.post("/calls/start", () => {
@@ -599,11 +603,13 @@ describe("voice calls UI", () => {
         voice: "marin",
         speechEagerness: "medium",
         thinkModel: "open_ai/gpt-5.4-mini",
+        speechSpeed: 1,
         dailyLimitUsd: 5,
         approveByVoice: true,
       },
       accounts: [{ id: "p1", name: "OpenAI", status: "ok" }],
       deepgramKeyHint: null,
+      localVoice: { state: "ready" },
       spentTodayUsd: 0,
       activeCall: {
         callId: "call_reload_1",
@@ -793,5 +799,85 @@ describe("voice calls UI", () => {
     await waitFor(() => expect(useCallSession.getState().status).toBe("live"));
 
     await user.click(screen.getByTestId("voice-call-hangup"));
+  });
+
+  it("connects a relay call while the browser holds audio back, starts it on the next tap, and keeps the screen on", async () => {
+    const user = userEvent.setup();
+    const { sockets, context } = installRelayFakes();
+    context.state = "suspended";
+    let resumes = 0;
+    context.resume = () => {
+      resumes += 1;
+      return new Promise(() => {});
+    };
+    const locks: string[] = [];
+    Object.defineProperty(navigator, "wakeLock", {
+      configurable: true,
+      value: {
+        request: async (kind: string) => {
+          locks.push(`hold ${kind}`);
+          return { release: async () => void locks.push("release") };
+        },
+      },
+    });
+    api.get("/calls/settings", () => DEEPGRAM_SETTINGS_DATA());
+    api.post("/calls/start", () => ({
+      callId: "call_s1",
+      botId: "b1",
+      botName: "Atlas",
+      answer: "",
+      transport: "ws",
+      ticket: "tkt_1",
+      startedAt: Date.now(),
+    }));
+    api.post("/calls/hang-up", () => ({ ended: true, callId: "call_s1" }));
+
+    renderShellWithChat("/chats/b1");
+    await user.click(await screen.findByRole("button", { name: "Call Atlas" }));
+    await waitFor(() => expect(useCallSession.getState().status).toBe("live"));
+    expect(sockets).toHaveLength(1);
+    await waitFor(() => expect(locks).toEqual(["hold screen"]));
+
+    const before = resumes;
+    await user.click(screen.getByRole("link", { name: "Go to other page" }));
+    expect(resumes).toBeGreaterThan(before);
+
+    await user.click(screen.getByTestId("voice-call-hangup"));
+    await waitFor(() => expect(locks).toEqual(["hold screen", "release"]));
+    const after = resumes;
+    await user.click(document.body);
+    expect(resumes).toBe(after);
+    Reflect.deleteProperty(navigator, "wakeLock");
+  });
+
+  it("switches from another call on a relay provider without a WebRTC offer", async () => {
+    const user = userEvent.setup();
+    const { sockets } = installRelayFakes();
+    api.get("/calls/settings", () => DEEPGRAM_SETTINGS_DATA());
+    api.post("/calls/start", () => {
+      throw new ApiFailure(409, "Already on a call", "ALREADY_ON_CALL");
+    });
+    renderShellWithChat("/chats/b1");
+    await user.click(await screen.findByRole("button", { name: "Call Atlas" }));
+    await screen.findByRole("dialog");
+
+    const bodies: unknown[] = [];
+    api.post("/calls/start", (req) => {
+      bodies.push(req.body);
+      return {
+        callId: "call_x2",
+        botId: "b1",
+        botName: "Atlas",
+        answer: "",
+        transport: "ws",
+        ticket: "tkt_x",
+        startedAt: Date.now(),
+      };
+    });
+    await user.click(screen.getByRole("button", { name: "Switch call" }));
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    expect(bodies).toEqual([{ botId: "b1", replaceCurrent: true }]);
+    expect(FakePeerConnection.instances).toHaveLength(0);
+    await waitFor(() => expect(useCallSession.getState().status).toBe("live"));
   });
 });

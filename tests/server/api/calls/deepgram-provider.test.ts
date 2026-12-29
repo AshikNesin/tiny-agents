@@ -15,14 +15,18 @@ import { createLocalBackend } from "../../../../apps/web/src/server/api/vault/ba
 import { resolveProviderSecret } from "../../../../apps/web/src/server/api/vault/vault.service";
 import {
   readCallSettings,
-  readDeepgramKeyRef,
   saveCallSettings,
+  spentTodayUsd,
+} from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
+import { deepgram as deepgramProvider } from "../../../../apps/web/src/core-plugins/calls/server/providers/deepgram";
+import {
+  readDeepgramKeyRef,
   saveDeepgramKey,
   setDeepgramKeyVerifierForTests,
-  spentTodayUsd,
-  VOICE_PROVIDER_RATES,
-  callCostUsd,
-} from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
+} from "../../../../apps/web/src/core-plugins/calls/server/providers/deepgram.key";
+import { openai } from "../../../../apps/web/src/core-plugins/calls/server/providers/openai";
+import { callCostUsd } from "../../../../apps/web/src/core-plugins/calls/server/voice-provider";
+import { withLine } from "./fake-provider";
 import { CallController } from "../../../../apps/web/src/core-plugins/calls/server/call-controller";
 import {
   attachCallsWs,
@@ -167,21 +171,19 @@ async function setup(
     .get();
   botId = bot.id;
   const deepgram = new FakeDeepgramLine();
-  const openai = new UnusedOpenAiLine();
+  const unusedOpenAi = new UnusedOpenAiLine();
   const controller = new CallController({
-    voiceLine: openai,
-    deepgramVoiceLine: deepgram,
+    providers: [withLine(openai(), unusedOpenAi), withLine(deepgramProvider(), deepgram)],
     issueMediaTicket: issueCallMediaTicket,
     runtime,
     channel: botChannel(runtime),
     sideCaller: { complete: async () => undefined },
-    resolveKey: async () => undefined,
     timeZone: () => "UTC",
     now,
     timings: { idleMs: 60_000, pageGoneMs: 60_000, handoffWaitMs: 20 },
   });
   controllers.push(controller);
-  return { controller, deepgram, openai };
+  return { controller, deepgram, unusedOpenAi };
 }
 
 const DEEPGRAM_SETTINGS = {
@@ -191,6 +193,7 @@ const DEEPGRAM_SETTINGS = {
   voice: "flux-kit-en",
   speechEagerness: "medium" as const,
   thinkModel: "open_ai/gpt-5.4-mini",
+  speechSpeed: 1 as const,
   dailyLimitUsd: 5,
   approveByVoice: true,
 };
@@ -256,7 +259,7 @@ describe("voice calls on the Deepgram provider", () => {
       code: "NO_ACCOUNT",
     });
     expect(() => saveCallSettings({ ...DEEPGRAM_SETTINGS, voice: "marin" })).toThrow(
-      "Choose one of the Deepgram voices.",
+      "Choose one of the voices for Deepgram Voice Agent.",
     );
     for (const thinkModel of ["nope", "open_ai/gpt-6-luna"]) {
       expect(() => saveCallSettings({ ...DEEPGRAM_SETTINGS, thinkModel })).toThrow(
@@ -286,10 +289,10 @@ describe("voice calls on the Deepgram provider", () => {
     let clock = Date.parse("2026-12-27T12:00:00.000Z");
     saveCallSettings(DEEPGRAM_SETTINGS);
     await saveDeepgramKey("dg-live-key-9876");
-    const { controller, deepgram, openai } = await setup(() => clock);
+    const { controller, deepgram, unusedOpenAi } = await setup(() => clock);
 
     const started = await controller.startCall({ botId, userId: ownerId });
-    expect(openai.opened).toBe(0);
+    expect(unusedOpenAi.opened).toBe(0);
     expect(deepgram.opened).toHaveLength(1);
     expect(deepgram.opened[0]).toMatchObject({
       voice: "flux-kit-en",
@@ -309,8 +312,8 @@ describe("voice calls on the Deepgram provider", () => {
 
     clock += 60_000;
     expect(controller.spentTodayUsd()).toBeCloseTo(0.075, 6);
-    expect(callCostUsd(60, 120, "deepgram")).toBeCloseTo(0.075, 6);
-    expect(VOICE_PROVIDER_RATES.openai.standbyPerSecond).toBeCloseTo(0.02 / 60, 10);
+    expect(callCostUsd(deepgramProvider().rates, 60, 120)).toBeCloseTo(0.075, 6);
+    expect(openai().rates.standbyPerSecond).toBeCloseTo(0.02 / 60, 10);
 
     await controller.hangUp("owner_hangup", started.callId);
     expect(deepgram.lines[0]!.closed).toBe(true);

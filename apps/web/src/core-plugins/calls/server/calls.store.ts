@@ -9,8 +9,7 @@ import { parseJson } from "@tiny-agents/std";
 import { db, kv } from "../../../server/db";
 import { VOICE_CALL_PROVIDERS, type VoiceCallProvider } from "../contract";
 import { voiceCallMachine, type VoiceCallStatus } from "../machine";
-import { chosenOpenAiAccountId, readCallSettings, resolveOpenAiCallKey } from "./calls.settings";
-import type { VoiceLines } from "./calls.lines";
+import type { VoiceProviders } from "./voice-provider";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -214,36 +213,28 @@ export function readSpentTodayUsd(timeZone: string, now: number): number {
   return Math.round(total * 10_000) / 10_000;
 }
 
-export async function cleanupOpenCallRows(input: {
-  voiceLines: VoiceLines;
-  resolveKey?: (providerId: string) => Promise<string | undefined>;
-}): Promise<number> {
+export async function cleanupOpenCallRows(providers: VoiceProviders): Promise<number> {
   const openRecords = readAllOpenRecords();
-  if (openRecords.length === 0) return 0;
-  const apiKey = input.voiceLines.openai.closeSession
-    ? await resolveOpenAiBootKey(input.resolveKey)
-    : undefined;
   let closed = 0;
   for (const row of openRecords) {
-    if (row.providerSessionId && row.provider !== "deepgram" && apiKey) {
-      await input.voiceLines.openai
-        .closeSession?.(row.providerSessionId, apiKey)
-        .catch((error: unknown) => {
+    if (row.providerSessionId) {
+      await closeProviderSession(providers, row.provider, row.providerSessionId).catch(
+        (error: unknown) => {
           logger.warn({ error, callId: row.callId }, "Calls boot cleanup: failed to close line");
-        });
+        },
+      );
     }
     if (markCallEnded({ callId: row.callId, costUsd: row.costUsd })) closed += 1;
   }
   return closed;
 }
 
-async function resolveOpenAiBootKey(
-  resolveKey: ((providerId: string) => Promise<string | undefined>) | undefined,
-): Promise<string | undefined> {
-  const accountId = chosenOpenAiAccountId(readCallSettings());
-  if (!accountId) return undefined;
-  return resolveOpenAiCallKey(accountId, resolveKey).catch((error: unknown) => {
-    logger.warn({ error }, "Calls boot cleanup: could not resolve OpenAI key");
-    return undefined;
-  });
+async function closeProviderSession(
+  providers: VoiceProviders,
+  name: VoiceCallProvider,
+  sessionId: string,
+): Promise<void> {
+  const provider = providers.get(name);
+  if (!provider.closeSession) return;
+  await provider.closeSession(sessionId, await provider.credential());
 }

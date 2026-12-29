@@ -13,6 +13,8 @@ import { publishBotChatEvent } from "../../../../apps/web/src/server/api/bots/bo
 import { isBotWatched } from "../../../../apps/web/src/server/api/bots/bots.viewers";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import { revokeLiveAccess } from "../../../../apps/web/src/server/api/people/live-access";
+import { openai } from "../../../../apps/web/src/core-plugins/calls/server/providers/openai";
+import { withLine } from "./fake-provider";
 import {
   saveCallSettings,
   spentTodayUsd,
@@ -173,6 +175,7 @@ function seedOwnerAndAccount(): string {
     voice: "marin",
     speechEagerness: "medium",
     thinkModel: "open_ai/gpt-5.4-mini",
+    speechSpeed: 1,
     dailyLimitUsd: 5,
     approveByVoice: true,
   });
@@ -233,13 +236,12 @@ async function setupEnv(
   }
   const voiceLine = new FakeVoiceLine();
   const controller = new CallController({
-    voiceLine,
+    providers: [withLine(openai({ resolveKey: async () => "sk-fake-openai-key" }), voiceLine)],
     runtime,
     channel: botChannel(runtime),
     ...(options.realSideCaller
       ? {}
       : { sideCaller: options.sideCaller ?? { complete: async () => undefined } }),
-    resolveKey: async () => "sk-fake-openai-key",
     timeZone: () => "UTC",
     ...(options.now ? { now: options.now } : {}),
     timings: {
@@ -695,6 +697,7 @@ describe("CallController", () => {
       voice: "marin",
       speechEagerness: "medium",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 0.5,
       approveByVoice: true,
     });

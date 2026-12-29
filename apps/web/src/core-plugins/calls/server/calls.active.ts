@@ -2,20 +2,23 @@ import { logger } from "@groot/core/logger";
 import { eq } from "drizzle-orm";
 import type { ChatSubscription } from "@tiny-agents/agent";
 import { bots, db, users } from "../../../server/db";
-import type {
-  ActiveCallPrompt,
-  ActiveCallSnapshot,
-  ActiveCallSummary,
-  CallCaptionLine,
-  CallStreamEvent,
-  VoiceCallSettings,
+import {
+  VOICE_PROVIDERS,
+  type ActiveCallPrompt,
+  type ActiveCallSnapshot,
+  type ActiveCallSummary,
+  type CallCaptionLine,
+  type CallStreamEvent,
+  type VoiceCallProvider,
+  type VoiceCallSettings,
 } from "../contract";
-import { transportForProvider } from "./calls.lines";
 import type { VoiceCallStatus } from "../machine";
 import type { VoiceWaitManager } from "./calls.approvals";
-import type { ChatWatchState } from "./calls.observer";
+import type { AdmittedCall } from "./calls.admission";
+import type { VoiceProvider } from "./voice-provider";
+import { freshChatWatch, type ChatWatchState } from "./calls.observer";
 import { formatCallDuration } from "./calls.text";
-import type { OpenLine, PendingSpeech } from "./voice-line";
+import type { LineMedia, OpenLine, PendingSpeech } from "./voice-line";
 
 export interface CallTimings {
   handoffWaitMs: number;
@@ -83,6 +86,7 @@ export interface ActiveCall extends ChatWatchState {
   botModelId: string | null;
   botMemoryEnabled: boolean;
   tz: string;
+  provider: VoiceProvider;
   apiKey: string;
   settings: VoiceCallSettings;
   userId: number;
@@ -135,6 +139,83 @@ export interface ActiveCall extends ChatWatchState {
   usageTimer: ReturnType<typeof setInterval> | undefined;
   dailyLimitTimer: ReturnType<typeof setTimeout> | undefined;
   ending: Promise<void> | null;
+}
+
+export function createActiveCall(
+  input: AdmittedCall & {
+    callId: string;
+    userId: number;
+    tz: string;
+    startedAt: number;
+    line: OpenLine;
+    busy: boolean;
+  },
+): ActiveCall {
+  return {
+    callId: input.callId,
+    botId: input.bot.id,
+    botName: input.bot.name,
+    botDescription: input.bot.description,
+    botSystemPrompt: input.bot.systemPrompt,
+    botModelId: input.bot.modelId,
+    botMemoryEnabled: input.bot.memoryEnabled,
+    tz: input.tz,
+    provider: input.provider,
+    apiKey: input.apiKey,
+    settings: input.settings,
+    conversationId: input.bot.conversationId,
+    userId: input.userId,
+    tokenVersion: readTokenVersion(input.userId),
+    status: "live",
+    startedAt: input.startedAt,
+    line: input.line,
+    transcript: [],
+    captionSeq: 0,
+    handedOffIndex: 0,
+    handledLineIds: new Set(),
+    voiceDecisions: [],
+    lastHandoffLines: [],
+    handoffSeq: 0,
+    activeDelegationId: undefined,
+    pendingDelegationId: undefined,
+    seenEvents: new Set(),
+    activity: null,
+    prompt: null,
+    warning: null,
+    botBusy: input.busy,
+    cancelRequested: false,
+    runStartedAt: input.startedAt,
+    waitManager: null as unknown as VoiceWaitManager,
+    phaseMode: "active",
+    phaseSince: input.startedAt,
+    activeMs: 0,
+    standbyMs: 0,
+    priorSessionBilledSeconds: 0,
+    currentSessionReportedSeconds: 0,
+    spentBeforeCallUsd: input.spentBefore,
+    dailyLimitUsd: input.settings.dailyLimitUsd,
+    dailyWarningSent: false,
+    pendingToSpeak: [],
+    redialSeq: 0,
+    redialAttempts: 0,
+    redialStartedAt: null,
+    redialReason: null,
+    redialTimeoutTimer: undefined,
+    ...freshChatWatch(),
+    chatSub: undefined,
+    offLine: () => {},
+    offWait: () => {},
+    offChatChange: () => {},
+    stopWatchingBot: () => {},
+    releaseLiveAccess: () => {},
+    handoffTimer: undefined,
+    statusTimer: undefined,
+    idleTimer: undefined,
+    pageGoneTimer: undefined,
+    usageTimer: undefined,
+    dailyLimitTimer: undefined,
+    ending: null,
+  };
 }
 
 export function readTokenVersion(userId: number): number | null {
@@ -238,7 +319,7 @@ export function callSummary(active: ActiveCall | null): ActiveCallSummary | null
     callId: active.callId,
     botId: active.botId,
     botName: active.botName,
-    transport: transportForProvider(active.settings.provider),
+    transport: VOICE_PROVIDERS[active.provider.name].transport,
   };
 }
 
@@ -266,4 +347,16 @@ export function buildStatusNoteText(active: ActiveCall, now: number): string {
       : "";
   const last = active.lastStepLabel ? `, last step: ${active.lastStepLabel}` : "";
   return `Still working (${elapsed} elapsed${steps}${last}).`;
+}
+
+export function relayMediaFor(
+  active: ActiveCall | null,
+  userId: number,
+  callId: string,
+): { provider: VoiceCallProvider; media: LineMedia } | null {
+  if (!active || active.ending || active.callId !== callId || active.userId !== userId) {
+    return null;
+  }
+  if (!active.line.media) return null;
+  return { provider: active.provider.name, media: active.line.media };
 }

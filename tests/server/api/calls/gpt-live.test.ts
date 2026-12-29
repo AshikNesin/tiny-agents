@@ -2,11 +2,11 @@ import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vite-plus/test";
 import { WebSocket } from "ws";
 import {
-  createGptLiveVoiceLine,
+  openai,
   GPT_LIVE_MODEL,
   type GptLiveOptions,
   type LiveSocket,
-} from "../../../../apps/web/src/core-plugins/calls/server/gpt-live";
+} from "../../../../apps/web/src/core-plugins/calls/server/providers/openai";
 import {
   VoiceLineError,
   type LineEvent,
@@ -68,7 +68,7 @@ describe("GPT-Live VoiceLine adapter", () => {
       });
     };
 
-    const voiceLine = createGptLiveVoiceLine({
+    const voiceLine = openai({
       send,
       createSocket: (url, headers) => {
         const socket = new FakeSocket();
@@ -214,7 +214,7 @@ describe("GPT-Live VoiceLine adapter", () => {
   it("maps 401, 402/quota and 429 errors cleanly without ever leaking the API key", async () => {
     const secretKey = "sk-live-super-secret-value-42";
     const callWith = async (status: number, body: unknown) => {
-      const voiceLine = createGptLiveVoiceLine({
+      const voiceLine = openai({
         send: async () => fakeResponse(status, body),
       });
       try {
@@ -259,7 +259,7 @@ describe("GPT-Live VoiceLine adapter", () => {
   it("maps session.paused/resumed, sends openingDirective as developer message, and tracks commentary delivery", async () => {
     const requests: Record<string, unknown>[] = [];
     const sockets: FakeSocket[] = [];
-    const voiceLine = createGptLiveVoiceLine({
+    const voiceLine = openai({
       send: async (_url, _addresses, init) => {
         requests.push(JSON.parse(String(init.body)) as Record<string, unknown>);
         return fakeResponse(201, {

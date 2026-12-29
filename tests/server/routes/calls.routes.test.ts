@@ -3,9 +3,11 @@ import { HttpError } from "@groot/core/errors";
 import { like } from "drizzle-orm";
 import { db, guests, kv, providers, vaultItems } from "../../../apps/web/src/server/db";
 import type { VoiceCallSettingsData } from "../../../apps/web/src/core-plugins/calls/contract";
-import { setDeepgramKeyVerifierForTests } from "../../../apps/web/src/core-plugins/calls/server/calls.settings";
+import { setDeepgramKeyVerifierForTests } from "../../../apps/web/src/core-plugins/calls/server/providers/deepgram.key";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
+import { setLocalVoiceEngineForTests } from "../../../apps/web/src/core-plugins/calls/server/providers/local.engine";
+import { FakeLocalVoice } from "../api/calls/fake-local-voice";
 
 const app = createTestApp();
 let ownerToken: string;
@@ -19,6 +21,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   setDeepgramKeyVerifierForTests(null);
+  setLocalVoiceEngineForTests(null);
   db.delete(providers).run();
   db.delete(vaultItems).run();
   db.delete(kv).where(like(kv.key, "CALLS:%")).run();
@@ -119,6 +122,7 @@ describe("voice calls routes", () => {
       voice: "marin",
       speechEagerness: "medium",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 5,
       approveByVoice: true,
     });
@@ -134,6 +138,7 @@ describe("voice calls routes", () => {
         voice: "vesper",
         speechEagerness: "low",
         thinkModel: "open_ai/gpt-5.4-mini",
+        speechSpeed: 1,
         dailyLimitUsd: 12.5,
         approveByVoice: false,
       },
@@ -146,6 +151,7 @@ describe("voice calls routes", () => {
       voice: "vesper",
       speechEagerness: "low",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 12.5,
       approveByVoice: false,
     });
@@ -160,12 +166,15 @@ describe("voice calls routes", () => {
         voice: "marin",
         speechEagerness: "low",
         thinkModel: "open_ai/gpt-5.4-mini",
+        speechSpeed: 1,
         dailyLimitUsd: 12.5,
         approveByVoice: false,
       },
     });
     expect(rejected.status).toBe(400);
-    expect(JSON.stringify(rejected.body)).toContain("Deepgram voices");
+    expect(JSON.stringify(rejected.body)).toContain(
+      "Choose one of the voices for Deepgram Voice Agent.",
+    );
   });
 
   it("saves, reports, and removes a Deepgram key for the owner only", async () => {
@@ -222,6 +231,46 @@ describe("voice calls routes", () => {
     expect(removed.status).toBe(200);
     expect(removed.body.data?.deepgramKeyHint).toBeNull();
     expect(db.select().from(vaultItems).all()).toHaveLength(0);
+  });
+
+  it("plays a sample of a local voice for the owner only, once the models are there", async () => {
+    const speech = new FakeLocalVoice();
+    setLocalVoiceEngineForTests(speech);
+    const sample = { voice: "supertonic-F3", speechSpeed: 1.35 };
+    for (const path of ["download", "sample"]) {
+      const refused = await api(app, `/api/v1/calls/local-voice/${path}`, {
+        method: "POST",
+        token: guestToken,
+        json: sample,
+      });
+      expect(refused.status).toBe(403);
+    }
+    const play = () =>
+      api<{ wavBase64: string }>(app, "/api/v1/calls/local-voice/sample", {
+        method: "POST",
+        token: ownerToken,
+        json: sample,
+      });
+
+    speech.modelsReady = false;
+    expect((await play()).status).toBe(409);
+
+    speech.modelsReady = true;
+    const played = await play();
+    expect(played.status).toBe(200);
+    const wav = Buffer.from(played.body.data!.wavBase64, "base64");
+    expect(wav.toString("latin1", 0, 4)).toBe("RIFF");
+    expect(wav.toString("latin1", 8, 16)).toBe("WAVEfmt ");
+    expect(wav.readUInt32LE(24)).toBe(44_100);
+    expect(wav.readUInt32LE(40)).toBe(3_528);
+    expect(wav).toHaveLength(3_572);
+    expect(speech.said).toEqual([
+      {
+        text: "Hi, this is how I will sound when you call me.",
+        voice: "supertonic-F3",
+        speed: 1.35,
+      },
+    ]);
   });
 
   it("refuses starting a call and opening the stream while voice calls are off", async () => {

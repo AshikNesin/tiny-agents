@@ -15,6 +15,8 @@ import {
   verifyOwnerTiming,
   type ApprovalUtteranceKind,
 } from "../../../../apps/web/src/core-plugins/calls/server/calls.approvals";
+import { openai } from "../../../../apps/web/src/core-plugins/calls/server/providers/openai";
+import { withLine } from "./fake-provider";
 import { saveCallSettings } from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
 import { CallController } from "../../../../apps/web/src/core-plugins/calls/server/call-controller";
 import type {
@@ -115,6 +117,7 @@ beforeEach(() => {
     voice: "marin",
     speechEagerness: "medium",
     thinkModel: "open_ai/gpt-5.4-mini",
+    speechSpeed: 1,
     dailyLimitUsd: 5,
     approveByVoice: true,
   });
@@ -169,11 +172,10 @@ async function setup(options: {
   const line = new FakeLine();
   const voiceLine: VoiceLine = { open: async () => line };
   const controller = new CallController({
-    voiceLine,
+    providers: [withLine(openai({ resolveKey: async () => "sk-fake" }), voiceLine)],
     runtime,
     channel: botChannel(runtime),
     sideCaller: { complete: async () => undefined },
-    resolveKey: async () => "sk-fake",
     timeZone: () => "UTC",
     timings: {
       handoffWaitMs: 20,
@@ -453,6 +455,14 @@ describe("voice approvals and questions in CallController", () => {
     );
     expect(line.said[0]?.text).not.toContain("secret-recipient@private.test");
 
+    line.emit({
+      type: "said",
+      eventId: "s_other",
+      delta: "One moment.",
+      line: "One moment.",
+      startMs: 100,
+      endMs: 400,
+    });
     line.emit({ type: "heard", eventId: "h_early", delta: "yes", startMs: 500, endMs: 700 });
     await new Promise((r) => setTimeout(r, 90));
     expect(runtime.pendingApprovals(convId)).toBe(1);
@@ -642,6 +652,7 @@ describe("voice approvals and questions in CallController", () => {
       voice: "marin",
       speechEagerness: "medium",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 5,
       approveByVoice: false,
     });
@@ -686,6 +697,7 @@ describe("voice approvals and questions in CallController", () => {
       voice: "marin",
       speechEagerness: "medium",
       thinkModel: "open_ai/gpt-5.4-mini",
+      speechSpeed: 1,
       dailyLimitUsd: 5,
       approveByVoice: true,
     });

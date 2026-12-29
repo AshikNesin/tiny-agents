@@ -1,18 +1,12 @@
 import { Boom } from "@groot/core/errors";
 import { findBotRow, type BotWithLinks } from "../../../server/api/bots/bots.conversation";
 import type { VoiceCallSettings } from "../contract";
-import {
-  chosenOpenAiAccountId,
-  eligibleOpenAiAccounts,
-  readCallSettings,
-  readDeepgramKeyRef,
-  resolveDeepgramCallKey,
-  resolveOpenAiCallKey,
-  spentTodayUsd,
-} from "./calls.settings";
+import { readCallSettings, spentTodayUsd } from "./calls.settings";
+import { dailyLimitReached, type VoiceProvider, type VoiceProviders } from "./voice-provider";
 
 export interface AdmittedCall {
   bot: BotWithLinks;
+  provider: VoiceProvider;
   apiKey: string;
   settings: VoiceCallSettings;
   spentBefore: number;
@@ -22,8 +16,7 @@ export async function admitCall(input: {
   botId: string;
   timeZone: string;
   now: number;
-  resolveKey: ((providerId: string) => Promise<string | undefined>) | undefined;
-  resolveDeepgramKey?: () => Promise<string | undefined>;
+  providers: VoiceProviders;
 }): Promise<AdmittedCall> {
   const bot = await findBotRow(input.botId);
   if ((bot.guests?.length ?? 0) > 0) {
@@ -34,58 +27,15 @@ export async function admitCall(input: {
     );
   }
   const settings = readCallSettings();
-  const apiKey = await resolveCallKey(settings, input);
+  const provider = input.providers.get(settings.provider);
+  const apiKey = await provider.credential();
   const spentBefore = spentTodayUsd(input.timeZone, input.now);
-  if (spentBefore >= settings.dailyLimitUsd) {
+  if (dailyLimitReached(provider.rates, spentBefore, settings.dailyLimitUsd)) {
     throw Boom.conflict(
       `You reached your $${settings.dailyLimitUsd.toFixed(2)} daily voice call limit. Raise it in Settings → Features or try again tomorrow.`,
       undefined,
       "DAILY_LIMIT",
     );
   }
-  return { bot, apiKey, settings, spentBefore };
-}
-
-async function resolveCallKey(
-  settings: VoiceCallSettings,
-  input: {
-    resolveKey: ((providerId: string) => Promise<string | undefined>) | undefined;
-    resolveDeepgramKey?: () => Promise<string | undefined>;
-  },
-): Promise<string> {
-  if (settings.provider === "deepgram") {
-    if (!readDeepgramKeyRef()) {
-      throw Boom.conflict(
-        "Add your Deepgram API key in Settings → Features before starting a call.",
-        undefined,
-        "NO_ACCOUNT",
-      );
-    }
-    const apiKey = await (input.resolveDeepgramKey ?? resolveDeepgramCallKey)();
-    if (!apiKey) {
-      throw Boom.conflict(
-        "Could not read the saved Deepgram key. Check Settings → Features.",
-        undefined,
-        "ACCOUNT_LOCKED",
-      );
-    }
-    return apiKey;
-  }
-  const accountId = chosenOpenAiAccountId(settings, eligibleOpenAiAccounts());
-  if (!accountId) {
-    throw Boom.conflict(
-      "Pick an OpenAI account with a saved API key in Settings → Features.",
-      undefined,
-      "NO_ACCOUNT",
-    );
-  }
-  const apiKey = await resolveOpenAiCallKey(accountId, input.resolveKey);
-  if (!apiKey) {
-    throw Boom.conflict(
-      "Could not read the saved OpenAI key. Check Settings → Models.",
-      undefined,
-      "ACCOUNT_LOCKED",
-    );
-  }
-  return apiKey;
+  return { bot, provider, apiKey, settings, spentBefore };
 }

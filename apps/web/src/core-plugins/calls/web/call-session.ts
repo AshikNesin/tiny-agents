@@ -6,6 +6,7 @@ import { errorMessage } from "../../../client/lib/errors";
 import { subscribeSse } from "../../../client/lib/sse";
 import {
   callStreams,
+  VOICE_PROVIDERS,
   type ActiveCallPrompt,
   type ActiveCallSummary,
   type CallCaptionLine,
@@ -61,6 +62,7 @@ interface CallTargetBot {
 interface SwitchCallPrompt {
   target: CallTargetBot;
   currentBotName: string;
+  provider: VoiceCallProvider;
 }
 
 export interface CallSessionState {
@@ -83,7 +85,7 @@ export interface CallSessionState {
   switchPrompt: SwitchCallPrompt | null;
   startCall: (
     bot: CallTargetBot,
-    options?: { replaceCurrent?: boolean; provider?: VoiceCallProvider },
+    options: { replaceCurrent?: boolean; provider: VoiceCallProvider },
   ) => Promise<void>;
   resumeActiveCall: (active: ActiveCallSummary) => Promise<void>;
   confirmSwitchCall: () => Promise<void>;
@@ -492,12 +494,13 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
 
   async startCall(bot, options) {
     const current = get();
-    if (current.phase !== "idle" && !options?.replaceCurrent) {
+    if (current.phase !== "idle" && !options.replaceCurrent) {
       if (current.botId === bot.id) return;
       set({
         switchPrompt: {
           target: bot,
           currentBotName: current.botName ?? "another bot",
+          provider: options.provider,
         },
       });
       return;
@@ -507,13 +510,13 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       set({ error: "This browser does not support microphone access for voice calls." });
       return;
     }
-    const wantsRelay = options?.provider === "deepgram";
+    const wantsRelay = VOICE_PROVIDERS[options.provider].transport === "ws";
     if (!wantsRelay && typeof RTCPeerConnection === "undefined") {
       set({ error: "This browser does not support WebRTC voice calls." });
       return;
     }
 
-    if (options?.replaceCurrent && current.phase !== "idle") {
+    if (options.replaceCurrent && current.phase !== "idle") {
       await get().hangUp();
     }
 
@@ -570,7 +573,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
         body: {
           botId: bot.id,
           ...(offerSdp ? { offer: offerSdp } : {}),
-          ...(options?.replaceCurrent ? { replaceCurrent: true } : {}),
+          ...(options.replaceCurrent ? { replaceCurrent: true } : {}),
         },
       });
       if (cancelled()) {
@@ -617,7 +620,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       if (startedCallId !== null) void endOnServer(startedCallId);
       if (cancelled()) return;
       const mapped = startErrorMessage(error);
-      if (mapped.code === "ALREADY_ON_CALL" && !options?.replaceCurrent) {
+      if (mapped.code === "ALREADY_ON_CALL" && !options.replaceCurrent) {
         teardownMedia();
         patchCallSession({
           phase: "idle",
@@ -627,6 +630,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
           switchPrompt: {
             target: bot,
             currentBotName: "your current call",
+            provider: options.provider,
           },
         });
         return;
@@ -661,7 +665,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
     const prompt = get().switchPrompt;
     if (!prompt) return;
     set({ switchPrompt: null });
-    await get().startCall(prompt.target, { replaceCurrent: true });
+    await get().startCall(prompt.target, { replaceCurrent: true, provider: prompt.provider });
   },
 
   dismissSwitchPrompt() {

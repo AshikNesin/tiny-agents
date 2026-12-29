@@ -5,7 +5,11 @@ import { errorText, parseJson } from "@tiny-agents/std";
 import { secretRedactor } from "@tiny-agents/agent";
 import { logger } from "@groot/core/logger";
 import type { PinnedFetch } from "@tiny-agents/agent/node";
-import { guardedFetch } from "../../../server/api/models/models.fetch";
+import { Boom } from "@groot/core/errors";
+import { guardedFetch } from "../../../../server/api/models/models.fetch";
+import { readCallSettings } from "../calls.settings";
+import type { VoiceProvider } from "../voice-provider";
+import { chosenOpenAiAccountId, resolveOpenAiCallKey } from "./openai.account";
 import {
   VoiceLineError,
   type LineEvent,
@@ -13,7 +17,7 @@ import {
   type OpenVoiceLineInput,
   type PendingSpeech,
   type VoiceLine,
-} from "./voice-line";
+} from "../voice-line";
 
 export const GPT_LIVE_MODEL = "gpt-live-1.2";
 const STANDBY_IDLE_TIMEOUT_S = 20;
@@ -299,7 +303,7 @@ function defaultSocket(url: string, headers: Record<string, string>): LiveSocket
   return new WebSocket(url, { headers });
 }
 
-export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine {
+function gptLiveLine(options: GptLiveOptions): VoiceLine {
   const openSocket = options.createSocket ?? defaultSocket;
 
   const attachUrl = (sessionId: string) => `${ATTACH_BASE}/${encodeURIComponent(sessionId)}/attach`;
@@ -562,5 +566,36 @@ export function createGptLiveVoiceLine(options: GptLiveOptions = {}): VoiceLine 
       };
     },
     closeSession,
+  };
+}
+
+export interface OpenAiOptions extends GptLiveOptions {
+  resolveKey?: (accountId: string) => Promise<string | undefined>;
+}
+
+export function openai(options: OpenAiOptions = {}): VoiceProvider<"openai"> {
+  return {
+    name: "openai",
+    rates: { activePerSecond: 0.05 / 60, standbyPerSecond: 0.02 / 60 },
+    ...gptLiveLine(options),
+    async credential() {
+      const accountId = chosenOpenAiAccountId(readCallSettings());
+      if (!accountId) {
+        throw Boom.conflict(
+          "Pick an OpenAI account with a saved API key in Settings → Features.",
+          undefined,
+          "NO_ACCOUNT",
+        );
+      }
+      const apiKey = await resolveOpenAiCallKey(accountId, options.resolveKey);
+      if (!apiKey) {
+        throw Boom.conflict(
+          "Could not read the saved OpenAI key. Check Settings → Models.",
+          undefined,
+          "ACCOUNT_LOCKED",
+        );
+      }
+      return apiKey;
+    },
   };
 }

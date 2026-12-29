@@ -1,7 +1,7 @@
 import { endpoint, stream } from "../../shared/api/endpoint";
 import type { VoiceCallStatus } from "./machine";
 
-export const VOICE_CALL_VOICES = [
+const VOICE_CALL_VOICES = [
   "marin",
   "gleam",
   "meridian",
@@ -21,9 +21,32 @@ export const VOICE_CALL_VOICES = [
 
 export type VoiceCallVoice = (typeof VOICE_CALL_VOICES)[number];
 
-export const VOICE_CALL_PROVIDERS = ["openai", "deepgram"] as const;
+export const VOICE_CALL_PROVIDERS = ["openai", "deepgram", "local"] as const;
 
 export type VoiceCallProvider = (typeof VOICE_CALL_PROVIDERS)[number];
+
+export const LOCAL_VOICES = [
+  "supertonic-F1",
+  "supertonic-F2",
+  "supertonic-F3",
+  "supertonic-F4",
+  "supertonic-F5",
+  "supertonic-M1",
+  "supertonic-M2",
+  "supertonic-M3",
+  "supertonic-M4",
+  "supertonic-M5",
+] as const;
+
+export type LocalVoice = (typeof LOCAL_VOICES)[number];
+
+export const DEFAULT_LOCAL_VOICE: LocalVoice = "supertonic-F1";
+
+export const SPEECH_SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5] as const;
+
+export type SpeechSpeed = (typeof SPEECH_SPEEDS)[number];
+
+export const DEFAULT_SPEECH_SPEED: SpeechSpeed = 1;
 
 export const DEEPGRAM_VOICES = [
   "flux-kit-en",
@@ -76,9 +99,7 @@ export const DEEPGRAM_VOICES = [
   "aura-2-atlas-en",
 ] as const;
 
-export type DeepgramVoice = (typeof DEEPGRAM_VOICES)[number];
-
-export const DEFAULT_DEEPGRAM_VOICE: DeepgramVoice = "flux-kit-en";
+const DEFAULT_DEEPGRAM_VOICE: (typeof DEEPGRAM_VOICES)[number] = "flux-kit-en";
 
 export const DEEPGRAM_THINK_PRESETS = [
   {
@@ -150,7 +171,40 @@ export type VoiceCallErrorCode =
   | "ALREADY_ON_CALL"
   | "SHARED_BOT"
   | "OPENAI_ERROR"
-  | "DEEPGRAM_ERROR";
+  | "DEEPGRAM_ERROR"
+  | "LOCAL_VOICE_ERROR";
+
+export interface VoiceProviderFacts {
+  readonly label: string;
+  readonly transport: VoiceCallTransport;
+  readonly voices: readonly string[];
+  readonly defaultVoice: string;
+  readonly errorCode: VoiceCallErrorCode;
+}
+
+export const VOICE_PROVIDERS: Readonly<Record<VoiceCallProvider, VoiceProviderFacts>> = {
+  openai: {
+    label: "OpenAI GPT-Live",
+    transport: "webrtc",
+    voices: VOICE_CALL_VOICES,
+    defaultVoice: DEFAULT_VOICE_CALL_VOICE,
+    errorCode: "OPENAI_ERROR",
+  },
+  deepgram: {
+    label: "Deepgram Voice Agent",
+    transport: "ws",
+    voices: DEEPGRAM_VOICES,
+    defaultVoice: DEFAULT_DEEPGRAM_VOICE,
+    errorCode: "DEEPGRAM_ERROR",
+  },
+  local: {
+    label: "This server (private, free)",
+    transport: "ws",
+    voices: LOCAL_VOICES,
+    defaultVoice: DEFAULT_LOCAL_VOICE,
+    errorCode: "LOCAL_VOICE_ERROR",
+  },
+};
 
 export interface CallCaptionLine {
   id: string;
@@ -204,6 +258,7 @@ export interface VoiceCallSettings {
   voice: string;
   speechEagerness: SpeechEagerness;
   thinkModel: string;
+  speechSpeed: SpeechSpeed;
   dailyLimitUsd: number;
   approveByVoice: boolean;
 }
@@ -212,6 +267,7 @@ export interface VoiceCallSettingsData {
   settings: VoiceCallSettings;
   accounts: VoiceCallAccountOption[];
   deepgramKeyHint: string | null;
+  localVoice: LocalVoiceStatus;
   spentTodayUsd: number;
   activeCall: ActiveCallSummary | null;
 }
@@ -223,12 +279,27 @@ export interface SaveVoiceCallSettingsBody {
   voice: string;
   speechEagerness: SpeechEagerness;
   thinkModel: string;
+  speechSpeed: SpeechSpeed;
   dailyLimitUsd: number;
   approveByVoice: boolean;
 }
 
 export interface SaveDeepgramKeyBody {
   apiKey: string;
+}
+
+export type LocalVoiceStatus =
+  | { state: "missing"; downloadMb: number; error: string | null }
+  | { state: "downloading"; percent: number }
+  | { state: "ready" };
+
+export interface VoiceSampleBody {
+  voice: LocalVoice;
+  speechSpeed: SpeechSpeed;
+}
+
+export interface VoiceSampleResult {
+  wavBase64: string;
 }
 
 export interface ActiveCallSummary {
@@ -288,6 +359,11 @@ export const callEndpoints = {
     "/calls/deepgram-key",
   ),
   deleteDeepgramKey: endpoint<VoiceCallSettingsData>()("delete", "/calls/deepgram-key"),
+  downloadLocalVoice: endpoint<VoiceCallSettingsData>()("post", "/calls/local-voice/download"),
+  localVoiceSample: endpoint<VoiceSampleResult, VoiceSampleBody>()(
+    "post",
+    "/calls/local-voice/sample",
+  ),
   start: endpoint<StartCallResult, StartCallBody>()("post", "/calls/start"),
   redial: endpoint<RedialCallResult, RedialCallBody>()("post", "/calls/redial"),
   hangUp: endpoint<HangUpCallResult, HangUpCallBody>()("post", "/calls/hang-up"),

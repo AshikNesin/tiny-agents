@@ -5,6 +5,7 @@ const PROCESSOR_SIZE = 4_096;
 const LEVEL_INTERVAL_MS = 50;
 const AUDIO_CONTEXT_TAIL = "Could not close the call audio context";
 const MAX_PLAYBACK_LAG_S = 1;
+const WAKE_AUDIO_EVENTS = ["pointerdown", "keydown", "visibilitychange"] as const;
 const MAX_PREROLL_CHUNKS = 24;
 
 export function relayUrl(ticket: string, origin = window.location.origin): string {
@@ -77,14 +78,14 @@ export async function openRelayMedia(
 ): Promise<RelayMedia> {
   const AudioCtor = input.createContext ?? (() => new AudioContext());
   const ctx = AudioCtor();
-  if (ctx.state === "suspended") {
-    await ctx.resume().catch((resumeError: unknown) => {
-      console.warn(
-        "Could not resume the call audio context; playback may stay silent",
-        resumeError,
-      );
+  const wakeAudio = () => {
+    if (ctx.state === "running" || ctx.state === "closed") return;
+    void ctx.resume().catch((resumeError: unknown) => {
+      console.warn("The call audio stays paused until the next tap", resumeError);
     });
-  }
+  };
+  wakeAudio();
+  for (const name of WAKE_AUDIO_EVENTS) document.addEventListener(name, wakeAudio, true);
 
   const source = ctx.createMediaStreamSource(input.stream);
   const micAnalyser = ctx.createAnalyser();
@@ -162,6 +163,7 @@ export async function openRelayMedia(
     if (closed) return;
     closed = true;
     if (levelTimer !== null) clearTimeout(levelTimer);
+    for (const name of WAKE_AUDIO_EVENTS) document.removeEventListener(name, wakeAudio, true);
     processor.onaudioprocess = null;
     stopPlayback();
     for (const node of [source, micAnalyser, processor, silence, playback, botAnalyser]) {

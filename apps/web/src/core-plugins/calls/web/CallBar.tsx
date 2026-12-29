@@ -17,6 +17,7 @@ import { useViewer, viewerRole } from "../../../client/queries/viewer";
 import { readCallMeters, useCallSession } from "./call-session";
 import { CallPill, type CallDisplay, type CallPillAsk } from "./pill/CallPill";
 import { useCallSettings } from "./queries";
+import { holdScreenAwake } from "./wake-lock";
 
 function useTick(running: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -73,6 +74,10 @@ export function CallBar() {
   useEffect(() => {
     setAskBusy(false);
   }, [promptTaskId]);
+
+  useEffect(() => {
+    if (active) return holdScreenAwake();
+  }, [active]);
 
   useEffect(() => {
     if (active && user === null) {

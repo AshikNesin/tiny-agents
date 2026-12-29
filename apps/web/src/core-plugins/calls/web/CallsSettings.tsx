@@ -9,12 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SETTINGS_ROW, SettingsGroup, SwitchRow } from "../../../client/components/SettingsRows";
 import { errorMessage } from "../../../client/lib/errors";
 import {
-  DEFAULT_DEEPGRAM_VOICE,
-  DEFAULT_VOICE_CALL_VOICE,
+  DEFAULT_LOCAL_VOICE,
   DEEPGRAM_THINK_PRESETS,
   DEEPGRAM_VOICES,
+  LOCAL_VOICES,
   SPEECH_EAGERNESS_VALUES,
-  VOICE_CALL_VOICES,
+  VOICE_CALL_PROVIDERS,
+  VOICE_PROVIDERS,
   type DeepgramThinkPreset,
   type SpeechEagerness,
   type VoiceCallProvider,
@@ -22,6 +23,7 @@ import {
   type VoiceCallSettingsData,
   type VoiceCallVoice,
 } from "../contract";
+import { LocalVoiceModelsField, SpeechSpeedField } from "./LocalVoiceFields";
 import {
   useCallSettings,
   useDeleteDeepgramKey,
@@ -64,23 +66,38 @@ const DEEPGRAM_VOICE_LABELS: Record<(typeof DEEPGRAM_VOICES)[number], string> = 
   }),
 ) as Record<(typeof DEEPGRAM_VOICES)[number], string>;
 
-const PROVIDER_COPY: Record<
-  VoiceCallProvider,
-  { label: string; description: string; switch: string }
-> = {
+const LOCAL_VOICE_LABELS = Object.fromEntries(
+  LOCAL_VOICES.map((voice) => {
+    const [, kind, number] = /^supertonic-([FM])(\d)$/.exec(voice)!;
+    const name = `${kind === "F" ? "Feminine" : "Masculine"} ${number}`;
+    return [voice, voice === DEFAULT_LOCAL_VOICE ? `${name} (default)` : name];
+  }),
+);
+
+const VOICE_LABELS_BY_PROVIDER: Record<VoiceCallProvider, Readonly<Record<string, string>>> = {
+  openai: VOICE_LABELS,
+  deepgram: DEEPGRAM_VOICE_LABELS,
+  local: LOCAL_VOICE_LABELS,
+};
+
+const PROVIDER_COPY: Record<VoiceCallProvider, { description: string; switch: string }> = {
   openai: {
-    label: "OpenAI GPT-Live",
     description:
       "Call audio, recent chat, the bot's memory and its spoken answers go to OpenAI on the account you choose. About $0.05 a minute active, $0.02 on standby.",
     switch:
       "Talk to a bot in real time over OpenAI GPT-Live while it works in the chat. Uses your own OpenAI key.",
   },
   deepgram: {
-    label: "Deepgram Voice Agent",
     description:
       "Call audio, recent chat, the bot's memory and its spoken answers go to Deepgram, and its reasoning model is the one you pick below. About $0.075 a minute while you talk or the bot works. After a minute of quiet the line closes and reopens when you speak, so standing by is free.",
     switch:
       "Talk to a bot in real time over the Deepgram Voice Agent API while it works in the chat. Audio runs through this server so the Deepgram key stays here.",
+  },
+  local: {
+    description:
+      "Speech is recognized and spoken on this server, so call audio goes to no voice company and costs nothing per minute. What you say becomes a chat message, and your bot's own model answers it. English only. Needs about 1.5 GB of free memory during a call.",
+    switch:
+      "Talk to a bot in real time while it works in the chat. The speech stays on this server.",
   },
 };
 
@@ -91,6 +108,7 @@ function sameSettings(a: VoiceCallSettings, b: VoiceCallSettings): boolean {
     a.providerId === b.providerId &&
     a.thinkModel === b.thinkModel &&
     a.voice === b.voice &&
+    a.speechSpeed === b.speechSpeed &&
     a.speechEagerness === b.speechEagerness &&
     a.dailyLimitUsd === b.dailyLimitUsd &&
     a.approveByVoice === b.approveByVoice
@@ -135,10 +153,8 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
 
   const chooseProvider = (provider: VoiceCallProvider) => {
     setKeyText("");
-    edit({
-      provider,
-      voice: provider === "deepgram" ? DEFAULT_DEEPGRAM_VOICE : DEFAULT_VOICE_CALL_VOICE,
-    });
+    setLimitText(null);
+    edit({ provider, voice: VOICE_PROVIDERS[provider].defaultVoice });
   };
 
   const saveDeepgramKey = async () => {
@@ -209,18 +225,20 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
             />
             <div className={SETTINGS_ROW}>
               <div className="space-y-4">
-                <p className="text-muted-foreground text-xs">
-                  Spent today: ${data.spentTodayUsd.toFixed(2)} of $
-                  {data.settings.dailyLimitUsd.toFixed(2)}
-                </p>
+                {form.provider !== "local" && (
+                  <p className="text-muted-foreground text-xs">
+                    Spent today: ${data.spentTodayUsd.toFixed(2)} of $
+                    {data.settings.dailyLimitUsd.toFixed(2)}
+                  </p>
+                )}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="calls-provider">Voice provider</Label>
                   <Select
                     value={form.provider}
                     onValueChange={(value) => {
-                      if (typeof value !== "string") return;
-                      if (value === "openai" || value === "deepgram") chooseProvider(value);
+                      const next = VOICE_CALL_PROVIDERS.find((provider) => provider === value);
+                      if (next) chooseProvider(next);
                     }}
                   >
                     <SelectTrigger
@@ -231,11 +249,16 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="openai">{PROVIDER_COPY.openai.label}</SelectItem>
-                      <SelectItem value="deepgram">{PROVIDER_COPY.deepgram.label}</SelectItem>
+                      {VOICE_CALL_PROVIDERS.map((provider) => (
+                        <SelectItem key={provider} value={provider}>
+                          {VOICE_PROVIDERS[provider].label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
+
+                {form.provider === "local" && <LocalVoiceModelsField status={data.localVoice} />}
 
                 {form.provider === "deepgram" && (
                   <div className="space-y-1.5">
@@ -349,12 +372,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                   <Select
                     value={form.voice}
                     onValueChange={(value) => {
-                      if (typeof value !== "string") return;
-                      if (
-                        form.provider === "deepgram"
-                          ? DEEPGRAM_VOICES.includes(value as (typeof DEEPGRAM_VOICES)[number])
-                          : VOICE_CALL_VOICES.includes(value as VoiceCallVoice)
-                      ) {
+                      if (value && value in VOICE_LABELS_BY_PROVIDER[form.provider]) {
                         edit({ voice: value });
                       }
                     }}
@@ -363,18 +381,25 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {(form.provider === "deepgram" ? DEEPGRAM_VOICES : VOICE_CALL_VOICES).map(
-                        (voice) => (
+                      {Object.entries(VOICE_LABELS_BY_PROVIDER[form.provider]).map(
+                        ([voice, label]) => (
                           <SelectItem key={voice} value={voice}>
-                            {form.provider === "deepgram"
-                              ? DEEPGRAM_VOICE_LABELS[voice as (typeof DEEPGRAM_VOICES)[number]]
-                              : VOICE_LABELS[voice as VoiceCallVoice]}
+                            {label}
                           </SelectItem>
                         ),
                       )}
                     </SelectContent>
                   </Select>
                 </div>
+
+                {form.provider === "local" && (
+                  <SpeechSpeedField
+                    voice={LOCAL_VOICES.find((voice) => voice === form.voice)}
+                    speed={form.speechSpeed}
+                    canPlay={data.localVoice.state === "ready"}
+                    onChange={(speechSpeed) => edit({ speechSpeed })}
+                  />
+                )}
 
                 {form.provider === "deepgram" && (
                   <div className="space-y-1.5">
@@ -442,22 +467,24 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                   </Select>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="calls-daily-limit">Daily spending limit (USD)</Label>
-                  <Input
-                    id="calls-daily-limit"
-                    type="number"
-                    min="0.5"
-                    max="500"
-                    step="0.5"
-                    className="w-full max-w-36"
-                    value={limitValue}
-                    onChange={(event) => setLimitText(event.target.value)}
-                  />
-                  <p className="text-muted-foreground text-xs">
-                    Default $5. Calls speak a warning and end when you reach this amount in a day.
-                  </p>
-                </div>
+                {form.provider !== "local" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="calls-daily-limit">Daily spending limit (USD)</Label>
+                    <Input
+                      id="calls-daily-limit"
+                      type="number"
+                      min="0.5"
+                      max="500"
+                      step="0.5"
+                      className="w-full max-w-36"
+                      value={limitValue}
+                      onChange={(event) => setLimitText(event.target.value)}
+                    />
+                    <p className="text-muted-foreground text-xs">
+                      Default $5. Calls speak a warning and end when you reach this amount in a day.
+                    </p>
+                  </div>
+                )}
 
                 <div>
                   <Button type="submit" disabled={!changed || !limitValid || save.isPending}>

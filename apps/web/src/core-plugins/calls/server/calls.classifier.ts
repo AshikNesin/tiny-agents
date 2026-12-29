@@ -2,6 +2,7 @@ import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
 import type { SideCaller } from "../../../server/api/bots/side-call";
 import { scrubAndClamp } from "./calls.text";
+import { isCancelCommand } from "./calls.turns";
 
 export type BusyWorkIntent = "steer" | "cancel" | "status";
 
@@ -52,6 +53,7 @@ export async function classifyBusyHandoff(input: {
   botModelId?: string;
   timeoutMs: number;
 }): Promise<BusyWorkIntent> {
+  if (isCancelCommand(input.utterance)) return "cancel";
   try {
     const reply = await input.sideCaller.complete({
       role: "chat_title",

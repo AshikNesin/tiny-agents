@@ -7,6 +7,8 @@ import { users } from "@groot/core/database/schema";
 import { until } from "../../fixtures/until";
 import { db, bots, kv, providers, vaultItems } from "../../../../apps/web/src/server/db";
 import { botChannel } from "../../../../apps/web/src/server/api/bots/bots.channel";
+import { openai } from "../../../../apps/web/src/core-plugins/calls/server/providers/openai";
+import { withLine } from "./fake-provider";
 import { saveCallSettings } from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
 import { CallController } from "../../../../apps/web/src/core-plugins/calls/server/call-controller";
 import type {
@@ -137,6 +139,7 @@ beforeEach(() => {
     voice: "marin",
     speechEagerness: "medium",
     thinkModel: "open_ai/gpt-5.4-mini",
+    speechSpeed: 1,
     dailyLimitUsd: 5,
     approveByVoice: true,
   });
@@ -185,11 +188,10 @@ async function setup(
     .get();
   const voiceLine = new ScriptedVoiceLine();
   const controller = new CallController({
-    voiceLine,
+    providers: [withLine(openai({ resolveKey: async () => "sk-fake" }), voiceLine)],
     runtime,
     channel: botChannel(runtime),
     sideCaller: { complete: async () => undefined },
-    resolveKey: async () => "sk-fake",
     timeZone: () => "UTC",
     ...(options.now ? { now: options.now } : {}),
     timings: {

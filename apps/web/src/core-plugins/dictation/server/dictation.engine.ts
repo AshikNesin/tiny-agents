@@ -11,7 +11,14 @@ import { app } from "../../../server/app-root";
 
 export const DICTATION_SAMPLE_RATE = 16_000;
 
-const DICTATION_MODEL = {
+export interface ModelFile {
+  readonly url: string;
+  readonly file: string;
+  readonly size: number;
+  readonly sha256: string;
+}
+
+export const RECOGNIZER_FILE: ModelFile = {
   url: "https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/resolve/main/parakeet-unified-en-0.6b-Q8_0.gguf",
   file: "parakeet-unified-en-0.6b-Q8_0.gguf",
   size: 731_357_568,
@@ -42,8 +49,16 @@ export function dictationEngine(): DictationEngine {
   return (app().dictationEngine ??= { open: openParakeetStream });
 }
 
-function modelPath(): string {
-  return join(dirname(agentDbPath()), "speech", DICTATION_MODEL.file);
+export function modelPath({ file }: ModelFile): string {
+  return join(dirname(agentDbPath()), "speech", file);
+}
+
+export async function hasModelFile(model: ModelFile): Promise<boolean> {
+  return (await stat(modelPath(model)).catch(missingFile))?.size === model.size;
+}
+
+export function loadRecognizer(): Promise<TranscribeModel> {
+  return watchModel(() => {});
 }
 
 async function openParakeetStream(onDownload: (percent: number) => void): Promise<DictationStream> {
@@ -81,7 +96,7 @@ function startModelLoad(): DictationModelLoad {
     progress.percent = percent;
     for (const watcher of progress.watchers) watcher(percent);
   };
-  const model = ensureModelFile(report)
+  const model = ensureModelFile(RECOGNIZER_FILE, report)
     .then(async (path) =>
       (await import("transcribe-cpp")).TranscribeModel.load(path, { backend: "cpu" }),
     )
@@ -92,16 +107,53 @@ function startModelLoad(): DictationModelLoad {
   return { model, progress };
 }
 
-async function ensureModelFile(report: (percent: number) => void): Promise<string> {
-  const path = modelPath();
-  const existing = await stat(path).catch(missingFile);
-  if (existing?.size === DICTATION_MODEL.size) {
+interface ModelDownload {
+  readonly path: Promise<string>;
+  readonly watchers: Set<(percent: number) => void>;
+}
+
+const DOWNLOADS_KEY = "dictation.downloads";
+
+function modelDownloads(): Map<string, ModelDownload> {
+  const { pluginState } = app();
+  const existing = pluginState.get(DOWNLOADS_KEY) as Map<string, ModelDownload> | undefined;
+  if (existing) return existing;
+  const created = new Map<string, ModelDownload>();
+  pluginState.set(DOWNLOADS_KEY, created);
+  return created;
+}
+
+export async function ensureModelFile(
+  model: ModelFile,
+  report: (percent: number) => void,
+): Promise<string> {
+  const downloads = modelDownloads();
+  let download = downloads.get(model.file);
+  if (!download) {
+    const watchers = new Set<(percent: number) => void>();
+    const path = fetchModelFile(model, (percent) => {
+      for (const watcher of watchers) watcher(percent);
+    }).finally(() => downloads.delete(model.file));
+    download = { path, watchers };
+    downloads.set(model.file, download);
+  }
+  const { path, watchers } = download;
+  watchers.add(report);
+  return path.finally(() => watchers.delete(report));
+}
+
+async function fetchModelFile(
+  model: ModelFile,
+  report: (percent: number) => void,
+): Promise<string> {
+  const path = modelPath(model);
+  if (await hasModelFile(model)) {
     report(100);
     return path;
   }
   await mkdir(dirname(path), { recursive: true });
   const partial = `${path}.partial`;
-  const response = await fetch(DICTATION_MODEL.url);
+  const response = await fetch(model.url);
   if (!response.ok || !response.body) {
     throw new Error(`Could not download the speech model: HTTP ${response.status}`);
   }
@@ -111,10 +163,10 @@ async function ensureModelFile(report: (percent: number) => void): Promise<strin
   body.on("data", (chunk: Buffer) => {
     hash.update(chunk);
     received += chunk.length;
-    report(Math.min(99, Math.floor((received / DICTATION_MODEL.size) * 100)));
+    report(Math.min(99, Math.floor((received / model.size) * 100)));
   });
   await pipeline(body, createWriteStream(partial));
-  if (hash.digest("hex") !== DICTATION_MODEL.sha256) {
+  if (hash.digest("hex") !== model.sha256) {
     await rm(partial, { force: true });
     throw new Error("The downloaded speech model did not match its checksum");
   }

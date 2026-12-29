@@ -10,14 +10,15 @@ Features**.
 
 Measured on the production build (Linux, one process, SQLite on local disk):
 
-| Setup                                | RAM                                                           | Disk                                  |
-| ------------------------------------ | ------------------------------------------------------------- | ------------------------------------- |
-| Basic: chat, bots, routines, tasks   | about 125 MB idle in Docker, about 260 MB under load          | image about 260 MB, data from 1 MB    |
-| + Browser on this server, no sandbox | Chromium adds about 450 MB for one page, 650 MB for two       | about 300 MB more (Chromium)          |
-| + Voice input                        | about 730 MB more while it transcribes (estimate)             | 731 MB model, downloaded on first use |
-| + Sandbox, Computer                  | almost nothing here: they run on a separate VM                | on the VM                             |
-| + Web search                         | nothing extra: it calls the TinyFish API                      | none                                  |
-| + Voice calls                        | nothing extra: audio runs directly between browser and OpenAI | none                                  |
+| Setup                                | RAM                                                      | Disk                                               |
+| ------------------------------------ | -------------------------------------------------------- | -------------------------------------------------- |
+| Basic: chat, bots, routines, tasks   | about 125 MB idle in Docker, about 260 MB under load     | image about 260 MB, data from 1 MB                 |
+| + Browser on this server, no sandbox | Chromium adds about 450 MB for one page, 650 MB for two  | about 300 MB more (Chromium)                       |
+| + Voice input                        | about 730 MB more while it transcribes (estimate)        | 731 MB model, downloaded on first use              |
+| + Sandbox, Computer                  | almost nothing here: they run on a separate VM           | on the VM                                          |
+| + Web search                         | nothing extra: it calls the TinyFish API                 | none                                               |
+| + Voice calls (OpenAI or Deepgram)   | nothing extra                                            | none                                               |
+| + Voice calls (on this server)       | about 1.4 GB more during a call, 1.1 GB of it kept after | about 147 MB of models, plus the Voice input model |
 
 So:
 
@@ -137,7 +138,19 @@ Open **Settings → Features**. Each switch shows its own settings:
 - **Computer** (in **Settings → Sandbox**): a desktop on the sandbox VM.
 - **Web search:** paste a TinyFish key.
 - **Voice input:** a mic in the composers.
-- **Voice calls:** real-time voice calls over OpenAI GPT-Live using an OpenAI account on `api.openai.com` from **Settings → Models**.
+- **Voice calls:** talk to a bot in real time. Pick who does the speech in
+  **Settings → Features**: OpenAI GPT-Live, with an account on
+  `api.openai.com` from **Settings → Models**; Deepgram, with its API key; or
+  this server itself, below.
+
+### Voice calls on this server
+
+Choose **This server** as the voice provider, then **Accept and download**. The
+models hear and speak on the CPU, so call audio goes to no voice company and
+costs nothing per minute. The voices have their own licence (OpenRAIL-M), which
+the button links to. Calls are in English.
+
+Give the server 2 GB of RAM and, for quick replies, two vCPUs.
 
 ## Back up
 
@@ -146,7 +159,7 @@ you confirm it's you. To restore, stop the app, unzip the file into the
 `/data` volume and start it again.
 
 Everything lives in the `/data` volume: `app.db`, `agent.db`, `uploads/`,
-`secrets.json` and `speech/` (the Voice input model). Back up the whole folder. `secrets.json` holds the
+`secrets.json` and `speech/` (the speech models). Back up the whole folder. `secrets.json` holds the
 `SECRETS_KEY` that opens every key saved in the app, so a backup without it
 cannot read those keys. To keep the secrets in your own secret store
 instead, set `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` and `SECRETS_KEY` in the
