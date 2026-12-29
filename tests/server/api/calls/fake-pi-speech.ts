@@ -19,7 +19,7 @@ export class FakePiSpeech {
   readonly samples: unknown[] = [];
   speechMs = 40;
   ready = true;
-  token = FAKE_TOKEN;
+  token: string = FAKE_TOKEN;
   url = "";
   #server: Server | undefined;
   #sockets = new WebSocketServer({ noServer: true });
