@@ -1,8 +1,8 @@
 import { availableParallelism } from "node:os";
-import { app } from "../../../server/app-root";
-import { loadRecognizer } from "../../dictation/server/public";
-import { LOCAL_VOICES, type LocalVoice, type SpeechSpeed } from "../contract";
-import { detectorPath, localVoiceStatus, voicePaths } from "./local-voice.models";
+import { app } from "../../../../server/app-root";
+import { loadRecognizer } from "../../../dictation/server/public";
+import { LOCAL_VOICES, type LocalVoice, type SpeechSpeed } from "../../contract";
+import { detectorPath, localVoiceStatus, voicePaths } from "./local.models";
 
 const MAX_THREADS = 4;
 const VOICE_STEPS = 5;

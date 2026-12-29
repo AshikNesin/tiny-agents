@@ -3,8 +3,9 @@ import { WebSocket, type RawData } from "ws";
 import { z } from "zod";
 import { errorText, parseJson } from "@tiny-agents/std";
 import { secretRedactor } from "@tiny-agents/agent";
+import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import { DEEPGRAM_THINK_PRESETS, type SpeechEagerness } from "../contract";
+import { DEEPGRAM_THINK_PRESETS, type SpeechEagerness } from "../../contract";
 import {
   VoiceLineError,
   type LineEvent,
@@ -13,7 +14,9 @@ import {
   type OpenVoiceLineInput,
   type PendingSpeech,
   type VoiceLine,
-} from "./voice-line";
+} from "../voice-line";
+import type { VoiceProvider } from "../voice-provider";
+import { readDeepgramKeyRef, resolveDeepgramCallKey } from "./deepgram.key";
 
 const DEEPGRAM_CONVERSE_URL = "wss://agent.deepgram.com/v1/agent/converse";
 export const DEEPGRAM_DELEGATE_FUNCTION = "delegate_to_bot";
@@ -185,7 +188,7 @@ function defaultSocket(url: string, headers: Record<string, string>): MediaSocke
   return new WebSocket(url, { headers });
 }
 
-export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLine {
+function deepgramLine(options: DeepgramOptions): VoiceLine {
   const openSocket = options.createSocket ?? defaultSocket;
   const keepAliveMs = options.keepAliveMs ?? KEEP_ALIVE_MS;
   const now = options.now ?? (() => Date.now());
@@ -503,6 +506,32 @@ export function createDeepgramVoiceLine(options: DeepgramOptions = {}): VoiceLin
       };
       for (const item of input.openingSpeech ?? []) line.say(item.text, item.about);
       return line;
+    },
+  };
+}
+
+export function deepgram(options: DeepgramOptions = {}): VoiceProvider<"deepgram"> {
+  return {
+    name: "deepgram",
+    rates: { activePerSecond: 0.075 / 60, standbyPerSecond: 0 },
+    ...deepgramLine(options),
+    async credential() {
+      if (!readDeepgramKeyRef()) {
+        throw Boom.conflict(
+          "Add your Deepgram API key in Settings → Features before starting a call.",
+          undefined,
+          "NO_ACCOUNT",
+        );
+      }
+      const apiKey = await resolveDeepgramCallKey();
+      if (!apiKey) {
+        throw Boom.conflict(
+          "Could not read the saved Deepgram key. Check Settings → Features.",
+          undefined,
+          "ACCOUNT_LOCKED",
+        );
+      }
+      return apiKey;
     },
   };
 }

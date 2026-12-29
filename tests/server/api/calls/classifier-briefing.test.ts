@@ -11,6 +11,8 @@ import type {
   SideCallRequest,
   SideCaller,
 } from "../../../../apps/web/src/server/api/bots/side-call";
+import { openai } from "../../../../apps/web/src/core-plugins/calls/server/providers/openai";
+import { withLine } from "./fake-provider";
 import { saveCallSettings } from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
 import { CallController } from "../../../../apps/web/src/core-plugins/calls/server/call-controller";
 import type {
@@ -168,11 +170,10 @@ async function setup(
     },
   };
   const controller = new CallController({
-    voiceLine,
+    providers: [withLine(openai({ resolveKey: async () => "sk-fake" }), voiceLine)],
     runtime,
     channel: botChannel(runtime),
     sideCaller: options.sideCaller ?? { complete: async () => undefined },
-    resolveKey: async () => "sk-fake",
     timeZone: () => "UTC",
     timings: { handoffWaitMs: 20, idleMs: 30_000, pageGoneMs: 30_000 },
   });

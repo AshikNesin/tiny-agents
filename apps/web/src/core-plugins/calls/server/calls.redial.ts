@@ -3,12 +3,11 @@ import { logger } from "@groot/core/logger";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import { conversationRef } from "../../../server/api/bots/bots.conversation";
 import { getBotMemorySnapshot } from "../../memory/server/public";
-import type {
-  CallStreamEvent,
-  RedialCallResult,
-  VoiceCallEndReason,
-  VoiceCallErrorCode,
-  VoiceCallProvider,
+import {
+  VOICE_PROVIDERS,
+  type CallStreamEvent,
+  type RedialCallResult,
+  type VoiceCallEndReason,
 } from "../contract";
 import { voiceCallMachine } from "../machine";
 import {
@@ -20,19 +19,13 @@ import {
   type CallTimings,
   type RedialReason,
 } from "./calls.active";
-import { callCostUsd, callsEnabled, dailyLimitReached } from "./calls.settings";
+import { callsEnabled } from "./calls.settings";
 import { transitionCallRecord } from "./calls.store";
 import { buildHistorySeed, buildRedialDirective, buildSessionInstructions } from "./calls.text";
-import { VoiceLineError, type LineEvent, type OpenLine, type VoiceLine } from "./voice-line";
-
-const LINE_ERROR_CODES: Readonly<Record<VoiceCallProvider, VoiceCallErrorCode>> = {
-  openai: "OPENAI_ERROR",
-  deepgram: "DEEPGRAM_ERROR",
-  local: "LOCAL_VOICE_ERROR",
-};
+import { VoiceLineError, type LineEvent, type OpenLine } from "./voice-line";
+import { callCostUsd, dailyLimitReached } from "./voice-provider";
 
 export interface RedialHost {
-  voiceLineFor(provider: VoiceCallProvider): VoiceLine;
   issueMediaTicket?(active: ActiveCall): string;
   readonly runtime: AgentRuntime;
   readonly timings: CallTimings;
@@ -147,8 +140,8 @@ export async function performRedial(
   const usage = callUsageSeconds(active, now);
   const spent =
     active.spentBeforeCallUsd +
-    callCostUsd(usage.activeSeconds, usage.standbySeconds, active.settings.provider);
-  if (dailyLimitReached(active.settings.provider, spent, active.dailyLimitUsd)) {
+    callCostUsd(active.provider.rates, usage.activeSeconds, usage.standbySeconds);
+  if (dailyLimitReached(active.provider.rates, spent, active.dailyLimitUsd)) {
     await host.endCall(active, "daily_limit");
     throw Boom.conflict("Daily voice call limit reached.", undefined, "DAILY_LIMIT");
   }
@@ -187,7 +180,7 @@ export async function performRedial(
     throw Boom.conflict(
       "Could not reconnect the voice line.",
       undefined,
-      LINE_ERROR_CODES[active.settings.provider],
+      VOICE_PROVIDERS[active.provider.name].errorCode,
     );
   }
 
@@ -229,7 +222,7 @@ export async function performRedial(
 
   let newLine: OpenLine;
   try {
-    newLine = await host.voiceLineFor(active.settings.provider).open({
+    newLine = await active.provider.open({
       ...(input.offer ? { offer: input.offer } : {}),
       persona,
       history,

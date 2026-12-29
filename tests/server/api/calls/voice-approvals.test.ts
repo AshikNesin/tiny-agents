@@ -15,6 +15,8 @@ import {
   verifyOwnerTiming,
   type ApprovalUtteranceKind,
 } from "../../../../apps/web/src/core-plugins/calls/server/calls.approvals";
+import { openai } from "../../../../apps/web/src/core-plugins/calls/server/providers/openai";
+import { withLine } from "./fake-provider";
 import { saveCallSettings } from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
 import { CallController } from "../../../../apps/web/src/core-plugins/calls/server/call-controller";
 import type {
@@ -170,11 +172,10 @@ async function setup(options: {
   const line = new FakeLine();
   const voiceLine: VoiceLine = { open: async () => line };
   const controller = new CallController({
-    voiceLine,
+    providers: [withLine(openai({ resolveKey: async () => "sk-fake" }), voiceLine)],
     runtime,
     channel: botChannel(runtime),
     sideCaller: { complete: async () => undefined },
-    resolveKey: async () => "sk-fake",
     timeZone: () => "UTC",
     timings: {
       handoffWaitMs: 20,

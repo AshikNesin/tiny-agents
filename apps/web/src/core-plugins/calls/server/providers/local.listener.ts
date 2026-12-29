@@ -1,5 +1,5 @@
 // Adapted from pi-roam-voice by Mario Zechner (https://github.com/badlogic/pi-roam-voice, MIT), speech/crates/server/src/segmenter.rs.
-import type { Ears } from "./local-voice.engine";
+import type { Ears } from "./local.engine";
 
 export const MIC_SAMPLE_RATE = 16_000;
 const FRAME_SAMPLES = 512;

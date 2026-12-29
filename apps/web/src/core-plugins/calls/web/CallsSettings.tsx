@@ -9,14 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SETTINGS_ROW, SettingsGroup, SwitchRow } from "../../../client/components/SettingsRows";
 import { errorMessage } from "../../../client/lib/errors";
 import {
-  DEFAULT_DEEPGRAM_VOICE,
   DEFAULT_LOCAL_VOICE,
-  DEFAULT_VOICE_CALL_VOICE,
   DEEPGRAM_THINK_PRESETS,
   DEEPGRAM_VOICES,
   LOCAL_VOICES,
   SPEECH_EAGERNESS_VALUES,
   VOICE_CALL_PROVIDERS,
+  VOICE_PROVIDERS,
   type DeepgramThinkPreset,
   type SpeechEagerness,
   type VoiceCallProvider,
@@ -75,35 +74,26 @@ const LOCAL_VOICE_LABELS = Object.fromEntries(
   }),
 );
 
-const PROVIDER_VOICES: Record<
-  VoiceCallProvider,
-  { initial: string; labels: Readonly<Record<string, string>> }
-> = {
-  openai: { initial: DEFAULT_VOICE_CALL_VOICE, labels: VOICE_LABELS },
-  deepgram: { initial: DEFAULT_DEEPGRAM_VOICE, labels: DEEPGRAM_VOICE_LABELS },
-  local: { initial: DEFAULT_LOCAL_VOICE, labels: LOCAL_VOICE_LABELS },
+const VOICE_LABELS_BY_PROVIDER: Record<VoiceCallProvider, Readonly<Record<string, string>>> = {
+  openai: VOICE_LABELS,
+  deepgram: DEEPGRAM_VOICE_LABELS,
+  local: LOCAL_VOICE_LABELS,
 };
 
-const PROVIDER_COPY: Record<
-  VoiceCallProvider,
-  { label: string; description: string; switch: string }
-> = {
+const PROVIDER_COPY: Record<VoiceCallProvider, { description: string; switch: string }> = {
   openai: {
-    label: "OpenAI GPT-Live",
     description:
       "Call audio, recent chat, the bot's memory and its spoken answers go to OpenAI on the account you choose. About $0.05 a minute active, $0.02 on standby.",
     switch:
       "Talk to a bot in real time over OpenAI GPT-Live while it works in the chat. Uses your own OpenAI key.",
   },
   deepgram: {
-    label: "Deepgram Voice Agent",
     description:
       "Call audio, recent chat, the bot's memory and its spoken answers go to Deepgram, and its reasoning model is the one you pick below. About $0.075 a minute while you talk or the bot works. After a minute of quiet the line closes and reopens when you speak, so standing by is free.",
     switch:
       "Talk to a bot in real time over the Deepgram Voice Agent API while it works in the chat. Audio runs through this server so the Deepgram key stays here.",
   },
   local: {
-    label: "This server (private, free)",
     description:
       "Speech is recognized and spoken on this server, so call audio goes to no voice company and costs nothing per minute. What you say becomes a chat message, and your bot's own model answers it. English only. Needs about 1.5 GB of free memory during a call.",
     switch:
@@ -164,7 +154,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
   const chooseProvider = (provider: VoiceCallProvider) => {
     setKeyText("");
     setLimitText(null);
-    edit({ provider, voice: PROVIDER_VOICES[provider].initial });
+    edit({ provider, voice: VOICE_PROVIDERS[provider].defaultVoice });
   };
 
   const saveDeepgramKey = async () => {
@@ -261,7 +251,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                     <SelectContent>
                       {VOICE_CALL_PROVIDERS.map((provider) => (
                         <SelectItem key={provider} value={provider}>
-                          {PROVIDER_COPY[provider].label}
+                          {VOICE_PROVIDERS[provider].label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -382,7 +372,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                   <Select
                     value={form.voice}
                     onValueChange={(value) => {
-                      if (value && value in PROVIDER_VOICES[form.provider].labels) {
+                      if (value && value in VOICE_LABELS_BY_PROVIDER[form.provider]) {
                         edit({ voice: value });
                       }
                     }}
@@ -391,7 +381,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.entries(PROVIDER_VOICES[form.provider].labels).map(
+                      {Object.entries(VOICE_LABELS_BY_PROVIDER[form.provider]).map(
                         ([voice, label]) => (
                           <SelectItem key={voice} value={voice}>
                             {label}

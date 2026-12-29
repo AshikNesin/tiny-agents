@@ -3,20 +3,22 @@ import { eq } from "drizzle-orm";
 import type { ChatSubscription } from "@tiny-agents/agent";
 import { bots, db, users } from "../../../server/db";
 import {
-  VOICE_PROVIDER_TRANSPORT,
+  VOICE_PROVIDERS,
   type ActiveCallPrompt,
   type ActiveCallSnapshot,
   type ActiveCallSummary,
   type CallCaptionLine,
   type CallStreamEvent,
+  type VoiceCallProvider,
   type VoiceCallSettings,
 } from "../contract";
 import type { VoiceCallStatus } from "../machine";
 import type { VoiceWaitManager } from "./calls.approvals";
 import type { AdmittedCall } from "./calls.admission";
+import type { VoiceProvider } from "./voice-provider";
 import { freshChatWatch, type ChatWatchState } from "./calls.observer";
 import { formatCallDuration } from "./calls.text";
-import type { OpenLine, PendingSpeech } from "./voice-line";
+import type { LineMedia, OpenLine, PendingSpeech } from "./voice-line";
 
 export interface CallTimings {
   handoffWaitMs: number;
@@ -84,6 +86,7 @@ export interface ActiveCall extends ChatWatchState {
   botModelId: string | null;
   botMemoryEnabled: boolean;
   tz: string;
+  provider: VoiceProvider;
   apiKey: string;
   settings: VoiceCallSettings;
   userId: number;
@@ -157,6 +160,7 @@ export function createActiveCall(
     botModelId: input.bot.modelId,
     botMemoryEnabled: input.bot.memoryEnabled,
     tz: input.tz,
+    provider: input.provider,
     apiKey: input.apiKey,
     settings: input.settings,
     conversationId: input.bot.conversationId,
@@ -315,7 +319,7 @@ export function callSummary(active: ActiveCall | null): ActiveCallSummary | null
     callId: active.callId,
     botId: active.botId,
     botName: active.botName,
-    transport: VOICE_PROVIDER_TRANSPORT[active.settings.provider],
+    transport: VOICE_PROVIDERS[active.provider.name].transport,
   };
 }
 
@@ -343,4 +347,16 @@ export function buildStatusNoteText(active: ActiveCall, now: number): string {
       : "";
   const last = active.lastStepLabel ? `, last step: ${active.lastStepLabel}` : "";
   return `Still working (${elapsed} elapsed${steps}${last}).`;
+}
+
+export function relayMediaFor(
+  active: ActiveCall | null,
+  userId: number,
+  callId: string,
+): { provider: VoiceCallProvider; media: LineMedia } | null {
+  if (!active || active.ending || active.callId !== callId || active.userId !== userId) {
+    return null;
+  }
+  if (!active.line.media) return null;
+  return { provider: active.provider.name, media: active.line.media };
 }

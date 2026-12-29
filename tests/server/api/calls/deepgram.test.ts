@@ -3,10 +3,10 @@ import { WebSocket } from "ws";
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildSettingsMessage,
-  createDeepgramVoiceLine,
+  deepgram,
   DEEPGRAM_DELEGATE_FUNCTION,
   type MediaSocket,
-} from "../../../../apps/web/src/core-plugins/calls/server/deepgram";
+} from "../../../../apps/web/src/core-plugins/calls/server/providers/deepgram";
 import type {
   LineEvent,
   LineSignal,
@@ -64,7 +64,7 @@ function harness(
   options: { keepAliveMs?: number; now?: () => number; sleepAfterMs?: number } = {},
 ) {
   const sockets: FakeSocket[] = [];
-  const line = createDeepgramVoiceLine({
+  const line = deepgram({
     createSocket: () => {
       const socket = new FakeSocket();
       sockets.push(socket);
@@ -415,7 +415,7 @@ describe("Deepgram VoiceLine adapter", () => {
   it("connects to the documented converse endpoint with the key as a token header", async () => {
     const seen: { url: string; headers: Record<string, string> }[] = [];
     const socket = new FakeSocket();
-    const line = createDeepgramVoiceLine({
+    const line = deepgram({
       createSocket: (url, headers) => {
         seen.push({ url, headers });
         queueMicrotask(() => socket.open());

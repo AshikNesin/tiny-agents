@@ -2,16 +2,17 @@ import { randomUUID } from "node:crypto";
 import { errorText } from "@tiny-agents/std";
 import { secretRedactor } from "@tiny-agents/agent";
 import { logger } from "@groot/core/logger";
-import { LOCAL_VOICES, VOICE_RELAY_SAMPLE_RATE, type SpeechEagerness } from "../contract";
-import { hasRealWords, isHushCommand, isOnlyEcho, isSurelyOwner, withoutEcho } from "./calls.turns";
+import { LOCAL_VOICES, VOICE_RELAY_SAMPLE_RATE, type SpeechEagerness } from "../../contract";
 import {
-  localVoiceEngine,
-  type Ears,
-  type LocalVoiceEngine,
-  type Mouth,
-} from "./local-voice.engine";
-import { LocalListener, MIC_SAMPLE_RATE } from "./local-voice.listener";
-import { createPcmResampler } from "./pcm-resampler";
+  hasRealWords,
+  isHushCommand,
+  isOnlyEcho,
+  isSurelyOwner,
+  withoutEcho,
+} from "../calls.turns";
+import { localVoiceEngine, type Ears, type LocalVoiceEngine, type Mouth } from "./local.engine";
+import { LocalListener, MIC_SAMPLE_RATE } from "./local.listener";
+import { createPcmResampler } from "../pcm-resampler";
 import {
   VoiceLineError,
   type LineEvent,
@@ -20,7 +21,8 @@ import {
   type OpenVoiceLineInput,
   type PendingSpeech,
   type VoiceLine,
-} from "./voice-line";
+} from "../voice-line";
+import type { VoiceProvider } from "../voice-provider";
 
 const SPEECH_DETECT_LAG_MS = 250;
 const PLAYBACK_LAG_MS = 300;
@@ -55,7 +57,7 @@ export interface LocalVoiceOptions {
   now?: () => number;
 }
 
-export function createLocalVoiceLine(options: LocalVoiceOptions = {}): VoiceLine {
+function localLine(options: LocalVoiceOptions): VoiceLine {
   const now = options.now ?? (() => performance.now());
   return {
     async open(input: OpenVoiceLineInput): Promise<OpenLine> {
@@ -384,4 +386,13 @@ class LocalVoiceLine implements OpenLine {
 
 function silence(ms: number): Buffer {
   return Buffer.alloc(Math.round((VOICE_RELAY_SAMPLE_RATE * ms) / 1_000) * 2);
+}
+
+export function local(options: LocalVoiceOptions = {}): VoiceProvider<"local"> {
+  return {
+    name: "local",
+    rates: { activePerSecond: 0, standbyPerSecond: 0 },
+    ...localLine(options),
+    credential: async () => "",
+  };
 }

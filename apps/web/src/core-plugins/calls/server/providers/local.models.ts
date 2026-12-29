@@ -1,14 +1,14 @@
 import { errorText } from "@tiny-agents/std";
 import { logger } from "@groot/core/logger";
-import { app } from "../../../server/app-root";
+import { app } from "../../../../server/app-root";
 import {
   ensureModelFile,
   hasModelFile,
   modelPath,
   RECOGNIZER_FILE,
   type ModelFile,
-} from "../../dictation/server/public";
-import type { LocalVoiceStatus } from "../contract";
+} from "../../../dictation/server/public";
+import type { LocalVoiceStatus } from "../../contract";
 
 const VOICE_REPO =
   "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4";

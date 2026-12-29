@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import type { Ears } from "../../../../apps/web/src/core-plugins/calls/server/local-voice.engine";
-import { LocalListener } from "../../../../apps/web/src/core-plugins/calls/server/local-voice.listener";
+import type { Ears } from "../../../../apps/web/src/core-plugins/calls/server/providers/local.engine";
+import { LocalListener } from "../../../../apps/web/src/core-plugins/calls/server/providers/local.listener";
 import { until } from "../../fixtures/until";
 
 const FRAME = 512;

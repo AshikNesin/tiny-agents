@@ -12,6 +12,8 @@ import { db, bots, kv, providers, vaultItems } from "../../../../apps/web/src/se
 import { botChannel } from "../../../../apps/web/src/server/api/bots/bots.channel";
 import { callsPlugin } from "../../../../apps/web/src/core-plugins/calls/plugin";
 import { setCallController } from "../../../../apps/web/src/core-plugins/calls/server/calls.instance";
+import { openai } from "../../../../apps/web/src/core-plugins/calls/server/providers/openai";
+import { withLine } from "./fake-provider";
 import { saveCallSettings } from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
 import { CallController } from "../../../../apps/web/src/core-plugins/calls/server/call-controller";
 import type {
@@ -217,10 +219,9 @@ describe("voice call model.before context isolation", () => {
     const fakeLine = new FakeLine();
     const voiceLine: VoiceLine = { open: async () => fakeLine };
     const controller = new CallController({
-      voiceLine,
+      providers: [withLine(openai({ resolveKey: async () => "sk-fake" }), voiceLine)],
       runtime,
       channel: botChannel(runtime),
-      resolveKey: async () => "sk-fake",
       timeZone: () => "UTC",
       timings: { handoffWaitMs: 20, idleMs: 30_000, pageGoneMs: 30_000 },
     });

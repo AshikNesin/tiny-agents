@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   downloadLocalVoice,
   localVoiceStatus,
-} from "../../../../apps/web/src/core-plugins/calls/server/local-voice.models";
+} from "../../../../apps/web/src/core-plugins/calls/server/providers/local.models";
 import type { ModelFile } from "../../../../apps/web/src/core-plugins/dictation/server/public";
 
 const VOICE = Buffer.alloc(3_000_000, "v");

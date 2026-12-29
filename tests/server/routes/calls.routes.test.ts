@@ -3,10 +3,10 @@ import { HttpError } from "@groot/core/errors";
 import { like } from "drizzle-orm";
 import { db, guests, kv, providers, vaultItems } from "../../../apps/web/src/server/db";
 import type { VoiceCallSettingsData } from "../../../apps/web/src/core-plugins/calls/contract";
-import { setDeepgramKeyVerifierForTests } from "../../../apps/web/src/core-plugins/calls/server/calls.settings";
+import { setDeepgramKeyVerifierForTests } from "../../../apps/web/src/core-plugins/calls/server/providers/deepgram.key";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
-import { setLocalVoiceEngineForTests } from "../../../apps/web/src/core-plugins/calls/server/local-voice.engine";
+import { setLocalVoiceEngineForTests } from "../../../apps/web/src/core-plugins/calls/server/providers/local.engine";
 import { FakeLocalVoice } from "../api/calls/fake-local-voice";
 
 const app = createTestApp();
@@ -172,7 +172,9 @@ describe("voice calls routes", () => {
       },
     });
     expect(rejected.status).toBe(400);
-    expect(JSON.stringify(rejected.body)).toContain("Deepgram voices");
+    expect(JSON.stringify(rejected.body)).toContain(
+      "Choose one of the voices for Deepgram Voice Agent.",
+    );
   });
 
   it("saves, reports, and removes a Deepgram key for the owner only", async () => {

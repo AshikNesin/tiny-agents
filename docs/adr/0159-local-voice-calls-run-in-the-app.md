@@ -18,21 +18,21 @@ missing.
 
 ## Decision
 
-- **The models run in the app's own process.** `local-voice.engine.ts` is the
+- **The models run in the app's own process.** `providers/local.engine.ts` is the
   only file that touches them: Silero and Parakeet through `transcribe-cpp`,
   Supertonic through `sherpa-onnx-node`, one new dependency with prebuilt
   binaries for the platforms we ship. All three work off the main thread.
 - **Nothing downloads until the owner accepts.** The voices carry an OpenRAIL-M
   licence, so Settings → Features names it on the download button.
-  `local-voice.models.ts` pins each file by revision, size and SHA-256. The
+  `providers/local.models.ts` pins each file by revision, size and SHA-256. The
   recognizer is Voice input's own file, shared.
-- **The bot is the only brain.** `local-voice.ts` implements `VoiceLine` with no
+- **The bot is the only brain.** `providers/local.ts` implements `VoiceLine` with no
   voice model of its own. Every finished utterance is a hand-off, and the first
   paragraph of the reply is read aloud word for word
   (`OpenLine.readsVerbatim`), sentence by sentence while it streams.
 - **The utterance is read again as it grows.** Parakeet's streaming mode gives
   its first words only after about two seconds of sound, too late to interrupt.
-  A whole read of a short utterance is quick, so `local-voice.listener.ts`
+  A whole read of a short utterance is quick, so `providers/local.listener.ts`
   repeats it while the bot talks, and reads ahead at the start of a pause so
   the text is ready when the pause ends.
 - **Speech over the bot pauses it; words settle it.** A glimpse of real words

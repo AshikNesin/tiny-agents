@@ -1,7 +1,7 @@
 import { endpoint, stream } from "../../shared/api/endpoint";
 import type { VoiceCallStatus } from "./machine";
 
-export const VOICE_CALL_VOICES = [
+const VOICE_CALL_VOICES = [
   "marin",
   "gleam",
   "meridian",
@@ -99,9 +99,7 @@ export const DEEPGRAM_VOICES = [
   "aura-2-atlas-en",
 ] as const;
 
-export type DeepgramVoice = (typeof DEEPGRAM_VOICES)[number];
-
-export const DEFAULT_DEEPGRAM_VOICE: DeepgramVoice = "flux-kit-en";
+const DEFAULT_DEEPGRAM_VOICE: (typeof DEEPGRAM_VOICES)[number] = "flux-kit-en";
 
 export const DEEPGRAM_THINK_PRESETS = [
   {
@@ -136,12 +134,6 @@ export type DeepgramThinkPreset = (typeof DEEPGRAM_THINK_PRESETS)[number];
 export const DEFAULT_DEEPGRAM_THINK: DeepgramThinkPreset["id"] = "open_ai/gpt-5.4-mini";
 
 export type VoiceCallTransport = "webrtc" | "ws";
-
-export const VOICE_PROVIDER_TRANSPORT: Readonly<Record<VoiceCallProvider, VoiceCallTransport>> = {
-  openai: "webrtc",
-  deepgram: "ws",
-  local: "ws",
-};
 
 export const VOICE_RELAY_SAMPLE_RATE = 24_000;
 
@@ -181,6 +173,38 @@ export type VoiceCallErrorCode =
   | "OPENAI_ERROR"
   | "DEEPGRAM_ERROR"
   | "LOCAL_VOICE_ERROR";
+
+export interface VoiceProviderFacts {
+  readonly label: string;
+  readonly transport: VoiceCallTransport;
+  readonly voices: readonly string[];
+  readonly defaultVoice: string;
+  readonly errorCode: VoiceCallErrorCode;
+}
+
+export const VOICE_PROVIDERS: Readonly<Record<VoiceCallProvider, VoiceProviderFacts>> = {
+  openai: {
+    label: "OpenAI GPT-Live",
+    transport: "webrtc",
+    voices: VOICE_CALL_VOICES,
+    defaultVoice: DEFAULT_VOICE_CALL_VOICE,
+    errorCode: "OPENAI_ERROR",
+  },
+  deepgram: {
+    label: "Deepgram Voice Agent",
+    transport: "ws",
+    voices: DEEPGRAM_VOICES,
+    defaultVoice: DEFAULT_DEEPGRAM_VOICE,
+    errorCode: "DEEPGRAM_ERROR",
+  },
+  local: {
+    label: "This server (private, free)",
+    transport: "ws",
+    voices: LOCAL_VOICES,
+    defaultVoice: DEFAULT_LOCAL_VOICE,
+    errorCode: "LOCAL_VOICE_ERROR",
+  },
+};
 
 export interface CallCaptionLine {
   id: string;

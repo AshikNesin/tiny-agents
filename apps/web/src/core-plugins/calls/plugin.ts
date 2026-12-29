@@ -1,13 +1,13 @@
 import { logger } from "@groot/core/logger";
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../server/plugins";
-import { CallController } from "./server/call-controller";
-import { peekCallController, setCallController } from "./server/calls.instance";
+import {
+  createCallController,
+  peekCallController,
+  setCallController,
+} from "./server/calls.instance";
 import callsRoutes from "./server/calls.routes";
-import { attachCallsWs, issueCallMediaTicket } from "./server/calls.ws";
-import { createDeepgramVoiceLine } from "./server/deepgram";
-import { createGptLiveVoiceLine } from "./server/gpt-live";
-import { createLocalVoiceLine } from "./server/local-voice";
+import { attachCallsWs } from "./server/calls.ws";
 
 export const callsPlugin: AppPlugin = definePlugin({
   id: "calls",
@@ -24,14 +24,7 @@ export const callsPlugin: AppPlugin = definePlugin({
     },
   },
   start({ runtime, channel }) {
-    const controller = new CallController({
-      voiceLine: createGptLiveVoiceLine(),
-      deepgramVoiceLine: createDeepgramVoiceLine(),
-      localVoiceLine: createLocalVoiceLine(),
-      issueMediaTicket: issueCallMediaTicket,
-      runtime,
-      channel,
-    });
+    const controller = createCallController({ runtime, channel });
     setCallController(controller);
     void controller.cleanupStaleSessions().catch((error: unknown) => {
       logger.warn({ error }, "Calls: failed to clean up stale voice call sessions on boot");

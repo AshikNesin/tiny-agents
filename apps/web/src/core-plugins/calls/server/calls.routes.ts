@@ -19,17 +19,15 @@ import {
 import { getCallController, peekCallController } from "./calls.instance";
 import {
   callsEnabled,
-  deleteDeepgramKey,
-  eligibleOpenAiAccounts,
   readCallSettings,
-  readDeepgramKeyRef,
   saveCallSettings,
-  saveDeepgramKey,
   saveVoiceCallSettingsSchema,
   spentTodayUsd,
 } from "./calls.settings";
-import { localVoiceEngine, speakSample } from "./local-voice.engine";
-import { downloadLocalVoice, localVoiceStatus } from "./local-voice.models";
+import { deleteDeepgramKey, readDeepgramKeyRef, saveDeepgramKey } from "./providers/deepgram.key";
+import { localVoiceEngine, speakSample } from "./providers/local.engine";
+import { downloadLocalVoice, localVoiceStatus } from "./providers/local.models";
+import { eligibleOpenAiAccounts } from "./providers/openai.account";
 
 const startCallBodySchema = schemaFor<StartCallBody>()(
   z.object({

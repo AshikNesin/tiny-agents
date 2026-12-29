@@ -3,7 +3,7 @@ import type {
   Ears,
   LocalVoiceEngine,
   Mouth,
-} from "../../../../apps/web/src/core-plugins/calls/server/local-voice.engine";
+} from "../../../../apps/web/src/core-plugins/calls/server/providers/local.engine";
 import { until } from "../../fixtures/until";
 
 const FRAME = 512;

@@ -26,7 +26,7 @@ bounded set of tool classes.
   with guests are refused.
 - **`VoiceLine` port with a GPT-Live adapter.**
   `apps/web/src/core-plugins/calls/server/voice-line.ts` defines the engine port
-  and `apps/web/src/core-plugins/calls/server/gpt-live.ts` implements it over
+  and `apps/web/src/core-plugins/calls/server/providers/openai.ts` implements it over
   OpenAI's `/v1/live/sessions` WebRTC + sideband WebSocket API with client
   delegation, standby (`wake_policy: { type: "speech" }`, `idle_timeout_s: 20`),
   `session.paused`/`session.resumed` mapping, and delivery tracking via

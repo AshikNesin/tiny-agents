@@ -9,8 +9,7 @@ import { db, bots, kv } from "../../../../apps/web/src/server/db";
 import { botChannel } from "../../../../apps/web/src/server/api/bots/bots.channel";
 import { saveCallSettings } from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
 import { CallController } from "../../../../apps/web/src/core-plugins/calls/server/call-controller";
-import { createLocalVoiceLine } from "../../../../apps/web/src/core-plugins/calls/server/local-voice";
-import type { VoiceLine } from "../../../../apps/web/src/core-plugins/calls/server/voice-line";
+import { local } from "../../../../apps/web/src/core-plugins/calls/server/providers/local";
 import { defineToolkit, tool } from "../../../../packages/agent/src/toolkit";
 import { ok } from "../../../../packages/agent/src/toolkits/result";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
@@ -35,12 +34,6 @@ const LOCAL_SETTINGS = {
   speechSpeed: 1.2 as const,
   dailyLimitUsd: 5,
   approveByVoice: true,
-};
-
-const openAiMustStayUnused: VoiceLine = {
-  open: async () => {
-    throw new Error("the OpenAI line must not be used while local speech is chosen");
-  },
 };
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -97,8 +90,7 @@ async function setup(options: Omit<Parameters<typeof openTestRuntime>[0], "store
     .returning()
     .get();
   const controller = new CallController({
-    voiceLine: openAiMustStayUnused,
-    localVoiceLine: createLocalVoiceLine({ engine: speech }),
+    providers: [local({ engine: speech })],
     issueMediaTicket: () => "ticket-1",
     runtime,
     channel: botChannel(runtime),

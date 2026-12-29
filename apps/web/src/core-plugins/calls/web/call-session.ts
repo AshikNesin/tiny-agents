@@ -6,7 +6,7 @@ import { errorMessage } from "../../../client/lib/errors";
 import { subscribeSse } from "../../../client/lib/sse";
 import {
   callStreams,
-  VOICE_PROVIDER_TRANSPORT,
+  VOICE_PROVIDERS,
   type ActiveCallPrompt,
   type ActiveCallSummary,
   type CallCaptionLine,
@@ -510,7 +510,7 @@ export const useCallSession = create<CallSessionState>((set, get) => ({
       set({ error: "This browser does not support microphone access for voice calls." });
       return;
     }
-    const wantsRelay = VOICE_PROVIDER_TRANSPORT[options.provider] === "ws";
+    const wantsRelay = VOICE_PROVIDERS[options.provider].transport === "ws";
     if (!wantsRelay && typeof RTCPeerConnection === "undefined") {
       set({ error: "This browser does not support WebRTC voice calls." });
       return;

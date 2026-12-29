@@ -32,7 +32,7 @@ Two things differ from GPT-Live and shape the design:
   `"openai"` or `"deepgram"`; `voice`, `speechEagerness`, `providerId` (OpenAI)
   and `thinkModel` (Deepgram) are validated per provider in
   `apps/web/src/core-plugins/calls/server/calls.settings.ts`.
-  `calls.lines.ts` picks the `VoiceLine` for a provider, and
+  `voice-provider.ts` picks the provider ([0160](0160-a-voice-provider-is-one-factory.md)), and
   `CallController` stays provider-agnostic: admission, redial, standby, daily
   limit, approvals and the model hook are shared.
 - **The Deepgram key is an app credential in the vault.** The owner pastes it
