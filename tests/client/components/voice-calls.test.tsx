@@ -199,7 +199,7 @@ function setupShellApi() {
     },
     accounts: [{ id: "p1", name: "OpenAI", status: "ok" }],
     deepgramKeyHint: null,
-    piSpeechUrl: null,
+    localVoice: { state: "ready" },
     spentTodayUsd: 0,
     activeCall: null,
   }));
@@ -368,7 +368,7 @@ const DEEPGRAM_SETTINGS_DATA = (
   },
   accounts: [],
   deepgramKeyHint: "dg-l…9876",
-  piSpeechUrl: null,
+  localVoice: { state: "ready" },
   spentTodayUsd: 0,
   activeCall: null,
   ...patch,
@@ -448,7 +448,7 @@ describe("voice calls UI", () => {
     await user.click(await screen.findByRole("button", { name: "Call Atlas" }));
     await waitFor(() => expect(answer).toBeTypeOf("function"));
 
-    await user.click(screen.getByTestId("voice-call-hangup"));
+    await user.click(await screen.findByTestId("voice-call-hangup"));
     expect(currentTrack.stopped).toBe(true);
     answer({
       callId: "call_late",
@@ -609,7 +609,7 @@ describe("voice calls UI", () => {
       },
       accounts: [{ id: "p1", name: "OpenAI", status: "ok" }],
       deepgramKeyHint: null,
-      piSpeechUrl: null,
+      localVoice: { state: "ready" },
       spentTodayUsd: 0,
       activeCall: {
         callId: "call_reload_1",

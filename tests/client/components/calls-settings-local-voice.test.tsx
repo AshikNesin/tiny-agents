@@ -20,8 +20,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the pi-speech voice call settings", () => {
-  it("connects a server, plays a sample in the unsaved voice and speed, and saves without a spending limit", async () => {
+describe("the local voice call settings", () => {
+  it("downloads the models, plays a sample in the unsaved voice and speed, and saves without a spending limit", async () => {
     const user = userEvent.setup();
     const played: string[] = [];
     vi.stubGlobal(
@@ -47,20 +47,20 @@ describe("the pi-speech voice call settings", () => {
       },
       accounts: [],
       deepgramKeyHint: null,
-      piSpeechUrl: null,
+      localVoice: { state: "missing", downloadMb: 878, error: null },
       spentTodayUsd: 0,
       activeCall: null,
     };
     const api = fakeApi();
     api.get("/calls/settings", () => data);
-    const servers: unknown[] = [];
-    api.put("/calls/pi-speech-server", (req) => {
-      servers.push(req.body);
-      data = { ...data, piSpeechUrl: "http://127.0.0.1:8790" };
+    let downloads = 0;
+    api.post("/calls/local-voice/download", () => {
+      downloads += 1;
+      data = { ...data, localVoice: { state: "downloading", percent: 40 } };
       return data;
     });
     const samples: unknown[] = [];
-    api.post("/calls/pi-speech-sample", (req) => {
+    api.post("/calls/local-voice/sample", (req) => {
       samples.push(req.body);
       return { wavBase64: "UklGRg==" };
     });
@@ -86,20 +86,16 @@ describe("the pi-speech voice call settings", () => {
     };
 
     expect(await screen.findByLabelText("Daily spending limit (USD)")).toBeInTheDocument();
-    await choose("Voice provider", "pi-speech (your own server)");
+    await choose("Voice provider", "This server (private, free)");
     expect(screen.queryByLabelText("Daily spending limit (USD)")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Play sample" })).toBeDisabled();
 
-    await user.type(screen.getByLabelText("pi-speech server"), "http://127.0.0.1:8790");
-    await user.type(screen.getByLabelText("pi-speech token"), "voice-token");
-    await user.click(screen.getByRole("button", { name: "Save server" }));
-    await waitFor(() =>
-      expect(screen.getByTestId("calls-pi-speech-status")).toHaveTextContent(
-        "Connected to http://127.0.0.1:8790",
-      ),
-    );
-    expect(servers).toEqual([{ url: "http://127.0.0.1:8790", token: "voice-token" }]);
-    expect(screen.getByLabelText("pi-speech token")).toHaveValue("");
+    expect(screen.getByRole("link", { name: "OpenRAIL-M licence" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Accept and download (878 MB)" }));
+    expect(await screen.findByText("Downloading the speech models: 40%")).toBeInTheDocument();
+    expect(downloads).toBe(1);
+    data = { ...data, localVoice: { state: "ready" } };
+    expect(await screen.findByText(/^Ready\./, undefined, { timeout: 3_000 })).toBeInTheDocument();
 
     await choose("Voice", "Masculine 2");
     await choose("Speaking speed", "1.2×");
@@ -110,7 +106,7 @@ describe("the pi-speech voice call settings", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]).toMatchObject({
-      provider: "pi-speech",
+      provider: "local",
       voice: "supertonic-M2",
       speechSpeed: 1.2,
     });

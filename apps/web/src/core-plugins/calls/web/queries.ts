@@ -1,21 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useResource } from "../../../client/queries/resource";
-import type {
-  SaveDeepgramKeyBody,
-  SavePiSpeechServerBody,
-  SaveVoiceCallSettingsBody,
-  VoiceSampleBody,
-} from "../contract";
+import type { SaveDeepgramKeyBody, SaveVoiceCallSettingsBody, VoiceSampleBody } from "../contract";
 import { callsApi } from "./calls-api";
 
 const CALLS_SETTINGS_KEY = ["calls", "settings"] as const;
+const DOWNLOAD_POLL_MS = 1_000;
 
 export function useCallSettings(enabled = true) {
   return useResource(
     CALLS_SETTINGS_KEY,
     () => callsApi.settings(),
     "Could not load voice call settings",
-    { enabled },
+    {
+      enabled,
+      refetchInterval: ({ state }) =>
+        state.data?.localVoice.state === "downloading" ? DOWNLOAD_POLL_MS : false,
+    },
   );
 }
 
@@ -49,28 +49,18 @@ export function useDeleteDeepgramKey() {
   });
 }
 
-export function useSavePiSpeechServer() {
+export function useDownloadLocalVoice() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: SavePiSpeechServerBody) => callsApi.savePiSpeechServer({ body }),
+    mutationFn: () => callsApi.downloadLocalVoice(),
     onSuccess: (data) => {
       queryClient.setQueryData(CALLS_SETTINGS_KEY, data);
     },
   });
 }
 
-export function useDeletePiSpeechServer() {
-  const queryClient = useQueryClient();
+export function useLocalVoiceSample() {
   return useMutation({
-    mutationFn: () => callsApi.deletePiSpeechServer(),
-    onSuccess: (data) => {
-      queryClient.setQueryData(CALLS_SETTINGS_KEY, data);
-    },
-  });
-}
-
-export function usePiSpeechSample() {
-  return useMutation({
-    mutationFn: (body: VoiceSampleBody) => callsApi.piSpeechSample({ body }),
+    mutationFn: (body: VoiceSampleBody) => callsApi.localVoiceSample({ body }),
   });
 }

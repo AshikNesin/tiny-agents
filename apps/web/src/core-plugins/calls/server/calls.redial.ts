@@ -28,7 +28,7 @@ import { VoiceLineError, type LineEvent, type OpenLine, type VoiceLine } from ".
 const LINE_ERROR_CODES: Readonly<Record<VoiceCallProvider, VoiceCallErrorCode>> = {
   openai: "OPENAI_ERROR",
   deepgram: "DEEPGRAM_ERROR",
-  "pi-speech": "PI_SPEECH_ERROR",
+  local: "LOCAL_VOICE_ERROR",
 };
 
 export interface RedialHost {
@@ -240,7 +240,6 @@ export async function performRedial(
       thinkModel: active.settings.thinkModel,
       speechSpeed: active.settings.speechSpeed,
       apiKey: active.apiKey,
-      ...(active.serverUrl ? { serverUrl: active.serverUrl } : {}),
     });
   } catch (error) {
     const afterNow = host.now();

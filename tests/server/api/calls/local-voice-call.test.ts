@@ -5,17 +5,11 @@ import { like } from "drizzle-orm";
 import { Type } from "typebox";
 import { users } from "@groot/core/database/schema";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { db, bots, kv, vaultItems } from "../../../../apps/web/src/server/db";
+import { db, bots, kv } from "../../../../apps/web/src/server/db";
 import { botChannel } from "../../../../apps/web/src/server/api/bots/bots.channel";
-import { setVaultBackendsForTests } from "../../../../apps/web/src/server/api/vault/backends";
-import { createLocalBackend } from "../../../../apps/web/src/server/api/vault/backends/local";
 import { saveCallSettings } from "../../../../apps/web/src/core-plugins/calls/server/calls.settings";
 import { CallController } from "../../../../apps/web/src/core-plugins/calls/server/call-controller";
-import { createPiSpeechVoiceLine } from "../../../../apps/web/src/core-plugins/calls/server/pi-speech";
-import {
-  readPiSpeechServerRef,
-  savePiSpeechServer,
-} from "../../../../apps/web/src/core-plugins/calls/server/pi-speech-server";
+import { createLocalVoiceLine } from "../../../../apps/web/src/core-plugins/calls/server/local-voice";
 import type { VoiceLine } from "../../../../apps/web/src/core-plugins/calls/server/voice-line";
 import { defineToolkit, tool } from "../../../../packages/agent/src/toolkit";
 import { ok } from "../../../../packages/agent/src/toolkits/result";
@@ -28,12 +22,12 @@ import {
   TEST_MODEL,
 } from "../../../../packages/agent/src/testing";
 import { until } from "../../fixtures/until";
-import { FAKE_TOKEN, FakePiSpeech } from "./fake-pi-speech";
+import { FakeLocalVoice } from "./fake-local-voice";
 
 const GREETING = "Hi, it's Atlas. How can I help?";
-const PI_SPEECH_SETTINGS = {
+const LOCAL_SETTINGS = {
   enabled: true,
-  provider: "pi-speech" as const,
+  provider: "local" as const,
   providerId: null,
   voice: "supertonic-M2",
   speechEagerness: "medium" as const,
@@ -45,13 +39,13 @@ const PI_SPEECH_SETTINGS = {
 
 const openAiMustStayUnused: VoiceLine = {
   open: async () => {
-    throw new Error("the OpenAI line must not be used while pi-speech is chosen");
+    throw new Error("the OpenAI line must not be used while local speech is chosen");
   },
 };
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-let speech: FakePiSpeech;
+let speech: FakeLocalVoice;
 let ownerId = 0;
 const cleanups: (() => Promise<unknown>)[] = [];
 
@@ -60,26 +54,27 @@ beforeEach(async () => {
     db.select({ id: users.id }).from(users).get()?.id ??
     db
       .insert(users)
-      .values({ email: "pi-speech-owner@example.com", name: "Owner", password: "!", isAdmin: true })
+      .values({
+        email: "local-voice-owner@example.com",
+        name: "Owner",
+        password: "!",
+        isAdmin: true,
+      })
       .returning({ id: users.id })
       .get().id;
-  setVaultBackendsForTests(new Map([["local", createLocalBackend()]]));
-  speech = await new FakePiSpeech().listen();
-  saveCallSettings(PI_SPEECH_SETTINGS);
+  speech = new FakeLocalVoice();
+  saveCallSettings(LOCAL_SETTINGS);
 });
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-  speech.close();
-  setVaultBackendsForTests(undefined);
   db.delete(bots).run();
   db.delete(users).run();
-  db.delete(vaultItems).run();
   db.delete(kv).where(like(kv.key, "CALLS:%")).run();
 });
 
 async function setup(options: Omit<Parameters<typeof openTestRuntime>[0], "storePath"> = {}) {
-  const dir = await mkdtemp(join(tmpdir(), "tiny-agents-pi-speech-"));
+  const dir = await mkdtemp(join(tmpdir(), "tiny-agents-local-voice-"));
   const runtime: AgentRuntime = await openTestRuntime({
     storePath: join(dir, "agent.db"),
     ...options,
@@ -103,7 +98,7 @@ async function setup(options: Omit<Parameters<typeof openTestRuntime>[0], "store
     .get();
   const controller = new CallController({
     voiceLine: openAiMustStayUnused,
-    piSpeechVoiceLine: createPiSpeechVoiceLine(),
+    localVoiceLine: createLocalVoiceLine({ engine: speech }),
     issueMediaTicket: () => "ticket-1",
     runtime,
     channel: botChannel(runtime),
@@ -124,7 +119,6 @@ async function setup(options: Omit<Parameters<typeof openTestRuntime>[0], "store
 }
 
 async function onCall(env: Awaited<ReturnType<typeof setup>>) {
-  await savePiSpeechServer({ url: speech.url, token: FAKE_TOKEN });
   const started = await env.controller.startCall({ botId: env.botId, userId: ownerId });
   const { media } = env.controller.mediaFor(ownerId, started.callId)!;
   const played: Buffer[] = [];
@@ -138,44 +132,23 @@ async function onCall(env: Awaited<ReturnType<typeof setup>>) {
 const greetingFinished = (signals: readonly string[]) =>
   until(() => signals.includes("agentAudioDone"), "the greeting finished playing");
 
-describe("the pi-speech server setting", () => {
-  it("saves only a real pi-speech server with a token it accepts, and keeps the token in the vault", async () => {
-    await expect(savePiSpeechServer({ url: speech.url, token: "wrong" })).rejects.toMatchObject({
-      message: "pi-speech rejected that token.",
-    });
-    await expect(
-      savePiSpeechServer({ url: `${speech.url}/elsewhere`, token: FAKE_TOKEN }),
-    ).rejects.toMatchObject({ message: "No pi-speech server answered at that address." });
-    await expect(
-      savePiSpeechServer({ url: "http://93.184.216.34:8790", token: FAKE_TOKEN }),
-    ).rejects.toThrow("Use https for a server on the internet.");
-    expect(readPiSpeechServerRef()).toBeNull();
-
-    await savePiSpeechServer({ url: `${speech.url}/`, token: FAKE_TOKEN });
-    await savePiSpeechServer({ url: speech.url, token: FAKE_TOKEN });
-    expect(readPiSpeechServerRef()?.url).toBe(speech.url);
-    const rows = db.select().from(vaultItems).all();
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.hostsJson).toBe('["127.0.0.1"]');
-    expect(JSON.stringify(db.select().from(kv).all())).not.toContain(FAKE_TOKEN);
-  });
-});
-
-describe("voice calls on a pi-speech server", () => {
-  it("explains a missing server, missing models and a changed token", async () => {
+describe("voice calls on this server's own speech models", () => {
+  it("refuses a call without models, and says why models could not start", async () => {
     const { controller, botId } = await setup();
     const call = () => controller.startCall({ botId, userId: ownerId });
-    await expect(call()).rejects.toMatchObject({ code: "NO_ACCOUNT" });
-
-    await savePiSpeechServer({ url: speech.url, token: FAKE_TOKEN });
-    speech.ready = false;
+    speech.modelsReady = false;
     await expect(call()).rejects.toMatchObject({
-      code: "PI_SPEECH_ERROR",
-      message: expect.stringContaining("no speech models yet"),
+      code: "NO_ACCOUNT",
+      message: "Download the speech models in Settings → Features before starting a call.",
     });
 
-    speech.token = "rotated-token";
-    await expect(call()).rejects.toMatchObject({ code: "ACCOUNT_LOCKED" });
+    speech.modelsReady = true;
+    speech.failToOpen = "out of memory";
+    await expect(call()).rejects.toMatchObject({
+      code: "LOCAL_VOICE_ERROR",
+      message: "The speech models could not start: out of memory",
+    });
+    expect(speech.openEarsCount).toBe(0);
     expect(controller.activeSummary()).toBeNull();
   });
 
@@ -188,29 +161,44 @@ describe("voice calls on a pi-speech server", () => {
     });
     const { started, media, played, signals } = await onCall(env);
     expect(started).toMatchObject({ transport: "ws", ticket: "ticket-1", answer: "" });
-    expect(speech.messages[0]).toEqual({ type: "config", voice: "supertonic-M2", speed: 1.2 });
-    expect(speech.rooms[0]).toMatchObject({
-      "x-participant-role": "owner",
-      "x-room": expect.stringMatching(/^p2-[A-Za-z0-9_-]{3,160}$/),
-    });
+    expect(speech.said[0]).toEqual({ text: GREETING, voice: "supertonic-M2", speed: 1.2 });
     await greetingFinished(signals);
     const playedMs = Buffer.concat(played).length / 2 / 24;
     expect(playedMs).toBeGreaterThan(38);
     expect(playedMs).toBeLessThan(41);
 
-    media.sendAudio(Buffer.alloc(4_800));
-    await until(() => speech.heard.length > 0, "the microphone audio arrives");
-    const micMs = Buffer.concat(speech.heard).length / 2 / 16;
-    expect(micMs).toBeGreaterThan(97);
-    expect(micMs).toBeLessThanOrEqual(100);
-
-    speech.hear("What is the weather?", "What is");
+    await speech.hear(media, "What is the weather?");
     await until(() => speech.spoken().at(-1) === "The details are in the chat.", "the answer ends");
     expect(speech.spoken().slice(1).join(" ")).toBe(
       "It is sunny today. Take a hat! The details are in the chat.",
     );
     expect(await env.ownerMessages()).toEqual(["What is the weather?"]);
-    expect(speech.cancels()).toBe(0);
+
+    await env.controller.hangUp("owner_hangup");
+    await until(() => speech.openEarsCount === 0, "the models are released");
+  });
+
+  it("tells the owner when a reply could not be spoken or their words not understood", async () => {
+    const env = await setup({ respondWith: () => fauxAssistantMessage([fauxText("Sure.")]) });
+    const { media, signals } = await onCall(env);
+    await greetingFinished(signals);
+    const errors: string[] = [];
+    env.controller.subscribe((event) => {
+      if (event.type === "warning") errors.push(event.message);
+    });
+    speech.failToHear = "decoder failed";
+    await speech.hear(media, "lost words");
+    await until(() => errors.length === 1, "the hearing problem is shown");
+    expect(await env.ownerMessages()).toEqual([]);
+
+    speech.failToHear = "";
+    speech.failToSpeak = "vocoder failed";
+    await speech.hear(media, "Book a table");
+    await until(() => errors.length === 2, "the speaking problem is shown");
+    expect(errors).toEqual([
+      expect.stringContaining("could not make out what you said: decoder failed"),
+      expect.stringContaining("could not say a reply: vocoder failed"),
+    ]);
   });
 
   it("costs nothing, so a spent daily limit neither refuses nor ends the call", async () => {
@@ -239,58 +227,64 @@ describe("voice calls on a pi-speech server", () => {
         ]);
       },
     });
-    const { signals } = await onCall(env);
+    const { media, signals } = await onCall(env);
     await greetingFinished(signals);
     speech.speechMs = 20_000;
-    speech.hear("Tell me the plan");
+    await speech.hear(media, "Tell me the plan");
     await until(() => speech.spoken().includes("The first plan is long."), "the reply plays");
     await until(
       () => signals.filter((s) => s === "agentStartedSpeaking").length === 2,
       "the reply is heard",
     );
 
-    speech.hear("the first plan is long", "first plan is long");
-    speech.hear("mm-hm", "mm-hm");
+    await speech.hear(media, "the first plan is long", "first plan is long");
+    await speech.hear(media, "mm-hm", "mm-hm");
     await pause(50);
-    expect(speech.cancels()).toBe(0);
     expect(signals).not.toContain("userStartedSpeaking");
 
-    speech.hear("What about tomorrow?", "what about");
+    await speech.hear(media, "What about tomorrow?", "what about");
     await until(() => speech.spoken().includes("Tomorrow is free."), "the new answer plays");
-    expect(speech.cancels()).toBe(1);
+    expect(signals.filter((s) => s === "userStartedSpeaking").length).toBe(1);
     expect(signals).toContain("userStartedSpeaking");
     expect(await env.ownerMessages()).toEqual(["Tell me the plan", "What about tomorrow?"]);
   });
 
-  it("never sends the bot its own words back, even when their start was misheard and cut it off", async () => {
+  it("picks its sentence up again, once, when what stopped it was its own misheard voice", async () => {
     const env = await setup({
       respondWith: () => fauxAssistantMessage([fauxText("Take a hat and plenty of water.")]),
     });
-    const { signals } = await onCall(env);
+    const { media, signals } = await onCall(env);
     await greetingFinished(signals);
     speech.speechMs = 20_000;
-    speech.hear("What should I bring?");
-    await until(
-      () => signals.filter((s) => s === "agentStartedSpeaking").length === 2,
-      "the reply is heard",
-    );
-    speech.hear("take a hat and plenty of water", "cake a cat");
-    await until(() => speech.cancels() === 1, "the misheard start cuts the reply");
+    await speech.hear(media, "What should I bring?");
+    const replies = () => speech.spoken().filter((t) => t === "Take a hat and plenty of water.");
+    const starts = () => signals.filter((s) => s === "agentStartedSpeaking").length;
+    await until(() => starts() === 2, "the reply is heard");
+
+    await speech.hear(media, "take a hat and plenty of water", "bacon land");
+    await until(() => starts() === 3, "the reply is said again");
+    expect(replies()).toHaveLength(2);
+    await speech.hear(media, "take a hat and plenty of water", "bacon land");
     await pause(50);
+    expect(signals.filter((s) => s === "userStartedSpeaking").length).toBe(1);
+    expect(replies()).toHaveLength(2);
     expect(await env.ownerMessages()).toEqual(["What should I bring?"]);
   });
 
   it("goes quiet on 'hold on' without sending it to the bot", async () => {
     speech.speechMs = 20_000;
     const env = await setup({ respondWith: () => fauxAssistantMessage([fauxText("Sure.")]) });
-    const { signals } = await onCall(env);
+    const { media, signals } = await onCall(env);
     await until(() => signals.includes("agentStartedSpeaking"), "the greeting is heard");
-    speech.hear("Hold on.", "hold on");
-    await until(() => speech.cancels() === 1, "the greeting is cut");
+    await speech.hear(media, "Hold on.", "hold on");
+    await until(
+      () => signals.filter((s) => s === "userStartedSpeaking").length === 1,
+      "the greeting is cut",
+    );
     await pause(50);
     expect(await env.ownerMessages()).toEqual([]);
 
-    speech.hear("Book a table");
+    await speech.hear(media, "Book a table");
     await until(() => speech.spoken().includes("Sure."), "the next request is answered");
     expect(await env.ownerMessages()).toEqual(["Book a table"]);
   });
@@ -331,37 +325,24 @@ describe("voice calls on a pi-speech server", () => {
         };
       },
     });
-    const { signals } = await onCall(env);
+    const { media, signals } = await onCall(env);
     await greetingFinished(signals);
     const question = "I need your approval to send mail: Send the invoice. Should I go ahead?";
     const asked = () => speech.spoken().filter((text) => text === question).length;
     speech.speechMs = 400;
-    speech.hear("Send the invoice");
+    await speech.hear(media, "Send the invoice");
     await until(() => asked() === 1, "the approval is asked");
     expect(speech.spoken()).toContain("I will send it now.");
     await pause(900);
 
-    speech.hear("yes", "yes");
+    await speech.hear(media, "yes", "yes");
     await until(() => asked() === 2, "the question is asked again");
     expect(env.runtime.pendingApprovals(env.conversation)).toBe(1);
     expect(sent).toEqual([]);
 
     await pause(1_100);
-    speech.hear("yes");
+    await speech.hear(media, "yes");
     await until(() => sent.length === 1, "the mail is sent after a clean yes");
     expect(sent).toEqual(["sam@private.test"]);
-  });
-
-  it("asks the browser to reconnect when the server goes away, and says what was not heard", async () => {
-    speech.speechMs = 20_000;
-    const env = await setup();
-    const { started } = await onCall(env);
-    speech.dropRoom();
-    await until(() => env.controller.snapshot()?.status === "redialing", "the call redials");
-    await env.controller.redialCall({ callId: started.callId, userId: ownerId });
-    expect(env.controller.snapshot()?.status).toBe("live");
-    env.controller.mediaFor(ownerId, started.callId)!.media.onAudio(() => {});
-    await until(() => speech.spoken().length === 2, "the cut greeting is said again");
-    expect(speech.spoken()).toEqual([GREETING, GREETING]);
   });
 });

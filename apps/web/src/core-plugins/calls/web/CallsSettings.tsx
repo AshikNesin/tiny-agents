@@ -10,11 +10,11 @@ import { SETTINGS_ROW, SettingsGroup, SwitchRow } from "../../../client/componen
 import { errorMessage } from "../../../client/lib/errors";
 import {
   DEFAULT_DEEPGRAM_VOICE,
-  DEFAULT_PI_SPEECH_VOICE,
+  DEFAULT_LOCAL_VOICE,
   DEFAULT_VOICE_CALL_VOICE,
   DEEPGRAM_THINK_PRESETS,
   DEEPGRAM_VOICES,
-  PI_SPEECH_VOICES,
+  LOCAL_VOICES,
   SPEECH_EAGERNESS_VALUES,
   VOICE_CALL_PROVIDERS,
   type DeepgramThinkPreset,
@@ -24,7 +24,7 @@ import {
   type VoiceCallSettingsData,
   type VoiceCallVoice,
 } from "../contract";
-import { PiSpeechServerField, SpeechSpeedField } from "./PiSpeechFields";
+import { LocalVoiceModelsField, SpeechSpeedField } from "./LocalVoiceFields";
 import {
   useCallSettings,
   useDeleteDeepgramKey,
@@ -67,11 +67,11 @@ const DEEPGRAM_VOICE_LABELS: Record<(typeof DEEPGRAM_VOICES)[number], string> = 
   }),
 ) as Record<(typeof DEEPGRAM_VOICES)[number], string>;
 
-const PI_SPEECH_VOICE_LABELS = Object.fromEntries(
-  PI_SPEECH_VOICES.map((voice) => {
+const LOCAL_VOICE_LABELS = Object.fromEntries(
+  LOCAL_VOICES.map((voice) => {
     const [, kind, number] = /^supertonic-([FM])(\d)$/.exec(voice)!;
     const name = `${kind === "F" ? "Feminine" : "Masculine"} ${number}`;
-    return [voice, voice === DEFAULT_PI_SPEECH_VOICE ? `${name} (default)` : name];
+    return [voice, voice === DEFAULT_LOCAL_VOICE ? `${name} (default)` : name];
   }),
 );
 
@@ -81,7 +81,7 @@ const PROVIDER_VOICES: Record<
 > = {
   openai: { initial: DEFAULT_VOICE_CALL_VOICE, labels: VOICE_LABELS },
   deepgram: { initial: DEFAULT_DEEPGRAM_VOICE, labels: DEEPGRAM_VOICE_LABELS },
-  "pi-speech": { initial: DEFAULT_PI_SPEECH_VOICE, labels: PI_SPEECH_VOICE_LABELS },
+  local: { initial: DEFAULT_LOCAL_VOICE, labels: LOCAL_VOICE_LABELS },
 };
 
 const PROVIDER_COPY: Record<
@@ -102,12 +102,12 @@ const PROVIDER_COPY: Record<
     switch:
       "Talk to a bot in real time over the Deepgram Voice Agent API while it works in the chat. Audio runs through this server so the Deepgram key stays here.",
   },
-  "pi-speech": {
-    label: "pi-speech (your own server)",
+  local: {
+    label: "This server (private, free)",
     description:
-      "Speech is recognized and spoken by a pi-speech server you run, so call audio goes to no voice company. What you say becomes a chat message, and your bot's own model answers it. There is no charge per minute.",
+      "Speech is recognized and spoken on this server, so call audio goes to no voice company and costs nothing per minute. What you say becomes a chat message, and your bot's own model answers it. English only. Needs about 1.5 GB of free memory during a call.",
     switch:
-      "Talk to a bot in real time through your own pi-speech server while it works in the chat.",
+      "Talk to a bot in real time while it works in the chat. The speech stays on this server.",
   },
 };
 
@@ -235,7 +235,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
             />
             <div className={SETTINGS_ROW}>
               <div className="space-y-4">
-                {form.provider !== "pi-speech" && (
+                {form.provider !== "local" && (
                   <p className="text-muted-foreground text-xs">
                     Spent today: ${data.spentTodayUsd.toFixed(2)} of $
                     {data.settings.dailyLimitUsd.toFixed(2)}
@@ -268,9 +268,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                   </Select>
                 </div>
 
-                {form.provider === "pi-speech" && (
-                  <PiSpeechServerField savedUrl={data.piSpeechUrl} />
-                )}
+                {form.provider === "local" && <LocalVoiceModelsField status={data.localVoice} />}
 
                 {form.provider === "deepgram" && (
                   <div className="space-y-1.5">
@@ -404,11 +402,11 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                   </Select>
                 </div>
 
-                {form.provider === "pi-speech" && (
+                {form.provider === "local" && (
                   <SpeechSpeedField
-                    voice={PI_SPEECH_VOICES.find((voice) => voice === form.voice)}
+                    voice={LOCAL_VOICES.find((voice) => voice === form.voice)}
                     speed={form.speechSpeed}
-                    canPlay={data.piSpeechUrl !== null}
+                    canPlay={data.localVoice.state === "ready"}
                     onChange={(speechSpeed) => edit({ speechSpeed })}
                   />
                 )}
@@ -479,7 +477,7 @@ function CallsSettingsForm({ data }: { data: VoiceCallSettingsData }) {
                   </Select>
                 </div>
 
-                {form.provider !== "pi-speech" && (
+                {form.provider !== "local" && (
                   <div className="space-y-1.5">
                     <Label htmlFor="calls-daily-limit">Daily spending limit (USD)</Label>
                     <Input

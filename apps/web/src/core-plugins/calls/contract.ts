@@ -21,11 +21,11 @@ export const VOICE_CALL_VOICES = [
 
 export type VoiceCallVoice = (typeof VOICE_CALL_VOICES)[number];
 
-export const VOICE_CALL_PROVIDERS = ["openai", "deepgram", "pi-speech"] as const;
+export const VOICE_CALL_PROVIDERS = ["openai", "deepgram", "local"] as const;
 
 export type VoiceCallProvider = (typeof VOICE_CALL_PROVIDERS)[number];
 
-export const PI_SPEECH_VOICES = [
+export const LOCAL_VOICES = [
   "supertonic-F1",
   "supertonic-F2",
   "supertonic-F3",
@@ -38,9 +38,9 @@ export const PI_SPEECH_VOICES = [
   "supertonic-M5",
 ] as const;
 
-export type PiSpeechVoice = (typeof PI_SPEECH_VOICES)[number];
+export type LocalVoice = (typeof LOCAL_VOICES)[number];
 
-export const DEFAULT_PI_SPEECH_VOICE: PiSpeechVoice = "supertonic-F1";
+export const DEFAULT_LOCAL_VOICE: LocalVoice = "supertonic-F1";
 
 export const SPEECH_SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5] as const;
 
@@ -140,7 +140,7 @@ export type VoiceCallTransport = "webrtc" | "ws";
 export const VOICE_PROVIDER_TRANSPORT: Readonly<Record<VoiceCallProvider, VoiceCallTransport>> = {
   openai: "webrtc",
   deepgram: "ws",
-  "pi-speech": "ws",
+  local: "ws",
 };
 
 export const VOICE_RELAY_SAMPLE_RATE = 24_000;
@@ -180,7 +180,7 @@ export type VoiceCallErrorCode =
   | "SHARED_BOT"
   | "OPENAI_ERROR"
   | "DEEPGRAM_ERROR"
-  | "PI_SPEECH_ERROR";
+  | "LOCAL_VOICE_ERROR";
 
 export interface CallCaptionLine {
   id: string;
@@ -243,7 +243,7 @@ export interface VoiceCallSettingsData {
   settings: VoiceCallSettings;
   accounts: VoiceCallAccountOption[];
   deepgramKeyHint: string | null;
-  piSpeechUrl: string | null;
+  localVoice: LocalVoiceStatus;
   spentTodayUsd: number;
   activeCall: ActiveCallSummary | null;
 }
@@ -264,13 +264,13 @@ export interface SaveDeepgramKeyBody {
   apiKey: string;
 }
 
-export interface SavePiSpeechServerBody {
-  url: string;
-  token: string;
-}
+export type LocalVoiceStatus =
+  | { state: "missing"; downloadMb: number; error: string | null }
+  | { state: "downloading"; percent: number }
+  | { state: "ready" };
 
 export interface VoiceSampleBody {
-  voice: PiSpeechVoice;
+  voice: LocalVoice;
   speechSpeed: SpeechSpeed;
 }
 
@@ -335,12 +335,11 @@ export const callEndpoints = {
     "/calls/deepgram-key",
   ),
   deleteDeepgramKey: endpoint<VoiceCallSettingsData>()("delete", "/calls/deepgram-key"),
-  savePiSpeechServer: endpoint<VoiceCallSettingsData, SavePiSpeechServerBody>()(
-    "put",
-    "/calls/pi-speech-server",
+  downloadLocalVoice: endpoint<VoiceCallSettingsData>()("post", "/calls/local-voice/download"),
+  localVoiceSample: endpoint<VoiceSampleResult, VoiceSampleBody>()(
+    "post",
+    "/calls/local-voice/sample",
   ),
-  deletePiSpeechServer: endpoint<VoiceCallSettingsData>()("delete", "/calls/pi-speech-server"),
-  piSpeechSample: endpoint<VoiceSampleResult, VoiceSampleBody>()("post", "/calls/pi-speech-sample"),
   start: endpoint<StartCallResult, StartCallBody>()("post", "/calls/start"),
   redial: endpoint<RedialCallResult, RedialCallBody>()("post", "/calls/redial"),
   hangUp: endpoint<HangUpCallResult, HangUpCallBody>()("post", "/calls/hang-up"),

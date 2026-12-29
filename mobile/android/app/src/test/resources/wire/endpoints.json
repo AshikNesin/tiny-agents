@@ -29,10 +29,6 @@
   },
   {
     "method": "DELETE",
-    "path": "/api/v1/calls/pi-speech-server"
-  },
-  {
-    "method": "DELETE",
     "path": "/api/v1/computer/:profile"
   },
   {
@@ -749,7 +745,11 @@
   },
   {
     "method": "POST",
-    "path": "/api/v1/calls/pi-speech-sample"
+    "path": "/api/v1/calls/local-voice/download"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/calls/local-voice/sample"
   },
   {
     "method": "POST",
@@ -1138,10 +1138,6 @@
   {
     "method": "PUT",
     "path": "/api/v1/calls/deepgram-key"
-  },
-  {
-    "method": "PUT",
-    "path": "/api/v1/calls/pi-speech-server"
   },
   {
     "method": "PUT",

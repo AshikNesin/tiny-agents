@@ -13,6 +13,7 @@ import {
   isCancelCommand,
   isSurelyOwner,
   isHushCommand,
+  isOnlyEcho,
   withoutEcho,
 } from "../../../../apps/web/src/core-plugins/calls/server/calls.turns";
 import { createPcmResampler } from "../../../../apps/web/src/core-plugins/calls/server/pcm-resampler";
@@ -107,6 +108,22 @@ describe("what the owner's words mean", () => {
     expect(withoutEcho("Noon.", said)).toBe("Noon.");
     expect(isSurelyOwner("Meeting with", said)).toBe(false);
     expect(isSurelyOwner("Move the", said)).toBe(true);
+  });
+
+  it("knows the bot's voice even when the recognizer misheard it", () => {
+    const said = [
+      "Hi, it's Atlas. How can I help?",
+      "Should I go ahead?",
+      "It clears up before noon.",
+    ];
+    expect(withoutEcho("Hyatt's Atlas", said)).toBe("");
+    expect(withoutEcho("It clears up before New York", said)).toBe("");
+    expect(withoutEcho("Yes, go ahead.", said)).toBe("Yes, go ahead.");
+    expect(withoutEcho("Before noon.", said)).toBe("");
+    expect(isOnlyEcho("How can I help", said)).toBe(true);
+    expect(isOnlyEcho("How can I help. What is the weather", said)).toBe(false);
+    expect(withoutEcho("noon.", said)).toBe("noon.");
+    expect(withoutEcho("noon.", said, true)).toBe("");
   });
 
   it("keeps the owner's sentence when the bot's voice is in the same transcript", () => {

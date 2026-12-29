@@ -56,7 +56,6 @@ export interface OpenVoiceLineInput {
   thinkModel?: string;
   speechSpeed?: number;
   apiKey: string;
-  serverUrl?: string;
 }
 
 export type LineSignal = "userStartedSpeaking" | "agentStartedSpeaking" | "agentAudioDone";

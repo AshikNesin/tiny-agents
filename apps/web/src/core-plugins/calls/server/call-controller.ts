@@ -96,7 +96,7 @@ import { relayMediaFor, voiceLineFor, type VoiceLines } from "./calls.lines";
 export interface CallControllerDeps {
   voiceLine: VoiceLine;
   deepgramVoiceLine?: VoiceLine;
-  piSpeechVoiceLine?: VoiceLine;
+  localVoiceLine?: VoiceLine;
   issueMediaTicket?: (input: CallMediaTicket) => string;
   resolveDeepgramKey?: () => Promise<string | undefined>;
   runtime: AgentRuntime;
@@ -127,7 +127,7 @@ export class CallController {
     this.#voiceLines = {
       openai: deps.voiceLine,
       ...(deps.deepgramVoiceLine ? { deepgram: deps.deepgramVoiceLine } : {}),
-      ...(deps.piSpeechVoiceLine ? { "pi-speech": deps.piSpeechVoiceLine } : {}),
+      ...(deps.localVoiceLine ? { local: deps.localVoiceLine } : {}),
     };
     this.#issueMediaTicket = deps.issueMediaTicket;
     this.#resolveDeepgramKey = deps.resolveDeepgramKey;
@@ -340,7 +340,6 @@ export class CallController {
         thinkModel: input.settings.thinkModel,
         speechSpeed: input.settings.speechSpeed,
         apiKey: input.apiKey,
-        ...(input.serverUrl ? { serverUrl: input.serverUrl } : {}),
       });
     } catch (error) {
       markCallEnded({ callId, costUsd: 0 });

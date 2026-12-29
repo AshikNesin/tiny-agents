@@ -85,7 +85,6 @@ export interface ActiveCall extends ChatWatchState {
   botMemoryEnabled: boolean;
   tz: string;
   apiKey: string;
-  serverUrl: string | undefined;
   settings: VoiceCallSettings;
   userId: number;
   tokenVersion: number | null;
@@ -159,7 +158,6 @@ export function createActiveCall(
     botMemoryEnabled: input.bot.memoryEnabled,
     tz: input.tz,
     apiKey: input.apiKey,
-    serverUrl: input.serverUrl,
     settings: input.settings,
     conversationId: input.bot.conversationId,
     userId: input.userId,

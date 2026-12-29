@@ -11,12 +11,10 @@ import {
   resolveOpenAiCallKey,
   spentTodayUsd,
 } from "./calls.settings";
-import { readPiSpeechServerRef, resolvePiSpeechServer } from "./pi-speech-server";
 
 export interface AdmittedCall {
   bot: BotWithLinks;
   apiKey: string;
-  serverUrl: string | undefined;
   settings: VoiceCallSettings;
   spentBefore: number;
 }
@@ -37,7 +35,7 @@ export async function admitCall(input: {
     );
   }
   const settings = readCallSettings();
-  const { apiKey, serverUrl } = await resolveCallAccess(settings, input);
+  const apiKey = await resolveCallKey(settings, input);
   const spentBefore = spentTodayUsd(input.timeZone, input.now);
   if (dailyLimitReached(settings.provider, spentBefore, settings.dailyLimitUsd)) {
     throw Boom.conflict(
@@ -46,39 +44,17 @@ export async function admitCall(input: {
       "DAILY_LIMIT",
     );
   }
-  return { bot, apiKey, serverUrl, settings, spentBefore };
+  return { bot, apiKey, settings, spentBefore };
 }
 
-interface CallAccess {
-  readonly apiKey: string;
-  readonly serverUrl?: string;
-}
-
-async function resolveCallAccess(
+async function resolveCallKey(
   settings: VoiceCallSettings,
   input: {
     resolveKey: ((providerId: string) => Promise<string | undefined>) | undefined;
     resolveDeepgramKey?: () => Promise<string | undefined>;
   },
-): Promise<CallAccess> {
-  if (settings.provider === "pi-speech") {
-    if (!readPiSpeechServerRef()) {
-      throw Boom.conflict(
-        "Add your pi-speech server in Settings → Features before starting a call.",
-        undefined,
-        "NO_ACCOUNT",
-      );
-    }
-    const server = await resolvePiSpeechServer();
-    if (!server) {
-      throw Boom.conflict(
-        "Could not read the saved pi-speech token. Check Settings → Features.",
-        undefined,
-        "ACCOUNT_LOCKED",
-      );
-    }
-    return { apiKey: server.token, serverUrl: server.url };
-  }
+): Promise<string> {
+  if (settings.provider === "local") return "";
   if (settings.provider === "deepgram") {
     if (!readDeepgramKeyRef()) {
       throw Boom.conflict(
@@ -95,7 +71,7 @@ async function resolveCallAccess(
         "ACCOUNT_LOCKED",
       );
     }
-    return { apiKey };
+    return apiKey;
   }
   const accountId = chosenOpenAiAccountId(settings, eligibleOpenAiAccounts());
   if (!accountId) {
@@ -113,5 +89,5 @@ async function resolveCallAccess(
       "ACCOUNT_LOCKED",
     );
   }
-  return { apiKey };
+  return apiKey;
 }

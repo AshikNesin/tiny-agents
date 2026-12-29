@@ -24,7 +24,7 @@ import {
   DEFAULT_SPEECH_EAGERNESS,
   DEFAULT_SPEECH_SPEED,
   DEFAULT_VOICE_CALL_VOICE,
-  PI_SPEECH_VOICES,
+  LOCAL_VOICES,
   SPEECH_EAGERNESS_VALUES,
   SPEECH_SPEEDS,
   VOICE_CALL_PROVIDERS,
@@ -53,7 +53,7 @@ export interface VoiceProviderRates {
 export const VOICE_PROVIDER_RATES: Readonly<Record<VoiceCallProvider, VoiceProviderRates>> = {
   openai: { activePerSecond: 0.05 / 60, standbyPerSecond: 0.02 / 60 },
   deepgram: { activePerSecond: 0.075 / 60, standbyPerSecond: 0 },
-  "pi-speech": { activePerSecond: 0, standbyPerSecond: 0 },
+  local: { activePerSecond: 0, standbyPerSecond: 0 },
 };
 
 const PROVIDER_VOICES: Readonly<
@@ -61,7 +61,7 @@ const PROVIDER_VOICES: Readonly<
 > = {
   openai: { name: "GPT-Live", voices: VOICE_CALL_VOICES },
   deepgram: { name: "Deepgram", voices: DEEPGRAM_VOICES },
-  "pi-speech": { name: "pi-speech", voices: PI_SPEECH_VOICES },
+  local: { name: "local", voices: LOCAL_VOICES },
 };
 
 const voiceField = z.string().min(1);
@@ -279,12 +279,6 @@ function deepgramKeyVerifier(): (apiKey: string) => Promise<void> {
   );
 }
 
-export async function dropCallCredential(handle: string): Promise<void> {
-  forgetAppCredential(handle);
-  const row = db.select().from(vaultItems).where(eq(vaultItems.handle, handle)).get();
-  if (row) await deleteItemRow(row, { purge: true });
-}
-
 export async function saveDeepgramKey(apiKey: string): Promise<DeepgramKeyRef> {
   const key = apiKey.trim();
   if (key.length < 10 || key.length > 200) {
@@ -300,7 +294,11 @@ export async function saveDeepgramKey(apiKey: string): Promise<DeepgramKeyRef> {
     hosts: [DEEPGRAM_HOST],
     inject: { as: "header", name: "Authorization", format: "Token {value}" },
   });
-  if (previous) await dropCallCredential(previous.handle);
+  if (previous) {
+    forgetAppCredential(previous.handle);
+    const old = db.select().from(vaultItems).where(eq(vaultItems.handle, previous.handle)).get();
+    if (old) await deleteItemRow(old, { purge: true });
+  }
   const ref = { handle: row.handle, hint: keyHint(key) };
   db.insert(kv)
     .values({ key: DEEPGRAM_KEY_REF, value: JSON.stringify(ref), expiresAt: null })
@@ -312,7 +310,10 @@ export async function saveDeepgramKey(apiKey: string): Promise<DeepgramKeyRef> {
 export async function deleteDeepgramKey(): Promise<void> {
   const previous = readDeepgramKeyRef();
   db.delete(kv).where(eq(kv.key, DEEPGRAM_KEY_REF)).run();
-  if (previous) await dropCallCredential(previous.handle);
+  if (!previous) return;
+  forgetAppCredential(previous.handle);
+  const old = db.select().from(vaultItems).where(eq(vaultItems.handle, previous.handle)).get();
+  if (old) await deleteItemRow(old, { purge: true });
 }
 
 export async function resolveDeepgramCallKey(
