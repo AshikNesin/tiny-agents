@@ -262,6 +262,24 @@ describe("voice calls on a pi-speech server", () => {
     expect(await env.ownerMessages()).toEqual(["Tell me the plan", "What about tomorrow?"]);
   });
 
+  it("never sends the bot its own words back, even when their start was misheard and cut it off", async () => {
+    const env = await setup({
+      respondWith: () => fauxAssistantMessage([fauxText("Take a hat and plenty of water.")]),
+    });
+    const { signals } = await onCall(env);
+    await greetingFinished(signals);
+    speech.speechMs = 20_000;
+    speech.hear("What should I bring?");
+    await until(
+      () => signals.filter((s) => s === "agentStartedSpeaking").length === 2,
+      "the reply is heard",
+    );
+    speech.hear("take a hat and plenty of water", "cake a cat");
+    await until(() => speech.cancels() === 1, "the misheard start cuts the reply");
+    await pause(50);
+    expect(await env.ownerMessages()).toEqual(["What should I bring?"]);
+  });
+
   it("goes quiet on 'hold on' without sending it to the bot", async () => {
     speech.speechMs = 20_000;
     const env = await setup({ respondWith: () => fauxAssistantMessage([fauxText("Sure.")]) });

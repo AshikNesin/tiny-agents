@@ -55,8 +55,12 @@ hears and speaks, but does not think. There is no conversation model in it.
   messages. Only the audio stays home.
 - The rate is one turn per utterance: a thought split by a long pause becomes
   two messages, the second steering the first.
-- Echo detection works on words, so one or two echoed words can still
-  interrupt. The browser's echo canceller is expected to catch most of it.
+- Echo is judged sentence by sentence, because when the bot's voice leaks into
+  the microphone pi-speech returns both voices in one transcript. In a scripted
+  call on the real models with echo mixed in, the owner's sentence was kept and
+  the bot's dropped, but an echo the recognizer misheard sometimes cut the bot
+  off or reached it as a message. The browser's echo canceller is expected to
+  catch most of it; headphones avoid it.
 
 ## Alternatives considered
 

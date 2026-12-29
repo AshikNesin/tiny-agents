@@ -11,8 +11,9 @@ import { formatSpokenAnswer } from "../../../../apps/web/src/core-plugins/calls/
 import {
   hasRealWords,
   isCancelCommand,
-  isEcho,
+  isSurelyOwner,
   isHushCommand,
+  withoutEcho,
 } from "../../../../apps/web/src/core-plugins/calls/server/calls.turns";
 import { createPcmResampler } from "../../../../apps/web/src/core-plugins/calls/server/pcm-resampler";
 
@@ -98,10 +99,22 @@ describe("what the owner's words mean", () => {
   });
 
   it("knows the bot's own voice coming back through the microphone", () => {
-    const said = ["Your meeting with Sam starts at noon."];
-    expect(isEcho("meeting with sam starts at new", said)).toBe(true);
-    expect(isEcho("move the meeting to Friday please", said)).toBe(false);
-    expect(isEcho("noon", said)).toBe(false);
+    const said = ["Your meeting with Sam starts at noon.", "It clears up before noon."];
+    expect(withoutEcho("Meeting with Sam starts at new.", said)).toBe("");
+    expect(withoutEcho("Move the meeting to Friday please.", said)).toBe(
+      "Move the meeting to Friday please.",
+    );
+    expect(withoutEcho("Noon.", said)).toBe("Noon.");
+    expect(isSurelyOwner("Meeting with", said)).toBe(false);
+    expect(isSurelyOwner("Move the", said)).toBe(true);
+  });
+
+  it("keeps the owner's sentence when the bot's voice is in the same transcript", () => {
+    const said = ["Take a hat and plenty of water with you.", "It clears up before noon."];
+    const mixed = "Take a hat and plenty of water with it. And what about tomorrow morning?";
+    expect(withoutEcho(mixed, said)).toBe("And what about tomorrow morning?");
+    expect(isSurelyOwner(mixed, said)).toBe(true);
+    expect(withoutEcho("It clears up before noon. Hold on.", said)).toBe("Hold on.");
   });
 
   it("separates stop talking from cancel the work", () => {

@@ -6,7 +6,7 @@ import { errorText, parseJson } from "@tiny-agents/std";
 import { secretRedactor } from "@tiny-agents/agent";
 import { logger } from "@groot/core/logger";
 import { VOICE_RELAY_SAMPLE_RATE, type SpeechEagerness } from "../contract";
-import { hasRealWords, isEcho, isHushCommand, mayBecomeEcho } from "./calls.turns";
+import { hasRealWords, isHushCommand, isSurelyOwner, withoutEcho } from "./calls.turns";
 import { createPcmResampler, type PcmResampler } from "./pcm-resampler";
 import {
   VoiceLineError,
@@ -451,7 +451,7 @@ class PiSpeechLine implements OpenLine {
   #onInterim(text: string): void {
     const utterance = this.#utterances.at(-1);
     if (!utterance || utterance.cutIn || !this.#speaks() || !hasRealWords(text)) return;
-    if (utterance.overlapsBot && mayBecomeEcho(text, this.#recentlySaid)) return;
+    if (utterance.overlapsBot && !isSurelyOwner(text, this.#recentlySaid)) return;
     this.#cutIn(utterance);
   }
 
@@ -480,11 +480,11 @@ class PiSpeechLine implements OpenLine {
     this.#emit({ type: "interrupted", eventId: randomUUID() });
   }
 
-  #onFinal(utterance: Utterance | undefined, text: string): void {
+  #onFinal(utterance: Utterance | undefined, transcript: string): void {
     if (!utterance) return;
     this.#utterances.splice(this.#utterances.indexOf(utterance), 1);
-    const echoed = utterance.overlapsBot && !utterance.cutIn && isEcho(text, this.#recentlySaid);
-    if (hasRealWords(text) && !echoed) {
+    const text = utterance.overlapsBot ? withoutEcho(transcript, this.#recentlySaid) : transcript;
+    if (hasRealWords(text)) {
       const interrupted = utterance.cutIn || this.#speech.some((entry) => entry.startMs !== null);
       if (interrupted && !utterance.cutIn) this.#cutIn(utterance);
       const hush = interrupted && !this.#wordsWaiting && isHushCommand(text);

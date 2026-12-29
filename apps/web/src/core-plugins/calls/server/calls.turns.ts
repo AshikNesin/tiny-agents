@@ -39,15 +39,29 @@ function echoShare(text: string, said: readonly string[]): number {
   return words.filter((word) => known.has(word)).length / words.length;
 }
 
-export function isEcho(text: string, said: readonly string[]): boolean {
+function isEcho(text: string, said: readonly string[]): boolean {
   return spokenWords(text).length >= ECHO_MIN_WORDS && echoShare(text, said) >= ECHO_SHARE;
 }
 
-export function mayBecomeEcho(text: string, said: readonly string[]): boolean {
+function mayBecomeEcho(text: string, said: readonly string[]): boolean {
   if (isHushCommand(text)) return false;
   return spokenWords(text).length < ECHO_MIN_WORDS
     ? echoShare(text, said) === 1
     : isEcho(text, said);
+}
+
+const sentencesOf = (text: string) => text.trim().split(/(?<=[.!?…])\s+/);
+
+export function withoutEcho(text: string, said: readonly string[]): string {
+  const sentences = sentencesOf(text);
+  const drop = sentences.some((sentence) => isEcho(sentence, said)) ? mayBecomeEcho : isEcho;
+  return sentences.filter((sentence) => !drop(sentence, said)).join(" ");
+}
+
+export function isSurelyOwner(text: string, said: readonly string[]): boolean {
+  return sentencesOf(text).some(
+    (sentence) => hasRealWords(sentence) && !mayBecomeEcho(sentence, said),
+  );
 }
 
 export function isHushCommand(text: string): boolean {

@@ -2,7 +2,7 @@
 
 **The design in one line:** a voice model holds the conversation, and your bot does the work. The two run at the same time, so you can keep talking, interrupt, or change your mind while the bot is busy.
 
-- Status: approved by the owner on 2026-12-26. Steps 1 and 2 are implemented (`apps/web/src/core-plugins/calls/`); Step 3 is next. Deepgram was added as a second provider on 2026-12-27 ([ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md)); its live test is still to run. A self-hosted voice, pi-speech, was added on 2026-12-29 ([ADR 0159](../../adr/0159-pi-speech-is-a-self-hosted-call-provider.md)); a call on its real models is still to run.
+- Status: approved by the owner on 2026-12-26. Steps 1 and 2 are implemented (`apps/web/src/core-plugins/calls/`); Step 3 is next. Deepgram was added as a second provider on 2026-12-27 ([ADR 0156](../../adr/0156-deepgram-voice-agent-as-a-second-call-provider.md)); its live test is still to run. A self-hosted voice, pi-speech, was added on 2026-12-29 ([ADR 0159](../../adr/0159-pi-speech-is-a-self-hosted-call-provider.md)); a scripted call on its real models passed that day, and a call from a real browser and microphone is still to run.
 - Evidence: [notes/prior-art.md](notes/prior-art.md) and the live test in [notes/step-0-results.md](notes/step-0-results.md). Anything still marked **(test first)** is a guess.
 
 ## Decisions the owner made
