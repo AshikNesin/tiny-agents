@@ -36,7 +36,7 @@ import type { ImageProcessor } from "@tiny-agents/agent";
 import type { PinnedFetch } from "@tiny-agents/agent/node";
 import type { ErrorReporter } from "@groot/core/errors";
 import type { BackendStatus, CredentialSubmitted } from "../shared/api/vault";
-import type { DictationEngine, DictationModelLoad } from "../core-plugins/dictation/server/public";
+import type { DictationEngine, SpeechWorker } from "../core-plugins/dictation/server/public";
 import type { LogExport } from "./api/observability/log-export";
 import type { SelfHealLoop } from "../core-plugins/self-heal/server/public";
 import type { PluginChange, RoutineHealth } from "./api/plugin-events";
@@ -66,7 +66,7 @@ export interface App {
   oidcSigningKey?: Promise<{ kid: string; privateJwk: JWK; publicJwk: JWK }>;
   terminalService?: TerminalService;
   dictationEngine?: DictationEngine;
-  dictationModel?: DictationModelLoad;
+  speechWorker?: SpeechWorker;
   ownerWaits: WaitTracker;
   botMessagingStores: WeakMap<AgentRuntime, BotMessagingStore>;
   assistants: AssistantsState;

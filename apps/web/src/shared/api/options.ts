@@ -15,6 +15,7 @@ export const OPTION_KEYS = [
   "t3codeUrl",
   "t3codeToken",
   "t3codeOrchestratorThread",
+  "voiceInputLanguage",
 ] as const;
 
 export type OptionKey = (typeof OPTION_KEYS)[number];

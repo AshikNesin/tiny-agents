@@ -1,8 +1,8 @@
 import { availableParallelism } from "node:os";
 import { app } from "../../../../server/app-root";
-import { loadRecognizer } from "../../../dictation/server/public";
+import { openRecognizer } from "../../../dictation/server/public";
 import { LOCAL_VOICES, type LocalVoice, type SpeechSpeed } from "../../contract";
-import { detectorPath, localVoiceStatus, voicePaths } from "./local.models";
+import { CALL_LANGUAGE, detectorPath, localVoiceStatus, voicePaths } from "./local.models";
 
 const MAX_THREADS = 4;
 const VOICE_STEPS = 5;
@@ -44,18 +44,16 @@ function reportedToCaller(): void {}
 async function openEars(): Promise<Ears> {
   const { TranscribeModel } = await import("transcribe-cpp");
   const [recognizer, detector] = await Promise.all([
-    loadRecognizer(),
+    openRecognizer(CALL_LANGUAGE, reportedToCaller),
     TranscribeModel.load(detectorPath(), { backend: "cpu" }),
   ]);
   const listening = detector.createVadSession({ nThreads: 1 });
-  const reading = recognizer.createSession({ nThreads: threads() });
   const close = () => {
-    reading.dispose();
     listening.dispose();
     detector.dispose();
   };
   try {
-    await reading.run(new Float32Array(WARM_UP_SAMPLES));
+    await recognizer.read(new Float32Array(WARM_UP_SAMPLES));
   } catch (error) {
     close();
     throw error;
@@ -64,7 +62,7 @@ async function openEars(): Promise<Ears> {
   return {
     speechChances: async (pcm) => (await listening.streamFeed(pcm)).probs,
     recognize(pcm) {
-      const text = last.then(async () => (await reading.run(pcm)).text.trim());
+      const text = last.then(() => recognizer.read(pcm));
       last = text.catch(reportedToCaller);
       return text;
     },

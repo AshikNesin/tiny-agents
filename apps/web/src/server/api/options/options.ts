@@ -25,6 +25,7 @@ import {
 } from "../../../shared/api/options";
 import { selfStartsProblem } from "../../../shared/checkin";
 import { isTimeZone } from "../../../shared/time-zone";
+import { speechLanguageProblem } from "../../../shared/speech-languages";
 
 export type EnvName = {
   [K in keyof AppEnv]: AppEnv[K] extends string | undefined ? K : never;
@@ -202,6 +203,15 @@ const OPTIONS: Record<OptionKey, CoreOptionDef> = {
     label: "Orchestrator thread id",
     hint: "The id of the T3 Code thread that takes your coding work, such as your Chief of Staff thread. Every request is queued there and its result comes back as structured output.",
     placeholder: "9ed47e88-af89-4260-a71b-bc0aa0c5456e",
+  },
+  voiceInputLanguage: {
+    env: "VOICE_INPUT_LANGUAGE",
+    problem: speechLanguageProblem,
+    feature: "voice",
+    restarts: [],
+    label: "Voice input language",
+    hint: "The one language the mic hears, such as en, es, de, hi or zh-Hans; 75 are known. Each new language downloads its own model of about 35 MB. Empty uses English.",
+    placeholder: "en",
   },
 };
 

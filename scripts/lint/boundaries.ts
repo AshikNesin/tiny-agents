@@ -736,7 +736,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       "**/*.test.ts",
       "packages/agent/src/node/outbound.ts",
       "apps/web/src/server/api/models/models.fetch.ts",
-      "apps/web/src/core-plugins/dictation/server/dictation.engine.ts",
+      "apps/web/src/core-plugins/dictation/server/speech.files.ts",
       "packages/browser-sdk/src/sandbox/remote-cdp.ts",
       "packages/browser-sdk/src/egress-proxy.ts",
       "packages/agent/src/toolkits/web.ts",

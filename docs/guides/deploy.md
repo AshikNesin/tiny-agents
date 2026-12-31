@@ -172,7 +172,7 @@ bots, routines, tasks and memory. Keep these off:
 
 - **Every switch in Settings → Features, Settings → Browser and Settings → Sandbox.** They start off on a new install.
   Browser starts Chromium on this server when no sandbox is set (hundreds of
-  MB); Voice input loads a speech model of about 730 MB on first use; Sandbox
+  MB); Voice input downloads a speech model of about 36 MB on first use and needs about 200 MB while it listens; Sandbox
   and Computer need a separate VM.
 - **`SENTRY_DSN`** unset (saves ~50 MB).
 

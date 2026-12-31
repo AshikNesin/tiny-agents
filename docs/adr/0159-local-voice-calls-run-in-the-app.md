@@ -1,6 +1,6 @@
 # ADR 0159: Local voice calls run their speech models inside the app, with the bot as the only brain
 
-- Status: **accepted** (extends [0155](0155-live-voice-calls-over-gpt-live.md) and [0156](0156-deepgram-voice-agent-as-a-second-call-provider.md))
+- Status: **accepted** (extends [0155](0155-live-voice-calls-over-gpt-live.md) and [0156](0156-deepgram-voice-agent-as-a-second-call-provider.md); amended by [0161](0161-speech-recognition-is-tinyasr-in-a-worker.md): the recognizer is now TinyASR)
 - Date: 2026-12-29
 
 ## Context
