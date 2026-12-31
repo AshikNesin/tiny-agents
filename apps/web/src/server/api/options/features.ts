@@ -46,7 +46,7 @@ const SWITCHES: Record<FeatureName, FeatureSwitch> = {
   voice: {
     title: "Voice input",
     description:
-      "A mic button in the composers. The first use downloads a speech model of about 730 MB.",
+      "A mic button in the composers, in any of 75 languages. The first use downloads a speech model of about 36 MB.",
     restarts: ["capabilities"],
   },
 };

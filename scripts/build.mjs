@@ -21,6 +21,7 @@ export function esbuildOptions({ externals, plugins }) {
     entryPoints: {
       bundle: "apps/web/src/server/entry.node.ts",
       "uploads-extract-worker": "apps/web/src/server/api/uploads/uploads.extract.worker.ts",
+      "speech-worker": "apps/web/src/core-plugins/dictation/server/tinyasr.worker.ts",
     },
     outdir: "dist/server",
     bundle: true,

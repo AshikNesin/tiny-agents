@@ -1,5 +1,5 @@
 // Feature: dictation (features/dictation.md). Voice input in a bot chat composer: the mic
-// streams a recorded English sentence and the Parakeet transcript lands in the composer.
+// streams a recorded English sentence and the TinyASR transcript lands in the composer.
 import { existsSync } from "node:fs";
 import { journey, expect } from "../scripts/lib.mjs";
 

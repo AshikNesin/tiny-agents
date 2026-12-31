@@ -10,22 +10,24 @@ Features**.
 
 Measured on the production build (Linux, one process, SQLite on local disk):
 
-| Setup                                | RAM                                                      | Disk                                               |
-| ------------------------------------ | -------------------------------------------------------- | -------------------------------------------------- |
-| Basic: chat, bots, routines, tasks   | about 125 MB idle in Docker, about 260 MB under load     | image about 260 MB, data from 1 MB                 |
-| + Browser on this server, no sandbox | Chromium adds about 450 MB for one page, 650 MB for two  | about 300 MB more (Chromium)                       |
-| + Voice input                        | about 730 MB more while it transcribes (estimate)        | 731 MB model, downloaded on first use              |
-| + Sandbox, Computer                  | almost nothing here: they run on a separate VM           | on the VM                                          |
-| + Web search                         | nothing extra: it calls the TinyFish API                 | none                                               |
-| + Voice calls (OpenAI or Deepgram)   | nothing extra                                            | none                                               |
-| + Voice calls (on this server)       | about 1.4 GB more during a call, 1.1 GB of it kept after | about 147 MB of models, plus the Voice input model |
+| Setup                                | RAM                                                      | Disk                                             |
+| ------------------------------------ | -------------------------------------------------------- | ------------------------------------------------ |
+| Basic: chat, bots, routines, tasks   | about 125 MB idle in Docker, about 260 MB under load     | image about 260 MB, data from 1 MB               |
+| + Browser on this server, no sandbox | Chromium adds about 450 MB for one page, 650 MB for two  | about 300 MB more (Chromium)                     |
+| + Voice input                        | about 200 MB more while it transcribes (TinyASR)         | about 36 MB, plus about 35 MB per other language |
+| + Sandbox, Computer                  | almost nothing here: they run on a separate VM           | on the VM                                        |
+| + Web search                         | nothing extra: it calls the TinyFish API                 | none                                             |
+| + Voice calls (OpenAI or Deepgram)   | nothing extra                                            | none                                             |
+| + Voice calls (on this server)       | about 1.4 GB more with the old recognizer; less now (\*) | about 147 MB of models, plus TinyASR English     |
+
+(\*) Measured before calls heard through TinyASR ([ADR 0161](../adr/0161-speech-recognition-is-tinyasr-in-a-worker.md)), which needs about 1 GB less than the old recognizer. Not measured again end to end.
 
 So:
 
 - **Basic:** 512 MB RAM and one shared vCPU. 256 MB works with the heap cap
   in [Small instances](./deploy.md#small-instances), with little headroom.
 - **With Browser on the server:** 1.5 to 2 GB.
-- **With Voice input:** 2 GB or more.
+- **With Voice input:** 1 GB or more.
 - **A sandbox VM with Computer:** 2 vCPU and 8 GB run two desktops.
 
 ### Node build

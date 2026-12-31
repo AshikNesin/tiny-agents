@@ -2,10 +2,10 @@ import { errorText } from "@tiny-agents/std";
 import { logger } from "@groot/core/logger";
 import { app } from "../../../../server/app-root";
 import {
-  ensureModelFile,
+  ensureModelFiles,
   hasModelFile,
   modelPath,
-  RECOGNIZER_FILE,
+  speechLanguage,
   type ModelFile,
 } from "../../../dictation/server/public";
 import type { LocalVoiceStatus } from "../../contract";
@@ -62,10 +62,12 @@ const DETECTOR_FILE: ModelFile = {
   sha256: "0d871a800c420fdd5d1b17a3aea4296d1c39608f0ff4a9295eb76457eb1c88e6",
 };
 
+export const CALL_LANGUAGE = speechLanguage("en")!;
+
 const ALL_FILES: readonly ModelFile[] = [
   DETECTOR_FILE,
   ...Object.values(VOICE_FILES),
-  RECOGNIZER_FILE,
+  ...CALL_LANGUAGE.files,
 ];
 
 const DOWNLOAD_KEY = "calls.localVoiceDownload";
@@ -119,15 +121,9 @@ export async function downloadLocalVoice(files: readonly ModelFile[] = ALL_FILES
   const download: VoiceDownload = { percent: 0, running: true, error: null };
   app().pluginState.set(DOWNLOAD_KEY, download);
   try {
-    const missing = await missingFiles(files);
-    const total = totalSize(missing);
-    let done = 0;
-    for (const model of missing) {
-      await ensureModelFile(model, (percent) => {
-        download.percent = Math.floor(((done + (model.size * percent) / 100) / total) * 100);
-      });
-      done += model.size;
-    }
+    await ensureModelFiles(files, (percent) => {
+      download.percent = percent;
+    });
   } catch (error) {
     download.error = errorText(error).slice(0, 200);
     logger.warn({ error }, "Calls: could not download the local voice models");

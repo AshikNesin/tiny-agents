@@ -36,7 +36,11 @@ const config: KnipConfig = {
       ],
     },
     "apps/web": {
-      entry: ["src/server/api/uploads/uploads.extract.worker.ts", "src/server/db/schema.ts"],
+      entry: [
+        "src/server/api/uploads/uploads.extract.worker.ts",
+        "src/core-plugins/dictation/server/tinyasr.worker.ts",
+        "src/server/db/schema.ts",
+      ],
       project: ["src/**/*.{ts,tsx}"],
     },
     "packages/*": {
