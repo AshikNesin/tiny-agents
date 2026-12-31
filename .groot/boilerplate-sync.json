@@ -5,8 +5,8 @@
   },
   "last_sync": {
     "version": "3.7.0",
-    "commit": "7db20f16c681743415a3d5ec49d5e1ab86873509",
-    "date": "2026-12-26T22:32:52.949Z",
+    "commit": "305228f959a0563bd9d3effc5459c9356a5b123a",
+    "date": "2026-12-31T16:08:02.763Z",
     "rules": {
       "synced": [
         ".gitignore",
@@ -284,6 +284,7 @@
     "tests/server/core/node-db.test.ts",
     "tests/server/api/kit-app.ts",
     "tests/server/api/client.ts",
-    "docs/features/mcp.md"
+    "docs/features/mcp.md",
+    "tests/server/fixtures/isolated-suites.ts"
   ]
 }

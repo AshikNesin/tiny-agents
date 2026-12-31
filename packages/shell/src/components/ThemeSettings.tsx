@@ -15,7 +15,7 @@ export function ThemeSettings() {
       >
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Theme</p>
-          <p className="text-sm text-muted-foreground">How the app looks on this device.</p>
+          <p className="text-sm text-muted-foreground">Saved on this device.</p>
         </div>
         <div
           role="group"

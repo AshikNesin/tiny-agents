@@ -2,15 +2,11 @@ import { createMiddleware } from "hono/factory";
 import { Boom } from "../errors";
 import { env } from "../env";
 import { config } from "../config";
-import { timingSafeEqual, utf8Encode } from "../utils/encoding.utils";
+import { sha256, timingSafeEqual } from "../utils/encoding.utils";
 import { clientIp } from "../utils/controller.utils";
 import { rateLimitKey } from "../utils/client-address";
 import { rateLimitStoreFor } from "./rate-limit.middleware";
 import type { AppEnv } from "../types";
-
-async function sha256(value: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", utf8Encode(value)));
-}
 
 export const adminAuthMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   const provided = c.req.header("x-admin-auth-key");

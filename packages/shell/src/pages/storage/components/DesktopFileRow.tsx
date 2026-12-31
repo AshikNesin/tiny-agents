@@ -15,6 +15,7 @@ type Props = {
 };
 
 export function DesktopFileRow({ file, selected, onToggle, onNavigate, actions }: Props) {
+  const view = actions.find((action) => action.id === "view");
   return (
     <TableRow data-state={selected ? "selected" : undefined}>
       <TableCell>
@@ -30,22 +31,18 @@ export function DesktopFileRow({ file, selected, onToggle, onNavigate, actions }
         <button
           type="button"
           className="flex w-full items-center gap-2 text-left"
-          onClick={() => {
-            if (file.isDirectory) {
-              onNavigate(file.key);
-            }
-          }}
-          disabled={!file.isDirectory}
+          onClick={() => (file.isDirectory ? onNavigate(file.key) : view?.run())}
+          aria-label={file.isDirectory ? undefined : view?.ariaLabel}
         >
           {file.isDirectory ? (
             <Folder className="size-4 text-muted-foreground" />
           ) : (
             <FileIcon className="size-4 text-muted-foreground" />
           )}
-          <span className={file.isDirectory ? "font-medium" : ""}>{file.name}</span>
+          <span className={file.isDirectory ? "font-medium" : undefined}>{file.name}</span>
         </button>
       </TableCell>
-      <TableCell className="text-muted-foreground">
+      <TableCell className="text-right text-muted-foreground tabular-nums">
         {file.isDirectory ? "-" : formatBytes(file.size)}
       </TableCell>
       <TableCell className="text-muted-foreground">
@@ -53,18 +50,20 @@ export function DesktopFileRow({ file, selected, onToggle, onNavigate, actions }
       </TableCell>
       <TableCell className="text-right">
         <div className="flex justify-end gap-0.5 text-muted-foreground">
-          {actions.map(({ id, label, ariaLabel, icon: Icon, destructive, run }) => (
-            <Button
-              key={id}
-              variant="ghost"
-              size={id === "view" ? "sm" : "icon-sm"}
-              className={destructive ? "hover:text-destructive" : undefined}
-              onClick={run}
-              aria-label={ariaLabel}
-            >
-              {id === "view" ? label : <Icon />}
-            </Button>
-          ))}
+          {actions
+            .filter((action) => action !== view)
+            .map(({ id, ariaLabel, icon: Icon, destructive, run }) => (
+              <Button
+                key={id}
+                variant="ghost"
+                size="icon-sm"
+                className={destructive ? "hover:text-destructive" : undefined}
+                onClick={run}
+                aria-label={ariaLabel}
+              >
+                <Icon />
+              </Button>
+            ))}
         </div>
       </TableCell>
     </TableRow>

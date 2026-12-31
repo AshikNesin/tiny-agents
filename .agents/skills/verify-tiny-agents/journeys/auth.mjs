@@ -6,7 +6,7 @@ await journey(
   async ({ page, step, proof }) => {
     await step("login page renders", async () => {
       await page.goto("/login");
-      await expect(page.getByRole("heading", { name: /welcome back/i })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
     });
     await step("wrong password shows human error and stays on /login", async () => {
       await page.getByLabel("Email", { exact: true }).fill(DEMO.email);

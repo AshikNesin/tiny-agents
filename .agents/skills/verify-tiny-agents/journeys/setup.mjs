@@ -51,7 +51,6 @@ await journey(
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByLabel("Confirm password").fill(password);
       await page.getByRole("button", { name: "Create account" }).click();
-      await expect(page.getByText(`Signed in as ${email}.`)).toBeVisible();
       await expect(page).toHaveURL(/\/tasks$/);
       await expect(page.getByRole("button", { name: "Account", exact: true })).toContainText(name);
       const me = await page.request.get("/api/v1/auth/me");
@@ -74,7 +73,7 @@ await journey(
       await expect(page).toHaveURL(/\/login/);
       await page.goto("/setup");
       await expect(page).toHaveURL(/\/login$/);
-      await expect(page.getByRole("heading", { name: /welcome back/i })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
     });
     await proof("setup-closed");
     await step("the new account signs in with its password", async () => {

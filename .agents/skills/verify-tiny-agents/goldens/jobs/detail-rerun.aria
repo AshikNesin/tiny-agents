@@ -62,6 +62,6 @@
 - region "Notifications alt+T":
   - list:
     - listitem:
-      - text: Success Job re-run created.
+      - text: Job re-run created
       - link "View new job (<job>)":
         - /url: /jobs/<id2>

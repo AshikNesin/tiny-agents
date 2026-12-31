@@ -10,9 +10,9 @@ import { toastError, toastSuccess, useAction } from "@groot/shell/lib/feedback";
 type JobRef = Pick<Job, "id" | "name">;
 
 const STATE_CHANGES = {
-  retry: { call: jobsApi.retryJob, success: "Job has been queued for retry" },
-  resume: { call: jobsApi.resumeJob, success: "Job has been resumed" },
-  cancel: { call: jobsApi.cancelJob, success: "Job has been cancelled" },
+  retry: { call: jobsApi.retryJob },
+  resume: { call: jobsApi.resumeJob },
+  cancel: { call: jobsApi.cancelJob },
 } satisfies Partial<Record<JobAction, unknown>>;
 
 export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
@@ -21,10 +21,9 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
 
   const rerun = useAction((job: JobRef) => jobsApi.rerunJob(job.id), {
     success: (result) => ({
-      title: "Success",
+      title: "Job re-run created",
       description: (
         <span>
-          Job re-run created.{" "}
           <Link
             to={`/jobs/${result.newJobId}`}
             className="underline font-medium hover:text-foreground"
@@ -34,7 +33,7 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
         </span>
       ),
     }),
-    errorTitle: "Error",
+    errorTitle: "Re-run failed",
     fallback: "Failed to re-run job",
     invalidate: lists,
   });
@@ -46,8 +45,7 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
       confirmLabel: "Delete",
       destructive: true,
     }),
-    success: { title: "Success", description: "Job has been deleted" },
-    errorTitle: "Error",
+    errorTitle: "Delete failed",
     fallback: "Failed to delete job",
     invalidate: lists,
     onSuccess: (_, job) => {
@@ -60,11 +58,7 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
     ({ action, job }: { action: keyof typeof STATE_CHANGES; job: JobRef }) =>
       STATE_CHANGES[action].call(job.id),
     {
-      success: (_, { action }) => ({
-        title: "Success",
-        description: STATE_CHANGES[action].success,
-      }),
-      errorTitle: "Error",
+      errorTitle: "Job not changed",
       fallback: ({ action }) => `Failed to ${action} job`,
       invalidate: (_, { job }) => [...lists, jobsKeys.detail(job.id)],
     },
@@ -76,7 +70,7 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
       description: "Each job will be enqueued again as a new job.",
       confirmLabel: "Re-run",
     }),
-    errorTitle: "Error",
+    errorTitle: "Re-run failed",
     fallback: "Failed to re-run jobs",
     invalidate: lists,
     onSuccess: (results) => {
@@ -88,10 +82,7 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
         });
         return;
       }
-      toastSuccess({
-        title: "Bulk Action Completed",
-        description: `Successfully triggered re-run for ${results.length} of ${results.length} jobs.`,
-      });
+      toastSuccess(`Re-run created for ${results.length} job${results.length === 1 ? "" : "s"}`);
     },
   });
 
@@ -102,11 +93,8 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
       confirmLabel: "Purge",
       destructive: true,
     }),
-    success: ({ deletedCount }, state) => ({
-      title: "Success",
-      description: `Purged ${deletedCount} ${stateLabel(state)} jobs`,
-    }),
-    errorTitle: "Error",
+    success: ({ deletedCount }, state) => `Purged ${deletedCount} ${stateLabel(state)} jobs`,
+    errorTitle: "Purge failed",
     fallback: "Failed to purge jobs",
     invalidate: lists,
   });

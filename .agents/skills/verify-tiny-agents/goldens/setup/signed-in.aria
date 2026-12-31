@@ -30,11 +30,10 @@
     - text: You have no bots yet, so there is no one to hand work to.
     - button "Create your first bot"
   - tablist "Task filters":
-    - tab "Inbox 0" [selected]
+    - tab "Needs you 0" [selected]
+    - tab "Activity"
+    - tab "To-dos 0"
     - tab "Scheduled 0"
-    - tab "Done 0"
-  - paragraph: All clear
-  - paragraph: Nothing needs you and nothing is running. Hand something over above.
-- region "Notifications alt+T":
-  - list:
-    - listitem: Account created Signed in as owner-fixed@example.com.
+  - paragraph: Nothing needs you
+  - paragraph: Every loop is closed. Hand something over above.
+- region "Notifications alt+T"

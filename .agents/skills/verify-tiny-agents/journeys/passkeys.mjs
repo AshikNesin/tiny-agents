@@ -49,7 +49,6 @@ await journey("passkeys", async ({ page, context, step, proof, cleanup, api, sta
   await proof("security-tab");
   await step("register a named passkey on device A", async () => {
     await addPasskey(first);
-    await expect(page.getByText("Passkey added successfully")).toBeVisible();
     await expect(item(first)).toBeVisible();
     await expect(item(first)).toContainText("Device-bound passkey");
     await expect(item(first)).toContainText(/Added /);
@@ -75,11 +74,10 @@ await journey("passkeys", async ({ page, context, step, proof, cleanup, api, sta
   await proof("two-passkeys");
   await step("rename the device-A passkey", async () => {
     await item(first).getByRole("button", { name: "Edit" }).click();
-    const dialog = page.getByRole("dialog", { name: "Edit passkey name" });
+    const dialog = page.getByRole("dialog", { name: "Rename passkey" });
     await expect(dialog.getByLabel("Passkey name")).toHaveValue(first);
     await dialog.getByLabel("Passkey name").fill(renamed);
     await dialog.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("Passkey name updated successfully")).toBeVisible();
     await expect(item(renamed)).toBeVisible();
     await expect(item(first)).toHaveCount(0);
   });
@@ -88,7 +86,6 @@ await journey("passkeys", async ({ page, context, step, proof, cleanup, api, sta
     const confirm = page.getByRole("alertdialog");
     await expect(confirm).toContainText(renamed);
     await confirm.getByRole("button", { name: "Delete" }).click();
-    await expect(page.getByText("Passkey deleted successfully")).toBeVisible();
     await expect(item(renamed)).toHaveCount(0);
     expect((await ours()).map((p) => p.credentialName)).toEqual([second]);
   });

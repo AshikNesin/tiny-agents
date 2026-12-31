@@ -5,9 +5,9 @@ The owner browses files on `/storage`: creates folders, uploads several files at
 ## Sub-features
 
 - `storage-folder` creates a folder from `New folder`; opening it updates the breadcrumb and the `?path=` URL.
-- `storage-upload` uploads many files in one go from `Upload` (toast `2 uploaded`); rows show name, size and date.
+- `storage-upload` uploads many files in one go from `Upload`; rows show name, size and date.
 - `storage-download` downloads through the row's `Download <name>` button with the exact uploaded bytes.
-- `storage-view` opens the file in a new tab (`View`).
+- `storage-view` opens the file in a new tab when its name is clicked (button `View <name>`).
 - `storage-rename` renames through the `Rename file` dialog.
 - `storage-delete` deletes one file from its row after confirming (alertdialog `Delete "<name>"?`) or the selected files (`Select all files` / row checkboxes → `Delete` → `Delete "<name>"?` for one, `Delete N files?` for more).
 - `storage-folder-delete` deletes a folder and its contents after `Delete folder "<name>/"?`.
@@ -24,10 +24,10 @@ Preconditions:
 
 - Baseline run, doctor OK, signed in. Uploads land in the run's own `UPLOADS_DIR`. No folder `verify-folder-<stamp>`.
 
-- **Folder.** `New folder` → dialog `Create new folder`, `Folder name` = `verify-folder-<stamp>`, `Create`. Cell with the name. Click its button: URL has `path=verify-folder-<stamp>`, breadcrumb navigation contains it.
-- **Upload.** Click `Upload` and answer the file chooser with `hello-<stamp>.txt` (UTF-8 text with `✓`) and `bytes-<stamp>.bin` (512 bytes, every byte value). Text `2 uploaded`; both rows; the binary row reads `512 Bytes`.
-- **Download.** `Download bytes-<stamp>.bin` → a browser download named the same whose bytes equal the upload; toast `File downloaded successfully`. Second view: `GET /api/v1/storage/files/download?filePath=…` returns the same bytes.
-- **View.** Row `View` → a new tab whose body shows the file's text (expected `second line ✓`).
+- **Folder.** `New folder` → dialog `New folder`, `Name` = `verify-folder-<stamp>`, `Create folder`. Cell with the name. Click its button: URL has `path=verify-folder-<stamp>`, breadcrumb navigation contains it.
+- **Upload.** Click `Upload` and answer the file chooser with `hello-<stamp>.txt` (UTF-8 text with `✓`) and `bytes-<stamp>.bin` (512 bytes, every byte value). Both rows; the binary row reads `512 Bytes`.
+- **Download.** `Download bytes-<stamp>.bin` → a browser download named the same whose bytes equal the upload. Second view: `GET /api/v1/storage/files/download?filePath=…` returns the same bytes.
+- **View.** The file name (button `View hello-<stamp>.txt`) → a new tab whose body shows the file's text (expected `second line ✓`).
 - **Rename.** `Rename hello-<stamp>.txt` → dialog `Rename file`, `New name` prefilled; set `renamed-<stamp>.txt`, `Rename`. New row, old row gone; `GET /storage/files?folder=…` agrees. Reload: rows still there.
 - **Delete.** `Delete renamed-<stamp>.txt` → alertdialog `Delete "renamed-<stamp>.txt"?` → `Delete` removes it. `Select all files` shows `Clear (2)` (the folder's `.keep` marker counts); `Clear (2)` resets. Tick the binary row's checkbox → `Clear (1)` → `Delete` → alertdialog `Delete "bytes-<stamp>.bin"?` → `Delete`.
 - **Folder delete.** `Go to root folder`, `Delete folder verify-folder-<stamp>` → alertdialog `Delete folder "verify-folder-<stamp>/"?` → `Delete`. Cell gone; the root listing no longer has it.

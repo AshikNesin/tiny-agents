@@ -3,6 +3,9 @@ import path from "node:path";
 import ts from "@typescript/typescript6";
 
 const SOURCE = /\.tsx?$/;
+const PRIVATE = /\.internal\.tsx?$/;
+
+export const isPrivateModule = (file: string) => PRIVATE.test(file);
 
 export interface KitPackage {
   name: string;
@@ -56,6 +59,7 @@ function entrypoints({ name, exports, files }: KitPackage): Map<string, string> 
     }
     const [before, after] = target.split("*");
     for (const file of files) {
+      if (isPrivateModule(file)) continue;
       if (!file.startsWith(before) || !file.endsWith(after)) continue;
       const star = file.slice(before.length, file.length - after.length);
       const module = star.replace(SOURCE, "");

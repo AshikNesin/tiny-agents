@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useIsoLayoutEffect } from "./use-iso-layout-effect.internal";
 
 export interface ParsedShortcut {
   mod: boolean;
@@ -223,8 +224,6 @@ function bind(binding: Binding): () => void {
     if (bindings.length === 0) window.removeEventListener("keydown", onKeyDown);
   };
 }
-
-const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export function useHotkey(
   combo: string | null | undefined,

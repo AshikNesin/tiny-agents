@@ -25,10 +25,6 @@
   - heading "Storage" [level=1]
   - button "New folder"
   - button "Upload"
-  - paragraph: No files found
-  - paragraph: This folder is empty. Upload files or create a new folder.
-- region "Notifications alt+T":
-  - list:
-    - listitem: Folder deleted verify-folder-fixed/
-    - listitem: Deleted File removed
-    - listitem: Deleted File removed
+  - paragraph: This folder is empty
+  - paragraph: Upload files or create a folder.
+- region "Notifications alt+T"

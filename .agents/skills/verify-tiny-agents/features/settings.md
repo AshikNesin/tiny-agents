@@ -5,7 +5,7 @@ A user manages key/value app settings on `/settings`: add a key, give it a descr
 ## Sub-features
 
 - `settings-create` adds a key from `Add setting` and selects it.
-- `settings-edit` edits Description and the JSON value; `Save changes` shows `updated successfully`.
+- `settings-edit` edits Description and the JSON value; `Save changes` shows `Saved “<key>”`.
 - `settings-persist` shows the saved values after a full reload.
 - `settings-delete` deletes through an alert dialog and clears the selection.
 
@@ -20,7 +20,7 @@ Preconditions:
 - Baseline run, doctor OK, signed in. No key `verify.setting.<stamp>`.
 
 - **Create.** `Add setting`, fill the field with placeholder matching `featureFlags`, press `Create`. Heading with the key appears.
-- **Edit.** Fill `Description`; click the CodeMirror editor (`.cm-content`, the one non-ARIA handle), select all, type `{"enabled": true}`; `Save changes`. Text `updated successfully`.
+- **Edit.** Fill `Description`; click the CodeMirror editor (`.cm-content`, the one non-ARIA handle), select all, type `{"enabled": true}`; `Save changes`. Text `Saved “<key>”`.
 - **Persist.** Reload, click the button named with the key. `Description` has the value; the editor contains `"enabled": true`; `GET /api/v1/settings/<key>` is 200 with it.
 - **Delete.** `Delete`, then `Delete` inside the `alertdialog`. Text `No setting selected`; no button with the key; API returns 404.
 - **Proof.** `ta-verify drive $S/journeys/settings.mjs` → `settings/persisted`, `settings/deleted`.

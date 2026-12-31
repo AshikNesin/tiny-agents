@@ -1,5 +1,5 @@
 import { config } from "../config";
-import { toBase64Url, utf8Encode } from "../utils/encoding.utils";
+import { sha256, toBase64Url } from "../utils/encoding.utils";
 
 const prefix = <K extends string>(kind: K) => `groot_${kind}_` as const;
 
@@ -21,10 +21,6 @@ export function randomId(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   return toBase64Url(bytes);
-}
-
-async function sha256(value: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", utf8Encode(value)));
 }
 
 export async function hashToken(token: string): Promise<string> {

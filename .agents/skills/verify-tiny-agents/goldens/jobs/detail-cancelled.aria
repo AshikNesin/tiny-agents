@@ -51,6 +51,4 @@
   - textbox
   - heading "Logs" [level=2]
   - text: No logs available
-- region "Notifications alt+T":
-  - list:
-    - listitem: Success Job has been cancelled
+- region "Notifications alt+T"

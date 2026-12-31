@@ -96,7 +96,6 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
     const retried = responseTo("POST", new RegExp(`/api/v1/jobs/${jobA}/retry$`));
     await page.getByRole("button", { name: "Retry" }).click();
     expect((await retried).status()).toBe(200);
-    await expect(page.getByText("Job has been queued for retry")).toBeVisible();
     await expect.poll(async () => (await job(jobA)).state, { timeout: 30_000 }).toBe("completed");
     expect((await job(jobA)).startedAt).not.toBeNull();
     await page.reload();
@@ -130,7 +129,7 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
         [jobB, true],
       ].sort(),
     );
-    await expect(page.getByText("Successfully triggered re-run for 2 of 2 jobs.")).toBeVisible();
+    await expect(page.getByText("Re-run created for 2 jobs")).toBeVisible();
     copies = results.map((r) => r.newJobId);
     // The selection clears once the re-run went through.
     await expect(page.getByRole("button", { name: /^Rerun \d/ })).toHaveCount(0);
@@ -164,7 +163,6 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
     const scheduled = responseTo("POST", /\/api\/v1\/jobs\/schedule$/);
     await dialog.getByRole("button", { name: "Schedule job" }).click();
     expect((await scheduled).status()).toBe(201);
-    await expect(page.getByText("Job has been scheduled")).toBeVisible();
     await expect(dialog).toHaveCount(0);
     const row = (await api.get("/jobs/schedule")).find((s) => s.name === schedName);
     expect(row).toMatchObject({ cron: CRON, data: { verify: stamp } });
@@ -189,7 +187,6 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
     await expect(dialog.getByLabel("Cron expression")).toHaveValue(CRON);
     await dialog.getByLabel("Cron expression").fill(CRON_EDITED);
     await dialog.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Scheduled job has been updated")).toBeVisible();
     await expect(page.getByText(CRON_EDITED, { exact: true }).first()).toBeVisible();
     const rows = (await api.get("/jobs/schedule")).filter((s) => s.name === schedName);
     expect(rows.map((s) => s.cron)).toEqual([CRON_EDITED]);
@@ -203,7 +200,6 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
     const removed = responseTo("DELETE", new RegExp(`/api/v1/jobs/schedule/${schedName}$`));
     await confirm.getByRole("button", { name: "Cancel schedule" }).click();
     expect((await removed).status()).toBe(200);
-    await expect(page.getByText("Scheduled job has been cancelled")).toBeVisible();
     await expect(cancelButton()).toHaveCount(0);
     await expect(page.getByText(CRON_EDITED, { exact: true })).toHaveCount(0);
     await expect

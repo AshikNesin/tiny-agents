@@ -15,7 +15,9 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
   // Every byte value, so an encoding or truncation bug cannot hide.
   const bytes = Buffer.from(Array.from({ length: 512 }, (_, i) => i % 256));
   const row = (name) =>
-    page.getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
+    page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: `View ${name}`, exact: true }) });
   const listFolder = () => api.get(`/storage/files?folder=${encodeURIComponent(`${folder}/`)}`);
   // A product bug fails the drive at the end but lets the rest of the recipe run.
   const bugs = [];
@@ -34,9 +36,9 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
   await step("create a folder through New folder", async () => {
     await page.getByRole("button", { name: /new folder/i }).click();
-    const dialog = page.getByRole("dialog", { name: "Create new folder" });
-    await dialog.getByLabel("Folder name").fill(folder);
-    await dialog.getByRole("button", { name: /^create$/i }).click();
+    const dialog = page.getByRole("dialog", { name: "New folder" });
+    await dialog.getByLabel("Name", { exact: true }).fill(folder);
+    await dialog.getByRole("button", { name: /^create folder$/i }).click();
     cleanup(async () => {
       const root = await api.get("/storage/files");
       if (root.some((f) => f.name === folder))
@@ -58,7 +60,6 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
       { name: textName, mimeType: "text/plain", buffer: Buffer.from(text) },
       { name: binName, mimeType: "application/octet-stream", buffer: bytes },
     ]);
-    await expect(page.getByText("2 uploaded", { exact: true })).toBeVisible();
     await expect(row(textName)).toBeVisible();
     await expect(row(binName)).toBeVisible();
     await expect(row(binName)).toContainText("512");
@@ -71,7 +72,6 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
     expect(file.suggestedFilename()).toBe(binName);
     const got = await readFile(await file.path());
     expect(Buffer.compare(got, bytes), "downloaded bytes equal uploaded bytes").toBe(0);
-    await expect(page.getByText("File downloaded successfully")).toBeVisible();
     // Second view: the API serves the same bytes.
     const res = await page.request.get(
       `/api/v1/storage/files/download?filePath=${encodeURIComponent(`${folder}/${binName}`)}`,

@@ -1,15 +1,12 @@
 # http://localhost:<port>/login
 - text: tiny-agents
-- heading "Welcome back" [level=1]
+- heading "Sign in" [level=1]
 - text: Email
 - textbox "Email":
   - /placeholder: you@example.com
-  - text: demo@example.com
 - text: Password
 - textbox "Password":
   - /placeholder: ••••••••
-  - text: demo@example.com
 - button "Sign in"
 - button "Sign in with passkey"
-- paragraph: "Demo credentials: demo@example.com / demo@example.com"
 - region "Notifications alt+T"
