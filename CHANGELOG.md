@@ -1,5 +1,13 @@
 # tiny-agents
 
+## 1.25.0
+
+### Minor Changes
+
+- [#1064](https://github.com/AshikNesin/tiny-agents/pull/1064) [`58079ec`](https://github.com/AshikNesin/tiny-agents/commit/58079ecde54faafebc7dd09608f8ae6a66726fe3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Adopt groot `305228f`. The Jobs, Storage, Settings and sign-in screens say less: an action whose result is already on screen no longer shows a success toast, an error toast names what failed instead of `Error`, and each action has one name (`Sign in`, `Add job`, `New folder`). In Storage a file's name opens it. `@groot/ai` reads images with more DeepSeek, GLM, Qwen, MiniMax and MiMo models, sends `xhigh` and `max` reasoning effort to the models that take them, and corrects the rules it keeps by model name.
+
+- [#1066](https://github.com/AshikNesin/tiny-agents/pull/1066) [`c27374d`](https://github.com/AshikNesin/tiny-agents/commit/c27374d06ed5332070b6be5dbd1e5ba7e4b4f35c) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Voice input now understands 75 languages. It runs Telegram's TinyASR instead of Parakeet: the first use downloads about 36 MB instead of 731 MB, and it needs about 200 MB of memory instead of about 1.2 GB. Pick the language in Settings → Features → Voice input (or `VOICE_INPUT_LANGUAGE`); empty is English. Each new language downloads its own model of about 35 MB. The old 731 MB model is deleted from `speech/` the first time the new one starts. Local voice calls hear through TinyASR too, still in English.
+
 ## 1.24.0
 
 ### Minor Changes
