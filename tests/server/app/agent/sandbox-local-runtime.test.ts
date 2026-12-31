@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -74,16 +74,19 @@ describe("local Tier-1 sandbox runtime + event-driven tools", () => {
   it("auto-backgrounds on yield_ms and reads only new bytes with from_offset", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ta-bg-"));
     dirs.push(dir);
+    const hold = join(dir, "hold");
+    writeFileSync(hold, "");
     const conn = createLocalSandboxConnection({ workspaceDir: dir, isolation: "process" });
     try {
       const toolkit = createSandboxToolkit({ connection: conn });
       const started = await runTool(toolkit, "exec", {
-        command: 'echo "first-line"; sleep 0.8; echo "second-line"',
+        command: `echo "first-line"; while [ -e '${hold}' ]; do sleep 0.05; done; echo "second-line"`,
         yield_ms: 150,
       });
       const details = started.details as { taskId?: string; offset?: number; status?: string };
       expect(details.status).toBe("running");
       expect(details.taskId).toMatch(/^task_/);
+      rmSync(hold);
 
       const waited = await runTool(toolkit, "process", {
         action: "wait",

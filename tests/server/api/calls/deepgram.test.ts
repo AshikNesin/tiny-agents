@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { WebSocket } from "ws";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   buildSettingsMessage,
   deepgram,
@@ -324,9 +324,10 @@ describe("Deepgram VoiceLine adapter", () => {
   });
 
   it("closes the socket after quiet so standby is not billed, then says nothing until reopened", async () => {
+    vi.useFakeTimers();
     const { sockets, line } = harness({ sleepAfterMs: 15 });
     const opened = line.open(INPUT);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.advanceTimersByTimeAsync(0);
     const socket = sockets[0]!;
     socket.receiveText('{"type":"Welcome","request_id":"req_quiet"}');
     socket.receiveText('{"type":"SettingsApplied"}');
@@ -335,12 +336,12 @@ describe("Deepgram VoiceLine adapter", () => {
     open.onEvent((event) => events.push(event));
 
     socket.receiveText('{"type":"UserStartedSpeaking"}');
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await vi.advanceTimersByTimeAsync(10);
     socket.receiveText('{"type":"ConversationText","role":"user","content":"Still here"}');
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await vi.advanceTimersByTimeAsync(14);
     expect(events.map((e) => e.type)).toEqual(["heard"]);
 
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await vi.advanceTimersByTimeAsync(1);
     expect(events.at(-1)).toEqual({ type: "asleep", eventId: expect.any(String) });
     expect(socket.readyState).toBe(WebSocket.CLOSED);
 
@@ -353,9 +354,10 @@ describe("Deepgram VoiceLine adapter", () => {
   });
 
   it("never sleeps while the server holds the line awake, and sleeps again once released", async () => {
+    vi.useFakeTimers();
     const { sockets, line } = harness({ sleepAfterMs: 15 });
     const opened = line.open(INPUT);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.advanceTimersByTimeAsync(0);
     sockets[0]!.receiveText('{"type":"Welcome","request_id":"req_hold"}');
     sockets[0]!.receiveText('{"type":"SettingsApplied"}');
     const open = await opened;
@@ -363,30 +365,31 @@ describe("Deepgram VoiceLine adapter", () => {
     open.onEvent((event) => events.push(event));
 
     open.keepAwake?.(true);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.advanceTimersByTimeAsync(50);
     expect(events).toEqual([]);
     expect(sockets[0]!.readyState).toBe(WebSocket.OPEN);
 
     open.keepAwake?.(false);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.advanceTimersByTimeAsync(15);
     expect(events.map((e) => e.type)).toEqual(["asleep"]);
     await open.close();
   });
 
   it("a presence check alone does not keep the line awake", async () => {
+    vi.useFakeTimers();
     const { sockets, line } = harness({ sleepAfterMs: 15 });
     const opened = line.open(INPUT);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.advanceTimersByTimeAsync(0);
     sockets[0]!.receiveText('{"type":"Welcome","request_id":"req_pres"}');
     sockets[0]!.receiveText('{"type":"SettingsApplied"}');
     const open = await opened;
     const events: LineEvent[] = [];
     open.onEvent((event) => events.push(event));
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await vi.advanceTimersByTimeAsync(5);
     sockets[0]!.receiveText(
       '{"type":"ConversationText","role":"assistant","content":"Are you still there?","conversational_behavior":"presence_check"}',
     );
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await vi.advanceTimersByTimeAsync(10);
     expect(events.map((e) => e.type)).toEqual(["said", "asleep"]);
   });
 
