@@ -30,8 +30,8 @@ type SignInMethod = "password" | "passkey";
 type SignInState = { status: "idle" } | { status: "running"; method: SignInMethod };
 
 const SIGN_IN_FAILURE: Record<SignInMethod, { title: string; fallback: string }> = {
-  password: { title: "Login Failed", fallback: "Invalid credentials" },
-  passkey: { title: "Passkey Sign-In Failed", fallback: "Passkey authentication failed" },
+  password: { title: "Sign-in failed", fallback: "Invalid credentials" },
+  passkey: { title: "Passkey sign-in failed", fallback: "Passkey authentication failed" },
 };
 
 export function Login() {
@@ -80,7 +80,7 @@ export function Login() {
   return (
     <AuthColumn>
       <AuthBrand icon={BrandMark} label={brandLabel} />
-      <h1 className="text-xl font-medium">Welcome back</h1>
+      <h1 className="text-xl font-medium">Sign in</h1>
 
       <Form
         schema={loginSchema}

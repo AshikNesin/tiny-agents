@@ -30,8 +30,8 @@ export function AddJobDialog() {
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>New job</DialogTitle>
-          <DialogDescription>Manually trigger a background job</DialogDescription>
+          <DialogTitle>Add job</DialogTitle>
+          <DialogDescription>Queues one run of a job type now.</DialogDescription>
         </DialogHeader>
         <AddJobForm onDone={() => setOpen(false)} />
       </DialogContent>
@@ -50,17 +50,16 @@ function AddJobForm({ onDone }: { onDone: () => void }) {
     },
     {
       success: (jobId) => ({
-        title: "Success",
+        title: "Job added",
         description: (
           <span>
-            Job has been added to the queue.{" "}
             <Link to={`/jobs/${jobId}`} className="underline font-medium hover:text-foreground">
               View job ({formatJobId(jobId)})
             </Link>
           </span>
         ),
       }),
-      errorTitle: "Error",
+      errorTitle: "Job not added",
       fallback: "Failed to add job",
       invalidate: [jobsKeys.list, jobsKeys.stats],
       onSuccess: onDone,

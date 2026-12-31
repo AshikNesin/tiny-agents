@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 import { clampReasoningEffort, getModelCapabilities, maxReasoningEffort } from "@groot/ai";
+// The tests do not depend on pi-ai themselves.
+import { FIREWORKS_MODELS } from "../../../packages/ai/node_modules/@earendil-works/pi-ai/dist/providers/fireworks.models";
+import { OPENROUTER_MODELS } from "../../../packages/ai/node_modules/@earendil-works/pi-ai/dist/providers/openrouter.models";
+import { MODELS } from "../../../packages/ai/node_modules/@earendil-works/pi-ai/dist/models.generated";
+
+type CatalogModel = {
+  id: string;
+  provider: string;
+  thinkingLevelMap?: Partial<Record<string, string | null>>;
+  compat?: { supportsReasoningEffort?: boolean };
+};
 
 describe("getModelCapabilities", () => {
   it("treats gemini (incl. on vertex) and claude models as document+image capable", () => {
@@ -38,11 +49,43 @@ describe("getModelCapabilities", () => {
     expect(getModelCapabilities("zai/glm-5.2").nativeImages).toBe(false);
   });
 
+  it("tells the image-reading members of a text-only family by version, however it is written", () => {
+    for (const id of [
+      "fireworks-deepseek-v4p1-flash-latest",
+      "deepseek/deepseek-v4.1-flash",
+      "deepseek-v4-1-flash-1017",
+    ]) {
+      expect(getModelCapabilities(id), id).toEqual({ nativeDocuments: false, nativeImages: true });
+    }
+    for (const id of ["deepseek-v4-flash-latest", "deepseek/deepseek-v4-pro-0813"]) {
+      expect(getModelCapabilities(id).nativeImages, id).toBe(false);
+    }
+  });
+
+  it("agrees with pi-ai's catalogs on which models of those families read images", () => {
+    // Fails when a pi-ai upgrade adds a model the rules get wrong: add its version there.
+    const families = /glm|deepseek|qwen|minimax|mimo|kimi|openai\//i;
+    const wrong = [...Object.values(OPENROUTER_MODELS), ...Object.values(FIREWORKS_MODELS)]
+      .map(({ id, input }) => ({ id, images: (input as readonly string[]).includes("image") }))
+      .filter(({ id }) => families.test(id))
+      .filter(({ id, images }) => getModelCapabilities(id).nativeImages !== images);
+    expect(wrong).toEqual([]);
+  });
+
   it("treats cline-pass/kimi models as image-only", () => {
     expect(getModelCapabilities("custom-clinepass/cline-pass/kimi-k3")).toEqual({
       nativeDocuments: false,
       nativeImages: true,
     });
+  });
+
+  it("knows the text-only members of the Kimi and OpenAI families", () => {
+    for (const id of ["moonshotai/kimi-k2-0905", "kimi-k2-thinking", "openai/o3-mini", "gpt-4"]) {
+      expect(getModelCapabilities(id).nativeImages, id).toBe(false);
+    }
+    for (const id of ["moonshotai/kimi-k2.5", "openai/gpt-4o", "gpt-4.1", "gpt-4-turbo"]) {
+      expect(getModelCapabilities(id).nativeImages, id).toBe(true);
+    }
   });
 
   it("defaults unknown models to image-only", () => {
@@ -97,6 +140,34 @@ describe("clampReasoningEffort", () => {
   it("caps a level above it", () => {
     expect(clampReasoningEffort("cline-pass/glm-5.2", "max")).toBe("xhigh");
     expect(clampReasoningEffort("some-brand-new-model", "xhigh")).toBe("high");
+  });
+
+  it("sends only a level the model lists, not one between two of them", () => {
+    for (const id of ["kimi-k3", "fireworks-deepseek-v4p1-flash-latest", "z-ai/glm-5.3"]) {
+      expect(clampReasoningEffort(id, "minimal"), id).toBe("low");
+      expect(clampReasoningEffort(id, "medium"), id).toBe("low");
+      expect(clampReasoningEffort(id, "xhigh"), id).toBe("high");
+      expect(clampReasoningEffort(id, "max"), id).toBe("max");
+    }
+  });
+
+  it("knows the effort levels of versions newer than their family's rule", () => {
+    expect(maxReasoningEffort("accounts/fireworks/models/qwen3p8-max")).toBe("xhigh");
+    expect(maxReasoningEffort("qwen/qwen4-max")).toBe("xhigh");
+    expect(maxReasoningEffort("minimax/minimax-m3.1-flash")).toBe("max");
+  });
+
+  it("goes above high only where every host of the model takes that level", () => {
+    const refused = Object.values(MODELS)
+      .flatMap((models) => Object.values(models) as CatalogModel[])
+      // Together switches thinking on or off for some, and is sent no effort for them.
+      .filter(({ compat }) => compat?.supportsReasoningEffort !== false)
+      .filter(({ id, thinkingLevelMap }) => {
+        const max = maxReasoningEffort(id);
+        return thinkingLevelMap && (max === "xhigh" || max === "max") && !thinkingLevelMap[max];
+      })
+      .map(({ provider, id }) => `${provider}: ${id}`);
+    expect(refused).toEqual([]);
   });
 
   it("drops the level for a model without effort control", () => {

@@ -1,6 +1,9 @@
 import { getRequestContext, runWithRequestContext, waitUntil } from "../context";
 export { getRequestContext, runWithRequestContext, waitUntil };
 export type { RequestContext } from "../context";
+import { scrubText, scrubValue } from "./scrub.internal";
+export { scrubText, scrubValue, setScrubber } from "./scrub.internal";
+export { addBreadcrumb, getBreadcrumbs, type Breadcrumb } from "./breadcrumbs.internal";
 
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal" | "silent";
 
@@ -181,72 +184,6 @@ export function createLogger(bindings: LogData = {}, options: LoggerOptions = {}
 }
 
 export const logger: Logger = createLogger();
-
-type Scrubber = (text: string) => string;
-
-let scrubber: Scrubber | undefined;
-
-const SECRET_KEYS = new Set([
-  "password",
-  "secret",
-  "cvc",
-  "cvv",
-  "cardnumber",
-  "totp",
-  "otp",
-  "authorization",
-]);
-
-export function setScrubber(fn: Scrubber | undefined): void {
-  scrubber = fn;
-}
-
-export function scrubText(text: string): string {
-  return scrubber ? scrubber(text) : text;
-}
-
-export function scrubValue<T>(value: T, depth = 0): T {
-  if (typeof value === "string") return scrubText(value) as T;
-  if (depth > 8 || !value || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map((item) => scrubValue(item, depth + 1)) as T;
-  if (value instanceof Error) return value;
-  const proto = Object.getPrototypeOf(value);
-  if (proto !== Object.prototype && proto !== null) return value;
-  const out: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-    out[key] =
-      SECRET_KEYS.has(key.toLowerCase()) && typeof item === "string"
-        ? "[REDACTED]"
-        : scrubValue(item, depth + 1);
-  }
-  return out as T;
-}
-
-export interface Breadcrumb {
-  timestamp: string;
-  category: string;
-  message: string;
-  level: "debug" | "info" | "warn" | "error";
-  data?: Record<string, unknown>;
-}
-
-const MAX_BREADCRUMBS = 50;
-
-export function addBreadcrumb(
-  category: string,
-  message: string,
-  level: Breadcrumb["level"] = "info",
-  data?: Record<string, unknown>,
-): void {
-  const context = getRequestContext();
-  if (!context) return;
-  context.breadcrumbs.push({ timestamp: new Date().toISOString(), category, message, level, data });
-  if (context.breadcrumbs.length > MAX_BREADCRUMBS) context.breadcrumbs.shift();
-}
-
-export function getBreadcrumbs(): Breadcrumb[] {
-  return [...(getRequestContext()?.breadcrumbs ?? [])];
-}
 
 export interface LogPerformanceOptions {
   operation: string;

@@ -73,11 +73,7 @@ function ScheduleJobForm({ schedule, onDone }: { schedule?: JobSchedule; onDone:
       );
     },
     {
-      success: {
-        title: "Success",
-        description: schedule ? "Scheduled job has been updated" : "Job has been scheduled",
-      },
-      errorTitle: "Error",
+      errorTitle: "Schedule not saved",
       fallback: schedule ? "Failed to update scheduled job" : "Failed to schedule job",
       invalidate: [jobsKeys.scheduled],
       onSuccess: onDone,

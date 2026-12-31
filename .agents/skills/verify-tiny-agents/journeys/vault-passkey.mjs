@@ -191,7 +191,7 @@ await journey(
       await expect(guestPage.getByRole("heading", { name: "Add a passkey" })).toBeVisible();
       await guestPage.getByLabel("Name (optional)").fill(guestPasskey);
       await guestPage.getByRole("button", { name: "Add passkey" }).click();
-      await expect(guestPage.getByText("Passkey added successfully")).toBeVisible();
+      await expect(guestPage.getByText(guestPasskey)).toBeVisible();
       const dir = path.join(process.env.TA_VERIFY_EVIDENCE, "vault-passkey");
       await guestPage.screenshot({ path: path.join(dir, "guest-passkey.png") });
       writeFileSync(
@@ -261,7 +261,7 @@ await journey(
         await page.goto("/settings/account");
         await page.getByLabel("Name (optional)").fill(ownerPasskey);
         await page.getByRole("button", { name: "Add passkey" }).click();
-        await expect(page.getByText("Passkey added successfully")).toBeVisible();
+        await expect(page.getByText(ownerPasskey)).toBeVisible();
         expect((await api.get("/passkey/list")).map((p) => p.credentialName)).toEqual([
           ownerPasskey,
         ]);

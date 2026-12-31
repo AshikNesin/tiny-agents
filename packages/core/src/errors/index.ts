@@ -143,8 +143,12 @@ export const Boom = {
   },
 } as const;
 
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function fromSqliteConstraint(error: unknown): HttpError | null {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
 
   const unique = /UNIQUE constraint failed: \w+\.(\w+)/.exec(message);
   if (unique) return Boom.conflict(`A record with this ${unique[1]} already exists`);

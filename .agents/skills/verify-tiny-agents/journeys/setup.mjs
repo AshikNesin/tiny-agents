@@ -51,7 +51,6 @@ await journey(
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByLabel("Confirm password").fill(password);
       await page.getByRole("button", { name: "Create account" }).click();
-      await expect(page.getByText(`Signed in as ${email}.`)).toBeVisible();
       await expect(page).toHaveURL(/\/tasks$/);
       await expect(page.getByRole("button", { name: "Account", exact: true })).toContainText(name);
       const me = await page.request.get("/api/v1/auth/me");

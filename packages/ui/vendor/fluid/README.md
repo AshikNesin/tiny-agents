@@ -15,6 +15,12 @@ question card and the thinking indicator are the exceptions: `src/fluid/`
 re-exports them as `@groot/ui/fluid/ask-user-questions` and
 `@groot/ui/fluid/thinking-indicator`.
 
+Groot's own additions to the command menu are not here. They sit beside the
+entry as private modules, so a re-fetch of the registry leaves them alone:
+`src/command-menu-sections.internal.ts` (the filter and the grouping into
+sections) and `src/command-menu-hooks.internal.ts` (the highlight store, the
+list's scrolling and the panel's measured height).
+
 Local changes from upstream:
 
 - `@/…` alias imports rewritten to relative paths; the Base UI flavor is used

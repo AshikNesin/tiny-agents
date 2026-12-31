@@ -19,8 +19,8 @@ test.describe("Storage page (authenticated)", () => {
   async function createFolder(page: import("@playwright/test").Page) {
     const folderName = `e2e-folder-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     await page.getByRole("button", { name: /new folder/i }).click();
-    await page.getByLabel("Folder name").fill(folderName);
-    await page.getByRole("button", { name: /^create$/i }).click();
+    await page.getByLabel("Name", { exact: true }).fill(folderName);
+    await page.getByRole("button", { name: /^create folder$/i }).click();
     await expect(page.getByRole("cell", { name: folderName, exact: true })).toBeVisible();
     return folderName;
   }
@@ -30,7 +30,7 @@ test.describe("Storage page (authenticated)", () => {
     const folderName = await createFolder(page);
 
     await page.getByRole("cell", { name: folderName, exact: true }).getByRole("button").click();
-    await expect(page.getByRole("cell", { name: ".keep", exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "View .keep", exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Go to root folder" }).click();
     await expect(page.getByRole("cell", { name: folderName, exact: true })).toBeVisible();

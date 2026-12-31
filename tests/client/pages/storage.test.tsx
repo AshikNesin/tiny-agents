@@ -182,7 +182,7 @@ describe("Storage browser", () => {
 
     expect(await screen.findByText("Couldn’t load files")).toBeInTheDocument();
     expect(screen.getByText("Storage is down")).toBeInTheDocument();
-    expect(screen.queryByText("No files found")).not.toBeInTheDocument();
+    expect(screen.queryByText("This folder is empty")).not.toBeInTheDocument();
 
     listError = null;
     await user.click(screen.getByRole("button", { name: "Retry" }));

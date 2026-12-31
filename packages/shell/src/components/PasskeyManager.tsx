@@ -1,14 +1,7 @@
 import { Button } from "@groot/ui/button";
 import { settingsRowClass, settingsRowsClass } from "@groot/ui/list-row";
 import { cn } from "@groot/ui/lib/utils";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@groot/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@groot/ui/dialog";
 import { EmptyState } from "@groot/ui/empty-state";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
@@ -39,7 +32,6 @@ export function PasskeyManager() {
   const [passkeyToEdit, setPasskeyToEdit] = useState<Passkey | null>(null);
 
   const add = useAction((name: string | undefined) => passkeyService.registerPasskey(name), {
-    success: "Passkey added successfully",
     errorTitle: "Add failed",
     fallback: "Unable to add passkey",
     invalidate: [PASSKEYS_KEY],
@@ -48,12 +40,11 @@ export function PasskeyManager() {
 
   const remove = useAction((passkey: Passkey) => passkeyService.deletePasskey(passkey.id), {
     confirm: (passkey) => ({
-      title: "Delete passkey",
-      description: `Are you sure you want to delete “${passkey.credentialName || "this passkey"}”? You won’t be able to use it to sign in anymore.`,
+      title: `Delete ${passkey.credentialName ? `“${passkey.credentialName}”` : "this passkey"}?`,
+      description: "You won’t be able to sign in with it anymore.",
       confirmLabel: "Delete",
       destructive: true,
     }),
-    success: "Passkey deleted successfully",
     errorTitle: "Delete failed",
     fallback: "Unable to delete passkey",
     invalidate: [PASSKEYS_KEY],
@@ -62,7 +53,6 @@ export function PasskeyManager() {
   const rename = useAction(
     (vars: { id: number; name: string }) => passkeyService.updatePasskeyName(vars.id, vars.name),
     {
-      success: "Passkey name updated successfully",
       errorTitle: "Update failed",
       fallback: "Unable to update passkey name",
       invalidate: [PASSKEYS_KEY],
@@ -82,14 +72,7 @@ export function PasskeyManager() {
           query={passkeys}
           loading={<SkeletonList label="Loading passkeys" rows={1} leading="none" secondaryLine />}
           subject="passkeys"
-          empty={
-            <EmptyState
-              size="row"
-              icon={KeyRound}
-              title="No passkeys configured"
-              description="Add a passkey below to sign in without a password."
-            />
-          }
+          empty={<EmptyState size="row" icon={KeyRound} title="No passkeys yet" />}
         >
           {(list) => (
             <ul className={settingsRowsClass}>
@@ -148,7 +131,7 @@ export function PasskeyManager() {
             <Label htmlFor="passkey-name">Name (optional)</Label>
             <Input
               id="passkey-name"
-              placeholder="e.g. My iPhone, Work Laptop"
+              placeholder="e.g. My iPhone, work laptop"
               value={newPasskeyName}
               onChange={(e) => setNewPasskeyName(e.target.value)}
               disabled={add.isPending}
@@ -163,16 +146,15 @@ export function PasskeyManager() {
             {add.isPending ? "Adding…" : "Add passkey"}
           </Button>
         </div>
-        <p className="mt-1.5 text-xs text-muted-foreground">Face ID, Touch ID or a security key.</p>
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Face ID, Touch ID, a fingerprint or a security key.
+        </p>
       </Section>
 
       <Dialog open={!!passkeyToEdit} onOpenChange={() => setPasskeyToEdit(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit passkey name</DialogTitle>
-            <DialogDescription>
-              Give your passkey a memorable name to help identify it.
-            </DialogDescription>
+            <DialogTitle>Rename passkey</DialogTitle>
           </DialogHeader>
           <Form
             schema={passkeyNameSchema}
@@ -181,7 +163,7 @@ export function PasskeyManager() {
             className="space-y-5"
           >
             <FormField name="name" label="Passkey name">
-              <Input placeholder="e.g. My iPhone, Work Laptop" />
+              <Input placeholder="e.g. My iPhone, work laptop" />
             </FormField>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setPasskeyToEdit(null)}>

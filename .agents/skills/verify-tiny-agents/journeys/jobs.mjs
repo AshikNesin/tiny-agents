@@ -88,7 +88,6 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
   await proof("detail-created");
   await step("Cancel moves it to Cancelled and offers Retry/Resume", async () => {
     await page.getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByText("Job has been cancelled")).toBeVisible();
     await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
@@ -97,7 +96,6 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
   await proof("detail-cancelled");
   await step("Resume re-queues it to run now; the page polls it to Completed", async () => {
     await page.getByRole("button", { name: "Resume" }).click();
-    await expect(page.getByText("Job has been resumed")).toBeVisible();
     // Resume (like Retry) sets runAt to now, so the tick runs on the queue's next poll. Wait on
     // the job's state: the text "Completed" also labels an Overview field, so it matches before
     // the job has run.
@@ -108,7 +106,7 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
   await step(`Add job: a ${PRUNE} job runs and completes`, async () => {
     await page.goto("/jobs");
     await page.getByRole("button", { name: "Add job" }).click();
-    const dialog = page.getByRole("dialog", { name: "New job" });
+    const dialog = page.getByRole("dialog", { name: "Add job" });
     // Payload first: the job-type menu's closing focus juggling can swallow the editor click.
     await dialog.locator(".cm-content").click();
     await page.keyboard.press("ControlOrMeta+a");
@@ -120,7 +118,7 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(dialog.getByRole("button", { name: "Job type" })).toHaveText(PRUNE);
     await expect(dialog.locator(".cm-content")).toContainText(stamp);
     await dialog.getByRole("button", { name: "Add job" }).click();
-    await expect(page.getByText("Job has been added to the queue.")).toBeVisible();
+    await expect(page.getByText("Job added", { exact: true })).toBeVisible();
     doneId = (await ours()).find((j) => j.name === PRUNE && j.data?.via === "add-job")?.id;
     expect(doneId, "the dialog queued the job").toBeTruthy();
     await expect.poll(() => jobState(doneId), { timeout: 30_000 }).toBe("completed");
@@ -165,7 +163,6 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
       const confirm = page.getByRole("alertdialog");
       await expect(confirm).toContainText(`Delete job ${PRUNE} (${short(copyId)})?`);
       await confirm.getByRole("button", { name: "Delete" }).click();
-      await expect(page.getByText("Job has been deleted")).toBeVisible();
       await expect(jobRow(PRUNE, copyId)).toHaveCount(0);
       expect((await page.request.get(`/api/v1/jobs/${copyId}`)).status()).toBe(404);
     },

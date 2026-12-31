@@ -4,10 +4,10 @@ A signed-in owner adds passkeys under Settings → Account (optionally named), s
 
 ## Sub-features
 
-- `passkey-add` registers a passkey on this device (`Add passkey`, toast `Passkey added successfully`), listed as `Device-bound passkey` with `Added <date>`.
+- `passkey-add` registers a passkey on this device (`Add passkey`), listed as `Device-bound passkey` with `Added <date>`.
 - `passkey-same-device` refuses a second passkey from the same authenticator with toast `This passkey is already registered to your account.`
-- `passkey-rename` renames through the `Edit passkey name` dialog.
-- `passkey-delete` deletes after the `Delete passkey` confirmation.
+- `passkey-rename` renames through the `Rename passkey` dialog.
+- `passkey-delete` deletes after the `Delete “<name>”?` confirmation.
 - `passkey-last-guard` disables `Delete` on the only remaining passkey (`canDelete: false`).
 - `passkey-login` signs in with `Sign in with passkey` and returns to the page the session ended on; the passkey then shows `Last used <date>`.
 
@@ -24,11 +24,11 @@ Preconditions:
 - A Chromium virtual authenticator from CDP: `const cdp = await context.newCDPSession(page); await cdp.send("WebAuthn.enable"); await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true } })`. A second "device" is a second virtual authenticator (`removeVirtualAuthenticator` the first).
 
 - **Open.** Sidebar link `Settings` (URL `/settings/account`): headings `Add a passkey`, `Your passkeys`.
-- **Add (device A).** `Name (optional)` = `verify-key-<stamp>-a`, `Add passkey`. Toast; list item with the name, `Device-bound passkey`, `Added …`; the field clears.
+- **Add (device A).** `Name (optional)` = `verify-key-<stamp>-a`, `Add passkey`. List item with the name, `Device-bound passkey`, `Added …`; the field clears.
 - **Same device.** Add `…-dup` again on device A: toast `This passkey is already registered to your account.`; `GET /api/v1/passkey/list` still has only `-a`.
 - **Add (device B).** Switch authenticators, add `verify-key-<stamp>-b`. API lists both.
-- **Rename.** On `-a`: `Edit` → dialog `Edit passkey name`, `Passkey name` prefilled → `verify-key-<stamp>-renamed` → `Save`. Toast `Passkey name updated successfully`.
-- **Delete.** On the renamed one: `Delete` → alertdialog naming it → `Delete`. Toast `Passkey deleted successfully`; API lists only `-b`.
+- **Rename.** On `-a`: `Edit` → dialog `Rename passkey`, `Passkey name` prefilled → `verify-key-<stamp>-renamed` → `Save`. The list shows the new name.
+- **Delete.** On the renamed one: `Delete` → alertdialog naming it → `Delete`. API lists only `-b`.
 - **Guard.** Reload `/settings/account`: `-b` listed; when it is the user's only passkey its `Delete` is disabled and the API says `canDelete: false`.
 - **Passkey login.** `/chats` (Settings has no account button) → `Account` button → `Log out` → `/login` → `Sign in with passkey`. URL `/settings/account` or `/tasks` (where the session ended, or Home, the default); `GET /api/v1/auth/me` is the demo email. `/settings/account`: `-b` shows `Last used …`; API `lastUsedAt` set.
 - **Proof.** `ta-verify drive $S/journeys/passkeys.mjs` → `passkeys/security-tab`, `passkeys/two-passkeys`, `passkeys/last-passkey-guard`, `passkeys/signed-in-with-passkey`.

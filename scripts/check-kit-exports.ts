@@ -6,7 +6,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isChildProject, run as readChangesets } from "./check-changesets.mjs";
-import { kitPackages, kitSurface, type KitPackage, type KitSurface } from "./lib/kit-surface";
+import {
+  isPrivateModule,
+  kitPackages,
+  kitSurface,
+  type KitPackage,
+  type KitSurface,
+} from "./lib/kit-surface";
 import { mergeBase } from "./lib/merge-base.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,12 +34,18 @@ function checkExportsMap({ name, dir, exports, files }: KitPackage): void {
     if (!key.includes("*") && !files.includes(target)) {
       fail(`${name}: exports entry "${key}" targets missing file ${path.posix.join(dir, target)}`);
     }
+    if (isPrivateModule(target)) {
+      fail(
+        `${name}: exports entry "${key}" targets the private module ${path.posix.join(dir, target)}. Rename the file without ".internal" to make it public, or export its names from a public module.`,
+      );
+    }
   }
   if (!EXPLICIT_MAPS.includes(name)) return;
   for (const key of Object.keys(exports).filter((k) => k.includes("*"))) {
     fail(`${dir}/package.json: wildcard export "${key}" — list entrypoints explicitly`);
   }
-  for (const file of files.filter((f) => /\.tsx?$/.test(f) && !targets.has(f))) {
+  const sources = files.filter((f) => /\.tsx?$/.test(f) && !isPrivateModule(f));
+  for (const file of sources.filter((f) => !targets.has(f))) {
     fail(`${name}: source ${path.posix.join(dir, file)} is targeted by no exports entry`);
   }
 }
@@ -50,12 +62,10 @@ function git(...gitArgs: string[]): string {
 
 function surfaceAt(commit: string): KitSurface {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "kit-surface-"));
+  const archive = path.join(root, "packages.tar");
   try {
-    const archive = execFileSync("git", ["archive", commit, "packages"], {
-      cwd: repoRoot,
-      maxBuffer: Infinity,
-    });
-    execFileSync("tar", ["-x", "-C", root], { input: archive });
+    execFileSync("git", ["archive", "-o", archive, commit, "packages"], { cwd: repoRoot });
+    execFileSync("tar", ["-xf", archive, "-C", root]);
     return kitSurface(root);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

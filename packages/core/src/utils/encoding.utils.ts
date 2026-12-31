@@ -23,6 +23,10 @@ export function utf8Decode(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes);
 }
 
+export async function sha256(value: string): Promise<Bytes> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", utf8Encode(value)));
+}
+
 export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;

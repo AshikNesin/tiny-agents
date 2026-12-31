@@ -77,7 +77,7 @@ function StatRow({ stats, filter }: Props & { stats: JobStats }) {
           key={item.key}
           label={item.label}
           value={item.value.toLocaleString()}
-          valueClassName={item.colorClass}
+          valueClassName={item.value > 0 ? item.colorClass : "text-muted-foreground"}
           className="min-w-0 border-r border-b border-border"
           active={filter.state === item.key}
           onClick={() => filter.setState(item.key)}

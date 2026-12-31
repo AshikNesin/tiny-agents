@@ -41,7 +41,6 @@ export function Setup() {
   const onSubmit = async ({ name, email, password }: SetupValues) => {
     try {
       await setup({ email, password, name: name.trim() || undefined });
-      toast.success("Account created", { description: `Signed in as ${email}.` });
       await navigate("/", { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) {
@@ -49,7 +48,7 @@ export function Setup() {
         await navigate("/login", { replace: true });
         return;
       }
-      toast.error("Setup Failed", {
+      toast.error("Account not created", {
         description: loginErrorDescription(error, "Could not create the account"),
       });
     }

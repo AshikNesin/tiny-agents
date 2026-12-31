@@ -34,9 +34,9 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
   await step("create a folder through New folder", async () => {
     await page.getByRole("button", { name: /new folder/i }).click();
-    const dialog = page.getByRole("dialog", { name: "Create new folder" });
-    await dialog.getByLabel("Folder name").fill(folder);
-    await dialog.getByRole("button", { name: /^create$/i }).click();
+    const dialog = page.getByRole("dialog", { name: "New folder" });
+    await dialog.getByLabel("Name", { exact: true }).fill(folder);
+    await dialog.getByRole("button", { name: /^create folder$/i }).click();
     cleanup(async () => {
       const root = await api.get("/storage/files");
       if (root.some((f) => f.name === folder))
@@ -71,7 +71,6 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
     expect(file.suggestedFilename()).toBe(binName);
     const got = await readFile(await file.path());
     expect(Buffer.compare(got, bytes), "downloaded bytes equal uploaded bytes").toBe(0);
-    await expect(page.getByText("File downloaded successfully")).toBeVisible();
     // Second view: the API serves the same bytes.
     const res = await page.request.get(
       `/api/v1/storage/files/download?filePath=${encodeURIComponent(`${folder}/${binName}`)}`,

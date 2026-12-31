@@ -30,7 +30,6 @@ export const DEFAULT_SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Account",
     group: "Personal",
     icon: UserRound,
-    description: "Your profile and sign-in identity.",
     keywords: ["profile", "user", "me"],
     items: [{ label: "Name" }, { label: "Email" }],
     element: <AccountSettings />,
@@ -40,7 +39,6 @@ export const DEFAULT_SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Appearance",
     group: "Personal",
     icon: Palette,
-    description: "Customize how the app looks.",
     keywords: ["theme", "dark", "light", "system", "color", "mode"],
     items: [
       {
@@ -98,7 +96,7 @@ export const DEFAULT_SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Configuration",
     group: "App",
     icon: FileJson,
-    description: "App-wide settings, shared by every user.",
+    description: "App-wide settings stored as JSON, shared by every user.",
     keywords: ["app settings", "json", "config", "key", "value", "feature flags"],
     items: [{ label: "App settings" }, { label: "Add setting" }],
     element: <AppSettings />,

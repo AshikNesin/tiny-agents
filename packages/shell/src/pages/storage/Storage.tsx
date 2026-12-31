@@ -127,8 +127,8 @@ export function Storage({ onView }: StorageProps = {}) {
         empty={body(
           <EmptyState
             icon={Folder}
-            title="No files found"
-            description="This folder is empty. Upload files or create a new folder."
+            title="This folder is empty"
+            description="Upload files or create a folder."
           />,
         )}
       >
@@ -158,7 +158,9 @@ export function Storage({ onView }: StorageProps = {}) {
                         <span className="sr-only">Select file</span>
                       </TableHead>
                       <TableHead>Name</TableHead>
-                      <TableHead>Size</TableHead>
+                      <TableHead>
+                        <div className="text-right">Size</div>
+                      </TableHead>
                       <TableHead>Modified</TableHead>
                       <TableHead className="text-right">
                         <span className="sr-only">Actions</span>
@@ -188,12 +190,12 @@ export function Storage({ onView }: StorageProps = {}) {
       <TextInputDialog
         open={dialog?.kind === "createFolder"}
         onOpenChange={(open) => !open && actions.closeDialog()}
-        title="Create new folder"
-        description={`Enter a name for the new folder in ${path || "root"}`}
-        label="Folder name"
+        title="New folder"
+        description={path ? `Inside ${path}` : undefined}
+        label="Name"
         placeholder="my-folder"
-        submitLabel="Create"
-        pendingLabel="Creating..."
+        submitLabel="Create folder"
+        pendingLabel="Creating…"
         pending={pending.createFolder}
         onSubmit={(name) => void actions.createFolder(name)}
       />
@@ -202,13 +204,12 @@ export function Storage({ onView }: StorageProps = {}) {
         open={Boolean(renameTarget)}
         onOpenChange={(open) => !open && actions.closeDialog()}
         title="Rename file"
-        description="Enter a new name for the file"
         label="New name"
         placeholder="filename.txt"
         initialValue={renameTarget?.name}
         hint={renameTarget ? `Current: ${renameTarget.name}` : undefined}
         submitLabel="Rename"
-        pendingLabel="Renaming..."
+        pendingLabel="Renaming…"
         pending={pending.rename}
         onSubmit={(newName) => renameTarget && void actions.rename(renameTarget, newName)}
       />

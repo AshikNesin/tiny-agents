@@ -618,6 +618,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       "packages/jobs/**",
       "packages/shell/**",
       "packages/ui/**",
+      "packages/ai/src/failure.ts",
     ],
     enabled: true,
   },
@@ -660,6 +661,21 @@ const BOUNDARY_RULES: BoundaryRule[] = [
           regex: "^\\.{1,2}/(.*[./])?plugin$",
           message:
             "R27: only apps/web/src/server/plugins.ts imports a plugin (ADR 0060), so removing a plugin is removing its line there. Reach what a plugin offers through the core's sockets, or move the shared code into the core or a package.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R37",
+    kind: "import",
+    scope: "**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: `(^@groot/|/src/).*\\.internal${JS_EXTENSION}$`,
+          message:
+            "R37: a *.internal module is private to its package, so its names can change without a major. Reach it by a relative path from inside that package, or import the public module that re-exports what you need.",
         },
       ],
     },

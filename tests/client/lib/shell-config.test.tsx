@@ -68,7 +68,7 @@ describe("ShellConfig", () => {
     );
 
     expect(await screen.findByText("Acme")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading")).toHaveLength(1);
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
