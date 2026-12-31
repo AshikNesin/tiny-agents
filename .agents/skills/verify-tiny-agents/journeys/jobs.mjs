@@ -141,7 +141,7 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
   await proof("detail-completed");
   await step("Re-run queues a fresh copy that runs; the original stays completed", async () => {
     await page.getByRole("button", { name: "Re-run" }).click();
-    await expect(page.getByText("Job re-run created.")).toBeVisible();
+    await expect(page.getByText("Job re-run created", { exact: true })).toBeVisible();
     const copy = (await ours()).find((j) => j.id !== doneId && j.data?.via === "add-job");
     expect(copy, "a new job with the same data").toBeTruthy();
     expect(copy.name).toBe(PRUNE);

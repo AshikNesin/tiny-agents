@@ -73,7 +73,7 @@ await journey(
       await expect(page).toHaveURL(/\/login/);
       await page.goto("/setup");
       await expect(page).toHaveURL(/\/login$/);
-      await expect(page.getByRole("heading", { name: /welcome back/i })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
     });
     await proof("setup-closed");
     await step("the new account signs in with its password", async () => {

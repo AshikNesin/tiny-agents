@@ -59,7 +59,4 @@
     - 'treeitem "▶ {duration: \"0ms\"}"':
       - text: "▶ {duration: \"0ms\"}"
       - group
-- region "Notifications alt+T":
-  - list:
-    - listitem: Success Job has been resumed
-    - listitem: Success Job has been cancelled
+- region "Notifications alt+T"

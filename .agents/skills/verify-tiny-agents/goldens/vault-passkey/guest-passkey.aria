@@ -20,7 +20,7 @@
   - paragraph: End this session on this device.
   - button "Sign out"
   - paragraph: Theme
-  - paragraph: How the app looks on this device.
+  - paragraph: Saved on this device.
   - group "Theme":
     - button "Light"
     - button "Dark" [pressed]
@@ -35,9 +35,7 @@
   - heading "Add a passkey" [level=2]
   - text: Name (optional)
   - textbox "Name (optional)":
-    - /placeholder: e.g. My iPhone, Work Laptop
+    - /placeholder: e.g. My iPhone, work laptop
   - button "Add passkey"
-  - paragraph: Face ID, Touch ID or a security key.
-- region "Notifications alt+T":
-  - list:
-    - listitem: Passkey added successfully
+  - paragraph: Face ID, Touch ID, a fingerprint or a security key.
+- region "Notifications alt+T"

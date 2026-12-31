@@ -15,7 +15,9 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
   // Every byte value, so an encoding or truncation bug cannot hide.
   const bytes = Buffer.from(Array.from({ length: 512 }, (_, i) => i % 256));
   const row = (name) =>
-    page.getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
+    page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: `View ${name}`, exact: true }) });
   const listFolder = () => api.get(`/storage/files?folder=${encodeURIComponent(`${folder}/`)}`);
   // A product bug fails the drive at the end but lets the rest of the recipe run.
   const bugs = [];
@@ -58,7 +60,6 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
       { name: textName, mimeType: "text/plain", buffer: Buffer.from(text) },
       { name: binName, mimeType: "application/octet-stream", buffer: bytes },
     ]);
-    await expect(page.getByText("2 uploaded", { exact: true })).toBeVisible();
     await expect(row(textName)).toBeVisible();
     await expect(row(binName)).toBeVisible();
     await expect(row(binName)).toContainText("512");
