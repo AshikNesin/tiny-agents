@@ -284,6 +284,7 @@
     "tests/server/core/node-db.test.ts",
     "tests/server/api/kit-app.ts",
     "tests/server/api/client.ts",
-    "docs/features/mcp.md"
+    "docs/features/mcp.md",
+    "tests/server/fixtures/isolated-suites.ts"
   ]
 }
